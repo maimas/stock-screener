@@ -53,14 +53,14 @@ describe('ClaudeViewCellComponent (Claude\'s view of a stock, in its row)', () =
     expect(tip()).toContain('It reports its results next week.');
   });
 
-  it('can be reached with the Tab key, and shows the sentence then', () => {
+  // A review: with the word a stop of its own, every row took two presses of the Tab key (18 rows, 36 stops). What it
+  // says under the pointer is in the stock's details, which the row's button opens.
+  it('is no stop of the Tab key: the row\'s button is the one, and the details say what the pointer shows here', () => {
     views.knows({views: {ABCD: {'2026-11-14': keptView('WAIT')}}});
     fixture.detectChanges();
-    const stop = el().querySelector<HTMLElement>('.view')!;
-    expect(stop.tabIndex).toBe(0);
-    const shown = spyOn(fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip), 'show');
-    stop.dispatchEvent(new FocusEvent('focusin', {bubbles: true}));
-    expect(shown).toHaveBeenCalled();
+    expect(el().querySelector('[tabindex]')).toBeNull();
+    expect(el().querySelector<HTMLElement>('.view')!.tabIndex).toBe(-1);
+    expect(tip()).withContext('still under the pointer').toBe('It reports its results next week. Asked Nov 14.');
   });
 
   it('is quieter and says its day once the view is more than a week old', () => {

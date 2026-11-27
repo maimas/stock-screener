@@ -4,11 +4,11 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {Subscription} from "rxjs";
 import {cellOf, pickOf, ViewCell, ViewsState} from "../../claude-view";
 import {ClaudeViewService} from "../../claude-view.service";
-import {TipOnFocusDirective} from "../../tip-on-focus.directive";
 
 /**
  * Claude's view of a stock, in its row: one of three words (BUY SOME, WAIT, AVOID) and a few words of why; the
- * sentence shows where the pointer rests or the Tab key stops.
+ * sentence shows where the pointer rests. It is no stop of the Tab key (a review: with it, every row took two, 36 for
+ * 18 rows): the row's button is, and the details it opens say the same ("AI view": why, the pick, a failed ask).
  *
  * It is Claude's opinion, not a tested mark, and it is not dressed as one, nor louder than one: a quiet word in small
  * letters ("Buy some"), the size of the table's other secondary text, no filled shape, no green or red. The short
@@ -24,10 +24,10 @@ import {TipOnFocusDirective} from "../../tip-on-focus.directive";
 @Component({
   selector: "app-claude-view-cell",
   standalone: true,
-  imports: [NgIf, MatTooltipModule, TipOnFocusDirective],
+  imports: [NgIf, MatTooltipModule],
   template: `
     <span class="view" *ngIf="cell.word; else none" [class.stale]="cell.stale" [class.failed]="cell.word === 'no answer'"
-          tabindex="0" appTipOnFocus [matTooltip]="cell.tip" matTooltipClass="multiline-tooltip">
+          [matTooltip]="cell.tip" matTooltipClass="multiline-tooltip">
       <span class="word">{{ word }}</span>
       <!-- The space before each is for what reads the row aloud or copies it: the gap on the screen is the layout's. -->
       <!-- Claude's pick among the stocks of its group that it compared. Read aloud as its words, not as "black star". -->
@@ -38,8 +38,7 @@ import {TipOnFocusDirective} from "../../tip-on-focus.directive";
     <ng-template #none><span class="none">{{ waiting ? 'asking…' : '—' }}</span></ng-template>`,
   styles: [`
     /* The word, then its few words of why beside it: one line a cell. */
-    .view { display: inline-flex; align-items: baseline; gap: 2px; white-space: pre; border-radius: 3px; }
-    .view:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+    .view { display: inline-flex; align-items: baseline; gap: 2px; white-space: pre; }
     /* Quiet, in small letters: capitals, weight and size are the tested mark's, and this is not one. */
     .view { color: var(--ink-2); }
     .word { font-size: var(--text-meta); font-weight: 500; }
