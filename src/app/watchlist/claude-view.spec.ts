@@ -162,6 +162,17 @@ describe("Claude's view of a stock", () => {
     it('shows nothing for a stock that was never asked about', () => {
       expect(cellOf(undefined, '2026-11-20', true)).toEqual({word: '', short: '', tip: '', stale: false, from: ''});
     });
+
+    // The cell shows the word and then the few words of why: "Wait  Wait for December results first" was seen.
+    it('says the view\'s word once where its few words of why begin with it', () => {
+      const saying = (word: string, short: string) => cellOf({...kept, view: word as View['view'], short}, '2026-11-20', false).short;
+      expect(saying('WAIT', 'Wait for December results first')).toBe('for December results first');
+      expect(saying('BUY SOME', 'buy some before the results')).toBe('before the results');
+      expect(saying('AVOID', 'Avoid: losing money every quarter')).toBe('losing money every quarter');
+      expect(saying('WAIT', 'Wait')).withContext('nothing left: the word alone').toBe('');
+      expect(saying('WAIT', 'Waiting on the results')).withContext('a word that only begins the same').toBe('Waiting on the results');
+      expect(saying('BUY SOME', 'Buy the dip in a strong business')).withContext('not the whole word').toBe('Buy the dip in a strong business');
+    });
   });
 
   it('names the column and the button in plain words', () => {

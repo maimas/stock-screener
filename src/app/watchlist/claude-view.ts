@@ -557,6 +557,18 @@ export function pickSentence(pick: PickFor): string {
 }
 
 /**
+ * The few words of why without the view's own word in front: the cell shows the word and then them, and the AI at
+ * times began them with it ("Wait  Wait for December results first" was seen). Only the whole word, in any case,
+ * with what follows it (":", ",", a dash); "Waiting on the results" and "Buy the dip" stay as they are.
+ */
+function withoutWord(short: string, word: string): string {
+  const said = short.trim();
+  const lead = said.slice(0, word.length);
+  const rest = said.slice(word.length);
+  return lead.toLowerCase() === word.toLowerCase() && !/^[\p{L}\p{N}]/u.test(rest) ? rest.replace(/^[\s:;,.\-–—]+/, '') : short;
+}
+
+/**
  * What a row shows of Claude's view. `held`: the stock is in one of the reader's portfolios, which Claude was not
  * told. `failed`: why the stock got no answer the last time it was asked about; an earlier view then stays.
  */
@@ -573,7 +585,7 @@ export function cellOf(view: View | undefined, today: string, _held: boolean, fa
     ...(pick ? [pickSentence(pick)] : []),
   ].join(' ');
   return {
-    word: view.view, short: view.short, tip, stale, from: stale ? `from ${shortDay(view.day)}` : '',
+    word: view.view, short: withoutWord(view.short, view.view), tip, stale, from: stale ? `from ${shortDay(view.day)}` : '',
     ...(pick?.mine ? {first: pick.letterNow ? `first of ${pick.letterNow}` : 'first of its group'} : {}),
   };
 }
