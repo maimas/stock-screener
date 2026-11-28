@@ -9,6 +9,7 @@ import {
   revenueGrowthPercent, VIX_HIGH,
 } from "./signal";
 import {casesFor} from "./sizing";
+import {TiedGroups} from "./tied-groups";
 
 /**
  * Claude's view of a stock: one of three words and a short reason, given by the Claude Code on this computer when
@@ -48,19 +49,32 @@ export type ViewQueue = {
   comparing?: string[],
 };
 
+/** One place of the AI's order among stocks that move together: the stock, and why it stands there. */
+export type OrderPlace = { symbol: string, why: string };
+
 /**
- * Claude's pick among stocks that move together: the one of a group it would take first, with its sentence, from
- * one question that set the group's stocks side by side (tools/claude/claude-compare.js). Its own opinion, like a
- * view: not tested, and the page's marks still rank nothing.
+ * Claude's order among stocks that move together: the ones of a group it would buy, best first, up to three, each
+ * with its reason, from one question that set the group's stocks side by side (tools/claude/claude-compare.js). The
+ * owner, 2026-11-28: "I need the AI analisys to grade 3 best ones from a group in order"; until then it named one.
+ * Its own opinion, like a view: not tested, and the page's marks still rank nothing.
  */
 export type GroupPick = {
   /** The day of the comparison (YYYY-MM-DD). */
   day: string,
   /** The group's letter that day. */
   letter: string,
-  /** The stock the AI would take first. */
+  /** The stock the AI would take first: the first of the order; '' when it would buy none of them. */
   first: string,
+  /** Why it would take that one first; '' when it would buy none of them. */
   why: string,
+  /** Up to three of the stocks compared, best first; none when it would buy none of them now. */
+  order: OrderPlace[],
+  /**
+   * The order is the one the AI gave. Not so for a comparison kept before there was an order, which named one stock and
+   * left none out, nor for an order the page cannot read: either is read as its first stock alone and says nothing of
+   * the others (a review, 2026-11-28: they were said to be "left out").
+   */
+  ordered: boolean,
   /** The stocks that were compared. */
   members: string[],
   /** When it was made (a time), to tell whether a stock of it was asked about again since; '' when not known. */
@@ -68,11 +82,15 @@ export type GroupPick = {
 };
 
 /**
- * A comparison as one of its stocks sees it: whether that stock is the pick, with which others it was compared, and
- * the letter the stock's group has on the page today ('' when it is in none): groups are lettered anew by their
- * size, so the letter of the day of the comparison may be another group's by now.
+ * A comparison as one of its stocks sees it: its place in the order (1, 2 or 3; 0 for a stock compared and left
+ * out), with which others it was compared, and the letter the stock's group has on the page today ('' when it is in
+ * none): groups are lettered anew by their size, so the letter of the day of the comparison may be another group's.
  */
-export type PickFor = GroupPick & { mine: boolean, letterNow: string };
+export type PickFor = GroupPick & { place: number, letterNow: string };
+
+/** The places of the order as the page says them in a row and in the details, and in a sentence. */
+const PLACES = ['1st', '2nd', '3rd'];
+const ORDINALS = ['first', 'second', 'third'];
 
 export type ViewsState = {
   /** The newest view of each stock. */
@@ -215,9 +233,10 @@ const STALE_AFTER_DAYS = 7;
 const TARGET_CHANGE_DAYS = 28;
 
 export const VIEW_HEADING = 'AI · not tested';
-/** What the star is, in the words the page has for a group ("Group": stocks with the same letter moved closely together). */
-export const PICK_HELP = 'A star marks the stock the AI would take first among the stocks with the same letter under "Group" ' +
-  '(they moved closely together over the past year) that it compared. That is its own pick, not tested: the page\'s marks rank no stock.';
+/** What a place is, in the words the page has for a group ("Group": stocks with the same letter moved closely together). */
+export const PICK_HELP = 'A place such as "1st of A" marks the stocks the AI would buy first, second and third among the stocks with ' +
+  'the same letter under "Group" (they moved closely together over the past year) that it compared. That is its own order, not ' +
+  'tested: the page\'s marks rank no stock.';
 export const VIEW_HELP = 'The AI\'s own view of each stock, from the figures in its details and the recent news, asked for with the ' +
   'button above the list. It is an opinion, not a tested signal: it changes nothing else on the page. ' + PICK_HELP;
 export const COMPARING = (letter: string): string => `Comparing group ${letter}…`;
@@ -230,7 +249,7 @@ export const ASKING = (done: number, stocks: number): string => `Asking AI… ${
 /** Where the pointer rests on the button, or the keyboard reaches it: who is asked what, what it costs in time. */
 export const ASK_TIP = 'The AI (Claude Code on this computer) reads each stock\'s figures and the recent news about it, then says buy some, ' +
   'wait or avoid with a short reason. After the list it compares the stocks that move together (the same letter under "Group") ' +
-  'and marks the one it would take first. About half a minute a stock. Only the stock\'s own figures are sent.';
+  'and puts up to three of each group in the order it would buy them. About half a minute a stock. Only the stock\'s own figures are sent.';
 /** In a stock's details: the title of the part, and its one button, which asks about that stock alone. */
 export const DETAIL_TITLE = 'AI view';
 export const ASK_ONE = 'Ask AI about this stock';
@@ -240,26 +259,42 @@ export const ASK_ONE_TIP = 'The AI (Claude Code on this computer) reads this sto
   'Usually about half a minute. Only the stock\'s own figures are sent.';
 export const ASKING_ONE = 'The AI is reading this stock\'s figures and the news about it. Usually about half a minute, at most three.';
 export const NOT_IN_A_LIST = 'Add this stock to one of your lists to ask the AI about it.';
-/**
- * The comparison in a stock's details, as a named row: "Group A" and "EFGH first, ahead of this one and IJKL".
- * `symbol` is the stock whose details these are: it is "this one". More than three others are counted.
- */
-export function pickRow(pick: PickFor, symbol: string): { label: string, first: string } {
-  const name = (it: string): string => it === symbol ? 'this one' : it;
-  const others = pick.members.filter(it => it !== pick.first);
-  const mine = others.includes(symbol);
-  const ahead = others.length <= 3
-    ? (others.length === 1 ? name(others[0]) : `${others.slice(0, -1).map(name).join(', ')} and ${name(others[others.length - 1])}`)
-    : mine ? `this one and ${others.length - 1} others` : `${others.length} others`;
-  return {
-    label: pick.letterNow ? `Group ${pick.letterNow}` : 'Its group',
-    first: `${pick.mine ? 'This one' : pick.first} first, ahead of ${ahead}`,
-  };
+/** "EFGH", "EFGH and IJKL", "ABCD, EFGH and IJKL". */
+function listed(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** Why the AI would take the stock it chose first, and the day it compared them: "It makes a profit. Compared Nov 18." */
-export function pickReason(pick: PickFor): string {
-  return `${pick.why} Compared ${shortDay(pick.day)}.`;
+/** The order in a stock's details: its row's name, a place a line, and what follows it. */
+export type OrderRow = {
+  /** "Group A". */
+  label: string,
+  /** "1st", "EFGH" or "this one", and its reason. */
+  places: { at: string, name: string, why: string }[],
+  /** "Left out: this one and IJKL. Compared Nov 18.": the stocks compared that have no place, and the day. */
+  after: string,
+};
+
+/**
+ * The order in a stock's details, as a named row: "Group A", then "1st: EFGH" with its reason, a place a line, then
+ * the stocks compared that it left out and the day. `symbol` is the stock whose details these are: it is "this
+ * one". More than three left out are counted.
+ */
+export function orderRow(pick: PickFor, symbol: string): OrderRow {
+  const name = (it: string): string => it === symbol ? 'this one' : it;
+  const label = pick.letterNow ? `Group ${pick.letterNow}` : 'Its group';
+  if (!pick.order.length) {
+    return {label, places: [], after: `None to buy now, of the ${pick.members.length} it compared on ${shortDay(pick.day)}.`};
+  }
+  const placed = pick.order.map(it => it.symbol);
+  const left = pick.members.filter(it => !placed.includes(it));
+  const said = left.length <= 3 ? listed(left.map(name)) : left.includes(symbol) ? `this one and ${left.length - 1} others` : `${left.length} others`;
+  // A comparison kept before there was an order named one stock ahead of the others: it left none out.
+  const others = !left.length ? '' : pick.ordered ? `Left out: ${said}. ` : `Ahead of ${said}. `;
+  return {
+    label,
+    places: pick.order.map((it, at) => ({at: PLACES[at], name: name(it.symbol), why: it.why})),
+    after: `${others}Compared ${shortDay(pick.day)}.`,
+  };
 }
 
 /** "Asked Nov 18 · 2 sources": the line under the AI's word in a stock's details (its title says "not tested"). */
@@ -453,6 +488,23 @@ const strings = (value: unknown): string[] | undefined =>
 const reasons = (value: unknown): Record<string, string> => Object.fromEntries(
   Object.entries(isRecord(value) ? value : {}).filter(([symbol, reason]) => /^[A-Z0-9]/.test(symbol) && typeof reason === 'string')) as Record<string, string>;
 
+/** A kept order, read with care: one to three of the stocks compared, each once, each with a reason, `first` first. */
+function orderFrom(value: unknown, members: string[], first: string): OrderPlace[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > PLACES.length) {
+    return undefined;
+  }
+  const order: OrderPlace[] = [];
+  for (const it of value) {
+    const symbol = isRecord(it) ? it['symbol'] : undefined, why = isRecord(it) ? it['why'] : undefined;
+    if (typeof symbol !== 'string' || !members.includes(symbol) || order.some(place => place.symbol === symbol)
+      || typeof why !== 'string' || !why.trim()) {
+      return undefined;
+    }
+    order.push({symbol, why});
+  }
+  return order[0].symbol === first ? order : undefined;
+}
+
 /** What the server answered, read with care: nothing unknown is passed on, and anything else reads as "no views". */
 export function parseViews(body: unknown): ViewsState {
   const state: ViewsState = {views: {}, history: {}, failed: {}};
@@ -487,12 +539,23 @@ export function parseViews(body: unknown): ViewsState {
     const ofDay = (body['picks'] as Record<string, unknown>)[day];
     Object.entries(isRecord(ofDay) ? ofDay : {}).forEach(([letter, value]) => {
       const it = value as any, members = strings(it?.members);
-      if (/^[A-Z]{1,2}$/.test(letter) && members && members.length >= 2 && typeof it.first === 'string' && members.includes(it.first)
-        && typeof it.why === 'string' && it.why.trim()) {
-        picks.push({day, letter, first: it.first, why: it.why, members, asked: typeof it.asked === 'string' ? it.asked : ''});
+      if (!/^[A-Z]{1,2}$/.test(letter) || !members || members.length < 2) {
+        return;
+      }
+      const asked = typeof it.asked === 'string' ? it.asked : '';
+      if (Array.isArray(it.order) && !it.order.length && it.first == null) {
+        // It would buy none of them now: the server keeps no first stock beside an empty order.
+        picks.push({day, letter, first: '', why: '', order: [], ordered: true, members, asked});
+      } else if (typeof it.first === 'string' && members.includes(it.first) && typeof it.why === 'string' && it.why.trim()) {
+        // An order that is not one the server keeps is read as its first stock alone, as is a pick kept before there
+        // was an order: the first stock and its reason are kept beside the order for that.
+        const order = orderFrom(it.order, members, it.first);
+        picks.push({day, letter, first: it.first, why: it.why, order: order ?? [{symbol: it.first, why: it.why}], ordered: !!order, members, asked});
       }
     });
   });
+  // Within a day, the one asked last is the newest, whatever order the letters were kept in (a review, 2026-11-28).
+  picks.sort((a, b) => a.day.localeCompare(b.day) || a.asked.localeCompare(b.asked));
   if (picks.length) {
     state.picks = picks;
   }
@@ -523,22 +586,34 @@ export type ViewCell = {
   stale: boolean,
   /** "from Nov 14", for a view that old. */
   from: string,
-  /** "first of A", on the stock the AI would take first among those of its group that it compared; not there otherwise. */
-  first?: string,
+  /**
+   * "1st" and "of A", on a stock the AI put in its order among those of its group that it compared; not there
+   * otherwise. The short view of the table shows the place alone.
+   */
+  place?: { at: string, of: string },
 };
 
 /**
  * The newest comparison of the past week that the stock was part of, as that stock sees it. Nothing when it was
  * never compared, or longer ago than the page shows a view without calling it old.
+ *
+ * `groupNow`: the stocks of its group on the page today. Groups are worked out anew from prices and lists, so the
+ * stocks compared under a letter can be in other groups today, or in one group with stocks compared apart (a review,
+ * 2026-11-28: each such comparison then said "1st of B"). The newest comparison of two or more of the group's stocks
+ * speaks for the group; a stock it does not hold has no place. A stock in no group today keeps its own newest one.
  */
 export function pickOf(
   symbol: string, picks: GroupPick[] | undefined, today: string, views: Record<string, View> = {}, letterNow = '',
+  groupNow: readonly string[] = [],
 ): PickFor | undefined {
   // No "not after today": the server names the day, and its day can be ahead of this page's (a page left open
   // overnight, a server in another time zone).
-  const mine = (picks ?? []).filter(pick => pick.members.includes(symbol) && daysBetween(pick.day, today) <= STALE_AFTER_DAYS);
-  const newest = mine[mine.length - 1];
-  if (!newest) {
+  const recent = (picks ?? []).filter(pick => daysBetween(pick.day, today) <= STALE_AFTER_DAYS);
+  const about = groupNow.length
+    ? recent.filter(pick => pick.members.filter(member => groupNow.includes(member)).length >= 2)
+    : recent.filter(pick => pick.members.includes(symbol));
+  const newest = about[about.length - 1];
+  if (!newest || !newest.members.includes(symbol)) {
     return undefined;
   }
   // A stock of it was asked about again since: the views it compared are not the ones on the page any more.
@@ -546,14 +621,33 @@ export function pickOf(
     const view = views[member];
     return !!view && (view.day > newest.day || (!!view.asked && !!newest.asked && view.asked > newest.asked));
   });
-  return askedSince ? undefined : {...newest, mine: newest.first === symbol, letterNow};
+  return askedSince ? undefined : {...newest, place: newest.order.findIndex(it => it.symbol === symbol) + 1, letterNow};
 }
 
-/** "Of the 3 stocks of group A that the AI compared (ABCD, EFGH, IJKL), it would take this one first: … Compared Nov 26." */
+/** The comparison a stock's row, its details and the sort by the AI's column go by: with its group on the page today. */
+export function pickIn(symbol: string, state: ViewsState, today: string, tied: TiedGroups): PickFor | undefined {
+  const group = tied.groups.find(it => it.symbols.includes(symbol));
+  return pickOf(symbol, state.picks, today, state.views, group?.letter ?? '', group?.symbols ?? []);
+}
+
+/**
+ * The comparison under the pointer: "Of the 4 stocks of group A that the AI compared (…), it would buy EFGH first,
+ * this one second and IJKL third. Why this one second: … Compared Nov 26." A comparison kept before there was an order
+ * keeps the words it had then: "it would take this one first: …"; an empty order says "it would buy none of them now".
+ */
 export function pickSentence(pick: PickFor): string {
   const which = pick.letterNow ? `of group ${pick.letterNow}` : 'that moved together';
-  return `Of the ${pick.members.length} stocks ${which} that the AI compared (${pick.members.join(', ')}), it would take ` +
-    `${pick.mine ? 'this one' : pick.first} first: ${pick.why} Compared ${shortDay(pick.day)}.`;
+  const lead = `Of the ${pick.members.length} stocks ${which} that the AI compared (${pick.members.join(', ')}), it would`;
+  const name = (at: number): string => at === pick.place - 1 ? 'this one' : pick.order[at].symbol;
+  const day = `Compared ${shortDay(pick.day)}.`;
+  if (!pick.ordered) {
+    return `${lead} take ${name(0)} first: ${pick.why} ${day}`;
+  }
+  if (!pick.order.length) {
+    return `${lead} buy none of them now. ${day}`;
+  }
+  const mine = pick.place ? `Why this one ${ORDINALS[pick.place - 1]}: ${pick.order[pick.place - 1].why}` : 'This one is left out.';
+  return `${lead} buy ${listed(pick.order.map((_, at) => `${name(at)} ${ORDINALS[at]}`))}. ${mine} ${day}`;
 }
 
 /**
@@ -586,6 +680,6 @@ export function cellOf(view: View | undefined, today: string, _held: boolean, fa
   ].join(' ');
   return {
     word: view.view, short: withoutWord(view.short, view.view), tip, stale, from: stale ? `from ${shortDay(view.day)}` : '',
-    ...(pick?.mine ? {first: pick.letterNow ? `first of ${pick.letterNow}` : 'first of its group'} : {}),
+    ...(pick?.place ? {place: {at: PLACES[pick.place - 1], of: pick.letterNow ? `of ${pick.letterNow}` : 'of its group'}} : {}),
   };
 }

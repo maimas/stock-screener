@@ -2,21 +2,23 @@ import {Component, Input, OnDestroy, OnInit} from "@angular/core";
 import {NgIf} from "@angular/common";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Subscription} from "rxjs";
-import {cellOf, pickOf, ViewCell, ViewsState} from "../../claude-view";
+import {cellOf, pickIn, ViewCell, ViewsState} from "../../claude-view";
+import {TiedGroups} from "../../tied-groups";
 import {ClaudeViewService} from "../../claude-view.service";
 
 /**
  * Claude's view of a stock, in its row: one of three words (BUY SOME, WAIT, AVOID) and a few words of why; the
  * sentence shows where the pointer rests. It is no stop of the Tab key (a review: with it, every row took two, 36 for
- * 18 rows): the row's button is, and the details it opens say the same ("AI view": why, the pick, a failed ask).
+ * 18 rows): the row's button is, and the details it opens say the same ("AI view": why, the order, a failed ask).
  *
  * It is Claude's opinion, not a tested mark, and it is not dressed as one, nor louder than one: a quiet word in small
  * letters ("Buy some"), the size of the table's other secondary text, no filled shape, no green or red. The short
  * view of the table ("Key columns") shows the word alone, so its rows stay one line tall.
  *
- * The stock the AI would take first among those of its group that it compared (the stocks that move together) wears
- * a plain star, and under "All columns" the words "first of A"; every compared stock says under the pointer which
- * one that is and why.
+ * A stock the AI put in its order among those of its group that it compared (the stocks that move together, up to
+ * three, best first) says its place: "1st" in the short view, "1st of A" under "All columns"; every compared stock
+ * says under the pointer what the order is and why it stands where it does (the owner, 2026-11-28: "I need the AI
+ * analisys to grade 3 best ones from a group in order").
  *
  * In the table at the top of the Watchlist ("Dip candidates") the cell has the room of a wide window: there it shows
  * the few words of why under "Key columns" too (the owner: "I want it"), by the class "when-wide" (see the styles).
@@ -30,8 +32,8 @@ import {ClaudeViewService} from "../../claude-view.service";
           [matTooltip]="cell.tip" matTooltipClass="multiline-tooltip">
       <span class="word">{{ word }}</span>
       <!-- The space before each is for what reads the row aloud or copies it: the gap on the screen is the layout's. -->
-      <!-- Claude's pick among the stocks of its group that it compared. Read aloud as its words, not as "black star". -->
-      <span class="first" *ngIf="cell.first" role="img" [attr.aria-label]="cell.first"> ★<span class="first-of" *ngIf="!compact"> {{ cell.first }}</span></span>
+      <!-- Its place in Claude's order of its group. Read aloud whole ("1st of A"), also where it shows "1st" alone. -->
+      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> {{ place.at }}<span class="place-of" *ngIf="!compact"> {{ place.of }}</span></span>
       <span class="short" *ngIf="!compact && cell.short"> {{ cell.short }}</span>
       <span class="from" *ngIf="!compact && cell.from"> {{ cell.from }}</span>
     </span>
@@ -42,21 +44,21 @@ import {ClaudeViewService} from "../../claude-view.service";
     /* Quiet, in small letters: capitals, weight and size are the tested mark's, and this is not one. */
     .view { color: var(--ink-2); }
     .word { font-size: var(--text-meta); font-weight: 500; }
-    .first { font-size: var(--text-meta); }
+    .place { font-size: var(--text-meta); }
     .short, .from { font-size: var(--text-meta); color: var(--ink-3); }
     .view.stale .word, .view.failed .word { font-weight: 400; color: var(--ink-3); }
     .none { color: var(--ink-3); }
     /* In the table at the top of the Watchlist (the page gives its cells the class "when-wide"): the word and the
-       star alone until the table's box is 1780px wide, the least at which the page gives this column the room for
+       place alone until the table's box is 1780px wide, the least at which the page gives this column the room for
        the few words of why (the same figure stands in the page's style sheet, at the column's share). The box
        decides, not a flag, so a window made narrower needs nothing worked out again. */
     :host(.when-wide) { display: block; min-width: 0; }
     :host(.when-wide) .view { display: flex; max-width: 100%; }
-    :host(.when-wide) .word, :host(.when-wide) .first, :host(.when-wide) .from { flex: none; }
+    :host(.when-wide) .word, :host(.when-wide) .place, :host(.when-wide) .from { flex: none; }
     /* A reason longer than its column is cut with "…": the sentence is under the pointer. */
     :host(.when-wide) .short { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     @container (max-width: 1779px) {
-      :host(.when-wide) .first-of, :host(.when-wide) .short, :host(.when-wide) .from { display: none; }
+      :host(.when-wide) .place-of, :host(.when-wide) .short, :host(.when-wide) .from { display: none; }
     }
   `]
 })
@@ -74,7 +76,7 @@ export class ClaudeViewCellComponent implements OnInit, OnDestroy {
 
   private state: ViewsState = {views: {}, history: {}, failed: {}};
   private watching?: Subscription;
-  private made?: { state: ViewsState, symbol: string, today: string, held: boolean, letter: string, cell: ViewCell };
+  private made?: { state: ViewsState, symbol: string, today: string, held: boolean, tied: TiedGroups, cell: ViewCell };
 
   constructor(private views: ClaudeViewService) {
   }
@@ -95,17 +97,17 @@ export class ClaudeViewCellComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * What the row shows. Worked out once for what is known (what the server said, the stock, the day, the letter of
-   * its group today), not on every look: the template reads it some ten times a pass, in every row of every list.
+   * What the row shows. Worked out once for what is known (what the server said, the stock, the day, the page's
+   * groups today), not on every look: the template reads it some ten times a pass, in every row of every list.
    */
   get cell(): ViewCell {
-    const letter = this.views.letterOf(this.symbol);
+    const tied = this.views.tied();
     const made = this.made;
     if (!made || made.state !== this.state || made.symbol !== this.symbol || made.today !== this.today || made.held !== this.held
-      || made.letter !== letter) {
+      || made.tied !== tied) {
       const cell = cellOf(this.state.views[this.symbol], this.today, this.held, this.state.failed[this.symbol],
-        pickOf(this.symbol, this.state.picks, this.today, this.state.views, letter));
-      this.made = {state: this.state, symbol: this.symbol, today: this.today, held: this.held, letter, cell};
+        pickIn(this.symbol, this.state, this.today, tied));
+      this.made = {state: this.state, symbol: this.symbol, today: this.today, held: this.held, tied, cell};
     }
     return this.made!.cell;
   }

@@ -34,7 +34,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
  *
  * With the list go the groups its stocks are in (the letters of the "Group" column: stocks that moved closely
  * together), each with its stocks that are in any of the reader's own lists. After the stocks, Claude compares each
- * such group and names the one it would take first; the button then says "Comparing group A…".
+ * such group and puts up to three of its stocks in the order it would buy them; the button then says "Comparing group A…".
  *
  * Without Claude Code this adds nothing and the page is as it was.
  */

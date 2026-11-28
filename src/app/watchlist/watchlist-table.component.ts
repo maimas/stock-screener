@@ -26,7 +26,7 @@ import {VolatilityCellComponent} from "./cells/volatility/volatility-cell.compon
 import {inject} from "@angular/core";
 import {ClaudeViewCellComponent} from "./cells/claude-view/claude-view-cell.component";
 import {ClaudeAskComponent} from "./claude-ask/claude-ask.component";
-import {VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
+import {pickIn, VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
 import {recordTip, viewRecord} from "./claude-view-record";
 import {ClaudeViewService} from "./claude-view.service";
 import {SignalDetailComponent} from "./signal-detail/signal-detail.component";
@@ -1678,6 +1678,19 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return this.viewHelp.text;
   }
 
+  /**
+   * Where a stock goes when the rows are put in order by the AI's column: by its word, and among the stocks with
+   * the same word its place in the AI's order of its group, 1st, 2nd, 3rd, before those with none. With "Group"
+   * first and this column added, a group's rows then follow that order where its words agree with it (the owner,
+   * 2026-11-28: "I need to chose the best ones in order"). A place never takes a stock past another word.
+   */
+  private viewSortValue(symbol: string): number {
+    const state = this.claudeViews.state$.value;
+    const word = VIEW_ORDER.get(state.views[symbol]?.view ?? '') ?? VIEW_WORDS.length;
+    const place = pickIn(symbol, state, this.today, this.claudeViews.tied())?.place ?? 0;
+    return place ? word - (4 - place) / 10 : word;
+  }
+
   private getTableDefinition(): TableDef[] {
     const page = this;
     return [
@@ -1735,8 +1748,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // The symbol and nothing else: the AI is never told what the reader holds (the owner: "AI should not know
         // what I own"), and its cell says nothing about holdings.
         templateData: (it: Stock) => ({symbol: it.quote?.symbol ?? ''}),
-        // Like every column, it can order the rows: BUY SOME first, then WAIT, AVOID, and the stocks with no view.
-        sortValue: (it: Stock) => VIEW_ORDER.get(this.claudeViews.state$.value.views[it.quote?.symbol ?? '']?.view ?? '') ?? VIEW_WORDS.length,
+        // Like every column, it can order the rows: BUY SOME first, then WAIT, AVOID, and the stocks with no view;
+        // among the stocks with the same word, the AI's places in their group first (see `viewSortValue`).
+        sortValue: (it: Stock) => this.viewSortValue(it.quote?.symbol ?? ''),
         sortStart: 'asc',
       },
       {

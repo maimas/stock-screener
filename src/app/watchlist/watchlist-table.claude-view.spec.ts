@@ -111,4 +111,51 @@ describe("WatchlistTableComponent: Claude's view of the stocks of a list", () =>
     expect(order).toEqual([2, 0, 1, 3]);
     expect(column.sortStart).toBe('asc');
   });
+
+  // The owner, 2026-11-28: "I need the AI analisys to grade 3 best ones from a group in order ... I need to chose the
+  // best ones in order."
+  it('puts the AI\'s places in its group first among the stocks with the same word: 1st, 2nd, then the others', () => {
+    const column = page().tableDefinition.find(it => it.columnName === 'claudeView')!;
+    const today = page().today;
+    views.knows({
+      views: {ABCD: {[today]: keptView('BUY SOME')}, EFGH: {[today]: keptView('BUY SOME')}, IJKL: {[today]: keptView('BUY SOME')},
+        MNOP: {[today]: keptView('WAIT')}},
+      picks: {[today]: {A: {
+        first: 'IJKL', why: 'It makes a profit.', order: [{symbol: 'IJKL', why: 'It makes a profit.'}, {symbol: 'ABCD', why: 'Cheaper.'}],
+        members: ['ABCD', 'EFGH', 'IJKL', 'MNOP'],
+      }}},
+    });
+    const value = (symbol: string): number => column.sortValue!(stock(symbol)) as number;
+    expect(['EFGH', 'MNOP', 'ABCD', 'IJKL', 'NONE'].sort((a, b) => value(a) - value(b))).toEqual(['IJKL', 'ABCD', 'EFGH', 'MNOP', 'NONE']);
+  });
+
+  // A review, 2026-11-28: the test above compared two stocks without a place, so a place that crossed a word, or a
+  // third place that tied with no place, went unseen.
+  it('never lets a place take a stock past another word, and puts a third place before no place', () => {
+    const column = page().tableDefinition.find(it => it.columnName === 'claudeView')!;
+    const today = page().today;
+    views.knows({
+      views: {ABCD: {[today]: keptView('WAIT')}, EFGH: {[today]: keptView('BUY SOME')}, IJKL: {[today]: keptView('WAIT')},
+        MNOP: {[today]: keptView('WAIT')}, QRST: {[today]: keptView('WAIT')}},
+      picks: {[today]: {A: {
+        first: 'ABCD', why: 'a.', order: [{symbol: 'ABCD', why: 'a.'}, {symbol: 'IJKL', why: 'b.'}, {symbol: 'MNOP', why: 'c.'}],
+        members: ['ABCD', 'EFGH', 'IJKL', 'MNOP', 'QRST'],
+      }}},
+    });
+    const value = (symbol: string): number => column.sortValue!(stock(symbol)) as number;
+    expect(value('ABCD')).withContext('"Wait 1st" after "Buy some" with no place').toBeGreaterThan(value('EFGH'));
+    expect(value('MNOP')).withContext('"Wait 3rd" before "Wait" with no place').toBeLessThan(value('QRST'));
+  });
+
+  it('gives a place only where the stock\'s row shows it: from a comparison of its group as it is today', () => {
+    const column = page().tableDefinition.find(it => it.columnName === 'claudeView')!;
+    const today = page().today;
+    views.knows({
+      views: {UVWX: {[today]: keptView('WAIT')}, QRST: {[today]: keptView('WAIT')}},
+      picks: {[today]: {C: {first: 'UVWX', why: 'a.', order: [{symbol: 'UVWX', why: 'a.'}], members: ['UVWX', 'ZZZZ']}}},
+    });
+    views.setTied({groups: [{letter: 'B', index: 0, symbols: ['QRST', 'UVWX'], level: 0.7, sector: ''}], alone: [], unknown: []});
+    const value = (symbol: string): number => column.sortValue!(stock(symbol)) as number;
+    expect(value('UVWX')).withContext('compared with ZZZZ, which is in no group with it today').toBe(value('QRST'));
+  });
 });

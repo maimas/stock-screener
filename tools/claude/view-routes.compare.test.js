@@ -23,7 +23,11 @@ const kept = (view = 'WAIT') => ({
   view, short: 'Results due next week', why: 'It reports its results next week.', sources: [], asked: NOW.toISOString(),
   model: 'claude-example-1', version: '9.9.9',
 });
-const picked = first => ({ok: true, output: {first, why: 'It makes a profit and swings less.'}, links: [], model: 'claude-example-1', version: '9.9.9'});
+/** Claude's answer for a group: the stocks it would buy, best first, each with the same reason. */
+const picked = (...symbols) => ({
+  ok: true, output: {order: symbols.map(symbol => ({symbol, why: 'It makes a profit and swings less.'}))}, links: [],
+  model: 'claude-example-1', version: '9.9.9',
+});
 
 let storage, server, base, runs, compares;
 
@@ -97,11 +101,35 @@ test('after the stocks of the list, compares each group once and keeps the pick 
   compares[0].resolve(picked('EFGH'));
   const end = await finished();
   assert.deepEqual(end.picks, {[DAY]: {A: {
-    first: 'EFGH', why: 'It makes a profit and swings less.', members: ['ABCD', 'EFGH'], asked: NOW.toISOString(),
-    model: 'claude-example-1', version: '9.9.9',
+    first: 'EFGH', why: 'It makes a profit and swings less.', order: [{symbol: 'EFGH', why: 'It makes a profit and swings less.'}],
+    members: ['ABCD', 'EFGH'], asked: NOW.toISOString(), model: 'claude-example-1', version: '9.9.9',
   }}});
   assert.deepEqual(end.views, {ABCD: {[DAY]: kept()}, EFGH: {[DAY]: kept()}});
   assert.deepEqual((await storage.read('claude-views')).value, {v: 1, views: end.views, picks: end.picks});
+});
+
+// The owner, 2026-11-28: "I need the AI analisys to grade 3 best ones from a group in order."
+test('keeps the order Claude gives, up to three of the group, best first', async () => {
+  const four = ['ABCD', 'EFGH', 'IJKL', 'MNOP'];
+  await post({list: four.map(stock), groups: [group('A', four)]});
+  await answerStocks(4);
+  await asked(compares, 1);
+  assert.match(compares[0].question, /in which order would you take them\? Name up to three, best first/);
+  compares[0].resolve(picked('IJKL', 'ABCD', 'MNOP'));
+  const pick = (await finished()).picks[DAY].A;
+  assert.deepEqual(pick.order.map(it => it.symbol), ['IJKL', 'ABCD', 'MNOP']);
+  assert.equal(pick.first, 'IJKL');
+  assert.deepEqual(pick.members, four);
+});
+
+test('refuses an order that names a stock twice', async () => {
+  await post({list: [stock('ABCD'), stock('EFGH')], groups: [group('A', ['ABCD', 'EFGH'])]});
+  await answerStocks(2);
+  await asked(compares, 1);
+  compares[0].resolve(picked('ABCD', 'ABCD'));
+  const end = await finished();
+  assert.equal(end.picks, undefined);
+  assert.deepEqual(end.failedGroups, {A: 'no-answer'});
 });
 
 test('compares the stocks of the group that have a view of the past week: also one asked about days ago, with another list', async () => {
@@ -173,7 +201,10 @@ test('when Claude is busy with something else the group waits and is compared ag
 });
 
 test('a later comparison of the same day replaces the earlier one', async () => {
-  await storage.merge('claude-views', {v: 1, picks: {[daysAgo(2)]: {A: {first: 'OLDD', why: 'x.', members: ['OLDD', 'ABCD']}}, [DAY]: {A: {first: 'ABCD', why: 'x.', members: ['ABCD', 'EFGH', 'GONE']}}}});
+  await storage.merge('claude-views', {v: 1, picks: {[daysAgo(2)]: {A: {first: 'OLDD', why: 'x.', members: ['OLDD', 'ABCD']}}, [DAY]: {A: {
+    first: 'ABCD', why: 'x.', order: [{symbol: 'ABCD', why: 'x.'}, {symbol: 'GONE', why: 'y.'}, {symbol: 'EFGH', why: 'z.'}],
+    members: ['ABCD', 'EFGH', 'GONE'],
+  }}}});
   await post({list: [stock('ABCD'), stock('EFGH')], groups: [group('A', ['ABCD', 'EFGH'])]});
   await answerStocks(2);
   await asked(compares, 1);
@@ -181,7 +212,23 @@ test('a later comparison of the same day replaces the earlier one', async () => 
   const end = await finished();
   assert.equal(end.picks[DAY].A.first, 'EFGH');
   assert.deepEqual(end.picks[DAY].A.members, ['ABCD', 'EFGH'], 'the stocks compared this time, not a mix with the earlier ones');
+  assert.deepEqual(end.picks[DAY].A.order.map(it => it.symbol), ['EFGH'], 'nor an order mixed with the earlier one');
   assert.equal(end.picks[daysAgo(2)].A.first, 'OLDD', 'another day is kept beside it');
+});
+
+test('an empty order of the same day leaves no first stock of the earlier one behind', async () => {
+  await storage.merge('claude-views', {v: 1, picks: {[DAY]: {A: {
+    first: 'ABCD', why: 'x.', order: [{symbol: 'ABCD', why: 'x.'}, {symbol: 'EFGH', why: 'y.'}], members: ['ABCD', 'EFGH'],
+  }}}});
+  await post({list: [stock('ABCD'), stock('EFGH')], groups: [group('A', ['ABCD', 'EFGH'])]});
+  await answerStocks(2);
+  await asked(compares, 1);
+  compares[0].resolve(picked());
+  const end = await finished();
+  assert.deepEqual(end.picks[DAY].A.order, []);
+  assert.equal('first' in end.picks[DAY].A, false, 'a page made before the order would show the earlier first stock');
+  assert.equal('why' in end.picks[DAY].A, false);
+  assert.deepEqual(end.picks[DAY].A.members, ['ABCD', 'EFGH']);
 });
 
 test('refuses a request whose groups are not groups, and starts nothing', async () => {

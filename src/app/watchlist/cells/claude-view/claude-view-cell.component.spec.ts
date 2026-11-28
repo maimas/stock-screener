@@ -137,12 +137,14 @@ describe('ClaudeViewCellComponent in the short view of the table', () => {
   });
 });
 
-// The owner of the page: "claude needs to factor also the same group stocks so compare". The stock Claude would take
-// first among those of its group wears a star; every compared stock says under the pointer which one that is.
-describe('ClaudeViewCellComponent: Claude\'s pick among stocks that move together', () => {
+// The owner of the page: "claude needs to factor also the same group stocks so compare", then (2026-11-28) "I need
+// the AI analisys to grade 3 best ones from a group in order". A stock the AI put in its order among those of its
+// group says its place ("1st of A"); every compared stock says under the pointer what the order is.
+describe('ClaudeViewCellComponent: Claude\'s order among stocks that move together', () => {
   let views: FakeClaudeViews;
   let fixture: ComponentFixture<ClaudeViewCellComponent>;
-  const pick = {first: 'ABCD', why: 'It makes a profit and swings less.', members: ['ABCD', 'EFGH']};
+  const one = {first: 'ABCD', why: 'It makes a profit and swings less.', members: ['ABCD', 'EFGH']};
+  let pick: object = one;
 
   function create(symbol: string, compact = false): void {
     views = new FakeClaudeViews();
@@ -163,39 +165,52 @@ describe('ClaudeViewCellComponent: Claude\'s pick among stocks that move togethe
   const say = (): string => (el().textContent ?? '').replace(/\s+/g, ' ').trim();
   const tip = (): string => fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip).message;
 
-  it('marks the pick with a star and "first of A" after its word, before the short reason', () => {
+  afterEach(() => pick = one);
+
+  it('marks the stock first in the order with "1st of A" after its word, before the short reason', () => {
     create('ABCD');
-    expect(say()).toBe('Buy some ★ first of A Results due next week');
-    expect(el().querySelector('.first')!.getAttribute('aria-label')).withContext('read aloud as words, not as "black star"').toBe('first of A');
+    expect(say()).toBe('Buy some 1st of A Results due next week');
+    expect(el().querySelector('.place')!.getAttribute('aria-label')).withContext('read aloud whole').toBe('1st of A');
     expect(tip()).toContain('Of the 2 stocks of group A that the AI compared (ABCD, EFGH), it would take this one first: It makes a profit and swings less.');
   });
 
   it('marks no other stock of the group, and says under the pointer which one Claude would take first', () => {
     create('EFGH');
     expect(say()).toBe('Wait Results due next week');
-    expect(el().querySelector('.first')).toBeNull();
+    expect(el().querySelector('.place')).toBeNull();
     expect(tip()).toContain('it would take ABCD first: It makes a profit and swings less.');
   });
 
-  it('shows the star alone after the word in the short view of the table, the group and the reason under the pointer', () => {
+  it('shows the place alone after the word in the short view of the table, the group and the reason under the pointer', () => {
     create('ABCD', true);
-    expect(say()).toBe('Buy some ★');
-    expect(el().querySelector('.first')!.getAttribute('aria-label')).toBe('first of A');
+    expect(say()).toBe('Buy some 1st');
+    expect(el().querySelector('.place')!.getAttribute('aria-label')).toBe('1st of A');
     expect(tip()).toContain('it would take this one first');
   });
 
-  it('wears no colour and no shape of its own: a plain star in the row\'s ink', () => {
+  it('shows the second place of an order', () => {
+    pick = {
+      first: 'ABCD', why: 'It makes a profit.', members: ['ABCD', 'EFGH', 'IJKL'],
+      order: [{symbol: 'ABCD', why: 'It makes a profit.'}, {symbol: 'EFGH', why: 'Cheaper, but loses money.'}],
+    };
+    create('EFGH');
+    expect(say()).toBe('Wait 2nd of A Results due next week');
+    expect(tip()).toContain('it would buy ABCD first and this one second. Why this one second: Cheaper, but loses money.');
+  });
+
+  it('wears no colour, no shape and no weight of its own: the place is as quiet as the word beside it', () => {
     create('ABCD');
-    const star = el().querySelector<HTMLElement>('.first')!;
-    expect(getComputedStyle(star).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(getComputedStyle(star).borderTopWidth).toBe('0px');
+    const place = el().querySelector<HTMLElement>('.place')!;
+    expect(getComputedStyle(place).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(place).borderTopWidth).toBe('0px');
+    expect(Number(getComputedStyle(place).fontWeight)).toBeLessThanOrEqual(400);
   });
 
   it('forgets a comparison that is more than a week old', () => {
     create('ABCD');
     fixture.componentRef.setInput('today', '2026-11-26');
     fixture.detectChanges();
-    expect(el().querySelector('.first')).toBeNull();
+    expect(el().querySelector('.place')).toBeNull();
     expect(tip()).not.toContain('compared');
   });
 });
@@ -227,12 +242,12 @@ describe('ClaudeViewCellComponent: the pick, as a review asked for it', () => {
   it('names the letter its group has on the page today, whatever it was on the day of the comparison', () => {
     views.setTied({groups: [group('A', ['WXYZ', 'QRST', 'MNOP']), group('B', ['ABCD', 'EFGH'])], alone: [], unknown: []});
     fixture.detectChanges();
-    expect(say()).toBe('Buy some ★ first of B Results due next week');
+    expect(say()).toBe('Buy some 1st of B Results due next week');
   });
 
   it('names no letter for a stock that is in no group today', () => {
     fixture.detectChanges();
-    expect(say()).toBe('Buy some ★ first of its group Results due next week');
+    expect(say()).toBe('Buy some 1st of its group Results due next week');
   });
 
   it('works its words out once for what it knows, not on every look at them', () => {
@@ -290,17 +305,17 @@ describe('ClaudeViewCellComponent: in a table that shows the reason where its bo
     fixture.detectChanges();
   }
 
-  it('shows the word, the star with its words and the few words of why in a box of 1780px or more', () => {
+  it('shows the word, the place with its group and the few words of why in a box of 1780px or more', () => {
     boxed(1780);
-    expect((el().textContent ?? '').replace(/\s+/g, ' ').trim()).toBe('Buy some ★ first of A Results due next week');
-    expect(['.word', '.first', '.first-of', '.short'].map(shown)).toEqual([true, true, true, true]);
+    expect((el().textContent ?? '').replace(/\s+/g, ' ').trim()).toBe('Buy some 1st of A Results due next week');
+    expect(['.word', '.place', '.place-of', '.short'].map(shown)).toEqual([true, true, true, true]);
   });
 
-  it('shows the word and the star alone in a narrower box: a row of the table stays one line', () => {
+  it('shows the word and the place alone in a narrower box: a row of the table stays one line', () => {
     boxed(1779);
-    expect(['.word', '.first'].map(shown)).toEqual([true, true]);
-    expect(['.first-of', '.short'].map(shown)).toEqual([false, false]);
-    expect(el().querySelector('.first')!.getAttribute('aria-label')).withContext('still read aloud as its words').toBe('first of A');
+    expect(['.word', '.place'].map(shown)).toEqual([true, true]);
+    expect(['.place-of', '.short'].map(shown)).toEqual([false, false]);
+    expect(el().querySelector('.place')!.getAttribute('aria-label')).withContext('still read aloud as its words').toBe('1st of A');
   });
 
   it('says since when an older view stands only where the box is wide, too', () => {
@@ -315,12 +330,12 @@ describe('ClaudeViewCellComponent: in a table that shows the reason where its bo
 
   it('leaves a cell without that class as it is: under "All columns" a list shows the reason in a box of any width', () => {
     boxed(900, false);
-    expect(['.first-of', '.short'].map(shown)).toEqual([true, true]);
+    expect(['.place-of', '.short'].map(shown)).toEqual([true, true]);
   });
 
   // The column is as wide as its share of the table: a reason longer than that is cut with "…" (the whole sentence
   // is under the pointer), and never runs over the next column.
-  it('cuts a reason that is longer than its column, and not the word or the star', () => {
+  it('cuts a reason that is longer than its column, and not the word or the place', () => {
     boxed(1780);
     el().style.display = 'block';
     el().style.width = '200px';

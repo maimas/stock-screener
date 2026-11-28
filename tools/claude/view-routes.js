@@ -15,9 +15,9 @@
  * stock fell), the stock waits and is asked again.
  *
  * After the stocks, each group the request names is put to Claude once (claude-compare.js): the stocks of the group
- * that have a view of the past week, side by side, and which of them it would take first. That needs one question
- * that sees them all: views given apart could each prefer their own stock. A group of which fewer than two stocks
- * have a view is not compared, and a comparison that fails leaves the views as they are.
+ * that have a view of the past week, side by side, and in which order it would buy them (up to three, best first).
+ * That needs one question that sees them all: views given apart could each prefer their own stock. A group of
+ * which fewer than two stocks have a view is not compared, and a comparison that fails leaves the views as they are.
  *
  * A view is kept in the store (under the key "claude-views") with the day it was given, and the older days stay:
  * the page works out from them, and from the prices of its daily log, how Claude's past views turned out. The run

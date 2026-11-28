@@ -1,7 +1,8 @@
 import {
-  ASK_BUTTON, ASK_ONE_TIP, ASKING, ASKING_ONE, cellOf, compareFailureText, COMPARING, FACT_LIMITS, factsFor, parseViews, PICK_HELP, pickOf, pickSentence, View,
-  VIEW_HEADING, VIEW_HELP, ViewFacts,
+  ASK_BUTTON, ASK_ONE_TIP, ASKING, ASKING_ONE, cellOf, compareFailureText, COMPARING, FACT_LIMITS, factsFor, orderRow, parseViews, PICK_HELP, pickIn,
+  pickOf, pickSentence, View, VIEW_HEADING, VIEW_HELP, ViewFacts,
 } from "./claude-view";
+import {TiedGroups} from "./tied-groups";
 import {costDistributionFor} from "./market-math";
 import {emptyLog, record} from "./snapshot-log";
 import {computeSignal} from "./signal";
@@ -196,9 +197,10 @@ describe("Claude's pick among stocks that move together", () => {
       const state = parseViews({
         views: {}, picks: {'2026-11-20': {A: pick('EFGH', ['ABCD', 'EFGH'])}, '2026-11-14': {B: pick('MNOP', ['MNOP', 'QRST', 'UVWX'])}},
       });
+      const why = 'It makes a profit and swings less.';
       expect(state.picks).toEqual([
-        {day: '2026-11-14', letter: 'B', first: 'MNOP', why: 'It makes a profit and swings less.', members: ['MNOP', 'QRST', 'UVWX'], asked: 'x'},
-        {day: '2026-11-20', letter: 'A', first: 'EFGH', why: 'It makes a profit and swings less.', members: ['ABCD', 'EFGH'], asked: 'x'},
+        {day: '2026-11-14', letter: 'B', first: 'MNOP', why, order: [{symbol: 'MNOP', why}], ordered: false, members: ['MNOP', 'QRST', 'UVWX'], asked: 'x'},
+        {day: '2026-11-20', letter: 'A', first: 'EFGH', why, order: [{symbol: 'EFGH', why}], ordered: false, members: ['ABCD', 'EFGH'], asked: 'x'},
       ]);
     });
 
@@ -226,8 +228,8 @@ describe("Claude's pick among stocks that move together", () => {
     }}).picks;
 
     it('is the newest one of the past week that the stock was in', () => {
-      expect(pickOf('ABCD', picks, '2026-11-20')).toEqual(jasmine.objectContaining({day: '2026-11-18', first: 'EFGH', mine: false}));
-      expect(pickOf('EFGH', picks, '2026-11-20')).toEqual(jasmine.objectContaining({day: '2026-11-18', letter: 'A', mine: true}));
+      expect(pickOf('ABCD', picks, '2026-11-20')).toEqual(jasmine.objectContaining({day: '2026-11-18', first: 'EFGH', place: 0}));
+      expect(pickOf('EFGH', picks, '2026-11-20')).toEqual(jasmine.objectContaining({day: '2026-11-18', letter: 'A', place: 1}));
       expect(pickOf('QRST', picks, '2026-11-20')!.first).toBe('MNOP');
     });
 
@@ -248,7 +250,7 @@ describe("Claude's pick among stocks that move together", () => {
 
     it('marks the stock the AI would take first of its group, and says under the pointer among which and why', () => {
       const cell = cellOf(state.views['EFGH'], TODAY, false, undefined, pickOf('EFGH', state.picks, TODAY, state.views, 'A'));
-      expect(cell.first).toBe('first of A');
+      expect(cell.place).toEqual({at: '1st', of: 'of A'});
       expect(cell.word).toBe('BUY SOME');
       expect(cell.tip).toBe('It reports its results next week. Asked Nov 18. Of the 3 stocks of group A that the AI compared ' +
         '(ABCD, EFGH, IJKL), it would take this one first: It makes a profit and swings less. Compared Nov 18.');
@@ -256,7 +258,7 @@ describe("Claude's pick among stocks that move together", () => {
 
     it('says on the others of the group which one Claude would take first, and does not mark them', () => {
       const cell = cellOf(state.views['ABCD'], TODAY, true, undefined, pickOf('ABCD', state.picks, TODAY, state.views, 'A'));
-      expect(cell.first).toBeUndefined();
+      expect(cell.place).toBeUndefined();
       expect(cell.tip).toBe('It reports its results next week. Asked Nov 18. Of the 3 stocks of group A that the AI compared ' +
         '(ABCD, EFGH, IJKL), it would take EFGH first: It makes a profit and swings less. Compared Nov 18.');
     });
@@ -268,16 +270,127 @@ describe("Claude's pick among stocks that move together", () => {
     });
 
     it('marks nothing on a stock with no view, whatever was compared', () => {
-      expect(cellOf(undefined, TODAY, false, undefined, pickOf('EFGH', state.picks, TODAY)).first).toBeUndefined();
+      expect(cellOf(undefined, TODAY, false, undefined, pickOf('EFGH', state.picks, TODAY)).place).toBeUndefined();
     });
   });
 
-  it('explains the star in the page\'s own words for a group, and says it is not tested and that the marks rank nothing', () => {
+  it('explains the places in the page\'s own words for a group, and says they are not tested and that the marks rank nothing', () => {
+    expect(PICK_HELP).toContain('"1st of A"');
+    expect(PICK_HELP).toContain('first, second and third');
     expect(PICK_HELP).toContain('moved closely together over the past year');
     expect(PICK_HELP).toContain('not tested');
     expect(PICK_HELP).toContain('the page\'s marks rank no stock');
     expect(COMPARING('A')).toBe('Comparing group A…');
     expect(VIEW_HELP.endsWith(PICK_HELP)).withContext('the heading of the column says it').toBeTrue();
+  });
+});
+
+// The owner, 2026-11-28: "I need the AI analisys to grade 3 best ones from a group in order. For example if I want to
+// buy - I might want to buy few from a group and for that I need to chose the best ones in order."
+describe("The AI's order among stocks that move together: up to three, best first", () => {
+  const view = (word: string): object => ({
+    view: word, short: 'Results due next week', why: 'It reports its results next week.', sources: [], asked: '2026-11-18T15:00:00.000Z',
+  });
+  const place = (symbol: string, why: string) => ({symbol, why});
+  const ordered = (order: { symbol: string, why: string }[], members = ['ABCD', 'EFGH', 'IJKL', 'MNOP']) =>
+    ({first: order[0].symbol, why: order[0].why, order, members, asked: '2026-11-18T15:02:00.000Z', model: 'm', version: '1'});
+  const THREE = [place('EFGH', 'It makes a profit and swings less.'), place('ABCD', 'Cheaper, but loses money.'), place('IJKL', 'Heavy debt.')];
+  const TODAY = '2026-11-20';
+  const stateOf = (pick: object) => parseViews({
+    views: {ABCD: {'2026-11-18': view('BUY SOME')}, EFGH: {'2026-11-18': view('BUY SOME')}, IJKL: {'2026-11-18': view('WAIT')},
+      MNOP: {'2026-11-18': view('AVOID')}},
+    picks: {'2026-11-18': {A: pick}},
+  });
+
+  it('reads the order that is kept, best first', () => {
+    expect(stateOf(ordered(THREE)).picks![0].order).toEqual(THREE);
+  });
+
+  it('reads an order that is not of its stocks, each once, one to three of them with a reason each, as its first alone', () => {
+    const first = [{symbol: 'EFGH', why: 'It makes a profit and swings less.'}];
+    for (const bad of [[...THREE, place('MNOP', 'x.')], [THREE[0], place('WXYZ', 'x.')], [THREE[0], THREE[0]], [THREE[0], place('ABCD', ' ')],
+      [THREE[0], {symbol: 'ABCD'}], 'EFGH']) {
+      const pick = {...ordered(THREE), order: bad};
+      expect(stateOf(pick).picks![0].order).withContext(JSON.stringify(bad)).toEqual(first);
+      expect(stateOf(pick).picks![0].ordered).withContext(JSON.stringify(bad) + ': says nothing of the others').toBeFalse();
+    }
+    expect(stateOf(ordered(THREE)).picks![0].ordered).toBeTrue();
+  });
+
+  // A review, 2026-11-28: the page's one check that the order and the first stock kept beside it agree was not tested.
+  it('reads an order that does not begin with the first stock kept beside it as that first stock alone', () => {
+    const pick = stateOf({...ordered(THREE), first: 'ABCD', why: 'Cheaper, but loses money.'}).picks![0];
+    expect(pick.order).toEqual([{symbol: 'ABCD', why: 'Cheaper, but loses money.'}]);
+    expect(pick.ordered).toBeFalse();
+  });
+
+  // A review, 2026-11-28: a comparison kept before there was an order named one stock; the AI never left the others out.
+  it('says of a comparison kept before the order only which stock it would take first, ahead of which', () => {
+    const state = stateOf({first: 'EFGH', why: 'It makes a profit and swings less.', members: ['ABCD', 'EFGH', 'IJKL'], asked: '2026-11-18T15:02:00.000Z'});
+    const mine = pickOf('ABCD', state.picks, TODAY, state.views, 'A')!;
+    expect(orderRow(mine, 'ABCD')).toEqual({
+      label: 'Group A', places: [{at: '1st', name: 'EFGH', why: 'It makes a profit and swings less.'}],
+      after: 'Ahead of this one and IJKL. Compared Nov 18.',
+    });
+    expect(pickSentence(mine)).toBe('Of the 3 stocks of group A that the AI compared (ABCD, EFGH, IJKL), it would take EFGH first: ' +
+      'It makes a profit and swings less. Compared Nov 18.');
+  });
+
+  it('says of a kept order of one that it left the others out', () => {
+    const state = stateOf(ordered(THREE.slice(0, 1)));
+    const left = pickOf('MNOP', state.picks, TODAY, state.views, 'A')!;
+    expect(orderRow(left, 'MNOP').after).toBe('Left out: ABCD, IJKL and this one. Compared Nov 18.');
+    expect(pickSentence(left)).toBe('Of the 4 stocks of group A that the AI compared (ABCD, EFGH, IJKL, MNOP), it would buy EFGH first. ' +
+      'This one is left out. Compared Nov 18.');
+    expect(pickSentence(pickOf('EFGH', state.picks, TODAY, state.views, 'A')!)).toBe('Of the 4 stocks of group A that the AI compared ' +
+      '(ABCD, EFGH, IJKL, MNOP), it would buy this one first. Why this one first: It makes a profit and swings less. Compared Nov 18.');
+  });
+
+  // A review, 2026-11-28: made to name one, the AI put a first in a group it would buy none of ("Avoid 1st of A").
+  it('reads an empty order: it would buy none of them now, and no stock has a place', () => {
+    const state = stateOf({order: [], members: ['ABCD', 'EFGH', 'IJKL', 'MNOP'], asked: '2026-11-18T15:02:00.000Z', model: 'm', version: '1'});
+    expect(state.picks).toEqual([{day: '2026-11-18', letter: 'A', first: '', why: '', order: [], ordered: true,
+      members: ['ABCD', 'EFGH', 'IJKL', 'MNOP'], asked: '2026-11-18T15:02:00.000Z'}]);
+    const mine = pickOf('ABCD', state.picks, TODAY, state.views, 'A')!;
+    expect(mine.place).toBe(0);
+    expect(cellOf(state.views['ABCD'], TODAY, false, undefined, mine).place).toBeUndefined();
+    expect(pickSentence(mine)).toBe('Of the 4 stocks of group A that the AI compared (ABCD, EFGH, IJKL, MNOP), it would buy none of ' +
+      'them now. Compared Nov 18.');
+    expect(orderRow(mine, 'ABCD')).toEqual({label: 'Group A', places: [], after: 'None to buy now, of the 4 it compared on Nov 18.'});
+    expect(stateOf({order: [], members: ['ABCD'], asked: 'x'}).picks).withContext('one stock is no comparison').toBeUndefined();
+    expect(stateOf({order: [], first: 'ABCD', why: 'x.', members: ['ABCD', 'EFGH'], asked: 'x'}).picks![0].order)
+      .withContext('a first stock beside an empty order: the order cannot be read').toEqual([{symbol: 'ABCD', why: 'x.'}]);
+  });
+
+  it('gives each stock its place: 1, 2 or 3, and 0 for a stock compared and left out', () => {
+    const state = stateOf(ordered(THREE));
+    expect(['EFGH', 'ABCD', 'IJKL', 'MNOP'].map(symbol => pickOf(symbol, state.picks, TODAY, state.views, 'A')!.place)).toEqual([1, 2, 3, 0]);
+  });
+
+  it('shows the place in the row, "2nd of A", and says the whole order under the pointer with this one\'s reason', () => {
+    const state = stateOf(ordered(THREE));
+    const cell = cellOf(state.views['ABCD'], TODAY, false, undefined, pickOf('ABCD', state.picks, TODAY, state.views, 'A'));
+    expect(cell.place).toEqual({at: '2nd', of: 'of A'});
+    expect(cell.tip).toBe('It reports its results next week. Asked Nov 18. Of the 4 stocks of group A that the AI compared ' +
+      '(ABCD, EFGH, IJKL, MNOP), it would buy EFGH first, this one second and IJKL third. Why this one second: Cheaper, but ' +
+      'loses money. Compared Nov 18.');
+    expect(cellOf(state.views['IJKL'], TODAY, false, undefined, pickOf('IJKL', state.picks, TODAY, state.views, 'A')).place)
+      .toEqual({at: '3rd', of: 'of A'});
+  });
+
+  it('shows no place on a stock it left out, and says so under the pointer', () => {
+    const state = stateOf(ordered(THREE));
+    const cell = cellOf(state.views['MNOP'], TODAY, false, undefined, pickOf('MNOP', state.picks, TODAY, state.views, 'A'));
+    expect(cell.place).toBeUndefined();
+    expect(cell.tip).toBe('It reports its results next week. Asked Nov 18. Of the 4 stocks of group A that the AI compared ' +
+      '(ABCD, EFGH, IJKL, MNOP), it would buy EFGH first, ABCD second and IJKL third. This one is left out. Compared Nov 18.');
+  });
+
+  it('says an order of two in the same words', () => {
+    const state = stateOf(ordered(THREE.slice(0, 2), ['ABCD', 'EFGH']));
+    const first = pickOf('EFGH', state.picks, TODAY, state.views, 'A')!;
+    expect(pickSentence(first)).toBe('Of the 2 stocks of group A that the AI compared (ABCD, EFGH), it would buy this one first and ' +
+      'ABCD second. Why this one first: It makes a profit and swings less. Compared Nov 18.');
   });
 });
 
@@ -383,7 +496,7 @@ describe("Claude's pick: what a review found", () => {
       views: {ABCD: {'2026-11-18': view('BUY SOME', '2026-11-18T15:00:00.000Z')}, EFGH: {'2026-11-18': view('WAIT', '2026-11-18T15:01:00.000Z')}},
       picks: {'2026-11-18': {A: pick('ABCD', ['ABCD', 'EFGH', 'GONE'], '2026-11-18T15:02:00.000Z')}},
     });
-    expect(pickOf('ABCD', state.picks, '2026-11-20', state.views)?.mine).toBeTrue();
+    expect(pickOf('ABCD', state.picks, '2026-11-20', state.views)?.place).toBe(1);
   });
 
   it('says the letter the stock\'s group has on the page today, not the one of the day it was compared', () => {
@@ -392,7 +505,7 @@ describe("Claude's pick: what a review found", () => {
       picks: {'2026-11-18': {A: pick('ABCD', ['ABCD', 'EFGH'], '2026-11-18T15:02:00.000Z')}},
     });
     const today = pickOf('ABCD', state.picks, '2026-11-20', state.views, 'B')!;
-    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).first).toBe('first of B');
+    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).place).toEqual({at: '1st', of: 'of B'});
     expect(pickSentence(today)).toBe('Of the 2 stocks of group B that the AI compared (ABCD, EFGH), it would take this one first: ' +
       'It makes a profit and swings less. Compared Nov 18.');
   });
@@ -403,8 +516,55 @@ describe("Claude's pick: what a review found", () => {
       picks: {'2026-11-18': {A: pick('ABCD', ['ABCD', 'EFGH'], '2026-11-18T15:02:00.000Z')}},
     });
     const today = pickOf('ABCD', state.picks, '2026-11-20', state.views)!;
-    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).first).toBe('first of its group');
+    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).place).toEqual({at: '1st', of: 'of its group'});
     expect(pickSentence(today)).toContain('Of the 2 stocks that moved together that the AI compared (ABCD, EFGH), it would take this one first');
+  });
+
+  // A review, 2026-11-28: groups are worked out anew from prices and lists, so the stocks compared under a letter can be
+  // in another group today, or in one group with stocks compared apart: every comparison then said "1st of B".
+  describe('the group as it is today', () => {
+    const order = (first: string, members: string[], asked: string) =>
+      ({first, why: 'It makes a profit and swings less.', order: [{symbol: first, why: 'It makes a profit and swings less.'}], members, asked});
+    const groupB = ['ABCD', 'EFGH', 'MNOP', 'QRST'];
+    const views = Object.fromEntries(groupB.map(symbol => [symbol, {'2026-11-17': view('WAIT', '2026-11-17T15:00:00.000Z')}]));
+    const state = parseViews({
+      views,
+      picks: {
+        '2026-11-18': {A: order('ABCD', ['ABCD', 'EFGH'], '2026-11-18T15:02:00.000Z')},
+        '2026-11-19': {C: order('MNOP', ['MNOP', 'QRST'], '2026-11-19T15:02:00.000Z')},
+      },
+    });
+    const tied = (groups: [string, string[]][]): TiedGroups =>
+      ({groups: groups.map(([letter, symbols], index) => ({letter, index, symbols, level: 0.7, sector: ''})), alone: [], unknown: []});
+
+    it('speaks for a group only by its newest comparison of two or more of its stocks', () => {
+      const now = tied([['B', groupB]]);
+      expect(pickIn('ABCD', state, '2026-11-20', now)).withContext('an older comparison of two of them').toBeUndefined();
+      expect(pickIn('EFGH', state, '2026-11-20', now)).toBeUndefined();
+      expect(pickIn('MNOP', state, '2026-11-20', now)).toEqual(jasmine.objectContaining({day: '2026-11-19', place: 1, letterNow: 'B'}));
+      expect(pickIn('QRST', state, '2026-11-20', now)).toEqual(jasmine.objectContaining({day: '2026-11-19', place: 0}));
+    });
+
+    it('shows no place from a comparison with stocks that are in another group today', () => {
+      const now = tied([['B', ['ABCD', 'WXYZ']], ['C', ['EFGH', 'IJKL']]]);
+      expect(pickIn('ABCD', state, '2026-11-20', now)).toBeUndefined();
+      expect(pickIn('EFGH', state, '2026-11-20', now)).toBeUndefined();
+    });
+
+    it('still names a stock\'s place, "of its group", when it is in no group today', () => {
+      expect(pickIn('ABCD', state, '2026-11-20', tied([]))).toEqual(jasmine.objectContaining({day: '2026-11-18', place: 1, letterNow: ''}));
+    });
+
+    it('takes the comparison asked last of a day, whatever order its letters were kept in', () => {
+      const day = parseViews({
+        views,
+        picks: {'2026-11-19': {
+          A: order('EFGH', ['ABCD', 'EFGH'], '2026-11-19T16:00:00.000Z'),
+          B: order('ABCD', ['ABCD', 'EFGH'], '2026-11-19T15:00:00.000Z'),
+        }},
+      });
+      expect(pickIn('ABCD', day, '2026-11-20', tied([['A', ['ABCD', 'EFGH']]]))!.first).toBe('EFGH');
+    });
   });
 
   it('reads which groups could not be compared, and says so in a sentence', () => {

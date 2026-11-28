@@ -6,7 +6,7 @@ import {finalize, forkJoin, Subscription} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {
   ASK_BUSY, ASK_ONE, ASK_ONE_AGAIN, ASK_ONE_TIP, askedLine, ASKING_ONE, compareFailureText, COMPARING, DETAIL_TITLE, localDay, NOT_IN_A_LIST,
-  PickFor, pickOf, pickReason, pickRow, View, viewFailureText, ViewSource, ViewsState, wordSaid,
+  OrderRow, orderRow, pickIn, View, viewFailureText, ViewSource, ViewsState, wordSaid,
 } from "../claude-view";
 import {groupsFor, requestFor} from "../claude-groups";
 import {ClaudeViewService, isRefusal, ViewRefusal} from "../claude-view.service";
@@ -14,6 +14,7 @@ import {biggestDropSinceHigh, isoDay} from "../drop-news";
 import {siteOf, sourceTitle} from "../reading";
 import {MoreRestDirective} from "../more/more-rest.directive";
 import {ReadingService} from "../reading.service";
+import {TiedGroups} from "../tied-groups";
 import {TipOnFocusDirective} from "../tip-on-focus.directive";
 
 const REFUSED: Record<ViewRefusal['refused'], string> = {
@@ -28,7 +29,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
  * from the expando".
  *
  * What is kept for the stock, in full: the AI's word, its sentence, when it was asked and the pages
- * it rests on (a row of the table has no room for links), and which stock of its group the AI would take first. One
+ * it rests on (a row of the table has no room for links), and the order the AI would buy its group's stocks in. One
  * button asks about this stock alone and then has it compared with the stocks that move together with it, exactly
  * as a list's button does for a list (the same request, of one stock).
  *
@@ -44,8 +45,8 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
     <section *ngIf="shown">
       <h4>{{ title }}<span class="note"> · not tested</span></h4>
       <ng-container *ngIf="view as said">
-        <!-- In sight, a named row each, as the details' other facts: the verdict, why, and which stock of its group
-             the AI would take first with its reason. The owner, 2026-11-26: "I want the AI details to be added in to
+        <!-- In sight, a named row each, as the details' other facts: the verdict, why, and the order the AI would
+             buy the stocks of its group in, with its reasons. The owner, 2026-11-26: "I want the AI details to be added in to
              the stock details after the AI verdict", then "make it cleaner", then "verdict and details need to be
              separate but clear at the same time along with the preference between few as comparison". The short
              reason is not said again (it is in the row these details open under), nor "not tested" (the title says
@@ -53,10 +54,16 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
         <dl class="fact-rows ai-rows">
           <div class="verdict"><dt>Verdict</dt><dd><span class="word">{{ word }}</span></dd></div>
           <div class="why"><dt>Why</dt><dd>{{ said.why }}</dd></div>
-          <div class="pick" *ngIf="pick as chosen">
-            <dt>{{ pickRowOf(chosen).label }}</dt>
-            <dd><span class="first"><span aria-hidden="true">★ </span>{{ pickRowOf(chosen).first }}</span>&ngsp;
-              <span class="pick-why">{{ reasonOf(chosen) }}</span></dd>
+          <!-- The order of its group, best first, a place a line: the owner, 2026-11-28, "I need the AI analisys to
+               grade 3 best ones from a group in order". -->
+          <div class="pick" *ngIf="order as chosen">
+            <dt>{{ chosen.label }}</dt>
+            <dd>
+              <ol class="order" *ngIf="chosen.places.length">
+                <li *ngFor="let place of chosen.places; trackBy: trackByAt"><span class="first">{{ place.at }}: {{ place.name }}</span>&ngsp;<span
+                  class="pick-why">{{ place.why }}</span></li>
+              </ol>&ngsp;<span class="after">{{ chosen.after }}</span>
+            </dd>
           </div>
         </dl>
         <ul *ngIf="said.sources.length" appMoreRest="details.words">
@@ -90,9 +97,13 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
     .ai-rows { row-gap: 6px; }
     /* The word in small letters and without colour: capitals and colour are the tested mark's. */
     .word { font-weight: 600; }
-    /* The comparison: the stock first in the full ink, its reason under it, quieter. */
+    /* The order: a place a line, the place and the stock in the full ink, its reason beside it, quieter; then the
+       stocks it left out and the day, under it. */
+    .order { margin: 0; padding: 0; list-style: none; }
+    .order li + li { margin-top: 2px; }
     .first { font-weight: 600; }
-    .pick-why { display: block; color: var(--ink-2); }
+    .pick-why, .after { color: var(--ink-2); }
+    .after { display: block; margin-top: 2px; }
     /* A link as the details set theirs (their rule is scoped to their own component, so it is said again here). */
     a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(21, 101, 192, 0.35); }
     a:hover { text-decoration-color: currentColor; }
@@ -175,19 +186,24 @@ export class ClaudeViewDetailComponent implements OnChanges, OnInit, OnDestroy {
     return this.views.letterOf(this.symbol);
   }
 
-  /** Which stock of its group the AI would take first, when this stock was compared in the past week. */
-  get pick(): PickFor | undefined {
-    return pickOf(this.symbol, this.state.picks, this.day, this.state.views, this.letter);
+  private made?: { state: ViewsState, symbol: string, day: string, tied: TiedGroups, row?: OrderRow };
+
+  /**
+   * The order the AI would buy the stocks of this stock's group in, when it was compared in the past week: "Group
+   * A", a place a line, and the stocks it left out. Worked out once for what is known, not on every look: the
+   * template goes through its places, and new ones each time would build the list anew.
+   */
+  get order(): OrderRow | undefined {
+    const symbol = this.symbol, day = this.day, tied = this.views.tied(), made = this.made;
+    if (!made || made.state !== this.state || made.symbol !== symbol || made.day !== day || made.tied !== tied) {
+      const pick = pickIn(symbol, this.state, day, tied);
+      this.made = {state: this.state, symbol, day, tied, row: pick ? orderRow(pick, symbol) : undefined};
+    }
+    return this.made!.row;
   }
 
-  /** "Group A" and "EFGH first, ahead of this one and IJKL". */
-  pickRowOf(pick: PickFor): { label: string, first: string } {
-    return pickRow(pick, this.symbol);
-  }
-
-  /** Why, and when it was compared. */
-  reasonOf(pick: PickFor): string {
-    return pickReason(pick);
+  trackByAt(_: number, place: { at: string }): string {
+    return place.at;
   }
 
   get shown(): boolean {

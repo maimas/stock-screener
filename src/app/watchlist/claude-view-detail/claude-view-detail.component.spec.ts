@@ -11,7 +11,7 @@ import {makeStock, reportedQuarters} from "../testing/fixtures";
 
 // The owner of the page: "also add the claude response details in the expanded section where it would do the same -
 // take stock infor and compare it by the same strategy but for one from the expando". In a stock's details: what the
-// AI said of it, in full, with the pages it rests on, which stock of its group it would take first, and one button
+// AI said of it, in full, with the pages it rests on, the order it would buy the stocks of its group in, and one button
 // that asks about this one stock and compares it with its group, as a list's button does for a list.
 describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)", () => {
   let views: FakeClaudeViews;
@@ -95,25 +95,54 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     expect(say('.by .line')).toBe('Asked Nov 18');
   });
 
-  it('says which stock of its group the AI would take first, and why', () => {
+  it('says which stock of its group the AI would take first, and why, and which it left out', () => {
     views.setTied(tied(['ABCD', 'EFGH', 'IJKL']));
     create({known: {
       views: {ABCD: {'2026-11-18': keptView('WAIT')}},
-      picks: {'2026-11-18': {A: {first: 'EFGH', why: 'It makes a profit and swings less.', members: ['ABCD', 'EFGH', 'IJKL']}}},
+      picks: {'2026-11-18': {A: {first: 'EFGH', why: 'It makes a profit and swings less.', order: [{symbol: 'EFGH', why: 'It makes a profit and swings less.'}],
+        members: ['ABCD', 'EFGH', 'IJKL']}}},
     }});
     expect(rows()[2][0]).toBe('Group A');
-    expect(say('.pick .first')).toBe('★ EFGH first, ahead of this one and IJKL');
-    expect(say('.pick .pick-why')).toBe('It makes a profit and swings less. Compared Nov 18.');
+    expect(say('.pick .first')).toBe('1st: EFGH');
+    expect(say('.pick .pick-why')).toBe('It makes a profit and swings less.');
+    expect(say('.pick .after')).toBe('Left out: this one and IJKL. Compared Nov 18.');
   });
 
-  it('says when this stock is the one the AI would take first, and which it was set against', () => {
+  // A comparison kept before the order named one stock: the AI never left the others out (a review, 2026-11-28).
+  it('says of a comparison kept before the order which stock the AI would take first, and which it was set against', () => {
     views.setTied(tied(['ABCD', 'EFGH']));
     create({known: {
       views: {ABCD: {'2026-11-18': keptView('BUY SOME')}},
       picks: {'2026-11-18': {A: {first: 'ABCD', why: 'It makes a profit.', members: ['ABCD', 'EFGH']}}},
     }});
     expect(rows()).toEqual([['Verdict', 'Buy some'], ['Why', 'It reports its results next week.'],
-      ['Group A', '★ This one first, ahead of EFGH It makes a profit. Compared Nov 18.']]);
+      ['Group A', '1st: this one It makes a profit. Ahead of EFGH. Compared Nov 18.']]);
+  });
+
+  // A review, 2026-11-28: made to name one, the AI put a first in a group it would buy none of.
+  it('says when the AI would buy none of the stocks of its group now', () => {
+    views.setTied(tied(['ABCD', 'EFGH', 'IJKL']));
+    create({known: {
+      views: {ABCD: {'2026-11-18': keptView('AVOID')}},
+      picks: {'2026-11-18': {A: {order: [], members: ['ABCD', 'EFGH', 'IJKL']}}},
+    }});
+    expect(rows()[2]).toEqual(['Group A', 'None to buy now, of the 3 it compared on Nov 18.']);
+    expect(el().querySelector('.pick ol')).withContext('no empty list').toBeNull();
+  });
+
+  // The owner, 2026-11-28: "I need the AI analisys to grade 3 best ones from a group in order. For example if I want
+  // to buy - I might want to buy few from a group and for that I need to chose the best ones in order."
+  it('lists the order the AI would buy the stocks of its group in, best first, a place a line with its reason', () => {
+    views.setTied(tied(['ABCD', 'EFGH', 'IJKL', 'MNOP']));
+    const order = [{symbol: 'EFGH', why: 'It makes a profit.'}, {symbol: 'ABCD', why: 'Cheaper, but loses money.'}, {symbol: 'IJKL', why: 'Heavy debt.'}];
+    create({known: {
+      views: {ABCD: {'2026-11-18': keptView('BUY SOME')}},
+      picks: {'2026-11-18': {A: {first: 'EFGH', why: 'It makes a profit.', order, members: ['ABCD', 'EFGH', 'IJKL', 'MNOP']}}},
+    }});
+    const places = Array.from(el().querySelectorAll('.pick ol.order > li')).map(it => (it.textContent ?? '').replace(/\s+/g, ' ').trim());
+    expect(places).toEqual(['1st: EFGH It makes a profit.', '2nd: this one Cheaper, but loses money.', '3rd: IJKL Heavy debt.']);
+    expect(say('.pick .after')).toBe('Left out: MNOP. Compared Nov 18.');
+    expect(rows()[2][1]).not.toMatch(/you hold|held|you own|your plan|limit/i);
   });
 
   it('asks about this one stock, and sends the group it is in with the stocks of that group in the reader\'s lists', () => {
@@ -234,13 +263,15 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     views.setTied(tied(['ABCD', 'EFGH']));
     views.knows({
       views: {ABCD: {'2026-11-18': keptView('WAIT')}},
-      picks: {[new Date().toISOString().slice(0, 10)]: {A: {first: 'EFGH', why: 'It makes a profit.', members: ['ABCD', 'EFGH']}}},
+      picks: {[new Date().toISOString().slice(0, 10)]: {A: {first: 'EFGH', why: 'It makes a profit.', order: [{symbol: 'EFGH', why: 'It makes a profit.'}],
+        members: ['ABCD', 'EFGH']}}},
     });
     views.elsewhere = [stock('ABCD')];
     fixture = TestBed.createComponent(ClaudeViewDetailComponent);
     fixture.componentRef.setInput('stock', stock('ABCD'));
     fixture.detectChanges();
-    expect(say('.pick .first')).toBe('★ EFGH first, ahead of this one');
+    expect(say('.pick .first')).toBe('1st: EFGH');
+    expect(say('.pick .after')).toContain('Left out: this one.');
   });
 
   it('follows the stock whose details it is in', () => {
@@ -273,7 +304,7 @@ describe("ClaudeViewDetailComponent: its signal in sight, its sentences behind t
     views.setTied(group(members));
     views.knows({
       views: {ABCD: {'2026-11-18': {...keptView('WAIT') as object, sources: [page]}}},
-      picks: {'2026-11-18': {A: {first, why: 'It makes a profit and swings less.', members}}},
+      picks: {'2026-11-18': {A: {first, why: 'It makes a profit and swings less.', order: [{symbol: first, why: 'It makes a profit and swings less.'}], members}}},
     });
     fixture = TestBed.createComponent(ClaudeViewDetailComponent);
     fixture.componentRef.setInput('stock', stock('ABCD'));
@@ -293,8 +324,9 @@ describe("ClaudeViewDetailComponent: its signal in sight, its sentences behind t
     expect(say('.verdict dd')).toBe('Wait');
     expect(say('.why dd')).toBe('It reports its results next week.');
     expect(say('.pick dt')).toBe('Group A');
-    expect(say('.pick .first')).toBe('★ EFGH first, ahead of this one and IJKL');
-    expect(say('.pick .pick-why')).toBe('It makes a profit and swings less. Compared Nov 18.');
+    expect(say('.pick .first')).toBe('1st: EFGH');
+    expect(say('.pick .pick-why')).toBe('It makes a profit and swings less.');
+    expect(say('.pick .after')).toBe('Left out: this one and IJKL. Compared Nov 18.');
     expect(say('.by .line')).toBe('Asked Nov 18 · 1 source');
     expect([hidden('.verdict'), hidden('.why'), hidden('.pick'), hidden('.by')]).toEqual([false, false, false, false]);
   });
@@ -315,13 +347,14 @@ describe("ClaudeViewDetailComponent: its signal in sight, its sentences behind t
     expect(hidden('ul')).toBe(false);
   });
 
-  it('says the comparison in one line however many stocks were compared', () => {
+  it('says the stocks it left out in one line however many stocks were compared', () => {
     create(['ABCD', 'EFGH'], 'ABCD');
-    expect(say('.pick .first')).toBe('★ This one first, ahead of EFGH');
+    expect(say('.pick .first')).toBe('1st: this one');
+    expect(say('.pick .after')).toBe('Left out: EFGH. Compared Nov 18.');
     create(['ABCD', 'EFGH', 'IJKL', 'MNOP', 'QRST'], 'QRST');
-    expect(say('.pick .first')).toBe('★ QRST first, ahead of this one and 3 others');
+    expect(say('.pick .after')).toBe('Left out: this one and 3 others. Compared Nov 18.');
     create(['EFGH', 'IJKL', 'ABCD', 'MNOP', 'QRST'], 'ABCD');
-    expect(say('.pick .first')).toBe('★ This one first, ahead of 4 others');
+    expect(say('.pick .after')).toBe('Left out: 4 others. Compared Nov 18.');
   });
 
   it('wears the links of the details: the page\'s colour for a link, underlined', () => {
