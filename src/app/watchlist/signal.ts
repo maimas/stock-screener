@@ -1,6 +1,7 @@
 import {ChartSeries, Stock} from "../api/microsoft-money.service";
 import {costDistributionFor, trendFor, volatilityFor} from "./market-math";
 import {dipBuyHeadline, EVIDENCE, fearText, passHeadline, watchHeadline} from "./evidence";
+import {losingMoney} from "./loss-risk";
 
 /**
  * A buy-the-dip screen. The verdict uses only the rule that passed a pre-registered out-of-sample test, and the
@@ -71,6 +72,11 @@ export type SignalResult = {
   volatilityTier?: 'high' | 'low'
   /** DIP BUYs only: set when the stock is deeper or more volatile than 19 in 20 of the tested DIP BUYs. */
   rareInTests?: string
+  /**
+   * DIP BUYs only: true when the latest yearly report filed shows a net loss, false for a profit; unset with no report
+   * to go by. A loss makes the tested bad case count worse, and so the size smaller (pre-registered #10, loss-risk.ts).
+   */
+  losingMoney?: boolean
   /** The next earnings report is within two weeks: the price may swing and the growth inputs will change. */
   earningsSoon: boolean
   /** Days until that report (0 = today); set only when it is within two weeks. */
@@ -254,8 +260,11 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
     }
   }
 
+  const losing = verdict === 'DIP BUY' ? losingMoney(stock, now) : undefined;
+
   return {
     verdict, growing, growthText, belowHigh, factors, notes, headline, volatility, volatilityTier, rareInTests,
+    ...(losing === undefined ? {} : {losingMoney: losing}),
     earningsSoon, earningsInDays: earningsSoon ? next : undefined,
     rank: VERDICT_RANK[verdict],
   };

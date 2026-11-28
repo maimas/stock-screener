@@ -1,6 +1,7 @@
 import {Signal, VOL_HIGH, VOL_LOW} from "./signal";
 import {EVIDENCE, Figures} from "./evidence";
 import {PositionView} from "./positions";
+import {LOSS_RISK_RATIO} from "./loss-risk";
 
 /**
  * Position sizing as arithmetic on two things: the loss the user is prepared to take on one position (their own
@@ -77,7 +78,11 @@ export type VolatilityGroup = 'volatile' | 'middle' | 'calm';
  * What the tested DIP BUYs of one volatility group did in 26 weeks: the worst tenth lost `lossPercent` or more,
  * the typical one returned `typicalPercent`, and the best tenth gained `gainPercent` or more.
  */
-export type TestedCases = { group: VolatilityGroup, lossPercent: number, typicalPercent: number, gainPercent: number };
+export type TestedCases = {
+  group: VolatilityGroup, lossPercent: number, typicalPercent: number, gainPercent: number
+  /** Set when the company is losing money, so the bad case is counted worse than its group's (loss-risk.ts). */
+  losingMoney?: true
+};
 
 export function volatilityGroup(volatility: number): VolatilityGroup {
   return volatility >= VOL_HIGH ? 'volatile' : volatility < VOL_LOW ? 'calm' : 'middle';
@@ -85,16 +90,20 @@ export function volatilityGroup(volatility: number): VolatilityGroup {
 
 /**
  * The tested cases for a stock that is a DIP BUY now. Unknown otherwise: only DIP BUYs were measured.
+ * When the company is losing money its bad case is counted `lossRatio` times its group's (pre-registered #10,
+ * loss-risk.ts); the typical and good cases stay its group's, as that test measured the bad case only.
  *
  * @param cases the tested results by group; the app's own figures unless a test fixes them
+ * @param lossRatio how much worse a loss-making DIP BUY's bad case is counted; the tested ratio unless a test fixes it
  */
-export function casesFor(signal: Signal, cases: Figures['cases'] = EVIDENCE.cases): TestedCases | undefined {
+export function casesFor(signal: Signal, cases: Figures['cases'] = EVIDENCE.cases, lossRatio: number = LOSS_RISK_RATIO): TestedCases | undefined {
   if (signal?.verdict !== 'DIP BUY' || signal.volatility === undefined) {
     return undefined;
   }
   const group = volatilityGroup(signal.volatility);
   const tested = cases[group];
-  return {group, lossPercent: tested.bad, typicalPercent: tested.typical, gainPercent: tested.good};
+  const found: TestedCases = {group, lossPercent: tested.bad, typicalPercent: tested.typical, gainPercent: tested.good};
+  return signal.losingMoney && lossRatio > 1 ? {...found, lossPercent: Math.round(tested.bad * lossRatio), losingMoney: true} : found;
 }
 
 /**
