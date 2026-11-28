@@ -100,7 +100,7 @@ describe('losingMoneyFact (the line under "Risk of this stock")', () => {
 
   it('names the bad case it is counted at beside its group\'s', () => {
     expect(losingMoneyFact({group: 'volatile', lossPercent: 47, typicalPercent: 2.4, gainPercent: 85, losingMoney: true}, cases))
-      .toEqual({label: 'Losing money', value: 'Bad case −47%, not −41%', needs: 'a net loss in its latest yearly report'});
+      .toEqual({label: 'Losing money', value: 'Bad case −47% (its group: −41%)', needs: 'a net loss in its latest yearly report'});
   });
 
   it('is not there for a stock whose bad case is its group\'s', () => {

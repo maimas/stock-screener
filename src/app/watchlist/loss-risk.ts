@@ -66,7 +66,8 @@ export function losingMoneyFact(counted: TestedCases | undefined, cases: Figures
   }
   return {
     label: 'Losing money',
-    value: `Bad case ${signedWholePercent(-counted.lossPercent)}, not ${signedWholePercent(-cases[counted.group].bad)}`,
+    // "its group": the Swings row above names it. The group's bad case includes loss-makers, so not "if it made money".
+    value: `Bad case ${signedWholePercent(-counted.lossPercent)} (its group: ${signedWholePercent(-cases[counted.group].bad)})`,
     needs: 'a net loss in its latest yearly report',
   };
 }
