@@ -32,8 +32,9 @@ import {ClaudeViewService} from "../../claude-view.service";
           [matTooltip]="cell.tip" matTooltipClass="multiline-tooltip">
       <span class="word">{{ word }}</span>
       <!-- The space before each is for what reads the row aloud or copies it: the gap on the screen is the layout's. -->
-      <!-- Its place in Claude's order of its group. Read aloud whole ("1st of A"), also where it shows "1st" alone. -->
-      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> {{ place.at }}<span class="place-of" *ngIf="!compact"> {{ place.of }}</span></span>
+      <!-- Its place in Claude's order of its group, after a middot ("Wait 1st" was read as "wait first"). Read aloud whole
+           ("1st of A"), also where it shows "1st" alone. -->
+      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> · {{ place.at }}<span class="place-of" *ngIf="!compact"> {{ place.of }}</span></span>
       <span class="short" *ngIf="!compact && cell.short"> {{ cell.short }}</span>
       <span class="from" *ngIf="!compact && cell.from"> {{ cell.from }}</span>
     </span>

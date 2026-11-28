@@ -167,9 +167,10 @@ describe('ClaudeViewCellComponent: Claude\'s order among stocks that move togeth
 
   afterEach(() => pick = one);
 
-  it('marks the stock first in the order with "1st of A" after its word, before the short reason', () => {
+  // Two blind reviews (2026-11-28) read "Wait 1st" as "wait first": the place stands after a middot, as in "AI · not tested".
+  it('marks the stock first in the order with "· 1st of A" after its word, before the short reason', () => {
     create('ABCD');
-    expect(say()).toBe('Buy some 1st of A Results due next week');
+    expect(say()).toBe('Buy some · 1st of A Results due next week');
     expect(el().querySelector('.place')!.getAttribute('aria-label')).withContext('read aloud whole').toBe('1st of A');
     expect(tip()).toContain('Of the 2 stocks of group A that the AI compared (ABCD, EFGH), it would take this one first: It makes a profit and swings less.');
   });
@@ -183,7 +184,7 @@ describe('ClaudeViewCellComponent: Claude\'s order among stocks that move togeth
 
   it('shows the place alone after the word in the short view of the table, the group and the reason under the pointer', () => {
     create('ABCD', true);
-    expect(say()).toBe('Buy some 1st');
+    expect(say()).toBe('Buy some · 1st');
     expect(el().querySelector('.place')!.getAttribute('aria-label')).toBe('1st of A');
     expect(tip()).toContain('it would take this one first');
   });
@@ -194,7 +195,7 @@ describe('ClaudeViewCellComponent: Claude\'s order among stocks that move togeth
       order: [{symbol: 'ABCD', why: 'It makes a profit.'}, {symbol: 'EFGH', why: 'Cheaper, but loses money.'}],
     };
     create('EFGH');
-    expect(say()).toBe('Wait 2nd of A Results due next week');
+    expect(say()).toBe('Wait · 2nd of A Results due next week');
     expect(tip()).toContain('it would buy ABCD first and this one second. Why this one second: Cheaper, but loses money.');
   });
 
@@ -242,12 +243,12 @@ describe('ClaudeViewCellComponent: the pick, as a review asked for it', () => {
   it('names the letter its group has on the page today, whatever it was on the day of the comparison', () => {
     views.setTied({groups: [group('A', ['WXYZ', 'QRST', 'MNOP']), group('B', ['ABCD', 'EFGH'])], alone: [], unknown: []});
     fixture.detectChanges();
-    expect(say()).toBe('Buy some 1st of B Results due next week');
+    expect(say()).toBe('Buy some · 1st of B Results due next week');
   });
 
   it('names no letter for a stock that is in no group today', () => {
     fixture.detectChanges();
-    expect(say()).toBe('Buy some 1st of its group Results due next week');
+    expect(say()).toBe('Buy some · 1st of its group Results due next week');
   });
 
   it('works its words out once for what it knows, not on every look at them', () => {
@@ -307,7 +308,7 @@ describe('ClaudeViewCellComponent: in a table that shows the reason where its bo
 
   it('shows the word, the place with its group and the few words of why in a box of 1780px or more', () => {
     boxed(1780);
-    expect((el().textContent ?? '').replace(/\s+/g, ' ').trim()).toBe('Buy some 1st of A Results due next week');
+    expect((el().textContent ?? '').replace(/\s+/g, ' ').trim()).toBe('Buy some · 1st of A Results due next week');
     expect(['.word', '.place', '.place-of', '.short'].map(shown)).toEqual([true, true, true, true]);
   });
 
