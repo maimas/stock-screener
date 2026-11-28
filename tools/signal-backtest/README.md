@@ -731,6 +731,62 @@ counted as a fall: for the tuning list's rule E in the later half, 20.0% where i
 still fails. The two free looks (`explore_least_tied.py`, `explore_gain_loss.py`) moved
 by a few tenths and read the same, and their tables are left too.
 
+## Two audits of 2026-11-27: what the page's figures rest on
+
+Asked to "continue researching - if the strategy needs to be change or a new one established, experiment with that
+as well", with full authority. Neither audit adds a rule; neither records a figure.
+
+### The forecast in "growing" was the one at the results (`audit_lookahead.py`)
+
+`fundamentals()` builds the profit outlook from the next quarter's `EpsForecast`, which is the consensus that
+quarter's surprise is measured against (`EpsSurprise = EpsActual - EpsForecast` in 2,670 of 2,692 quarters of the
+validation list): the consensus on the day of the results, up to 13 weeks after the dip date, where the page only
+sees the day's. Re-run on the six out-of-sample lists (the same 994 stocks and 16,652 dips as the quoted table,
+which the script reproduces to the decimal):
+
+| "Growing" as | DIP BUYs | Mean 26w | Median | Over every dip (90% CI, P) |
+|---|---|---|---|---|
+| tested (profit outlook >= 10% or sales >= 15%) | 4,603 | +13.1% | +3.6% | +3.3 (+1.4 to +5.2, 0.2%) |
+| sales >= 15% only, no forecast | 4,024 | +13.8% | +3.5% | +3.9 (+1.8 to +6.2, 0.1%) |
+| sales, or the profit outlook when results are <= 30 days away | 4,197 | +13.6% | +3.4% | +3.7 (+1.7 to +5.8, 0.2%) |
+| sales, or past-year profit up >= 10% (actuals only) | 7,764 | +11.6% | +4.2% | +1.8 (+0.7 to +2.8, 0.5%) |
+
+The look-ahead is real and did not flatter the result: the 579 DIP BUYs that were "growing" by the profit outlook
+alone did worse than the others (+6.7% when the results were more than 45 days away). The quoted figures stand.
+
+### Lists of survivors, and 29 companies that failed (`audit_survivors.py`, `audit_survivors_more.py`)
+
+Every list holds companies that exist today. The provider still serves the prices of failed ones, so 72 US
+companies that went bankrupt, were seized or wound down between 2022 and mid-2026 were written down from memory by
+name, before any of their data was looked at; 64 were found, 6 tickers now belong to another company and were left
+out by name, 29 had a dip the rule could judge in the quoted window (531 dips, 141 DIP BUYs from 18 companies). The
+prices after a failure are over-the-counter prints that mean nothing ($0.000001, weekly jumps of 99,900%), so each
+company's prices stop at its failure date (written from memory, approximate) and a position open then counts at
+the first close on or after it. The failed companies' DIP BUYs averaged -55.4% (6% of them up). Added to the six
+lists (29 companies, 3% of the stocks):
+
+| | Six lists, as quoted | With the failed companies |
+|---|---|---|
+| DIP BUY mean / median / 1 in 10 | +13.1% / +3.6% / -34.6% | +11.1% / +2.3% / -37.7% |
+| DIP BUY over every dip | +3.3 points (P 0.2%) | +3.2 points (P 0.1%) |
+| DIP BUY against the market over the same weeks | +2.9 points | +0.9 points |
+| Volatile DIP BUYs losing money (past 4 quarters), 1 in 10 | -40.2% | -52.8% |
+| Volatile profitable DIP BUYs, 1 in 10 | -40.5% | -42.9% |
+
+Counting the failed companies twice (6% of the stocks) puts DIP BUYs 1.0 point behind the market; the edge over
+every dip stays near +3 at any weight. A 20% stop-loss still lowers the average with them (keep +11.1% against
++7.4%; counted three times +7.4% against +6.0%) and still makes a loss more frequent (58% against 47%), so stops stay
+out. Companies taken over are missing from the lists too; that bias points the other way and is not measured.
+Claude's reading: the DIP BUY edge over other drops survives; the level does not, and once failures count the mark
+earns about what the market does; the risk that lists of survivors hide sits in companies losing money, which led
+to pre-registered #10.
+
+On 30 years of the seven lists used for long-history questions (`explore_quality_long.py`, a free look), the
+research's favourites turned upside down among drops: an operating profit of 10%+ of assets -1.4 points against
+every drop, an operating loss +8.6, buybacks -2.0, issuing shares +1.8. That is what lists of survivors do to a
+quality signal (the loss-makers that failed are missing), so profitability cannot be tested for return on these
+lists, and no such test was spent on the eighth list's history.
+
 ## Known limits of these tools
 
 - Every list is of companies that exist today (survivorship bias), and all weekly tests cover one market period.
