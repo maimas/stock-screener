@@ -787,6 +787,35 @@ every drop, an operating loss +8.6, buybacks -2.0, issuing shares +1.8. That is 
 quality signal (the loss-makers that failed are missing), so profitability cannot be tested for return on these
 lists, and no such test was spent on the eighth list's history.
 
+### Pre-registered #10: losing money is a risk of its own (`backtest_loss_risk.py`): PASS
+
+Written, reviewed and committed (843bef7) before the eighth list's monthly history was downloaded; run once on its
+201 stocks' month-ends (183 with a drop the test could judge, 12,231 drops of 15%+, entries 1994-2019). The question:
+among drops, is a net loss in the latest filed yearly report a risk beyond how much the stock swings? The reviewer
+found that the first draft's overall gap mostly measured volatility (loss-makers swing more), so the test compares
+inside volatility fifths. On closes only (the provider's monthly high and low are the last day's), rows across a 4x
+monthly jump left out by a rule that reads no outcome (218 drops of 13 stocks).
+
+| | Seven used lists (exploration) | Eighth list (the test) | Mark |
+|---|---|---|---|
+| Bad case, loss-makers minus profitable ones as volatile (M1) | -8.0 points | -5.9 (90% range -11.6 to -1.3, P 1.5%) | -2 or worse, P under 10% |
+| 1994-2006 / 2007-2019 (M2) | -6.8 / -9.3 | -5.7 / -7.0 | both below 0 |
+| Months after which the market fell (M3) | -6.6 | -8.5 | below 0 |
+| Without matching, over all drops (context) | -13.2 | -13.3 | |
+| Entries 2020-2026 (context, not part of the test) | -12.7 | -11.6 | |
+
+Verdict PASS. Power, simulated before the download on 100 random 201-stock draws from the used lists: 87% with the
+gap as seen there, 37% with half of it, 0% with none, so the eighth list's -5.9 sits between "as seen" and "half".
+The averages are not part of the test (on lists of survivors they flatter the loss-makers: +17.1% against +6.1% here).
+
+Consequence, as fixed before the run: the page counts a loss-making DIP BUY's tested bad case 1.15 times its
+volatility group's (the loss-makers' bad case against their whole volatility fifth's, weighted, on all eight lists'
+1994-2019 drops together, 1,156 stocks; 1.11 on the eighth list alone). The sizing rule then gives it a position
+about 13% smaller. "Losing money" on the page is the test's own definition, read from the same yearly reports
+(`src/app/watchlist/loss-risk.ts`). No mark, no order, no reason to sell changes. The figures reach the page through
+`quoted_figures.json` (section `lossRisk`, recorded by the script) and `npm run evidence`; `figures.js` stops an
+update whose verdict differs from this first run's or whose ratio leaves 1 to 1.6.
+
 ## Known limits of these tools
 
 - Every list is of companies that exist today (survivorship bias), and all weekly tests cover one market period.

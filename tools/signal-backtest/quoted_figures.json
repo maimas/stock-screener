@@ -297,6 +297,28 @@
     "volatileFrom": 45,
     "withStop": 8.1163
   },
+  "lossRisk": {
+    "drops": 12231,
+    "fromYear": 1994,
+    "gap": -5.8874,
+    "halves": [
+      -5.6687,
+      -7.0223
+    ],
+    "high": -1.2851,
+    "listStocks": 201,
+    "lossBadCase": -42.2617,
+    "low": -11.5918,
+    "mark": -2.0,
+    "marketFell": -8.4593,
+    "p": 0.015,
+    "pooledStocks": 1156,
+    "profitBadCase": -29.0093,
+    "ratio": 1.15,
+    "stocks": 183,
+    "toYear": 2019,
+    "verdict": "PASS"
+  },
   "plan": {
     "baskets": {
       "1": {

@@ -353,8 +353,20 @@ if __name__ == '__main__':
     rows = build(data['universes'], data['series'], {'eighth': 'eighth_annual_cache.json'}, counts=counts)
     print(f"left out by the clean-row rule: {counts.get('left out', 0)} drops of {len(counts.get('stocks', ()))} stocks")
     v = evaluate(rows, 'PRE-REGISTERED #10, the eighth list')
+    ratio, pooled_stocks = 1.0, 0
     if v['verdict'] == 'PASS':
         universes, series = eq.load()
         pooled = [r for r in build(universes, series, eq.ANNUAL) + rows if FIRST <= r['month'] <= LAST]
+        ratio, pooled_stocks = matched_ratio(pooled, fifth_cuts(pooled)), len({r['sym'] for r in pooled})
         print(f"\nThe ratio the page would use, all eight lists' 1994-2019 drops together "
-              f"({len({r['sym'] for r in pooled})} stocks): {matched_ratio(pooled, fifth_cuts(pooled)):.2f}")
+              f"({pooled_stocks} stocks): {ratio:.2f}")
+    # Recorded for the page (see quoted.py; added after the first run, which it repeats to the decimal). The
+    # verdict was fixed by the first whole download; a re-run reads the same saved prices.
+    test = [r for r in rows if FIRST <= r['month'] <= LAST]
+    import quoted
+    quoted.put('lossRisk', dict(
+        verdict=v['verdict'], listStocks=len(data['universes']['eighth']), stocks=len({r['sym'] for r in test}),
+        drops=len(test), fromYear=int(FIRST[:4]), toYear=int(LAST[:4]), mark=M1_MARK,
+        gap=v['gap'], low=v['lo'], high=v['hi'], p=v['p'], halves=[v['h1'], v['h2']], marketFell=v['fell'],
+        lossBadCase=p10([r['f6'] for r in test if r['loss']]), profitBadCase=p10([r['f6'] for r in test if r['profit']]),
+        ratio=ratio, pooledStocks=pooled_stocks))
