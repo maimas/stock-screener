@@ -75,6 +75,9 @@ export type BuyPlanInput = {
 /** A figure with what it rests on and its reason. */
 export type PlanFigure = { value: number, tag: Tag, why: string };
 
+/** The plan card's field for the limit for one stock, as it is labelled there (sizing.ts LIMIT_LABEL). */
+export const LIMIT_NAME = 'Most I can lose on one stock';
+
 export type Pick = {
   symbol: string
   /** Dollars to buy. */
@@ -84,6 +87,8 @@ export type Pick = {
   /** Share of the plan's risk (0 to 1). */
   riskShare: number
   score: Score
+  /** The score it was picked on: its score less the deduction for each pick before it in its tied group. */
+  adjusted: number
   tag: Tag
   /** Dollars: this pick's own tested bad (negative), typical and good case. */
   bad: number
@@ -120,7 +125,8 @@ export type PlanMix = {
   good: PlanFigure
   plainBad: PlanFigure
   budget: PlanFigure
-  topGroup?: PlanFigure
+  /** What carries the most of the risk: a tied group ("Group A") or a stock on its own. */
+  topGroup?: PlanFigure & { name: string }
   /** Each stock's share of the mix's risk (0 to 1), by symbol: the bar in each row of the picks. */
   riskShares: Record<string, number>
 };
@@ -232,9 +238,9 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
     const amount = amounts[i];
     const riskShare = mix.contributions[i].share;
     return {
-      symbol: s.c.symbol, amount, share: invested > 0 ? amount / invested : 0, riskShare, score: s.score, tag: 'Tested',
+      symbol: s.c.symbol, amount, share: invested > 0 ? amount / invested : 0, riskShare, score: s.score, adjusted: s.adjusted, tag: 'Tested',
       bad: -amount * s.c.cases.bad / 100, typical: amount * s.c.cases.typical / 100, good: amount * s.c.cases.good / 100,
-      why: pickWhy(s), amountWhy: amountWhy(s, amount, riskShare, sized.capped[i], sized.picks, input, avgVol),
+      why: pickWhy(s, config), amountWhy: amountWhy(s, amount, riskShare, sized.capped[i], sized.picks, input, avgVol),
       capped: sized.capped[i],
       ...(s.c.tied ? {tied: s.c.tied} : {}),
     };
@@ -355,6 +361,7 @@ function groupsOf(candidates: PlanCandidate[], mix: MixRisk): { letter: string, 
 function mixFigures(mix: MixRisk, input: BuyPlanInput, groups: ReturnType<typeof groupsOf>, whose: string): PlanMix {
   const budgetPercent = input.portfolioValue > 0 ? input.lossBudget / input.portfolioValue * 100 : 0;
   const top = groups[0];
+  const limit = input.limitPercent / 100 * input.portfolioValue;
   return {
     bad: {
       value: mix.bad, tag: 'Estimate',
@@ -377,18 +384,41 @@ function mixFigures(mix: MixRisk, input: BuyPlanInput, groups: ReturnType<typeof
     },
     budget: {
       value: -input.lossBudget, tag: 'Context',
-      why: `Your loss budget: the most you accept losing on this purchase in a bad half-year, ` +
-        `${money(input.lossBudget)} (${round1(budgetPercent)}% of the portfolio). Yours to change.`,
+      why: `Your loss budget for this purchase: the most you accept losing on it in a bad half-year, ` +
+        `${money(input.lossBudget)} (${round1(budgetPercent)}% of the portfolio). Yours to change. Not your limit for ` +
+        `one stock ("${LIMIT_NAME}" in "Your plan today", ${money(limit)}), which holds down each pick on its own.`,
     },
-    ...(top ? {
-      topGroup: {
-        value: top.share, tag: 'Estimate' as Tag,
-        why: `${Math.round(top.share * 100)}% of ${whose}'s risk is in group ${top.letter} ` +
-          `(${top.symbols.join(', ')}), which moved together over the past year: closer to one bet than ${top.symbols.length}.`,
-      },
-    } : {}),
+    ...topRisk(mix, groups, whose),
     riskShares: Object.fromEntries(mix.contributions.map(c => [c.symbol, c.share])),
   };
+}
+
+/**
+ * What carries the most of the risk: the tied group that carries the most, unless a stock on its own carries more
+ * (a review typed one stock's amount 16 times the cash and read "Group A, 0%"). With no group in the mix, a stock is
+ * named only when it carries more than half again its even share.
+ */
+function topRisk(mix: MixRisk, groups: ReturnType<typeof groupsOf>, whose: string): { topGroup?: PlanMix['topGroup'] } {
+  const top = groups[0];
+  const grouped = new Set(groups.flatMap(g => g.symbols));
+  const lone = mix.contributions.filter(c => !grouped.has(c.symbol)).sort((a, b) => b.share - a.share)[0];
+  const n = mix.contributions.length;
+  if (lone && (top ? lone.share > top.share : n > 1 && lone.share > 1.5 / n)) {
+    return {
+      topGroup: {
+        value: lone.share, tag: 'Estimate', name: lone.symbol,
+        why: `${Math.round(lone.share * 100)}% of ${whose}'s risk is in ${lone.symbol} alone: ` +
+          (top ? `more than in any group of stocks that moved together.` : `more than its even share, ${Math.round(100 / n)}%.`),
+      },
+    };
+  }
+  return top ? {
+    topGroup: {
+      value: top.share, tag: 'Estimate', name: `Group ${top.letter}`,
+      why: `${Math.round(top.share * 100)}% of ${whose}'s risk is in group ${top.letter} ` +
+        `(${top.symbols.join(', ')}), which moved together over the past year: closer to one bet than ${top.symbols.length}.`,
+    },
+  } : {};
 }
 
 function keptFigure(input: BuyPlanInput, invested: number, mix: MixRisk, limitedBy: Sized['limitedBy']): PlanFigure {
@@ -407,11 +437,16 @@ function keptFigure(input: BuyPlanInput, invested: number, mix: MixRisk, limited
   return {value: kept, tag: 'Context', why: why + outside};
 }
 
-function pickWhy(s: Scored): string {
+function pickWhy(s: Scored, config: PlanConfig): string {
   const parts = [s.score.notes.tested.join(', '), s.score.notes.fit.join(', '), s.score.notes.context.join(', ')]
     .filter(p => p.length > 0);
+  const deducted = s.score.total - s.adjusted;
+  const mates = config.sameGroupPenalty > 0 ? Math.round(deducted / config.sameGroupPenalty) : 0;
+  const after = deducted > 0 && s.c.tied
+    ? `, ${Math.round(s.adjusted)} after −${Math.round(deducted)} as stock ${mates + 1} of group ${s.c.tied}, which moved together`
+    : '';
   return `${s.c.symbol} scores ${Math.round(s.score.total)} of 100 (tested ${Math.round(s.score.tested)}, ` +
-    `fit ${Math.round(s.score.fit)}, context ${Math.round(s.score.context)}): ${parts.join('; ')}.`;
+    `fit ${Math.round(s.score.fit)}, context ${Math.round(s.score.context)})${after}: ${parts.join('; ')}.`;
 }
 
 function amountWhy(s: Scored, amount: number, riskShare: number, capped: boolean, picks: Scored[], input: BuyPlanInput, avgVol: number): string {

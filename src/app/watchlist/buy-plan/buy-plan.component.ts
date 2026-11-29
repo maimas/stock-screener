@@ -6,21 +6,22 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {Stock} from "../../api/microsoft-money.service";
 import {Recommendation, SizingInput} from "../recommendations";
 import {caseOf, StockCase} from "../case-against";
-import {NO_GROUPS, TiedGroups} from "../tied-groups";
+import {groupBySymbol, groupTip, NO_GROUPS, TiedGroup, TiedGroups} from "../tied-groups";
+import {ClaudeViewService} from "../claude-view.service";
 import {MoreComponent} from "../more/more.component";
 import {OrderPlaceComponent} from "../order-place/order-place.component";
 import {TipOnFocusDirective} from "../tip-on-focus.directive";
 import {ariaSortOf, directionIn, inOrders, ordersAfterClick, RowOrder} from "../row-order";
-import {buildBuyPlan, BuyPlan, BuyPlanInput, evaluateAmounts} from "./buy-plan";
-import {BuyPlanView, ExposureRow, exposuresOf, HeadLine, PickRow, TAG_HELP, viewOf} from "./buy-plan-view";
+import {buildBuyPlan, BuyPlan, BuyPlanInput, DEFAULT_CONFIG, evaluateAmounts} from "./buy-plan";
+import {BuyPlanView, ExposureRow, exposuresOf, HeadLine, lessThanAShare, PickRow, TAG_HELP, viewOf} from "./buy-plan-view";
 import {countedValue, DEFAULT_BUDGET_PERCENT, elsewhereOf, lookThroughOf, OtherPortfolio, planInputFor, PlanSources} from "./plan-input";
 import {scoreboardOf, ScoreboardView, SHADOW_STATUS_KEY} from "./scoreboard-view";
 import {StoreService} from "../store.service";
-import {PurchaseLine, PurchasesFormComponent} from "../purchases-form/purchases-form.component";
+import {FROM_PLAN_INTRO, PurchaseLine, PurchasesFormComponent} from "../purchases-form/purchases-form.component";
 import {Trade} from "../position-panel/position-panel.component";
 import {Position} from "../positions";
 import {FundData, fundHoldingsOf} from "./look-through";
-import {aiLineOf, fingerprintOf, PlanReview, reviewRequestOf, ReviewView, reviewViewOf} from "./review-view";
+import {aiLineOf, fingerprintOf, PlanReview, reviewRequestOf, ReviewView, reviewViewOf, WatchView} from "./review-view";
 import {BuyPlanReviewService, ReviewState, ReviewStep} from "./buy-plan-review.service";
 
 type Column = 'symbol' | 'group' | 'amount' | 'risk' | 'score' | 'bad' | 'typical' | 'good';
@@ -30,6 +31,11 @@ const FROM_THE_TOP = new Set<Column>(['symbol', 'group']);
 export const BUY_PLAN = 'Buy plan';
 
 /** What the box says about itself, behind its one "How to read this". */
+/** Under the headline: how the plan's amounts stand beside the sizes in "Could add". */
+export const BUY_PLAN_VS_COULD_ADD = 'These amounts differ from "Could add": there each is a stock\'s most on its own, ' +
+  'here the cash is split between the picks. A forward test (#13) is comparing this split with the one "Could add" ' +
+  'makes; it gives a verdict in late 2027 at the earliest.';
+
 export const BUY_PLAN_ABOUT = 'The plan picks among the stocks marked DIP BUY and sizes them for this portfolio. ' +
   'It scores each stock on how little it moved with what you own (fit), on what the tests found for stocks that swing ' +
   'like it (tested) and on facts no test used (context); it picks the best, counting against a stock each pick already ' +
@@ -104,8 +110,20 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   readonly about = BUY_PLAN_ABOUT;
   readonly tagHelp = TAG_HELP;
   readonly defaultBudget = DEFAULT_BUDGET_PERCENT;
+  readonly vsCouldAdd = BUY_PLAN_VS_COULD_ADD;
+  readonly scoreHead = `0 to 100: fit 45, tested 35, context 20, less ${DEFAULT_CONFIG.sameGroupPenalty} for each pick ` +
+    'before it in its group. The weights were not tested.';
+  readonly fromPlan = FROM_PLAN_INTRO;
+  /** Which amounts buy less than one share at today's price; none when every one buys a share or more. */
+  partShare?: string;
+  /** The Watchlist's AI views, by symbol, as that column last had them: never asked from here. */
+  private watched: Record<string, { view: WatchView['view'], short: string }> = {};
+  private watching?: Subscription;
+  private groups = new Map<string, TiedGroup>();
 
   budgetPercent = DEFAULT_BUDGET_PERCENT;
+  /** Why a loss budget typed was changed into the one kept; none when it was taken as typed. */
+  budgetNote?: string;
   leaveOut: string[] = [];
   /** The amounts the owner typed, by symbol; none while they typed nothing. */
   own?: Record<string, number>;
@@ -130,7 +148,8 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   private lookedFor = '';
   private following?: Subscription;
 
-  constructor(private readonly store: StoreService, private readonly reviews: BuyPlanReviewService) {
+  constructor(private readonly store: StoreService, private readonly reviews: BuyPlanReviewService,
+              private readonly views: ClaudeViewService) {
   }
 
   /** Asks the AI to review the plan: the portfolio's id and the plan, never the portfolio's name. */
@@ -161,6 +180,7 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.following?.unsubscribe();
+    this.watching?.unsubscribe();
   }
 
   /** The review kept for the plan now shown, looked up once a plan (its picks and amounts) changes. */
@@ -237,12 +257,14 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     this.store.load(SHADOW_STATUS_KEY).subscribe(stored => {
       this.scoreboard = stored.available ? scoreboardOf(stored.value) : undefined;
     });
+    this.watching = this.views.state$.subscribe(state => this.watched = state.views ?? {});
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['portfolioId'] && !changes['portfolioId'].firstChange) {
       this.leaveOut = [];
       this.own = undefined;
+      this.budgetNote = undefined;
     }
     if (changes['savedBudget'] || changes['portfolioId']) {
       this.budgetPercent = this.savedBudget ?? DEFAULT_BUDGET_PERCENT;
@@ -254,7 +276,11 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   /** The headline: what to buy and how much, the bad case against the budget, and the AI's line where it can be asked. */
   get headLines(): HeadLine[] {
     const lines = this.view?.lines ?? [];
-    return lines.length && this.portfolioId ? [...lines, aiLineOf(this.review, this.aiStep)] : lines;
+    if (!lines.length || !this.portfolioId) {
+      return lines;
+    }
+    const watch = (this.view?.rows ?? []).flatMap(r => this.watched[r.symbol] ? [{symbol: r.symbol, ...this.watched[r.symbol]}] : []);
+    return [...lines, aiLineOf(this.review, this.aiStep, watch)];
   }
 
   readonly byKey = (_: number, line: HeadLine) => line.key;
@@ -268,6 +294,15 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
       keyOf: (row: PickRow) => order.column === 'symbol' ? row.symbol : order.column === 'group' ? row.group : row.n[order.column],
       direction: order.direction,
     })), row => row.symbol);
+  }
+
+  /** The group a pick is in, for its coloured dot and letter, as the other tables show it. */
+  groupOf(symbol: string): TiedGroup | undefined {
+    return this.groups.get(symbol);
+  }
+
+  groupTipOf(symbol: string): string {
+    return groupTip(symbol, this.tied);
   }
 
   get hasGroups(): boolean {
@@ -294,9 +329,21 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     return directionIn(this.orders, column) ?? null;
   }
 
+  /**
+   * A loss budget typed: kept when it is a share above 0% and at most 50%. Anything else is changed, said under the
+   * strip and put back in the field (a review found 0 turning into 5 and 60 into 50 with nothing said).
+   */
   setBudget(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
-    this.budgetPercent = Number.isFinite(value) && value > 0 ? Math.min(50, value) : DEFAULT_BUDGET_PERCENT;
+    const field = event.target as HTMLInputElement;
+    const value = field.value.trim() === '' ? NaN : Number(field.value);
+    if (!Number.isFinite(value) || value <= 0) {
+      this.budgetNote = `A loss budget is a share above 0%: it stays at ${this.budgetPercent}%.`;
+      field.value = String(this.budgetPercent);
+      return;
+    }
+    this.budgetPercent = Math.min(50, value);
+    this.budgetNote = value > 50 ? 'At most 50% of the portfolio: it is 50%.' : undefined;
+    field.value = String(this.budgetPercent);
     this.budgetChange.emit(this.budgetPercent);
     this.own = undefined;
     this.work();
@@ -354,6 +401,13 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     this.plan = buildBuyPlan(this.input);
     const own = this.own ? {amounts: this.own, mix: evaluateAmounts(this.input, this.own)} : undefined;
     this.view = viewOf(this.plan, own);
+    this.groups = groupBySymbol(this.tied);
+    this.partShare = lessThanAShare(
+      Object.fromEntries(this.view.rows.map(r => [r.symbol, this.amountOf(r)])),
+      Object.fromEntries(this.view.rows.flatMap(r => {
+        const price = this.stocks.get(r.symbol)?.quote?.price;
+        return typeof price === 'number' && price > 0 ? [[r.symbol, price]] : [];
+      })));
     this.really = this.reallyOwned(sources);
     this.lookUpReview();
   }

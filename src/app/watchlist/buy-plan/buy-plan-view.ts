@@ -22,6 +22,8 @@ export type PickRow = {
   riskBar: number
   /** Why the share is what it is, for the pointer and the keyboard. */
   riskTip: string
+  /** The colour of the typical case, by the whole dollars it shows: none for "$0". */
+  typicalTone?: 'loss' | 'gain'
   score: string
   scoreTip: string
   bad: string
@@ -43,11 +45,19 @@ export type AlternativeRow = {
 };
 
 /** A line of the box's headline, with what it rests on and its reason. */
-export type HeadLine = { key: 'buy' | 'risk' | 'ai', text: string, tag: Tag, tip: string };
+export type HeadLine = {
+  key: 'buy' | 'risk' | 'ai', text: string, tag: Tag, tip: string
+  /** A second figure on the same line, with its own tag: what the line says rests on two kinds of figure. */
+  also?: { text: string, tag: Tag, tip: string }
+};
 
 export type BuyPlanView = {
   /** What to buy and how much, then the bad case against the loss budget. The AI's line is aiLineOf's. */
   lines: HeadLine[]
+  /** What is wrong with amounts typed over, said in sight: more than the cash to use. */
+  flags: string[]
+  /** Whether the bars of the risk shares say something: only when the shares differ. */
+  riskBars: boolean
   figures: FigureView[]
   rows: PickRow[]
   leftOut: { symbol: string, why: string }[]
@@ -58,7 +68,7 @@ export type BuyPlanView = {
 
 export const FIGURE_LABELS = {
   invest: 'Invest', kept: 'Keep as cash', bad: 'Bad case', typical: 'Typical', good: 'Good case',
-  plainBad: 'All at their bad case', budget: 'Loss budget', group: 'Most risk in',
+  plainBad: 'All at their bad case', budget: 'Loss budget for this purchase', group: 'Most risk in',
 } as const;
 
 /** What each tag means, for the pointer on a tag. */
@@ -81,25 +91,23 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     })),
   ];
   if (plan.empty) {
-    return {lines: [], figures: [], rows: [], leftOut: [], alternatives: [], assumptions: plan.assumptions, empty: plan.empty};
+    return {lines: [], flags: [], riskBars: false, figures: [], rows: [], leftOut: [], alternatives: [], assumptions: plan.assumptions, empty: plan.empty};
   }
   if (own) {
     alternatives.splice(1, 0, {...altRow('Your amounts', 'The amounts you typed, worked out by the same model.', own.mix), mine: true});
   }
   const mix = own?.mix ?? plan.mix;
   const invested = own ? Object.values(own.amounts).reduce((a, b) => a + Math.max(0, b), 0) : plan.invested;
+  // "Invest" and "All at their bad case" are the headline's: a review found the strip repeating them.
   const figures: FigureView[] = [
-    {key: 'invest', label: FIGURE_LABELS.invest, value: money(invested), tag: own ? 'Context' : plan.kept.tag,
-      tip: own ? 'The amounts you typed, added up.' : plan.kept.why},
     {key: 'kept', label: FIGURE_LABELS.kept, value: money(Math.max(0, plan.invested + plan.kept.value - invested)), tag: 'Context',
       tip: own ? 'The cash to use that your amounts leave.' : plan.kept.why},
     figure('bad', FIGURE_LABELS.bad, mix.bad, 'loss'),
-    figure('typical', FIGURE_LABELS.typical, mix.typical, mix.typical.value < 0 ? 'loss' : 'gain'),
+    figure('typical', FIGURE_LABELS.typical, mix.typical, toneOf(mix.typical.value)),
     figure('good', FIGURE_LABELS.good, mix.good, 'gain'),
-    figure('plainBad', FIGURE_LABELS.plainBad, mix.plainBad, 'loss'),
     {key: 'budget', label: FIGURE_LABELS.budget, value: money(-mix.budget.value), tag: mix.budget.tag, tip: mix.budget.why},
     ...(mix.topGroup ? [{
-      key: 'group', label: FIGURE_LABELS.group, value: `Group ${groupLetter(mix.topGroup.why)}, ${Math.round(mix.topGroup.value * 100)}%`,
+      key: 'group', label: FIGURE_LABELS.group, value: `${mix.topGroup.name}, ${Math.round(mix.topGroup.value * 100)}%`,
       tag: mix.topGroup.tag, tip: mix.topGroup.why,
     }] : []),
   ];
@@ -122,18 +130,19 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
       ? `${Math.round(risk * 100)}% of a bad half-year rests on it at your amounts; the plan gives it ` +
         `${Math.round(p.riskShare * 100)}% at ${money(p.amount)}, the same share as every pick.`
       : p.amountWhy,
-    score: String(Math.round(p.score.total)),
+    score: String(Math.round(p.adjusted)),
     scoreTip: `Fit ${Math.round(p.score.fit)} · Tested ${Math.round(p.score.tested)} · Context ${Math.round(p.score.context)}, ` +
-      'weighed 45, 35 and 20 (not tested).\n' + p.why,
+      'weighed 45, 35 and 20 (not tested)' + deductionOf(p) + '.\n' + p.why,
     bad: signedMoney(p.bad * scale),
     typical: signedMoney(p.typical * scale),
+    ...(toneOf(p.typical * scale) ? {typicalTone: toneOf(p.typical * scale)} : {}),
     good: signedMoney(p.good * scale),
     why: p.why,
     amountWhy: p.amountWhy,
     brief: briefOf(p.score),
     more: `${briefOf(p.score)}. ${p.why} ${p.amountWhy}`,
     ...(p.tied ? {group: p.tied} : {}),
-    n: {symbol: 0, amount, risk, score: p.score.total, bad: p.bad * scale, typical: p.typical * scale, good: p.good * scale},
+    n: {symbol: 0, amount, risk, score: p.adjusted, bad: p.bad * scale, typical: p.typical * scale, good: p.good * scale},
   }));
   const bought = (own ? Object.entries(own.amounts) : plan.picks.map(p => [p.symbol, p.amount] as [string, number]))
     .filter(([, a]) => a > 0)
@@ -149,13 +158,26 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     },
     {
       key: 'risk',
-      text: `Bad case ${signedMoney(mix.bad.value)}, ${within ? 'within' : 'over'} your loss budget of ${signedMoney(mix.budget.value)}`,
+      text: `Bad case ${signedMoney(mix.bad.value)}, ${within ? 'within' : 'over'} your loss budget for this purchase, ${signedMoney(mix.budget.value)}`,
       tag: mix.bad.tag,
       tip: `${mix.bad.why} ${mix.budget.why}`,
+      also: {
+        text: `All at their bad case ${signedMoney(mix.plainBad.value)}${-mix.plainBad.value > -mix.budget.value + 1 ? ', over the budget' : ''}`,
+        tag: mix.plainBad.tag,
+        tip: mix.plainBad.why,
+      },
     },
   ];
+  const cash = plan.invested + plan.kept.value;
+  const flags = own && invested > cash + 1
+    ? [`Your amounts add up to ${money(invested)}, ${money(invested - cash)} more than the ${money(cash)} of cash to use.`]
+    : [];
+  const shares = rows.map(r => r.n.risk);
+  const riskBars = shares.length > 1 && Math.max(...shares) > 1.2 * Math.min(...shares);
   return {
     lines,
+    flags,
+    riskBars,
     figures,
     rows,
     leftOut: plan.leftOut.map(l => ({symbol: l.symbol, why: l.why})),
@@ -164,23 +186,35 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
   };
 }
 
+/** The row's short reason: the first fact of the part it scored best on, in plain words (a review read "Best on
+ * context 81" as jargon; the parts and their points are in the score's tip). */
 function briefOf(score: Score): string {
   const parts: ['fit' | 'tested' | 'context', number][] = [['fit', score.fit], ['tested', score.tested], ['context', score.context]];
-  const [name, value] = parts.reduce((best, part) => part[1] > best[1] ? part : best);
-  const fact = score.notes[name][0];
-  return `Best on ${name} ${Math.round(value)}${fact ? `: ${fact}` : ''}`;
+  const [name] = parts.reduce((best, part) => part[1] > best[1] ? part : best);
+  const fact = score.notes[name][0] ?? 'scored best of the stocks marked DIP BUY';
+  return fact.charAt(0).toUpperCase() + fact.slice(1);
 }
 
-function figure(key: string, label: string, f: PlanFigure, tone: 'loss' | 'gain'): FigureView {
-  return {key, label, value: signedMoney(f.value), tag: f.tag, tip: f.why, tone};
+/** What the group took off a pick's score, for the score's tip: "71 −15 = 56". */
+function deductionOf(p: { score: Score, adjusted: number, tied?: string }): string {
+  const less = p.score.total - p.adjusted;
+  return less > 0 && p.tied
+    ? `; ${Math.round(p.score.total)} −${Math.round(less)} = ${Math.round(p.adjusted)}, for the picks before it in group ${p.tied}`
+    : '';
+}
+
+/** The colour of a figure by the whole dollars it prints: "$0" has none. */
+function toneOf(value: number): 'loss' | 'gain' | undefined {
+  const whole = Math.round(value);
+  return whole < 0 ? 'loss' : whole > 0 ? 'gain' : undefined;
+}
+
+function figure(key: string, label: string, f: PlanFigure, tone: 'loss' | 'gain' | undefined): FigureView {
+  return {key, label, value: signedMoney(f.value), tag: f.tag, tip: f.why, ...(tone ? {tone} : {})};
 }
 
 function altRow(name: string, rule: string, mix: PlanMix): AlternativeRow {
   return {name, rule, bad: signedMoney(mix.bad.value), typical: signedMoney(mix.typical.value), good: signedMoney(mix.good.value), plainBad: signedMoney(mix.plainBad.value)};
-}
-
-function groupLetter(why: string): string {
-  return /group ([A-Z]+)/.exec(why)?.[1] ?? '';
 }
 
 /** A row of "What you really own": a stock's share of the portfolio now and after the plan, funds opened up. */
@@ -208,4 +242,14 @@ export function exposuresOf(seen: LookThrough, amounts: Record<string, number>, 
 /** A share of the portfolio to one decimal, without a trailing ".0": "17.5%", "15%". */
 function share(x: number): string {
   return `${Math.round(x * 1000) / 10}%`;
+}
+
+/** The amounts that buy less than one share, and what that takes; none when every amount buys a whole share. */
+export function lessThanAShare(amounts: Record<string, number>, prices: Record<string, number>): string | undefined {
+  const small = Object.entries(amounts).filter(([s, a]) => a > 0 && prices[s] > 0 && a < prices[s]);
+  if (!small.length) {
+    return undefined;
+  }
+  const list = small.map(([s, a]) => `${s} ${money(a)} (a share is ${money(prices[s])})`).join(', ');
+  return `Less than one share: ${list}. Buying ${small.length === 1 ? 'it' : 'them'} takes a broker that sells parts of a share.`;
 }

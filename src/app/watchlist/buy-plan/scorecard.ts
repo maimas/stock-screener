@@ -69,7 +69,7 @@ export function scoreOf(input: ScoreInput, weights: Weights = WEIGHTS): Score {
   if (input.correlationWithOwned !== undefined && Number.isFinite(input.correlationWithOwned)) {
     const r = Math.max(0, Math.min(1, input.correlationWithOwned));
     fit = 100 * (1 - r);
-    notes.fit.push(`moved with what you own at ${input.correlationWithOwned.toFixed(2).replace('-', '−')}`);
+    notes.fit.push(`moved ${togetherness(input.correlationWithOwned)} what you own`);
   } else {
     notes.fit.push('nothing owned to compare it with');
   }
@@ -122,4 +122,12 @@ function round(x: number): number {
 
 function signed(x: number): string {
   return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(round(x));
+}
+
+/** How closely two stocks moved together over the past year, in words: the correlation said without the number. */
+function togetherness(r: number): string {
+  if (r < 0) {
+    return 'apart from';
+  }
+  return `${r < 0.3 ? 'little' : r < 0.6 ? 'partly' : 'closely'} with`;
 }

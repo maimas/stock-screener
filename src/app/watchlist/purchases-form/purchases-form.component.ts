@@ -22,6 +22,10 @@ export const RECORDS_SEVERAL = 'This records purchases you have made. Nothing is
 export const SEVERAL_INTRO = 'Filled in from the rows you ticked, at today\'s prices. Change each to what you bought; ' +
   'empty the shares of a stock to leave it out.';
 
+/** The same, when the Buy plan opens the form: filled in from its plan. */
+export const FROM_PLAN_INTRO = 'Filled in from the plan, at today\'s prices. Change each to what you bought; ' +
+  'empty the shares of a stock to leave it out.';
+
 /**
  * Several purchases recorded in one step: the stocks ticked in "Could add". The reader ticks the stocks they are
  * thinking of buying, the box splits the cash between them, they buy at their broker, and then they had to open
@@ -66,7 +70,8 @@ export class PurchasesFormComponent implements OnChanges, AfterViewInit {
   get cashLabel(): string {
     return this.portfolio ? `Paid from the cash of ${this.portfolio} (${this.cashShown})` : `Paid from this portfolio's cash (${this.cashShown})`;
   }
-  readonly intro = SEVERAL_INTRO;
+  /** Where the numbers come from: the rows ticked in "Could add", or the Buy plan (FROM_PLAN_INTRO). */
+  @Input() intro = SEVERAL_INTRO;
 
   rows: Row[] = [];
   day = '';

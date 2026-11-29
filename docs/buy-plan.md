@@ -66,7 +66,8 @@ The cash, the loss budget and the limit for one stock stay this portfolio's own.
   +5 for gross margins above the industry's.
 
 **Selection:** the best score first, ties A to Z, at most 8 stocks (`DEFAULT_CONFIG` in `buy-plan.ts`); each stock
-already picked from a tied group takes 15 points off the next one from that group.
+already picked from a tied group takes 15 points off the next one from that group. The box shows the score after
+that deduction, and the score's reason says it ("71 −15 = 56").
 
 **Sizing:** equal risk contribution under the model (every pick carries the same share of the plan's risk), solved
 by cyclical coordinate descent to a relative change of 1e-12 or 500 rounds. With stocks that move independently that

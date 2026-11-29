@@ -41,7 +41,9 @@ test('every figure of the plan has its name, what it rests on and a reason under
   const box = await planOrSkip(page);
   const facts = box.locator('.fact');
   const count = await facts.count();
-  expect(count).toBeGreaterThanOrEqual(7);
+  // Keep as cash, the three cases and the loss budget, and "Most risk in" when a group or a stock carries the most
+  // ("Invest" and "All at their bad case" are the headline's).
+  expect(count).toBeGreaterThanOrEqual(5);
   for (let i = 0; i < count; i++) {
     const fact = facts.nth(i);
     await expect(fact.locator('dt')).not.toBeEmpty();
@@ -64,7 +66,9 @@ test('every pick says why this stock and why this amount', async ({page}) => {
     expect(scoreWhy, symbol).toContain(`${symbol} scores`);
     // The short reason shows; "more" opens why this stock and why this amount.
     const why = row.locator('td.why');
-    await expect(why).toContainText('Best on');
+    // In plain words, the stock's strongest fact (it was "Best on context 81").
+    expect((await why.innerText()).trim(), symbol).toMatch(/^[A-Z0-9]/);
+    await expect(why).not.toContainText('Best on');
     await why.locator('button.toggle').click();
     await expect(why).toContainText('sized so that');
   }
@@ -95,15 +99,46 @@ test('typed amounts get their own figures, and "Back to the plan" undoes them', 
   await expect(box.locator('p.own')).toHaveCount(0);
 });
 
+/** What the plan invests, as the headline's first line says it: "…: $9,500 of your $9,500". */
+async function investedOf(box: Locator): Promise<number> {
+  const text = await box.locator('ul.headline li[data-key="buy"] .line').innerText();
+  return Number((/: \$([\d,]+) of your/.exec(text)?.[1] ?? '').replace(/,/g, ''));
+}
+
 test('a smaller loss budget invests less', async ({page}) => {
   const box = await planOrSkip(page);
-  const invest = box.locator('.fact[data-key="invest"] .value');
-  const before = Number((await invest.innerText()).replace(/[^\d]/g, ''));
+  const before = await investedOf(box);
   const budget = box.locator('.fact[data-key="budget"] input');
   await budget.fill('0.5');
   await budget.press('Enter');
   await budget.blur();
-  await expect.poll(async () => Number((await invest.innerText()).replace(/[^\d]/g, ''))).toBeLessThan(before);
+  await expect.poll(() => investedOf(box)).toBeLessThan(before);
+});
+
+test('a loss budget it cannot take is changed with a reason, and the field shows the one kept', async ({page}) => {
+  const box = await planOrSkip(page);
+  const budget = box.locator('.fact[data-key="budget"] input');
+  const kept = await budget.inputValue();
+  await budget.fill('0');
+  await budget.press('Tab');
+  await expect(box.locator('p.budget-note')).toHaveText(`A loss budget is a share above 0%: it stays at ${kept}%.`);
+  await expect(budget).toHaveValue(kept);
+  await budget.fill('60');
+  await budget.press('Tab');
+  await expect(box.locator('p.budget-note')).toHaveText('At most 50% of the portfolio: it is 50%.');
+  await expect(budget).toHaveValue('50');
+});
+
+test('a stock left out stays in sight under the table, and "Put back" brings it back', async ({page}) => {
+  const box = await planOrSkip(page);
+  const first = box.locator('table.picks tbody tr').first();
+  const symbol = (await first.locator('th .symbol').innerText()).trim();
+  await first.locator('button.leave').click();
+  const line = box.locator('p.left-by-you');
+  await expect(line).toContainText(`You left out ${symbol}.`);
+  await line.getByRole('button', {name: 'Put back'}).click();
+  await expect(line).toHaveCount(0);
+  await expect(box.locator('table.picks tbody th .symbol', {hasText: new RegExp(`^${symbol.replace('.', '\\.')}$`)})).toHaveCount(1);
 });
 
 test('the keyboard reaches the headings and orders the rows', async ({page}) => {
@@ -187,40 +222,47 @@ test('the headline says what to buy, the bad case against the budget and where t
   const lines = box.locator('ul.headline li');
   await expect(lines).toHaveCount(3);
   await expect(lines.nth(0).locator('.line')).toHaveText(/^Buy [A-Z.]+ \$[\d,]+.*: \$[\d,]+ of your \$[\d,]+$/);
-  await expect(lines.nth(1).locator('.line')).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget of −\$[\d,]+$/);
+  await expect(lines.nth(1).locator('.line').first()).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget for this purchase, −\$[\d,]+$/);
+  await expect(lines.nth(1).locator('.also .line')).toHaveText(/^All at their bad case −\$[\d,]+(, over the budget)?$/);
+  await expect(lines.nth(1).locator('.also .tag')).toHaveText('Tested');
   await expect(lines.nth(2).locator('.line')).toHaveText(/^Where the AI differs: [A-Z.]+ less −20%$/);
   for (const [i, tag] of [[0, /^(Tested|Estimate|Context)$/], [1, /^(Tested|Estimate)$/], [2, /^AI$/]] as const) {
-    await expect(lines.nth(i).locator('.tag')).toHaveText(tag);
+    await expect(lines.nth(i).locator('.tag').first()).toHaveText(tag);
   }
-  // Real keys: the lines come right before the plan's first figure, so Shift+Tab from that figure reaches each line
-  // in turn, last first, and its reason opens. (A click on the title does not set where Tab starts.)
+  // Under the lines, in sight: how these amounts stand beside the sizes in "Could add".
+  expect((await box.locator('p.relation').innerText()).trim()).toMatch(/^These amounts differ from "Could add"/);
+  // Real keys: the lines and the "more" under them come right before the plan's first figure, so Shift+Tab from that
+  // figure reaches each in turn, last first, and each line's reason opens. (A click on the title does not set where
+  // Tab starts.)
   await box.locator('.fact .value').first().click();
-  for (let i = 2; i >= 0; i--) {
+  await page.keyboard.press('Shift+Tab');
+  await expect(box.locator('p.relation button.toggle')).toBeFocused();
+  const inTurn = [lines.nth(2).locator('.line'), lines.nth(1).locator('.also .line'), lines.nth(1).locator('.line').first(), lines.nth(0).locator('.line')];
+  for (const [k, line] of inTurn.entries()) {
     await page.keyboard.press('Shift+Tab');
-    await expect(lines.nth(i).locator('.line')).toBeFocused();
+    await expect(line).toBeFocused();
     const tip = page.locator('.mat-mdc-tooltip, .mdc-tooltip').last();
     await expect(tip).toBeVisible();
-    expect((await tip.innerText()).trim().length, `the reason of line ${i + 1}`).toBeGreaterThan(20);
+    expect((await tip.innerText()).trim().length, `the reason of figure ${k + 1} from the end`).toBeGreaterThan(20);
   }
 });
 
-test('each pick has a bar of its share of the risk, and an amount typed over changes the bars', async ({page}) => {
+// The plan's own shares are even, so its bars would all be one length: they are drawn once the shares differ.
+test('the bars of the risk shares appear once an amount typed over makes the shares differ', async ({page}) => {
   const box = await planOrSkip(page);
+  const rows = box.locator('table.picks tbody tr');
+  const count = await rows.count();
+  test.skip(count < 2, 'one pick: no shares to compare');
   const fills = box.locator('table.picks tbody td.risk .fill');
-  const count = await fills.count();
-  const widths = () => fills.evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
-  const before = await widths();
-  before.forEach(w => expect(w).toBeGreaterThan(0));
-  expect(Math.max(...before)).toBeCloseTo(24, 0);
-  const input = box.locator('table.picks tbody tr').first().locator('td.amount input');
+  await expect(fills).toHaveCount(0);
+  const input = rows.first().locator('td.amount input');
   await input.fill(String(Number(await input.inputValue()) * 3));
   await input.press('Tab');
   await expect(box.locator('ul.headline li').first()).toContainText('(your amounts)');
-  const after = await widths();
+  await expect(fills).toHaveCount(count);
+  const after = await fills.evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
   expect(after[0]).toBeCloseTo(24, 0);
-  if (count > 1) {
-    expect(Math.max(...after.slice(1))).toBeLessThan(Math.max(...before.slice(1)) - 1);
-  }
+  expect(Math.max(...after.slice(1))).toBeLessThan(23);
 });
 
 for (const width of [1920, 1366, 1351, 1340, 1280]) {

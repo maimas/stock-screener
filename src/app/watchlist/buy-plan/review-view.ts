@@ -158,17 +158,40 @@ export function reviewViewOf(review: PlanReview, plan: BuyPlan, input: BuyPlanIn
   };
 }
 
-/** The third line of the box's headline: where the AI differs from the plan, or where its review stands. */
-export function aiLineOf(view: ReviewView | undefined, step?: ReviewStep): HeadLine {
+/** The Watchlist's AI view of a pick: its word and its reason in a few words. */
+export type WatchView = { symbol: string, view: 'BUY SOME' | 'WAIT' | 'AVOID', short: string };
+
+/**
+ * The third line of the box's headline: where the AI differs from the plan, or where its review stands. Until the
+ * plan has a review of its own, the picks the Watchlist's AI would wait on or avoid are named after it (a review found
+ * it saying Wait on four picks while the line said only "Not reviewed by the AI yet").
+ */
+export function aiLineOf(view: ReviewView | undefined, step?: ReviewStep, watch: WatchView[] = []): HeadLine {
   if (!view) {
     const [text, tip] = WAITING[step ?? 'none'];
-    return {key: 'ai', text, tag: 'AI', tip};
+    const said = watchSaid(watch);
+    return said
+      ? {key: 'ai', text: `${text}; the Watchlist's AI says ${said.text}`, tag: 'AI', tip: `${tip}\n${said.tip}`}
+      : {key: 'ai', text, tag: 'AI', tip};
   }
   const differs = view.rows.filter(r => r.action !== 'Keep');
   const text = (differs.length
     ? `Where the AI differs: ${differs.map(r => `${r.symbol} ${r.action.charAt(0).toLowerCase()}${r.action.slice(1)}`).join(', ')}`
     : view.verdict) + (view.flags.length ? '; its amounts are flagged' : '');
   return {key: 'ai', text, tag: 'AI', tip: view.summary || view.verdict};
+}
+
+/** "wait on RIVN, ORCL, avoid GEV", with each one's reason for the tip; nothing when it would buy them all. */
+function watchSaid(watch: WatchView[]): { text: string, tip: string } | undefined {
+  const wait = watch.filter(w => w.view === 'WAIT'), avoid = watch.filter(w => w.view === 'AVOID');
+  if (!wait.length && !avoid.length) {
+    return undefined;
+  }
+  const names = (ws: WatchView[]) => ws.map(w => w.symbol).join(', ');
+  const text = [...(wait.length ? [`wait on ${names(wait)}`] : []), ...(avoid.length ? [`avoid ${names(avoid)}`] : [])].join(', ');
+  const each = [...wait, ...avoid].map(w => `${w.symbol}: ${w.view === 'WAIT' ? 'wait' : 'avoid'}` +
+    (w.short ? `, ${w.short.charAt(0).toLowerCase()}${w.short.slice(1)}` : ''));
+  return {text, tip: `The Watchlist's AI, asked of each stock on its own, not of this plan (not tested): ${each.join('; ')}.`};
 }
 
 /** The AI's line while there is no review of the plan shown: the line, then its reason. */

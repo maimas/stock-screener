@@ -51,6 +51,35 @@
   cursor: help;
 }
 
+// The second figure of the risk line (all at their bad case), after a quiet dot.
+.headline .also {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0 8px;
+  font-weight: 400;
+}
+
+.headline .sep {
+  color: var(--ink-3);
+}
+
+// Quiet lines that explain a figure: how the amounts stand beside "Could add", a budget changed, what was left out,
+// amounts under one share.
+.relation,
+.budget-note,
+.left-by-you,
+.part-share {
+  margin: 4px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.budget-note {
+  color: var(--warn);
+}
+
 // Each pick's share of the risk as a thin bar before its figure: the bars line up, the figure stays the text.
 td.risk {
   white-space: nowrap;

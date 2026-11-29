@@ -25,8 +25,15 @@ describe('scoreOf', () => {
       expect(scoreOf({...base, correlationWithOwned: 0.2}).fit).toBeCloseTo(80, 6);
       expect(scoreOf({...base, correlationWithOwned: 0.7}).fit).toBeCloseTo(30, 6);
       expect(scoreOf({...base, correlationWithOwned: -0.3}).fit).toBe(100);
-      // A minus sign, as every figure of the page has, not a hyphen.
-      expect(scoreOf({...base, correlationWithOwned: -0.3}).notes.fit).toEqual(['moved with what you own at −0.30']);
+    });
+
+    // A review found "moved with what you own at 0.22" to be jargon: the note says it in words.
+    it('says in words how closely the stock moved with what is owned', () => {
+      const note = (r: number) => scoreOf({...base, correlationWithOwned: r}).notes.fit[0];
+      expect(note(-0.3)).toBe('moved apart from what you own');
+      expect(note(0.22)).toBe('moved little with what you own');
+      expect(note(0.45)).toBe('moved partly with what you own');
+      expect(note(0.7)).toBe('moved closely with what you own');
     });
 
     it('counts a stock with nothing owned to compare as half-way', () => {

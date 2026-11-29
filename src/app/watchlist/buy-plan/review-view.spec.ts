@@ -101,6 +101,24 @@ describe('the AI review of the Buy plan', () => {
       expect(flagged.text).toMatch(/^Where the AI differs: .*; its amounts are flagged$/);
     });
 
+    // A review found the Watchlist's AI saying Wait on four of the picks while the plan said only "Not reviewed by the
+    // AI yet": until the plan has a review of its own, the line names them.
+    it('names the picks the Watchlist\'s AI would wait on or avoid, until the plan has a review of its own', () => {
+      const watch = [
+        {symbol: 'RIVN', view: 'WAIT' as const, short: 'Results next week'},
+        {symbol: 'GEV', view: 'AVOID' as const, short: 'Debt'},
+        {symbol: 'ORCL', view: 'WAIT' as const, short: 'Too fast'},
+        {symbol: 'AAA', view: 'BUY SOME' as const, short: 'Fine'},
+      ];
+      const line = aiLineOf(undefined, undefined, watch);
+      expect(line.text).toBe("Not reviewed by the AI yet; the Watchlist's AI says wait on RIVN, ORCL, avoid GEV");
+      expect(line.tip).toContain('RIVN: wait, results next week');
+      expect(line.tip).toContain('GEV: avoid, debt');
+      expect(aiLineOf(undefined, 'asking', watch).text).toBe("The AI is reviewing the plan; the Watchlist's AI says wait on RIVN, ORCL, avoid GEV");
+      expect(aiLineOf(reviewViewOf(review(), plan, input), undefined, watch).text).toBe('Where the AI differs: AAA more +20%, CCC drop');
+      expect(aiLineOf(undefined, undefined, [watch[3]]).text).toBe('Not reviewed by the AI yet');
+    });
+
     it('says where the review stands before there is one', () => {
       expect(aiLineOf(undefined).text).toBe('Not reviewed by the AI yet');
       expect(aiLineOf(undefined, 'asking').text).toBe('The AI is reviewing the plan');

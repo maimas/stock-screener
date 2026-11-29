@@ -185,21 +185,32 @@ owner types another); the rest of the cash stays cash. How it works and its limi
 
 - Three lines under the title, each with its tag and its reason at the pointer and the keyboard: what to buy and how
   much, largest first ("Buy AAA $1,830, BBB $1,350: $8,995 of your $9,000", with "(your amounts)" once amounts are
-  typed); the bad case against the loss budget ("Bad case −$1,874, within your loss budget of −$2,635", or "over");
-  and, where the AI can be asked, where it differs from the plan ("Where the AI differs: CCC less −20%"), that it
-  agrees, or where its review stands ("Not reviewed by the AI yet").
+  typed); the bad case against the loss budget ("Bad case −$1,874, within your loss budget for this purchase,
+  −$2,635", or "over"), then all at their bad case, tagged Tested ("All at their bad case −$2,410", with ", over the
+  budget" when it is); and, where the AI can be asked, where it differs from the plan ("Where the AI differs: CCC
+  less −20%"), that it agrees, or where its review stands ("Not reviewed by the AI yet"). Until the plan has a review
+  of its own, that line also names the picks the Watchlist's AI would wait on or avoid ("; the Watchlist's AI says
+  wait on CCC"), each one's reason at the pointer.
+- Under them, one quiet line with "more": "These amounts differ from "Could add": there each is a stock's most on its
+  own, here the cash is split between the picks.", and the forward test #13 compares the two splits.
 - Figures with their names, each with a small tag for what it rests on (Tested, Estimate, Context, AI) and its
-  reason where the pointer rests or the keyboard stops: Invest, Keep as cash, Bad case, Typical, Good case, All at
-  their bad case (the plain sum the page used before, always worse), Loss budget (a field) and Most risk in (the
-  tied group that carries the most of the risk).
-- A row a pick: the stock (its name at the pointer), Group, Buy (a field: typing an amount works out the figures of
-  your own amounts; "Back to the plan" undoes it), Risk share (a thin bar and the figure: the largest share fills
-  the bar, so the plan's equal shares read as equal bars, and an amount typed over as a longer or shorter one), Score
-  (fit, tested and context at the pointer), its own bad, typical and good case at that amount (the typed amount, once
-  there is one), and Why: the part it scored best on, with "more" for why this stock and why this amount. "×" leaves
-  a stock out.
-- "Add these" opens the form for several purchases, filled in from the plan (or your amounts): it records what you
-  bought at your broker; nothing is bought here.
+  reason where the pointer rests or the keyboard stops: Keep as cash, Bad case, Typical, Good case, Loss budget for
+  this purchase (a field) and Most risk in (the tied group that carries the most of the risk, or a stock alone when
+  it carries more than any group). The loss budget's reason names the plan card's "Most I can lose on one stock" and
+  its dollars, which is the limit for each stock on its own. A budget it cannot take is changed with a line saying
+  why ("A loss budget is a share above 0%: it stays at 5%.", "At most 50% of the portfolio: it is 50%.").
+- A row a pick: the stock (its name at the pointer), Group (the coloured dot and letter of the other tables, "—"
+  for none), Buy (a field: typing an amount works out the figures of your own amounts; "Back to the plan" undoes it;
+  amounts that add up to more than the cash are said in red), Risk share (the figure, and a thin bar once the shares
+  differ, as with amounts typed over: the plan's own shares are equal, so it draws none), Score (after the deduction
+  for picks before it in its group; fit, tested, context and the deduction at the pointer), its own bad, typical and
+  good case at that amount (the typed amount, once there is one), and Why: the stock's strongest fact in plain words
+  ("Swings 30% a year"), with "more" for why this stock and why this amount. "×" leaves a stock out.
+- Under the table: each stock you left out ("You left out CCC." with "Put back"), and the amounts that buy less
+  than one share at today's price ("Less than one share: CCC $271 (a share is $735). Buying it takes a broker that
+  sells parts of a share.").
+- "Add these" opens the form for several purchases, filled in from the plan (or your amounts), and says so: it
+  records what you bought at your broker; nothing is bought here.
 - "Not in the plan": every stock left out, with its reason ("You left it out" with "Put back").
 - "Other ways to split the same money": the same picks under the app's split, equal dollars, by own swings and one
   bet per group, with the same four figures.

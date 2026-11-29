@@ -5,8 +5,9 @@ import {provideHttpClient} from "@angular/common/http";
 import {HttpTestingController, provideHttpClientTesting} from "@angular/common/http/testing";
 import {Stock} from "../../api/microsoft-money.service";
 import {Recommendation, SizingInput} from "../recommendations";
-import {BuyPlanComponent} from "./buy-plan.component";
+import {BUY_PLAN_VS_COULD_ADD, BuyPlanComponent} from "./buy-plan.component";
 import {fingerprintOf} from "./review-view";
+import {ClaudeViewService} from "../claude-view.service";
 
 // The Buy plan box on the page: figures with a reason each, a row per pick, leaving a stock out and typing one's own
 // amounts. Made-up symbols and amounts; no store and no AI.
@@ -48,7 +49,7 @@ describe('BuyPlanComponent', () => {
   it('shows the plan\'s figures, each with its name and what it rests on', () => {
     expect(text()).toContain('Buy plan');
     const labels = all('.fact dt').map(it => it.textContent?.trim());
-    expect(labels).toEqual(jasmine.arrayContaining(['Invest', 'Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget']));
+    expect(labels).toEqual(jasmine.arrayContaining(['Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget for this purchase']));
     expect(all('.fact .tag').map(it => it.textContent?.trim())).toContain('Tested');
   });
 
@@ -74,6 +75,87 @@ describe('BuyPlanComponent', () => {
     expect(box.view!.rows.map(r => r.symbol)).toContain(first);
   });
 
+  // A review found "Put back" only inside the closed "Not in the plan": what the owner left out stays in sight.
+  it('keeps the stocks the owner left out in sight under the table, each with "Put back"', () => {
+    const first = box.view!.rows[0].symbol;
+    expect(all('.left-by-you').length).toBe(0);
+    box.leave(first);
+    fixture.detectChanges();
+    const line = all('.left-by-you')[0];
+    expect(line.textContent).toContain(`You left out ${first}`);
+    (line.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(box.view!.rows.map(r => r.symbol)).toContain(first);
+    expect(all('.left-by-you').length).toBe(0);
+  });
+
+  // A review found three amounts for one stock on the view, and the plan's step pointing at "Could add": the box
+  // says in sight what its amounts are beside the sizes there.
+  it('says how its amounts stand beside the sizes in "Could add"', () => {
+    expect(all('.relation')[0].textContent?.trim()).toBe(BUY_PLAN_VS_COULD_ADD);
+    expect(BUY_PLAN_VS_COULD_ADD).toContain('"Could add"');
+    expect(BUY_PLAN_VS_COULD_ADD).toContain('#13');
+  });
+
+  it('says the headline\'s second figure, all at their bad case, with its own tag', () => {
+    const also = all('.headline li[data-key="risk"] .also')[0];
+    expect(also.textContent).toContain('All at their bad case');
+    expect(also.querySelector('.tag')!.textContent?.trim()).toBe('Tested');
+  });
+
+  it('warns in sight when the amounts typed add up to more than the cash', () => {
+    box.setAmount(box.view!.rows[0].symbol, {target: {value: '99999'}} as unknown as Event);
+    fixture.detectChanges();
+    expect(all('.main p.flag').map(p => p.textContent?.trim())).toEqual([jasmine.stringMatching(/^Your amounts add up to \$[\d,]+, \$[\d,]+ more than the \$9,500 of cash to use\.$/)]);
+  });
+
+  // A review found the budget snapping (0 to 5, 60 to 50) with nothing said; cash and limit explain theirs.
+  it('says why a loss budget it cannot take is changed, and shows the one it kept', () => {
+    const field = {value: '0'} as HTMLInputElement;
+    box.setBudget({target: field} as unknown as Event);
+    expect(box.budgetPercent).toBe(5);
+    expect(field.value).toBe('5');
+    expect(box.budgetNote).toBe('A loss budget is a share above 0%: it stays at 5%.');
+    box.setBudget({target: {value: '60'}} as unknown as Event);
+    expect(box.budgetPercent).toBe(50);
+    expect(box.budgetNote).toBe('At most 50% of the portfolio: it is 50%.');
+    fixture.detectChanges();
+    expect(all('.budget-note')[0].textContent?.trim()).toBe('At most 50% of the portfolio: it is 50%.');
+    box.setBudget({target: {value: '4'}} as unknown as Event);
+    expect(box.budgetNote).toBeUndefined();
+  });
+
+  it('says which amounts buy less than one share', () => {
+    const first = box.view!.rows[0].symbol;
+    box.stocks = new Map([...stocks].map(([s, st]) => [s, s === first ? {...st, quote: {...st.quote, price: 1_000_000}} as Stock : st]));
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    expect(all('.part-share')[0].textContent).toContain(`Less than one share: ${first} $`);
+  });
+
+  it('fills the purchase form "from the plan", not from ticked rows', () => {
+    box.addThese();
+    fixture.detectChanges();
+    expect(all('app-purchases-form .intro')[0].textContent).toContain('Filled in from the plan');
+  });
+
+  // The other tables show a group as its coloured dot and letter, and "—" for none: the Buy plan does the same.
+  it('shows a group as the other tables do: a dot of its colour and its letter, "—" for none', () => {
+    box.tied = {groups: [{letter: 'A', index: 0, symbols: ['BBB', 'CCC'], level: 0.8, sector: ''}], alone: ['AAA', 'DDD'], unknown: []};
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    const cells = all('table.picks tbody td.group-cell');
+    expect(cells.length).toBe(box.rows.length);
+    box.rows.forEach((row, i) => {
+      if (row.group) {
+        expect(cells[i].querySelector('.tied-tag i.g0')).withContext(row.symbol).not.toBeNull();
+        expect(cells[i].textContent?.trim()).toBe('A');
+      } else {
+        expect(cells[i].textContent?.trim()).withContext(row.symbol).toBe('—');
+      }
+    });
+  });
+
   // The headline is three lines: what to buy and how much, the bad case against the loss budget, and the AI's line,
   // which stands only where the AI can be asked (a portfolio shown). Each line carries its tag and, at the pointer
   // and the keyboard, its reason.
@@ -81,14 +163,20 @@ describe('BuyPlanComponent', () => {
     const lines = all('.headline li');
     expect(lines.length).toBe(2);
     expect(lines[0].textContent).toMatch(/^\s*Buy [A-Z]{3} \$[\d,]+, /);
-    expect(lines[1].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget of −\$3,000/);
+    expect(lines[1].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget for this purchase, −\$3,000/);
     lines.forEach(line => {
       expect(line.querySelector('.tag')).withContext(line.textContent ?? '').not.toBeNull();
       expect(line.querySelector('[tabindex="0"]')).withContext(line.textContent ?? '').not.toBeNull();
     });
   });
 
-  it('draws a bar of each pick\'s share of the risk beside its figure', () => {
+  // The plan gives each pick the same share of the risk, so its bars were all one length (a review read them as
+  // dashes): they are drawn once the shares differ, as with amounts typed over.
+  it('draws a bar of each pick\'s share of the risk once the shares differ', () => {
+    expect(all('table.picks tbody .risk-bar').length).withContext('the even shares of the plan').toBe(0);
+    const first = box.rows[0];
+    box.setAmount(first.symbol, {target: {value: String(first.amount * 3)}} as unknown as Event);
+    fixture.detectChanges();
     const bars = all('table.picks tbody .risk-bar');
     expect(bars.length).toBe(box.rows.length);
     bars.forEach((bar, i) => {
@@ -266,6 +354,17 @@ describe('BuyPlanComponent', () => {
       fixture.detectChanges();
       expect(box.own![first.symbol]).toBe(Math.round(first.amount * 0.8));
       expect(all('p.own').length).toBe(1);
+    });
+
+    it('names the picks the Watchlist\'s AI would wait on, while the plan has no review of its own', () => {
+      const views = TestBed.inject(ClaudeViewService);
+      const first = box.plan!.picks[0].symbol;
+      views.state$.next({...views.state$.value, views: {
+        [first]: {view: 'WAIT', short: 'Results next week', why: 'Results next week.', sources: [], asked: '2026-11-27T10:00:00Z', day: '2026-11-27'},
+      }});
+      TestBed.inject(HttpTestingController).expectOne(route).flush({store: 'watchlist', state: 'none'});
+      fixture.detectChanges();
+      expect(all('.headline li')[2].textContent).toContain(`the Watchlist's AI says wait on ${first}`);
     });
 
     it('asks the AI with the plan, never the portfolio\'s name, and says it is reviewing', () => {

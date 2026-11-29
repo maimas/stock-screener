@@ -1,5 +1,5 @@
 import {buildBuyPlan, BuyPlanInput, evaluateAmounts, money, PlanCandidate, signedMoney} from './buy-plan';
-import {exposuresOf, viewOf} from './buy-plan-view';
+import {exposuresOf, lessThanAShare, viewOf} from './buy-plan-view';
 import {lookThrough} from './look-through';
 
 // What the Buy plan box prints: figures with their names and tags, the picks as rows, and a reason under the pointer
@@ -26,10 +26,15 @@ describe('viewOf', () => {
     expect(view.lines.length).toBe(2);
     expect(buy).toEqual({key: 'buy', text: `Buy ${largest}: ${money(plan.invested)} of your $14,500`, tag: plan.kept.tag, tip: plan.kept.why});
     expect(risk.key).toBe('risk');
-    expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your loss budget of −$3,100`);
+    expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your loss budget for this purchase, −$3,100`);
     expect(risk.tag).toBe('Estimate');
     expect(risk.tip).toContain(plan.mix.bad.why);
     expect(risk.tip).toContain(plan.mix.budget.why);
+    // A review found the budget checked against the model's bad case only, with the tested sum 1.65 times over it in
+    // the same row: the line says both, each with its own tag.
+    expect(risk.also).toEqual({text: `All at their bad case ${signedMoney(plan.mix.plainBad.value)}, over the budget`, tag: 'Tested', tip: plan.mix.plainBad.why});
+    const roomy = viewOf(buildBuyPlan({...input, lossBudget: 1e6})).lines[1];
+    expect(roomy.also!.text).not.toContain('over');
   });
 
   it('heads the box with the amounts typed over, and says when they go over the loss budget', () => {
@@ -39,12 +44,21 @@ describe('viewOf', () => {
     const [buy, risk] = viewOf(plan, {amounts, mix}).lines;
     expect(buy.text).toBe('Buy CCC $10,000, DDD $4,500 (your amounts): $14,500 of your $14,500');
     expect(buy.tag).toBe('Context');
-    expect(risk.text).toBe(`Bad case ${signedMoney(mix.bad.value)}, over your loss budget of −$3,100`);
+    expect(risk.text).toBe(`Bad case ${signedMoney(mix.bad.value)}, over your loss budget for this purchase, −$3,100`);
+  });
+
+  // A review typed 99,999 for one stock and read "$102,091 of your $6,000", "Keep as cash $0" and nothing more.
+  it('warns when the amounts typed add up to more than the cash to use', () => {
+    const amounts = {AAA: 20_000, BBB: 1_000};
+    expect(viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)}).flags)
+      .toEqual(['Your amounts add up to $21,000, $6,500 more than the $14,500 of cash to use.']);
+    expect(viewOf(plan).flags).toEqual([]);
   });
 
   it('names each figure once, with its tag, and its reason under the pointer', () => {
     const view = viewOf(plan);
-    expect(view.figures.map(f => f.label)).toEqual(['Invest', 'Keep as cash', 'Bad case', 'Typical', 'Good case', 'All at their bad case', 'Loss budget', 'Most risk in']);
+    // "Invest" and "All at their bad case" are said by the headline's lines: a review found the strip repeating them.
+    expect(view.figures.map(f => f.label)).toEqual(['Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget for this purchase', 'Most risk in']);
     expect(view.figures.find(f => f.key === 'bad')!.tag).toBe('Estimate');
     expect(view.figures.find(f => f.key === 'typical')!.tag).toBe('Tested');
     expect(view.figures.find(f => f.key === 'bad')!.tone).toBe('loss');
@@ -61,13 +75,14 @@ describe('viewOf', () => {
     const first = view.rows[0], pick = plan.picks[0];
     expect(first.amountText).toBe(`$${pick.amount.toLocaleString('en-US')}`);
     expect(first.riskShare).toBe(`${Math.round(pick.riskShare * 100)}%`);
-    expect(first.score).toBe(String(Math.round(pick.score.total)));
+    expect(first.score).toBe(String(Math.round(pick.adjusted)));
     expect(first.bad).toMatch(/^−\$/);
     expect(first.why).toBe(pick.why);
     expect(first.amountWhy).toBe(pick.amountWhy);
     expect(first.scoreTip).toContain('Fit');
     // The row's short reason: the part it scored best on, with its first fact. The rest follows behind "more".
-    expect(first.brief).toBe('Best on tested 81: swings 30% a year');
+    // The row says its strongest fact in plain words: a review read "Best on context 81" as jargon.
+    expect(first.brief).toBe('Swings 30% a year');
     expect(first.more.startsWith(first.brief + '. ')).toBeTrue();
     expect(first.more).toContain(pick.amountWhy);
     expect(view.rows.find(r => r.symbol === 'CCC')?.group ?? 'A').toBe('A');
@@ -91,6 +106,44 @@ describe('viewOf', () => {
     expect(row.good).toBe(signedMoney(aaa.good * 3));
     expect(row.riskTip).toContain('your amounts');
     mine.filter(r => r.symbol !== 'AAA').forEach(r => expect(r.riskBar).withContext(r.symbol).toBeLessThan(100));
+  });
+
+  // The score a row shows is the one the picks stand in order of: after the deduction for its group, said at the
+  // pointer.
+  it('shows each pick\'s score after the deduction for its group, and says the deduction at the pointer', () => {
+    const deducted = viewOf(plan).rows.find(r => r.symbol === 'DDD');
+    const ddd = plan.picks.find(p => p.symbol === 'DDD');
+    if (ddd && ddd.adjusted < ddd.score.total) {
+      expect(deducted!.score).toBe(String(Math.round(ddd.adjusted)));
+      expect(deducted!.n.score).toBe(ddd.adjusted);
+      expect(deducted!.scoreTip).toContain(`${Math.round(ddd.score.total)} −${Math.round(ddd.score.total - ddd.adjusted)} = ${Math.round(ddd.adjusted)}`);
+    } else {
+      fail('the case needs DDD picked after CCC, both of group A');
+    }
+  });
+
+  // A review found "+$0" in red: the colour follows the figure as printed.
+  it('colours a typical result by the whole dollars it shows', () => {
+    const rows = viewOf({...plan, picks: plan.picks.map((p, i) => ({...p, typical: [-0.4, 0.4, -3, 3][i % 4]}))}).rows;
+    expect(rows.map(r => r.typicalTone)).toEqual([undefined, undefined, 'loss', 'gain'].slice(0, rows.length) as (('loss' | 'gain') | undefined)[]);
+  });
+
+  // The bars of the plan's own shares are all one length by design: a review read them as dashes. They show when the
+  // shares differ (amounts typed over, a pick held down by the limit).
+  it('draws the bars only when the shares of the risk differ', () => {
+    expect(viewOf(plan).riskBars).toBeFalse();
+    const amounts = {...Object.fromEntries(plan.picks.map(p => [p.symbol, p.amount])), AAA: plan.picks.find(p => p.symbol === 'AAA')!.amount * 3};
+    expect(viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)}).riskBars).toBeTrue();
+  });
+
+  // A review found $271 of a $735 share in the plan, and "Add these" filling in 0.3685 shares, with nothing said.
+  it('says which amounts are less than one share, and that they need a broker selling parts of a share', () => {
+    expect(lessThanAShare({AAA: 271, BBB: 2_000, CCC: 0}, {AAA: 735.31, BBB: 50}))
+      .toBe('Less than one share: AAA $271 (a share is $735). Buying it takes a broker that sells parts of a share.');
+    expect(lessThanAShare({AAA: 271, BBB: 40}, {AAA: 735.31, BBB: 50}))
+      .toBe('Less than one share: AAA $271 (a share is $735), BBB $40 (a share is $50). Buying them takes a broker that sells parts of a share.');
+    expect(lessThanAShare({AAA: 2_000}, {AAA: 735.31})).toBeUndefined();
+    expect(lessThanAShare({AAA: 200}, {})).toBeUndefined();
   });
 
   it('lists what was left out with its reason, and the other ways to split the same money', () => {

@@ -1,4 +1,5 @@
-import {buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate} from './buy-plan';
+import {LIMIT_NAME, buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate} from './buy-plan';
+import {LIMIT_LABEL} from '../sizing';
 
 // The Buy Plan engine: which candidates, how much of each, how much to keep, and a why for every number.
 // Made-up symbols and amounts. Scores worked out by hand (fit 50 for all: each moved with the owned fund at 0.5;
@@ -149,7 +150,49 @@ describe('buildBuyPlan', () => {
     it('names the tied group that carries the most risk', () => {
       const plan = buildBuyPlan(input({config: {maxPositions: 5}}));
       expect(plan.mix.topGroup!.why).toContain('group A');
+      expect(plan.mix.topGroup!.name).toBe('Group A');
     });
+
+    // A review typed 99,999 into one stock of group B and read "Most risk in Group A, 0%": the figure now names
+    // whatever holds the most risk, a group or a stock on its own.
+    it('names a stock on its own when it carries more of the risk than any group', () => {
+      const mix = evaluateAmounts(input(), {AAA: 50_000, CCC: 500, DDD: 500});
+      expect(mix.topGroup!.name).toBe('AAA');
+      expect(mix.topGroup!.value).toBeGreaterThan(0.9);
+      expect(mix.topGroup!.why).toContain('AAA alone');
+    });
+
+    it('names no stock on its own while no group is in the mix and the shares are about even', () => {
+      expect(evaluateAmounts(input(), {AAA: 3_000, BBB: 3_000}).topGroup).toBeUndefined();
+    });
+
+    // The plan's own setting and the plan card's limit are two different things: the reason says which is which.
+    it('sets the loss budget for this purchase apart from the limit for one stock, naming both', () => {
+      const why = buildBuyPlan(input({limitPercent: 10})).mix.budget.why;
+      expect(why).toContain('this purchase');
+      expect(why).toContain('"Most I can lose on one stock"');
+      expect(why).toContain('$6,200');
+      expect(LIMIT_NAME).withContext('the plan card labels its field so').toBe(LIMIT_LABEL);
+    });
+  });
+
+  // A review found GEV shown at 71 but listed last, under 63, with "against 56 for GEV" under "Not in the plan": a
+  // pick carries the score it was picked on, after the deduction for its group, and its reason says the deduction.
+  it('hands on each pick\'s score after the deduction for its group, the order the picks stand in', () => {
+    const plan = buildBuyPlan(input({config: {maxPositions: 5, minPositions: 5}}));
+    const seen = new Map<string, number>();
+    plan.picks.forEach(p => {
+      const before = p.tied ? seen.get(p.tied) ?? 0 : 0;
+      expect(p.adjusted).withContext(p.symbol).toBe(p.score.total - 15 * before);
+      if (p.tied) {
+        seen.set(p.tied, before + 1);
+      }
+    });
+    const adjusted = plan.picks.map(p => p.adjusted);
+    expect(adjusted).toEqual([...adjusted].sort((a, b) => b - a));
+    const ddd = plan.picks.find(p => p.symbol === 'DDD')!;
+    expect(ddd.adjusted).toBeLessThan(ddd.score.total);
+    expect(ddd.why).toContain(`${Math.round(ddd.adjusted)} after −15 as stock 2 of group A`);
   });
 
   it('lines up the same picks under other rules, each at the same total', () => {

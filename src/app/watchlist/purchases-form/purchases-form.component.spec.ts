@@ -1,7 +1,7 @@
 import {ComponentFixture, TestBed} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {Trade} from "../position-panel/position-panel.component";
-import {PurchaseLine, PurchasesFormComponent} from "./purchases-form.component";
+import {FROM_PLAN_INTRO, PurchaseLine, PurchasesFormComponent} from "./purchases-form.component";
 
 // The reader ticks the stocks they are thinking of buying, the box splits the cash, they buy at their broker: and
 // then each purchase had to be recorded in a form of its own. One form takes them all.
@@ -39,6 +39,15 @@ describe('PurchasesFormComponent (the ticked stocks of "Could add", recorded in 
     expect(say(el(fixture).querySelector('.what'))).toBe('This records purchases you have made. Nothing is bought here.');
     expect(say(el(fixture).querySelector('.intro'))).toBe(
       "Filled in from the rows you ticked, at today's prices. Change each to what you bought; empty the shares of a stock to leave it out.");
+  });
+
+  // The Buy plan opens the same form from its plan: a review found it saying "the rows you ticked" with nothing ticked.
+  it('says where its numbers come from as the box that opens it says', () => {
+    const fixture = create();
+    fixture.componentRef.setInput('intro', FROM_PLAN_INTRO);
+    fixture.detectChanges();
+    expect(say(el(fixture).querySelector('.intro'))).toBe(
+      "Filled in from the plan, at today's prices. Change each to what you bought; empty the shares of a stock to leave it out.");
   });
 
   it('names the portfolio it records into, in its first line and in the box about the cash', () => {
