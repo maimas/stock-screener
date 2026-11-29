@@ -13,7 +13,8 @@
  * installed on this computer, if there is one, and the page's messages about it name `docker compose`, which is the
  * app's way.
  *
- * STORE_PORT can move the store.
+ * STORE_PORT can move the store. DEV_LAN_HOST (this computer's address on the Wi-Fi, e.g. 192.168.4.35) lets a phone
+ * on the same network use the store too; start with `npm run start:lan`, which sets it.
  */
 const routes = require('./proxy.conf.json');
 const {createMemoryStorage} = require('./tools/store/storage-memory');
@@ -22,7 +23,8 @@ const {readerRoutes} = require('./tools/claude/reader-routes');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
-startStore({storage, port, routes: [readerRoutes({storage})], where: 'memory only: nothing survives when this server stops'});
+const alsoAllow = process.env.DEV_LAN_HOST ? [process.env.DEV_LAN_HOST] : [];
+startStore({storage, port, alsoAllow, routes: [readerRoutes({storage})], where: 'memory only: nothing survives when this server stops'});
 
 const local = {target: `http://127.0.0.1:${port}`, secure: false, logLevel: 'warn'};
 module.exports = {
