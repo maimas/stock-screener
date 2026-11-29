@@ -422,7 +422,9 @@ The page is made for a browser window that fills a large monitor, and still work
   on a side casts a shadow only while columns are out of sight on that side. The two small charts of that view
   (the split of analysts' ratings, where a stock's owners bought) tell their parts apart by how dark they are, in
   the page's grey, not in green, red and orange.
-- **A stock is found by typing.** "Find a stock" in the line of "Your lists" takes a symbol or a part of a company's
+- **A stock is found by typing.** "Find a stock", at the top of the Watchlist beside "Key columns / All columns"
+  (the owner, 2026-11-28: "this should probably go on the top of the page"; both stood in the line of "Your lists",
+  under "Dip candidates", and the choice sets the columns of both tables), takes a symbol or a part of a company's
   name; Enter opens that stock's row, as a click on a candidate does, and the "/" key puts the keyboard into the
   field. It looks among the stocks already in the lists (`src/app/watchlist/find-stock.ts`); when none fits, a
   sentence beside the field says so as soon as two letters fit nothing (it said so only on Enter, and "not in my

@@ -35,6 +35,29 @@
 <!-- The watchlist's view: what is marked, and your lists with each stock's details. -->
 <div class="view-watchlist" [hidden]="shows !== 'watchlist'">
 
+<!-- The two controls about every table of the Watchlist, at the top of the page (the owner, 2026-11-28: "this should
+     probably go on the top of the page"): which columns the tables show, "Dip candidates" and the lists alike, and
+     "Find a stock". In the line of "Your lists" they stood under "Dip candidates", below the first screen. -->
+<div class="page-tools">
+  <mat-button-toggle-group class="columns" [value]="view" (change)="setView($event.value)" aria-label="Columns shown in the tables">
+    <mat-button-toggle value="decision" matTooltip="What a mark rests on, and the context most worth a glance">Key columns</mat-button-toggle>
+    <mat-button-toggle value="all" matTooltip="Every column, including context the marks do not use">All columns</mat-button-toggle>
+  </mat-button-toggle-group>
+  <!-- A stock is found by its symbol or its company's name: Enter opens its row. A native list of the stocks in the
+       lists offers them while typing. -->
+  <form class="find" role="search" (ngSubmit)="findStock()">
+    <label class="visually-hidden" for="find-stock">Find a stock in your lists, by its symbol or its company's name</label>
+    <input id="find-stock" type="search" name="find" autocomplete="off" spellcheck="false" maxlength="40"
+           placeholder="Find a stock   /" list="find-stock-options" aria-describedby="find-stock-problem"
+           [(ngModel)]="findText" (input)="onFindInput($any($event.target).value)">
+    <datalist id="find-stock-options">
+      <option *ngFor="let it of findable; trackBy: trackBySymbolOf" [value]="it.symbol">{{ it.name }}</option>
+    </datalist>
+    <span class="find-problem" id="find-stock-problem" role="status">{{ findProblem }}</span>
+    <span class="find-note" role="status">{{ findNote }}</span>
+  </form>
+</div>
+
 <!-- "Dip candidates": a box across the top of the Watchlist. Its three lines say how many stocks carry each mark,
      where the market stands and what the mark was worth in the tests; under them is the table of the stocks marked
      DIP BUY, the lists' own table (the owner: "a table on the top where it becomes a table like the other ones"):
@@ -59,26 +82,10 @@
   </app-smart-table>
 </app-dip-candidates>
 
-<!-- The lists and the one control that is about all of them: which columns their tables show. -->
+<!-- The heading of the lists, with what is about the lists alone: closing every open details, the order they
+     follow, a new list. The choice of columns and "Find a stock" are at the top of the page. -->
 <div class="lists-bar">
   <h2 class="lists-title">Your lists</h2>
-  <mat-button-toggle-group class="columns" [value]="view" (change)="setView($event.value)" aria-label="Columns shown in the lists">
-    <mat-button-toggle value="decision" matTooltip="What a mark rests on, and the context most worth a glance">Key columns</mat-button-toggle>
-    <mat-button-toggle value="all" matTooltip="Every column, including context the marks do not use">All columns</mat-button-toggle>
-  </mat-button-toggle-group>
-  <!-- A stock is found by its symbol or its company's name: Enter opens its row. A native list of the stocks in the
-       lists offers them while typing. -->
-  <form class="find" role="search" (ngSubmit)="findStock()">
-    <label class="visually-hidden" for="find-stock">Find a stock in your lists, by its symbol or its company's name</label>
-    <input id="find-stock" type="search" name="find" autocomplete="off" spellcheck="false" maxlength="40"
-           placeholder="Find a stock   /" list="find-stock-options" aria-describedby="find-stock-problem"
-           [(ngModel)]="findText" (input)="onFindInput($any($event.target).value)">
-    <datalist id="find-stock-options">
-      <option *ngFor="let it of findable; trackBy: trackBySymbolOf" [value]="it.symbol">{{ it.name }}</option>
-    </datalist>
-    <span class="find-problem" id="find-stock-problem" role="status">{{ findProblem }}</span>
-    <span class="find-note" role="status">{{ findNote }}</span>
-  </form>
   <!-- With the details of two or more stocks open (each stock opened from the plan stays open): one click closes
        them all. They could only be closed one by one, each at its own foot. -->
   <button type="button" class="link-button close-all" *ngIf="openDetails > 1" (click)="closeAllDetails()">Close all {{ openDetails }} open details</button>

@@ -24,8 +24,18 @@
   cursor: pointer;
 }
 
-// The heading of the lists, with the one control that is about all of them right beside it: at the far end of a
-// wide window the control was more than a thousand pixels from the heading it belongs to.
+// At the top of the Watchlist, before "Dip candidates": the choice of columns and "Find a stock", which are about
+// every table of the page (the owner, 2026-11-28: "this should probably go on the top of the page"). At the start of
+// the line, as low as they were in the line of "Your lists".
+.page-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+}
+
+// The heading of the lists, with what is about the lists alone beside it.
 .lists-bar {
   display: flex;
   align-items: center;

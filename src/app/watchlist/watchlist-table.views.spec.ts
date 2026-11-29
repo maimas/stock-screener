@@ -54,9 +54,22 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   it('keeps the watchlist\'s view in the page while it is hidden: what is marked, the lists and the new-list button', () => {
     const fixture = create();
     const classes = Array.from(part(fixture, '.view-watchlist').children).map(it => it.tagName === 'DIV' ? `.${it.className}` : it.tagName.toLowerCase());
-    expect(classes).toEqual(['app-dip-candidates', '.lists-bar', '.lists']);
+    expect(classes).toEqual(['.page-tools', 'app-dip-candidates', '.lists-bar', '.lists']);
     // "New list" is at the top, on the line of "Your lists", not under the last list at the bottom of the page.
     expect(part(fixture, '.lists-bar .new-list button')).toBeTruthy();
+  });
+
+  // The owner, 2026-11-28: "this should probably go on the top of the page". In the line of "Your lists" the choice of
+  // columns and "Find a stock" stood under "Dip candidates", below the first screen of a wide window; the choice sets
+  // the columns of the top table too.
+  it('puts the choice of columns and "Find a stock" at the top of the Watchlist, before "Dip candidates"', () => {
+    const fixture = create();
+    const toggle = part(fixture, '.view-watchlist > .page-tools > mat-button-toggle-group.columns');
+    expect(toggle).withContext('the choice of columns, in the bar at the top').toBeTruthy();
+    expect(toggle!.getAttribute('aria-label')).toBe('Columns shown in the tables');
+    expect(part(fixture, '.view-watchlist > .page-tools > form.find')).withContext('"Find a stock", beside it').toBeTruthy();
+    expect(part(fixture, '.lists-bar .columns')).withContext('not said twice').toBeNull();
+    expect(part(fixture, '.lists-bar form.find')).toBeNull();
   });
 
   it('shows the watchlist\'s view when the address asks for it, and loads no price again', () => {
@@ -602,12 +615,12 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     });
   });
 
-  describe('"Find a stock", above the lists', () => {
-    it('stands in the line of "Your lists", named for a screen reader, and offers the stocks of the lists while typing', () => {
+  describe('"Find a stock", at the top of the Watchlist', () => {
+    it('stands in the bar at the top, named for a screen reader, and offers the stocks of the lists while typing', () => {
       const fixture = create(), page = fixture.componentInstance;
       page.findable = [{symbol: 'ACME', name: 'Acme Tools Inc'}, {symbol: 'ZED', name: 'Zed Energy Corp'}];
       fixture.detectChanges();
-      const form = part(fixture, '.lists-bar form.find')!;
+      const form = part(fixture, '.page-tools form.find')!;
       expect(form.getAttribute('role')).toBe('search');
       expect(say(form.querySelector('label'))).toBe('Find a stock in your lists, by its symbol or its company\'s name');
       expect(form.querySelector('input')!.getAttribute('placeholder')).toContain('Find a stock');
