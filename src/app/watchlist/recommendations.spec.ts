@@ -622,7 +622,7 @@ describe('the sentences of the cash split in "Could add"', () => {
           // How the cash is shared, in sight (a review had to work it out from a column).
           {label: 'Cash to split', value: '$1,000, 50% of the $2,013', tip: CASH_SOURCE},
           {label: 'Stocks you own', value: '3 today, 4 after', tip: 'You would hold 4 stocks instead of 3.'},
-          {label: 'Bad half-year, every DIP BUY at once', value: '−$2,790 today, −$3,200 after', tip: BAD_CASE},
+          {label: 'All at their bad case', value: '−$2,790 today, −$3,200 after', tip: BAD_CASE},
         ],
       });
     });
@@ -631,7 +631,7 @@ describe('the sentences of the cash split in "Could add"', () => {
       const facts = splitFacts(split({parts: three, cash: 20000, gap: 13896, placed: 13896, left: 6104, stocksAfter: 6})).facts;
       expect(facts.map(it => [it.label, it.value])).toEqual([
         ['The 3 ticked could take', '$13,896 bought together'], ['Cash to split', '$20,000'], ['Stays cash', '$6,104'],
-        ['Stocks you own', '3 today, 6 after'], ['Bad half-year, every DIP BUY at once', '−$2,790 today, −$3,200 after'],
+        ['Stocks you own', '3 today, 6 after'], ['All at their bad case', '−$2,790 today, −$3,200 after'],
       ]);
       expect(splitFacts(split({parts: three, cash: 13896, gap: 13896, placed: 13896, left: 0})).facts.map(it => it.label))
         .withContext('nothing over: no figure for it').not.toContain('Stays cash');
@@ -654,7 +654,7 @@ describe('the sentences of the cash split in "Could add"', () => {
 
     it('says for a portfolio with no marked stock yet what the purchase itself could lose', () => {
       const first = splitFacts(split({togetherLossBefore: 0, togetherLossAfter: 410})).facts;
-      expect([first[first.length - 1].label, first[first.length - 1].value]).toEqual(['Bad half-year, what you would buy', '−$410']);
+      expect([first[first.length - 1].label, first[first.length - 1].value]).toEqual(['All at their bad case', '−$410']);
     });
 
     // An owned stock ticked beside new ones is often at its size already: the figure counts the ones with room.

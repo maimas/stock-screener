@@ -54,6 +54,7 @@
           </div>
         </dl>
         <p class="budget-note" role="status" *ngIf="budgetNote">{{ budgetNote }}</p>
+        <p class="budget-note" role="status" *ngIf="amountNote">{{ amountNote }}</p>
 
         <!-- The owner weighs what all their accounts hold: the portfolios ticked here count as owned in each stock's fit
              and in "What you really own". The choice is kept with this portfolio. -->
@@ -71,6 +72,9 @@
         <p class="flag" role="status" *ngFor="let f of v.flags">{{ f }}</p>
 
         <div class="table-scroll">
+          <!-- A way past the table for the Tab key (an amount, a × and a "more" in every row), as in "What you own" and
+               "Could add": out of sight until it has the keyboard (a review, 2026-11-29: "Add these" was Tab stop 96). -->
+          <a class="skip-over" href="" (click)="skipTable($event)">Skip the table of {{ rows.length }} {{ rows.length === 1 ? 'pick' : 'picks' }}</a>
           <table class="picks">
             <caption class="visually-hidden">The stocks of the plan, with how much to buy of each and why</caption>
             <thead>
@@ -287,7 +291,14 @@
           </div>
         </details>
 
-        <p class="about"><app-more key="buy-plan-about" [text]="about"></app-more></p>
+        <!-- How to read the box, behind one control as in every other box (a review, 2026-11-29: the Buy plan was the
+             one box without it, and the key to its tags was in a "more"). -->
+        <app-about class="about" key="buy-plan.about" label="How to read this">
+          <p class="note">{{ about }}</p>
+          <dl class="tag-key">
+            <div *ngFor="let t of tagKey"><dt><span class="tag" [attr.data-tag]="t.tag">{{ t.tag }}</span></dt><dd>{{ t.means }}</dd></div>
+          </dl>
+        </app-about>
         </div>
         </div>
       </ng-container>

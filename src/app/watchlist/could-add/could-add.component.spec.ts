@@ -330,7 +330,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     const names = (group: Element) => Array.from(group.querySelectorAll('dt')).map(say);
     // The cash is the user's own figure, split by a rule no test compared with others: with the facts (a review found
     // it under "Tested" while the help says the split was not tested).
-    expect(names(groups[0])).toEqual(['The 2 ticked could take', 'Bad half-year, every DIP BUY at once']);
+    expect(names(groups[0])).toEqual(['The 2 ticked could take', 'All at their bad case']);
     expect(names(groups[1])).toEqual(['Cash to split', 'Stocks you own']);
     const pairs = Array.from(page(fixture).querySelectorAll<HTMLElement>('.tick-answer dd .pair'));
     expect(pairs.length).toBeGreaterThan(0);
@@ -1260,7 +1260,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       expect(say(beside().querySelector('.tick-head h3'))).toBe('With your cash');
       expect(facts(fixture)).toEqual([
         ['The one ticked could take', '$2,013'],
-        ['Bad half-year, every DIP BUY at once', '−$2,790 today, −$3,200 after'],
+        ['All at their bad case', '−$2,790 today, −$3,200 after'],
         // (The facts about the mix after the tested figures, under a name of their own: the cash, and how it is shared.)
         ['Cash to split', '$1,000, 50% of the $2,013'], ['Stocks you own', '3 today, 4 after'],
       ]);
@@ -1854,7 +1854,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       it('gives the bad half-year of the split beside the instruction, with the rest of the answer to a tick', () => {
         const fixture = withPrices();
         tick(fixture, 'ACME');
-        expect(facts(fixture).find(fact => fact[0].startsWith('Bad half-year'))).toEqual(['Bad half-year, every DIP BUY at once', '−$2,790 today, −$3,200 after']);
+        expect(facts(fixture).find(fact => fact[0].startsWith('All at their bad case'))).toEqual(['All at their bad case', '−$2,790 today, −$3,200 after']);
         expect(fixture.componentInstance.badCaseSays).not.toBe('');
       });
 

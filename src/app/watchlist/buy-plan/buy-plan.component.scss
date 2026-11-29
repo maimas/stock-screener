@@ -42,9 +42,12 @@
   gap: 0 8px;
 }
 
+// What to buy is the box's answer: the largest and firmest line of it, as large as the strip's figures (a review,
+// 2026-11-29: the strip's good case, an Estimate, was the loudest thing in the box).
 .headline li[data-key="buy"] {
+  font-size: var(--text-heading);
+  font-weight: 600;
   color: var(--ink);
-  font-weight: 500;
 }
 
 .headline .line {
@@ -76,7 +79,9 @@
   max-width: var(--measure);
 }
 
-.budget-note {
+// A field changed, or amounts under one share (a broker must sell parts of a share): said in the colour of a warning.
+.budget-note,
+.part-share {
   color: var(--warn);
 }
 
@@ -433,10 +438,32 @@ th[aria-sort="descending"] .sort-head::after {
 }
 
 .about {
+  display: block;
   margin: 12px 0 0;
   font-size: var(--text-meta);
   color: var(--ink-2);
   max-width: var(--measure);
+}
+
+.about .note {
+  margin: 6px 0;
+}
+
+// The key to the tags: each as it looks beside a figure, and what it means.
+.tag-key {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+
+.tag-key div {
+  display: contents;
+}
+
+.tag-key dt,
+.tag-key dd {
+  margin: 0;
 }
 
 .visually-hidden {

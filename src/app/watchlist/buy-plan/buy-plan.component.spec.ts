@@ -135,6 +135,31 @@ describe('BuyPlanComponent', () => {
     expect(all('.part-share')[0].textContent).toContain(`Less than one share: ${first} $`);
   });
 
+  // A review (2026-11-29) found the box the one without "How to read this", and the key to its tags in a "more".
+  it('keeps how to read it behind "How to read this", with a key to the four tags', () => {
+    const about = all('app-about .about-toggle');
+    expect(about.map(b => b.textContent?.trim())).toEqual(['How to read this']);
+    expect(all('.tag-key dt').map(dt => dt.textContent?.trim())).toEqual(['Tested', 'Estimate', 'Context', 'AI']);
+    expect(all('.tag-key dd')[0].textContent?.trim()).toBe('from the backtests of stocks marked DIP BUY.');
+  });
+
+  it('says when an amount below $0 is taken as $0, and stops saying it once the amount is right', () => {
+    const first = box.view!.rows[0].symbol;
+    box.setAmount(first, {target: {value: '-500'}} as unknown as Event);
+    fixture.detectChanges();
+    expect(all('.budget-note').map(p => p.textContent?.trim())).toEqual([`An amount is $0 or more: ${first} is $0.`]);
+    box.setAmount(first, {target: {value: '200'}} as unknown as Event);
+    fixture.detectChanges();
+    expect(all('.budget-note').length).toBe(0);
+  });
+
+  it('lets the keyboard skip the table of picks to the first control under it', () => {
+    const skip = all('.table-scroll > a.skip-over')[0];
+    expect(skip.textContent?.trim()).toBe(`Skip the table of ${box.rows.length} picks`);
+    skip.click();
+    expect(document.activeElement?.classList.contains('add-these')).toBeTrue();
+  });
+
   it('fills the purchase form "from the plan", not from ticked rows', () => {
     box.addThese();
     fixture.detectChanges();

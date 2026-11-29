@@ -437,9 +437,12 @@ export function splitFacts(split: CashSplit, o: SplitSaid = {}): { facts: Fact[]
   const bad = badHalfYearLine(split, o);
   if (bad) {
     const today = signedWholeMoney(-split.togetherLossBefore), then = signedWholeMoney(-split.togetherLossAfter);
-    facts.push(split.togetherLossBefore > 0
-      ? {label: 'Bad half-year, every DIP BUY at once', value: `${today} today, ${then} after${counted ? ' selling and buying' : ''}`, tip: bad}
-      : {label: 'Bad half-year, what you would buy', value: then, tip: bad});
+    // The Buy plan's name for the same sum, every stock at its own bad case at once (a review, 2026-11-29, found one
+    // fact under three names); which stocks it sums is in the figure's tip.
+    facts.push({
+      label: 'All at their bad case', tip: bad,
+      value: split.togetherLossBefore > 0 ? `${today} today, ${then} after${counted ? ' selling and buying' : ''}` : then,
+    });
   }
   return {facts, instead: ''};
 }

@@ -11,6 +11,7 @@ import {ClaudeViewService} from "../claude-view.service";
 import {localDay, ViewsState} from "../claude-view";
 import {watchWordsOf} from "./watch-words";
 import {MoreComponent} from "../more/more.component";
+import {AboutComponent} from "../more/about.component";
 import {OrderPlaceComponent} from "../order-place/order-place.component";
 import {TipOnFocusDirective} from "../tip-on-focus.directive";
 import {ariaSortOf, directionIn, inOrders, ordersAfterClick, RowOrder} from "../row-order";
@@ -45,9 +46,9 @@ export const BUY_PLAN_ABOUT = 'The plan picks among the stocks marked DIP BUY th
   'It scores each stock on how little it moved with what you own (fit), on what the tests found for stocks that swing ' +
   'like it (tested) and on facts no test used (context); it picks the best, counting against a stock each pick already ' +
   'from its tied group, sizes the picks so that each carries the same share of the plan\'s risk, and invests as much ' +
-  'as keeps a bad half-year of the plan within your loss budget. Every figure says what it rests on: Tested, Estimate ' +
-  '(the tested cases combined by a model), Context (your settings, facts no test used) or AI. Type your own amounts ' +
-  'in "Buy" to see their figures; "Back to the plan" undoes them. Nothing here is saved, and the plan is not advice.';
+  'as keeps a bad half-year of the plan within your loss budget. Type your own amounts in "Buy" to see their figures; ' +
+  '"Back to the plan" undoes them. Nothing here is saved, and the plan is not advice. The tag beside a figure says what ' +
+  'it rests on:';
 
 /** At the pointer on the picks' "Watchlist AI" heading. */
 export const WATCH_HEAD = 'What the Watchlist\'s AI says of each stock, asked about it on its own (never about this ' +
@@ -63,7 +64,7 @@ export const WATCH_HEAD = 'What the Watchlist\'s AI says of each stock, asked ab
 @Component({
   selector: "app-buy-plan",
   standalone: true,
-  imports: [NgIf, NgForOf, MatCardModule, MatTooltipModule, MoreComponent, OrderPlaceComponent, TipOnFocusDirective, PurchasesFormComponent],
+  imports: [NgIf, NgForOf, MatCardModule, MatTooltipModule, MoreComponent, AboutComponent, OrderPlaceComponent, TipOnFocusDirective, PurchasesFormComponent],
   templateUrl: "./buy-plan.component.html",
   styleUrls: ["./buy-plan.component.scss"],
 })
@@ -119,6 +120,26 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   readonly title = BUY_PLAN;
   readonly about = BUY_PLAN_ABOUT;
   readonly tagHelp = TAG_HELP;
+  /** What each tag means, under "How to read this": the tag as it looks, and its meaning without its name again. */
+  readonly tagKey = (['Tested', 'Estimate', 'Context', 'AI'] as const).map(tag => ({tag, means: TAG_HELP[tag].replace(`${tag}: `, '')}));
+  /** The link in front of the picks: the keyboard goes on at the first control under the table ("Put back" of a
+   *  stock left out, else "Add these" or the form it opened). */
+  skipTable(event: Event): void {
+    event.preventDefault();
+    const table = this.host.nativeElement.querySelector('table.picks')?.closest('.table-scroll');
+    for (let next = table?.nextElementSibling; next; next = next.nextElementSibling) {
+      const control = next.matches('button, input, a[href]') ? next as HTMLElement
+        : next.querySelector<HTMLElement>('button:not([disabled]), input, a[href]');
+      if (control) {
+        control.focus({preventScroll: true});
+        control.scrollIntoView({block: 'nearest'});
+        return;
+      }
+    }
+  }
+
+  /** An amount typed below 0 is taken as $0, and said (a review, 2026-11-29: the stock left the buy line silently). */
+  amountNote?: string;
   readonly defaultBudget = DEFAULT_BUDGET_PERCENT;
   readonly vsCouldAdd = BUY_PLAN_VS_COULD_ADD;
   readonly scoreHead = 'How well it suits this portfolio, 0 to 100: how little it moved with what you own (weighed 45), ' +
@@ -394,6 +415,7 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   /** One of the plan's amounts typed over: every other pick keeps the amount it shows. */
   setAmount(symbol: string, event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
+    this.amountNote = Number.isFinite(value) && value < 0 ? `An amount is $0 or more: ${symbol} is $0.` : undefined;
     const amounts = this.own ?? Object.fromEntries((this.plan?.picks ?? []).map(p => [p.symbol, p.amount]));
     this.own = {...amounts, [symbol]: Number.isFinite(value) && value >= 0 ? Math.round(value) : 0};
     this.work();
@@ -401,6 +423,7 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
 
   backToPlan(): void {
     this.own = undefined;
+    this.amountNote = undefined;
     this.work();
   }
 
