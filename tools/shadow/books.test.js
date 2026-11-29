@@ -82,7 +82,7 @@ test('the scoreboard says "too early" until 8 batches are scored, then gives eac
   assert.equal(equalEarly.tooEarly, true);
   assert.equal(equalEarly.scored, 1);
 
-  const later = scoreboard(books, log, '2026-10-30');
+  const later = scoreboard(books, log, '2026-10-31');
   const equal = later.find(r => r.rule === 'equal');
   assert.equal(equal.scored, 9);
   assert.equal(equal.tooEarly, false);
