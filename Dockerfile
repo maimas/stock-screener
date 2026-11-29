@@ -29,6 +29,7 @@ COPY tools/store ./tools/store
 COPY tools/server ./tools/server
 COPY tools/recorder ./tools/recorder
 COPY tools/claude ./tools/claude
+COPY tools/broker ./tools/broker
 # What the tests say, quoted to Claude with a stock's figures: read when asked, so it is never a number typed twice.
 COPY tools/signal-backtest/quoted_figures.json ./tools/signal-backtest/quoted_figures.json
 COPY --from=build /app/dist/material-pro-angular-lite ./dist

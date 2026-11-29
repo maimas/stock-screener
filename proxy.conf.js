@@ -27,6 +27,9 @@ const {recipe: viewRecipe} = require('./tools/claude/claude-view');
 const {recipe: compareRecipe} = require('./tools/claude/claude-compare');
 const {portfolioRoutes} = require('./tools/claude/portfolio-routes');
 const {standsRecipe, mixRecipe} = require('./tools/claude/portfolio-ai');
+const {brokerRoutes} = require('./tools/broker/broker-routes');
+const {simBroker} = require('./tools/broker/sim-broker');
+const {alpacaBroker} = require('./tools/broker/alpaca-broker');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
@@ -34,6 +37,8 @@ const alsoAllow = process.env.DEV_LAN_HOST ? [process.env.DEV_LAN_HOST] : [];
 // Claude Code runs one thing at a time here too: a view of a stock waits while a fall is being read, and the other way round.
 const inTurn = oneAtATime();
 const routesOfClaude = [
+  // Trading (tools/broker): the simulator, in memory here like the rest, and Alpaca's paper account when its keys are set.
+  brokerRoutes({storage, brokers: {sim: simBroker({storage}), 'alpaca-paper': alpacaBroker()}}),
   viewRoutes({
     storage, run: inTurn(question => runRecipe(viewRecipe, question)), compare: inTurn(question => runRecipe(compareRecipe, question)),
   }),
@@ -50,4 +55,5 @@ module.exports = {
   ...routes,
   '/store': local,
   '/claude': local,
+  '/broker': local,
 };

@@ -11,6 +11,7 @@
  *   BACKUP_DIR   where the daily copies are kept and put back from (none: no copies, nothing put back)
  *   READER_SOCKET  the socket file of the reader (Claude Code's own container), for the "Read it for me" helper;
  *                  not set: the page is told Claude Code is not there
+ *   ALPACA_KEY_ID, ALPACA_SECRET_KEY  the keys of an Alpaca paper account, for paper trading there (tools/broker)
  */
 const path = require('node:path');
 const {createMongoStorage} = require('../store/storage-mongo');
@@ -19,6 +20,9 @@ const {readerRoutes} = require('../claude/reader-routes');
 const {readerClient, askAtMostEvery} = require('../claude/reader-client');
 const {viewRoutes} = require('../claude/view-routes');
 const {portfolioRoutes} = require('../claude/portfolio-routes');
+const {brokerRoutes} = require('../broker/broker-routes');
+const {simBroker} = require('../broker/sim-broker');
+const {alpacaBroker} = require('../broker/alpaca-broker');
 const {createAppServer, connectWithRetry, putBackThenListen} = require('./server');
 
 async function main() {
@@ -54,8 +58,10 @@ async function main() {
       available: askAtMostEvery(asker.available, 60_000),
     }
     : {storage, available: () => false, stands: async () => ({ok: false, reason: 'not-installed'}), mix: async () => ({ok: false, reason: 'not-installed'})});
+  // Trading: the simulator inside the app, and Alpaca's paper account when its keys are set.
+  const broker = brokerRoutes({storage, brokers: {sim: simBroker({storage}), 'alpaca-paper': alpacaBroker()}});
   const server = createAppServer({
-    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [views, portfolio, reader],
+    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [broker, views, portfolio, reader],
   });
   try {
     await putBackThenListen({storage, backupDir: BACKUP_DIR || undefined, server, port: Number(PORT), host: HOST, log: console.log});
