@@ -1,0 +1,44 @@
+{
+  "tests": "pre-registered #11 and #12",
+  "rules_sha256": "6841e1c71b1f6f9901a336d64c5e830f4c69a4f208b3f9b0a9d6e4ed3ea02dad",
+  "data_downloaded": "2026-11-29T05:25:32.100Z",
+  "stocks": 474,
+  "stock_months": 105508,
+  "B": {
+    "months": 361,
+    "q": 12158,
+    "r": 31636,
+    "meanDiff": -0.07503658663718529,
+    "p": 0,
+    "firstHalf": -0.09679539164550309,
+    "secondHalf": -0.05545366212969931,
+    "qHard": 0.2054614245764106,
+    "rHard": 0.2846124668099633,
+    "qBad": -0.3186824222542095,
+    "rBad": -0.3981403212172443,
+    "qMean": 0.1701836672130454,
+    "rMean": 0.2367573702528887,
+    "tests": [
+      true,
+      true,
+      true
+    ],
+    "pass": true
+  },
+  "C": {
+    "months": 370,
+    "n": 22788,
+    "meanGap": -0.06668794160888673,
+    "p": 0,
+    "firstHalf": -0.07292315698021089,
+    "secondHalf": -0.060780895467632386,
+    "avoidMedian": 0.053728746321759724,
+    "otherMedian": 0.08432352941176469,
+    "tests": [
+      true,
+      true,
+      true
+    ],
+    "pass": true
+  }
+}

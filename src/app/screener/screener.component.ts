@@ -3,28 +3,11 @@ import {NgForOf, NgIf} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
 import {SymbolSuggestComponent} from '../shared/symbol-suggest/symbol-suggest.component';
-import {concat, Observable, reduce} from 'rxjs';
-import {MicrosoftMoneyService, Stock} from '../api/microsoft-money.service';
+import {MicrosoftMoneyService} from '../api/microsoft-money.service';
+import {getStocksInBatches} from './batch-load';
 import {DipCandidatesComponent, MarkCounts} from '../watchlist/dip-candidates/dip-candidates.component';
 import {applyScreenCriteria, DEFAULT_CRITERIA, ScreenCriteria, ScreenResult, VolatilityFilter} from './screen-criteria';
 import {STOCK_LISTS, StockList} from './stock-lists';
-
-const BATCH_SIZE = 10;
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const batches: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    batches.push(items.slice(i, i + size));
-  }
-  return batches;
-}
-
-function getStocksInBatches(symbols: string[], service: MicrosoftMoneyService): Observable<Stock[]> {
-  const batches = chunk(symbols, BATCH_SIZE);
-  return concat(...batches.map(b => service.getStocks(b))).pipe(
-    reduce((acc: Stock[], batch: Stock[]) => [...acc, ...batch], [])
-  );
-}
 
 type ScreenState = 'idle' | 'loading' | 'done' | 'error';
 

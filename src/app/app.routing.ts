@@ -43,6 +43,10 @@ export const AppRoutes: Routes = [
         loadComponent: () => import('./screener/screener.component').then(m => m.ScreenerComponent)
       },
       {
+        path: 'investors',
+        loadComponent: () => import('./investors/investor-panel.component').then(m => m.InvestorPanelComponent)
+      },
+      {
         // An address that is no page of the app (a slip of the hand: /portfolios, /Watchlist, /watchlist/ACME)
         // used to show the bar over an empty page, with no way on. It leads to the portfolio's view.
         path: '**',
