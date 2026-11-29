@@ -76,9 +76,10 @@ const STORE = 'watchlist';
 
 /**
  * Said after a sentence of the AI's that the server cut short ("…"). Three blind reviews in a row (2026-11-28) found
- * reasons cut mid-thought; the server keeps whole sentences since, and asking again gives a kept one whole.
+ * reasons cut mid-thought; the server keeps whole sentences since, and asking again gives a kept one whole. In plain
+ * words: review 22 read "cut short when it was saved" as the system talking.
  */
-export const CUT_SHORT_NOTE = 'Cut short when it was saved; asking again gives it whole.';
+export const CUT_SHORT_NOTE = 'The AI wrote more than was kept; ask again for all of it.';
 
 /** The server ends a sentence it had to cut with "…" (tools/claude/why-it-dropped.js, `sentenceOf`). */
 export function cutShort(text: string): boolean {

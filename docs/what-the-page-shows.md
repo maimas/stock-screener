@@ -439,10 +439,15 @@ The page is made for a browser window that fills a large monitor, and still work
   the AI's sentences at the length it asks for: a stock's sentence and its sentence about a fall are kept whole up
   to 80 words (asked for 25), the reasons of a group's order up to 40 (asked for 12); past that the whole sentences
   that fit are kept, and only one sentence longer than that is still cut, with "…". A sentence saved cut before says
-  so after it, under the pointer, in the details' row "Why" and in the reading of a fall: "Cut short when it was
-  saved; asking again gives it whole." The "—" of a stock the AI was not asked about says why under the pointer:
-  'Not asked yet: "Ask AI" asks about up to 10 stocks of a table at a time.'. A source whose title is only its
-  address ("Www.example.com") is named after its site ("example.com article").
+  so after it, under the pointer, in the details' row "Why" and in the reading of a fall: "The AI wrote more than
+  was kept; ask again for all of it." (review 22 read the first wording, "Cut short when it was saved", as the
+  system talking). The "—" of a stock the AI was not asked about says why under the pointer: 'Not asked yet: "Ask AI"
+  asks about up to 10 stocks of a table at a time.'. A source whose title is only its address ("Www.example.com") is
+  named after its site ("example.com article"). After review 22: a list's line says "asked about 1 of 5, Nov 28"
+  when not all of its stocks were asked about ("asked Nov 28" stood over rows that were mostly "—"); where the
+  reason shows, the word and its place share one slot, so "Wait · 1st of C" stays together (the place stood at the
+  start of the reason, its middot hanging); the hovers of the column's heading and of "Ask AI" are at most 50 words
+  each (they were some 95 and 80).
 - **The table of "Dip candidates" can be put away.** "Hide the table" at the end of the title's line leaves the
   box's three lines (the three marks with how many stocks carry each, the market and how fearful it is, the tested
   figures with their risk) and "How to read this"; the lists then begin right under them. On a day with twenty

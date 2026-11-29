@@ -149,7 +149,7 @@ describe("Claude's view of a stock", () => {
     // Three blind reviews in a row (2026-11-28) found the AI's sentences cut mid-thought.
     it('says under the pointer that a sentence was cut short when it was saved', () => {
       expect(cellOf({...kept, why: 'Its price fell 40%, so a small purchase is the sensible…'}, '2026-11-20', false).tip)
-        .toBe('Its price fell 40%, so a small purchase is the sensible… Cut short when it was saved; asking again gives it whole. Asked Nov 14.');
+        .toBe('Its price fell 40%, so a small purchase is the sensible… The AI wrote more than was kept; ask again for all of it. Asked Nov 14.');
     });
 
     it('says "no answer" with the reason when the last ask failed and nothing is kept', () => {
@@ -282,12 +282,13 @@ describe("Claude's pick among stocks that move together", () => {
 
   it('explains the places in the page\'s own words for a group, and says they are not tested and that the marks rank nothing', () => {
     expect(PICK_HELP).toContain('"1st of A"');
-    expect(PICK_HELP).toContain('first, second and third');
     expect(PICK_HELP).toContain('moved closely together over the past year');
     expect(PICK_HELP).toContain('not tested');
     expect(PICK_HELP).toContain('the page\'s marks rank no stock');
     expect(COMPARING('A')).toBe('Comparing group A…');
     expect(VIEW_HELP.endsWith(PICK_HELP)).withContext('the heading of the column says it').toBeTrue();
+    // Review 22 (2026-11-28): the column's hover was a wall of some 95 words, with the AI's record after it.
+    expect(VIEW_HELP.split(' ').length).withContext('short enough to read under the pointer').toBeLessThanOrEqual(50);
   });
 });
 

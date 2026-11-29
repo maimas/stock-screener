@@ -73,6 +73,8 @@ describe('ClaudeAskComponent (the button that asks Claude about a list)', () => 
     const tip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
     expect(tip.message).toBe(ASK_TIP);
     expect(ASK_TIP).toContain('Only the stock\'s own figures are sent.');
+    // Review 22 (2026-11-28): some 80 words under the pointer.
+    expect(ASK_TIP.split(' ').length).withContext('short enough to read under the pointer').toBeLessThanOrEqual(50);
     expect(ASK_TIP).withContext('the Watchlist says nothing of what is held').not.toMatch(/you hold|held|you own/i);
     const shown = spyOn(tip, 'show');
     button().dispatchEvent(new FocusEvent('focusin', {bubbles: true}));
@@ -167,6 +169,14 @@ describe('ClaudeAskComponent (the button that asks Claude about a list)', () => 
     views.knows({views: {ABCD: {'2026-11-14': keptView('WAIT')}, EFGH: {'2026-11-20': keptView('AVOID')}, WXYZ: {'2026-11-25': keptView('WAIT')}}});
     fixture.detectChanges();
     expect(say('.asked')).withContext('the newest view of its own stocks').toBe('asked Nov 20');
+  });
+
+  // Review 22 (2026-11-28): "asked Nov 28" stood over a list of 5 whose rows were 4 times "—".
+  it('says how many of the list were asked about when not all of them were', () => {
+    create([stock('ABCD'), stock('EFGH'), stock('IJKL')]);
+    views.knows({views: {ABCD: {'2026-11-14': keptView('WAIT')}, EFGH: {'2026-11-20': keptView('AVOID')}}});
+    fixture.detectChanges();
+    expect(say('.asked')).toBe('asked about 2 of 3, Nov 20');
   });
 
   it('asks about ten stocks at a time in a longer list: those never asked about first, then those asked longest ago', () => {

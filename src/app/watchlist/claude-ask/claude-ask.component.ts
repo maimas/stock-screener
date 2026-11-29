@@ -129,10 +129,17 @@ export class ClaudeAskComponent implements OnChanges, OnInit, OnDestroy {
     return letter ? compareFailureText(letter, failed[letter]) : '';
   }
 
-  /** "asked Nov 20": the newest view among the stocks of this list. */
+/**
+   * "asked Nov 20": the newest view among the stocks of this list; "asked about 2 of 3, Nov 20" when not all of them
+   * were (review 22, 2026-11-28: "asked Nov 28" stood over a list whose rows were 4 times in 5 "—").
+   */
   get asked(): string {
     const days = this.symbols.map(it => this.state.views[it]?.day).filter((day): day is string => !!day).sort();
-    return days.length ? `asked ${shortDay(days[days.length - 1])}` : '';
+    if (!days.length) {
+      return '';
+    }
+    const day = shortDay(days[days.length - 1]);
+    return days.length < this.symbols.length ? `asked about ${days.length} of ${this.symbols.length}, ${day}` : `asked ${day}`;
   }
 
   /** The stocks to ask about: all of a list of up to ten; of a longer one, those never asked about, then those asked longest ago. */

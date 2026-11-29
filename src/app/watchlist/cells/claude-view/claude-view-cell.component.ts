@@ -31,11 +31,11 @@ import {ClaudeViewService} from "../../claude-view.service";
   template: `
     <span class="view" *ngIf="cell.word; else none" [class.stale]="cell.stale" [class.failed]="cell.word === 'no answer'"
           [matTooltip]="cell.tip" matTooltipClass="multiline-tooltip">
-      <span class="word">{{ word }}</span>
+      <span class="said"><span class="word">{{ word }}</span>
       <!-- The space before each is for what reads the row aloud or copies it: the gap on the screen is the layout's. -->
       <!-- Its place in Claude's order of its group, after a middot ("Wait 1st" was read as "wait first"). Read aloud whole
            ("1st of A"), also where it shows "1st" alone. -->
-      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> · {{ place.at }}<span class="place-of"> {{ place.of }}</span></span>
+      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> · {{ place.at }}<span class="place-of"> {{ place.of }}</span></span></span>
       <span class="short" *ngIf="!compact && cell.short"> {{ cell.short }}</span>
       <span class="from" *ngIf="!compact && cell.from"> {{ cell.from }}</span>
     </span>
@@ -56,7 +56,7 @@ import {ClaudeViewService} from "../../claude-view.service";
        decides, not a flag, so a window made narrower needs nothing worked out again. */
     :host(.when-wide) { display: block; min-width: 0; }
     :host(.when-wide) .view { display: flex; max-width: 100%; }
-    :host(.when-wide) .word, :host(.when-wide) .place, :host(.when-wide) .from { flex: none; }
+    :host(.when-wide) .said, :host(.when-wide) .from { flex: none; }
     /* A reason longer than its column is cut with "…": the sentence is under the pointer. */
     :host(.when-wide) .short { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     @container (max-width: 1779px) {

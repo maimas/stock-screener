@@ -315,6 +315,20 @@ describe('ClaudeViewCellComponent: in a table that shows the reason where its bo
     expect(['.word', '.place', '.place-of', '.short'].map(shown)).toEqual([true, true, true, true]);
   });
 
+  // Review 22 (2026-11-28): with "Wait" in a slot as wide as "Buy some", the place stood at the start of the reason's
+  // slot, its middot hanging after a gap. The slot holds the word and its place together.
+  it('keeps the place right after a short word where the reason shows', () => {
+    views.knows({
+      views: {ABCD: {'2026-11-14': keptView('WAIT')}, EFGH: {'2026-11-14': keptView('WAIT')}},
+      picks: {'2026-11-14': {A: {first: 'ABCD', why: 'It makes a profit.', members: ['ABCD', 'EFGH']}}},
+    });
+    boxed(1780);
+    const word = el().querySelector('.word')!.getBoundingClientRect();
+    const place = el().querySelector('.place')!.getBoundingClientRect();
+    expect(Math.round(place.left - word.right)).withContext('no gap between "Wait" and "· 1st of A"').toBeLessThan(1);
+    expect((el().textContent ?? '').replace(/\s+/g, ' ').trim()).toBe('Wait · 1st of A Results due next week');
+  });
+
   it('shows the word and the place with its group, without the reason, in a narrower box: a row stays one line', () => {
     boxed(1779);
     expect(['.word', '.place', '.place-of'].map(shown)).toEqual([true, true, true]);

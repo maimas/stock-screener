@@ -35,7 +35,8 @@ describe('a reading (what Claude Code found in the news about a fall)', () => {
     // Three blind reviews in a row (2026-11-28) found the AI's sentences cut mid-thought. The server keeps them whole
     // since; one kept before says it was cut, and that asking again gives it whole.
     it('says that a sentence about the fall was cut short when it was saved', () => {
-      expect(CUT_SHORT_NOTE).toBe('Cut short when it was saved; asking again gives it whole.');
+      // Review 22 (2026-11-28) read "cut short when it was saved" as the system talking: plain words since.
+      expect(CUT_SHORT_NOTE).toBe('The AI wrote more than was kept; ask again for all of it.');
       expect(readingSentences({...reading, what: 'Chip makers fell together after the new…', about: 'industry'}))
         .toBe(`Chip makers fell together after the new… This is about its whole industry, not only this company. ${CUT_SHORT_NOTE}`);
       expect(cutShort('Chip makers fell together.')).toBeFalse();

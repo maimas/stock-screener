@@ -83,7 +83,7 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
   // since, and one kept before says so, beside the button that asks again.
   it('says in the row "Why" that a sentence was cut short when it was saved', () => {
     create({known: {views: {ABCD: {'2026-11-18': {...withSources, why: 'Its price fell 40%, so a small purchase is the sensible…'}}}}});
-    expect(rows()).toEqual([['Verdict', 'Wait'], ['Why', 'Its price fell 40%, so a small purchase is the sensible… Cut short when it was saved; asking again gives it whole.']]);
+    expect(rows()).toEqual([['Verdict', 'Wait'], ['Why', 'Its price fell 40%, so a small purchase is the sensible… The AI wrote more than was kept; ask again for all of it.']]);
     expect(buttons()).toEqual([ASK_ONE_AGAIN]);
   });
 

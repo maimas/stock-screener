@@ -234,11 +234,10 @@ const TARGET_CHANGE_DAYS = 28;
 
 export const VIEW_HEADING = 'AI · not tested';
 /** What a place is, in the words the page has for a group ("Group": stocks with the same letter moved closely together). */
-export const PICK_HELP = 'A place such as "1st of A" marks the stocks the AI would buy first, second and third among the stocks with ' +
-  'the same letter under "Group" (they moved closely together over the past year) that it compared. That is its own order, not ' +
-  'tested: the page\'s marks rank no stock.';
-export const VIEW_HELP = 'The AI\'s own view of each stock, from the figures in its details and the recent news, asked for with the ' +
-  'button above the list. It is an opinion, not a tested signal: it changes nothing else on the page. ' + PICK_HELP;
+export const PICK_HELP = '"1st of A": the stock it would buy first of those compared with the same letter under "Group" (they ' +
+  'moved closely together over the past year). Its own order, not tested: the page\'s marks rank no stock.';
+/** Under the pointer on the column's heading: at most 50 words (review 22, 2026-11-28, found some 95, a wall). */
+export const VIEW_HELP = 'The AI\'s opinion, not tested; it changes nothing else on the page. ' + PICK_HELP;
 export const COMPARING = (letter: string): string => `Comparing group ${letter}…`;
 /** "Group A could not be compared: The AI took too long and was stopped. Ask again." */
 export function compareFailureText(letter: string, reason: string): string {
@@ -247,9 +246,10 @@ export function compareFailureText(letter: string, reason: string): string {
 export const ASK_BUTTON = (stocks: number): string => stocks === 1 ? 'Ask AI about this one' : `Ask AI about these ${stocks}`;
 export const ASKING = (done: number, stocks: number): string => `Asking AI… ${done} of ${stocks}`;
 /** Where the pointer rests on the button, or the keyboard reaches it: who is asked what, what it costs in time. */
-export const ASK_TIP = 'The AI (Claude Code on this computer) reads each stock\'s figures and the recent news about it, then says buy some, ' +
-  'wait or avoid with a short reason. After the list it compares the stocks that move together (the same letter under "Group") ' +
-  'and puts up to three of each group in the order it would buy them. About half a minute a stock. Only the stock\'s own figures are sent.';
+/** Under the pointer on "Ask AI": at most 50 words (review 22, 2026-11-28, found some 80). */
+export const ASK_TIP = 'The AI (Claude Code on this computer) reads each stock\'s figures and news and says buy some, wait or avoid, with a ' +
+  'short reason; then, in each group (the same letter under "Group"), up to three in the order it would buy them. Only the ' +
+  'stock\'s own figures are sent.';
 /** In a stock's details: the title of the part, and its one button, which asks about that stock alone. */
 export const DETAIL_TITLE = 'AI view';
 export const ASK_ONE = 'Ask AI about this stock';
