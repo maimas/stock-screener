@@ -147,11 +147,13 @@ test('refuses an order that is not of the stocks compared, each once, up to thre
   assert.equal(pickFrom(good, five, NOW).ok, true);
 });
 
-test('cuts each reason to 16 words', () => {
+// Asked in 12 words, kept whole up to 40: a cap only for an answer gone wrong (three blind reviews in a row,
+// 2026-11-28, found the AI's reasons cut mid-thought).
+test('keeps each reason whole up to 40 words', () => {
   const words = n => Array.from({length: n}, (_, i) => `w${i + 1}`).join(' ');
-  const made = pickFrom(ranked(['ABCD', words(30)], ['EFGH', `${words(15)} end,`]), group().members, NOW).pick;
-  assert.equal(made.order[0].why, `${words(16)}…`, 'a reason that was cut says so');
-  assert.equal(made.order[1].why, `${words(15)} end.`, 'a whole one ends with a full stop');
+  const made = pickFrom(ranked(['ABCD', words(50)], ['EFGH', `${words(30)} end,`]), group().members, NOW).pick;
+  assert.equal(made.order[0].why, `${words(40)}…`, 'a reason that was cut says so');
+  assert.equal(made.order[1].why, `${words(30)} end.`, 'a whole one ends with a full stop');
 });
 
 test('compares the stocks also by what they keep of their sales and earn on the money invested', () => {

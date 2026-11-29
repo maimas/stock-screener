@@ -31,7 +31,8 @@ const MAX_MEMBERS = 10;
 const MAX_ORDER = 3;
 /** The words a reason is asked in, and the words kept of it: the AI at times writes a few more (as claude-view.js). */
 const ASKED_WHY_WORDS = 12;
-const MAX_WHY_WORDS = 16;
+/** Kept whole up to 40 words, far above what is asked: a cap only for an answer gone wrong (see `sentenceOf`). */
+const MAX_WHY_WORDS = 40;
 const MAX_NAME = 40;
 /** As much of an earlier short reason as goes into the question: it is the AI's own words, shaped by pages of the web. */
 const MAX_SHORT = 60;

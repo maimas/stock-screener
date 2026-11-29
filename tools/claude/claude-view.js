@@ -23,7 +23,13 @@ const VIEWS = ['BUY SOME', 'WAIT', 'AVOID'];
 const FALL_ABOUT = ['company', 'industry', 'market', 'unclear'];
 const MAX_STOCKS = 10;
 const MAX_SHORT_WORDS = 6;
-const MAX_WHY_WORDS = 25;
+/**
+ * The cut of the sentence and of the one about the fall: far above the 25 words the recipe asks for, a cap only for an
+ * answer gone wrong. At 25 three blind reviews in a row (2026-11-28) found reasons cut mid-thought ("…make a small
+ * purchase the sensible…"), and the part cut was how much or until when. Over the cap the whole sentences that fit are
+ * kept (`sentenceOf`).
+ */
+const MAX_WHY_WORDS = 80;
 /** A symbol as a list of the page can hold it (src/app/watchlist/watchlists.ts): one that starts with a digit too. */
 const SYMBOL = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
 

@@ -154,11 +154,15 @@ test('refuses an answer that is not one of the three words with a reason', () =>
   }
 });
 
-test('cuts the short reason to 6 words and the sentence to 25', () => {
+// The sentence is asked for in 25 words and kept whole up to 80, a cap only for an answer gone wrong: three blind
+// reviews in a row (2026-11-28) found reasons cut mid-thought at 25, and the part cut was how much or until when.
+test('cuts the short reason to 6 words, and keeps the sentence whole up to 80', () => {
   const words = n => Array.from({length: n}, (_, i) => `w${i + 1}`).join(' ');
   const made = viewFrom({view: 'BUY SOME', short: words(9), why: words(40), sources: []}, [], NOW).view;
   assert.equal(made.short, words(6));
-  assert.equal(made.why, `${words(25)}…`, 'a sentence that was cut says so: it does not end as if it were whole');
+  assert.equal(made.why, `${words(40)}.`, 'a sentence of 40 words is kept whole');
+  const long = viewFrom({view: 'BUY SOME', short: 'Cheap', why: words(90), sources: []}, [], NOW).view;
+  assert.equal(long.why, `${words(80)}…`, 'a sentence that was cut says so: it does not end as if it were whole');
 });
 
 test('the page and this recipe agree on every figure: its name, its least and most, its decimals, its fixed words', () => {

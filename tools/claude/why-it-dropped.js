@@ -13,7 +13,11 @@
 
 const ABOUT = ['company', 'industry', 'market', 'unclear'];
 const MAX_SOURCES = 3;
-const MAX_SENTENCE = 240;
+/**
+ * A longer answer is taken for no sentence. Above the 80 words a view's sentence about a fall is kept (claude-view.js),
+ * which goes through here: at 240 a sentence the AI wrote longer than asked was lost whole.
+ */
+const MAX_SENTENCE = 600;
 const MAX_NAME = 80;
 const MAX_TITLE = 140;
 
@@ -151,13 +155,28 @@ function readingFrom(output, links, now) {
   return {ok: true, reading: {what: /[.!?…]$/.test(sentence) ? sentence : `${sentence}.`, about: output.about, sources, readAt}};
 }
 
+/** Words that end in a full stop without ending a sentence: "U.S.", "Inc.", "approx.". */
+const ABBREVIATION = /^(?:(?:[A-Za-z]\.){2,}|(?:Inc|Corp|Co|Ltd|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|approx|est|etc|No|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.)["')\]]*$/;
+
+/** A word that ends a sentence: it ends in ".", "!" or "?", is no abbreviation, and the next word starts a sentence. */
+function endsSentence(word, next) {
+  return /[.!?]["')\]]*$/.test(word) && !ABBREVIATION.test(word) && /^["'(\[]?[A-Z0-9]/.test(next);
+}
+
 /**
- * A sentence of Claude's in at most so many words, as the page shows it. One that had to be cut ends with "…", so
- * that it does not read as if it were whole; a whole one ends with a full stop, whatever sign it came with.
+ * A sentence of Claude's in at most so many words, as the page shows it. Over the cap, the whole sentences that fit
+ * are kept (three blind reviews in a row, 2026-11-28, found reasons cut mid-thought, and what was cut was most often
+ * how much or until when); only a single sentence longer than the cap is cut, and it ends with "…", so that it does
+ * not read as if it were whole. A whole one ends with a full stop, whatever sign it came with.
  */
 function sentenceOf(text, mostWords) {
   const words = oneLine(text).split(' ').filter(Boolean);
   if (words.length > mostWords) {
+    for (let at = mostWords - 1; at >= 0; at--) {
+      if (endsSentence(words[at], words[at + 1])) {
+        return words.slice(0, at + 1).join(' ');
+      }
+    }
     return `${words.slice(0, mostWords).join(' ').replace(/[.,;:!?]+$/, '')}…`;
   }
   const whole = words.join(' ');

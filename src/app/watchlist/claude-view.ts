@@ -2,7 +2,7 @@ import {MarketSnapshot, Stock} from "../api/microsoft-money.service";
 import {biggestDropSinceHigh, isoDay} from "./drop-news";
 import {EVIDENCE} from "./evidence";
 import {costDistributionFor, trendFor, volatilityFor} from "./market-math";
-import {ReadingAbout} from "./reading";
+import {CUT_SHORT_NOTE, cutShort, ReadingAbout} from "./reading";
 import {dipBuySince, SnapshotLog, valueBefore} from "./snapshot-log";
 import {
   computeSignal, daysUntilEarnings, debtToEquity, forwardPE, growthOutlook, lastEarnings, peFiveYearRange, percentBelow52wHigh,
@@ -663,6 +663,12 @@ function withoutWord(short: string, word: string): string {
 }
 
 /**
+ * Under the pointer of a stock the AI was not asked about yet (a review, 2026-11-28: the dash said nothing, even in a
+ * list asked on a day). "Ask AI" asks about up to 10 stocks a time (tools/claude/claude-view.js, MAX_STOCKS).
+ */
+export const NOT_ASKED_TIP = 'Not asked yet: "Ask AI" asks about up to 10 stocks of a table at a time.';
+
+/**
  * What a row shows of Claude's view. `held`: the stock is in one of the reader's portfolios, which Claude was not
  * told. `failed`: why the stock got no answer the last time it was asked about; an earlier view then stays.
  */
@@ -674,7 +680,7 @@ export function cellOf(view: View | undefined, today: string, _held: boolean, fa
   }
   const stale = daysBetween(view.day, today) > STALE_AFTER_DAYS;
   const tip = [
-    view.why, `Asked ${shortDay(view.day)}.`,
+    view.why, ...(cutShort(view.why) ? [CUT_SHORT_NOTE] : []), `Asked ${shortDay(view.day)}.`,
     ...(failed ? [`Asked again since, without an answer: ${viewFailureText(failed)}`] : []),
     ...(pick ? [pickSentence(pick)] : []),
   ].join(' ');

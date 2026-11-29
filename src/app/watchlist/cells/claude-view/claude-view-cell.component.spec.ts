@@ -32,9 +32,11 @@ describe('ClaudeViewCellComponent (Claude\'s view of a stock, in its row)', () =
     expect(views.started).toBe(1);
   });
 
-  it('shows a dash for a stock that was never asked about', () => {
+  it('shows a dash for a stock that was never asked about, and why under the pointer', () => {
     expect(say()).toBe('—');
     expect(el().querySelector('[tabindex]')).withContext('nothing to stop at').toBeNull();
+    // A review (2026-11-28): the dash said nothing, even in a list asked on a day (a list is asked 10 at a time).
+    expect(tip()).toBe('Not asked yet: "Ask AI" asks about up to 10 stocks of a table at a time.');
   });
 
   it('shows the word and the short reason, and the sentence under the pointer', () => {
@@ -182,9 +184,10 @@ describe('ClaudeViewCellComponent: Claude\'s order among stocks that move togeth
     expect(tip()).toContain('it would take ABCD first: It makes a profit and swings less.');
   });
 
-  it('shows the place alone after the word in the short view of the table, the group and the reason under the pointer', () => {
+  // Review 21 (2026-11-28): "1st" alone read as "the AI's number one"; the place names its group at every width.
+  it('shows the place with its group after the word in the short view of the table too, the reason under the pointer', () => {
     create('ABCD', true);
-    expect(say()).toBe('Buy some · 1st');
+    expect(say()).toBe('Buy some · 1st of A');
     expect(el().querySelector('.place')!.getAttribute('aria-label')).toBe('1st of A');
     expect(tip()).toContain('it would take this one first');
   });
@@ -312,10 +315,10 @@ describe('ClaudeViewCellComponent: in a table that shows the reason where its bo
     expect(['.word', '.place', '.place-of', '.short'].map(shown)).toEqual([true, true, true, true]);
   });
 
-  it('shows the word and the place alone in a narrower box: a row of the table stays one line', () => {
+  it('shows the word and the place with its group, without the reason, in a narrower box: a row stays one line', () => {
     boxed(1779);
-    expect(['.word', '.place'].map(shown)).toEqual([true, true]);
-    expect(['.place-of', '.short'].map(shown)).toEqual([false, false]);
+    expect(['.word', '.place', '.place-of'].map(shown)).toEqual([true, true, true]);
+    expect(shown('.short')).toBeFalse();
     expect(el().querySelector('.place')!.getAttribute('aria-label')).withContext('still read aloud as its words').toBe('1st of A');
   });
 

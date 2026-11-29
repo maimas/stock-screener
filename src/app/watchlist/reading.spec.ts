@@ -1,6 +1,7 @@
 import {
   failureText, NOT_TESTED_NOTE, parseState, READ_AGAIN, READ_BUTTON, readByLine, Reading, READING_NOW, readingSentences, shownFor, siteOf, sourceTitle
 } from "./reading";
+import {CUT_SHORT_NOTE, cutShort} from "./reading";
 
 const reading: Reading = {
   day: '2026-11-03', what: 'The company lowered its sales forecast for next quarter.', about: 'company', readAt: '2026-11-22T12:00:00.000Z',
@@ -31,6 +32,16 @@ describe('a reading (what Claude Code found in the news about a fall)', () => {
       expect(readingSentences({...reading, what: '', about: 'unclear', sources: []})).toBe('The AI found no clear reason for this fall in the news.');
     });
 
+    // Three blind reviews in a row (2026-11-28) found the AI's sentences cut mid-thought. The server keeps them whole
+    // since; one kept before says it was cut, and that asking again gives it whole.
+    it('says that a sentence about the fall was cut short when it was saved', () => {
+      expect(CUT_SHORT_NOTE).toBe('Cut short when it was saved; asking again gives it whole.');
+      expect(readingSentences({...reading, what: 'Chip makers fell together after the new…', about: 'industry'}))
+        .toBe(`Chip makers fell together after the new… This is about its whole industry, not only this company. ${CUT_SHORT_NOTE}`);
+      expect(cutShort('Chip makers fell together.')).toBeFalse();
+      expect(cutShort('Chip makers fell together after the new… ')).toBeTrue();
+    });
+
     it('says who read it, when, that it is not tested, and how many pages it rests on', () => {
       expect(readByLine(reading)).toBe('Read by the AI on Nov 22 · not tested · 3 sources');
       expect(readByLine({...reading, sources: reading.sources.slice(0, 1)})).toBe('Read by the AI on Nov 22 · not tested · 1 source');
@@ -49,6 +60,14 @@ describe('a reading (what Claude Code found in the news about a fall)', () => {
       expect(sourceTitle('example shares fall after results')).toBe('Example shares fall after results');
       expect(sourceTitle('Chip makers slide')).toBe('Chip makers slide');
       expect(sourceTitle('')).toBe('');
+    });
+
+    // A review (2026-11-28): a search gave one page the title "Www.example.com".
+    it('names a page whose title is only its address, or that has none, after its site', () => {
+      expect(sourceTitle('Www.example.com', 'https://www.example.com/markets/a')).toBe('example.com article');
+      expect(sourceTitle('https://example.com/a?b=1', 'https://example.com/a?b=1')).toBe('example.com article');
+      expect(sourceTitle('', 'https://news.example.com/a')).toBe('news.example.com article');
+      expect(sourceTitle('example.com shares rise', 'https://example.com/a')).toBe('Example.com shares rise');
     });
   });
 

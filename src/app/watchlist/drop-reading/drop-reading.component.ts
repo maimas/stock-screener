@@ -113,7 +113,7 @@ export class DropReadingComponent implements OnChanges, OnDestroy {
   }
 
   title(source: ReadingSource): string {
-    return sourceTitle(source.title);
+    return sourceTitle(source.title, source.url);
   }
 
   site(source: ReadingSource): string {

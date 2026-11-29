@@ -415,25 +415,34 @@ The page is made for a browser window that fills a large monitor, and still work
   ones from a group in order. For example if I want to buy - I might want to buy few from a group and for that I
   need to chose the best ones in order"). The comparison of a group, made after a list is asked about, no longer
   names one stock: it puts up to three of the stocks compared in the order it would buy them, best first, with a
-  reason each (asked in 12 words, kept up to 16), and leaves out a stock it would not buy at all, so the order may
-  hold fewer, or none: a review found that, made to name one, it put a first in a group it would avoid ("Avoid 1st
-  of A"); the details then say "None to buy now, of the 4 it compared on Nov 28.". The order starts from its own
+  reason each (asked in 12 words, kept whole up to 40), and leaves out a stock it would not buy at all, so the order
+  may hold fewer, or none: a review found that, made to name one, it put a first in a group it would avoid ("Avoid
+  1st of A"); the details then say "None to buy now, of the 4 it compared on Nov 28.". The order starts from its own
   words (Buy some before Wait, Avoid left out); where seeing the stocks side by side changes its mind, that stock's
   reason says what did (a review saw "Wait · 1st of C" ahead of a "Buy some", with nothing to say why). In a row the
-  place stands right after the AI's word and a middot, in the same quiet type: "Wait · 2nd" under "Key columns" and
-  in the top table below 1780px, "Wait · 2nd of A" before the reason where the reason shows (two blind reviews read
-  "Wait 1st" as "wait first"; the star is gone, and with it the mark that sat in two places). Under the pointer the
-  sentence names the whole order and why this stock stands where it does, or "This one is left out". In a stock's
-  details the row "Group A" lists the order a place a line ("1st: EFGH" with its reason beside it), then "Left out:
-  ... Compared Nov 28.". Sorting by the AI's column puts 1st, 2nd and 3rd before the other stocks with the same
-  word; with "Group" first and the AI's column added (Shift+click) a group's rows follow its order where its words
-  agree with it. Places, not scores: a letter grade would read as a group's letter, a number as a tested figure. A
-  comparison kept before the order shows its one stock "1st", "Ahead of" the others (that AI was asked for one and
-  left none out), until it is a week old. Groups are worked out anew each day, so a place comes only from the newest
-  comparison of two or more stocks of the stock's group as it is on the page today; an older one, or one with stocks
-  that are in other groups now, shows none (a review saw two "1st of B" side by side). The order is Claude's own,
-  not tested, and changes no mark, plan or amount; a group's stocks moved closely together over the past year, so
-  buying all three is still close to one bet.
+  place stands right after the AI's word and a middot, in the same quiet type: "Wait · 2nd of A" at every width,
+  before the reason where the reason shows (two blind reviews read "Wait 1st" as "wait first", and review 21 "1st"
+  alone as "the AI's number one"; the star is gone, and with it the mark that sat in two places). Under the pointer
+  the sentence names the whole order and why this stock stands where it does, or "This one is left out". In a
+  stock's details the row "Group A" lists the order a place a line ("1st: EFGH" with its reason beside it), then
+  "Left out: ... Compared Nov 28.". Sorting by the AI's column puts 1st, 2nd and 3rd before the other stocks with
+  the same word; with "Group" first and the AI's column added (Shift+click) a group's rows follow its order where
+  its words agree with it. Places, not scores: a letter grade would read as a group's letter, a number as a tested
+  figure. A comparison kept before the order shows its one stock "1st", "Ahead of" the others (that AI was asked for
+  one and left none out), until it is a week old. Groups are worked out anew each day, so a place comes only from
+  the newest comparison of two or more stocks of the stock's group as it is on the page today; an older one, or one
+  with stocks that are in other groups now, shows none (a review saw two "1st of B" side by side). The order is
+  Claude's own, not tested, and changes no mark, plan or amount; a group's stocks moved closely together over the
+  past year, so buying all three is still close to one bet.
+- **The AI's sentences are kept whole** (blind reviews 19 to 21, 2026-11-28: reasons cut mid-thought, "...make a
+  small purchase the sensible…", and what was cut was most often how much or until when). The server no longer cuts
+  the AI's sentences at the length it asks for: a stock's sentence and its sentence about a fall are kept whole up
+  to 80 words (asked for 25), the reasons of a group's order up to 40 (asked for 12); past that the whole sentences
+  that fit are kept, and only one sentence longer than that is still cut, with "…". A sentence saved cut before says
+  so after it, under the pointer, in the details' row "Why" and in the reading of a fall: "Cut short when it was
+  saved; asking again gives it whole." The "—" of a stock the AI was not asked about says why under the pointer:
+  'Not asked yet: "Ask AI" asks about up to 10 stocks of a table at a time.'. A source whose title is only its
+  address ("Www.example.com") is named after its site ("example.com article").
 - **The table of "Dip candidates" can be put away.** "Hide the table" at the end of the title's line leaves the
   box's three lines (the three marks with how many stocks carry each, the market and how fearful it is, the tested
   figures with their risk) and "How to read this"; the lists then begin right under them. On a day with twenty

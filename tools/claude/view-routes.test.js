@@ -356,9 +356,18 @@ test('a view\'s reading takes the place of a kept "no clear reason" of that day,
 test('keeps a sentence about the fall that had to be cut as it is: no full stop after its "…"', async () => {
   await post({list: [stock('ABCD', {bigDropDay: '2026-11-03', bigDropPercent: -12})]});
   await asked(1);
-  const long = Array.from({length: 40}, (_, i) => `w${i + 1}`).join(' ');
+  const long = Array.from({length: 90}, (_, i) => `w${i + 1}`).join(' ');
   runs[0].resolve({...answer(), output: {...answer().output, fall: {what: long, about: 'company', sources: [page]}}});
   await finished();
   const what = (await storage.read('readings')).value.readings.ABCD.what;
-  assert.ok(what.endsWith('w25…'), what);
+  assert.ok(what.endsWith('w80…'), what);
+});
+
+test('keeps a sentence about the fall of 40 words whole', async () => {
+  await post({list: [stock('ABCD', {bigDropDay: '2026-11-03', bigDropPercent: -12})]});
+  await asked(1);
+  const said = Array.from({length: 40}, (_, i) => `w${i + 1}`).join(' ');
+  runs[0].resolve({...answer(), output: {...answer().output, fall: {what: said, about: 'company', sources: [page]}}});
+  await finished();
+  assert.equal((await storage.read('readings')).value.readings.ABCD.what, `${said}.`);
 });

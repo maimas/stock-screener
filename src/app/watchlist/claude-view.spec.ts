@@ -146,6 +146,12 @@ describe("Claude's view of a stock", () => {
       expect(cellOf(kept, '2026-11-20', true).tip).not.toMatch(/hold|held|own|plan|limit/i);
     });
 
+    // Three blind reviews in a row (2026-11-28) found the AI's sentences cut mid-thought.
+    it('says under the pointer that a sentence was cut short when it was saved', () => {
+      expect(cellOf({...kept, why: 'Its price fell 40%, so a small purchase is the sensible…'}, '2026-11-20', false).tip)
+        .toBe('Its price fell 40%, so a small purchase is the sensible… Cut short when it was saved; asking again gives it whole. Asked Nov 14.');
+    });
+
     it('says "no answer" with the reason when the last ask failed and nothing is kept', () => {
       const failed = cellOf(undefined, '2026-11-20', false, 'timeout');
       expect(failed.word).toBe('no answer');

@@ -74,9 +74,24 @@ const FAILURE_TEXT: Record<ReadingFailure, string> = {
 /** Every answer of the local server carries this name (see store.service.ts). */
 const STORE = 'watchlist';
 
+/**
+ * Said after a sentence of the AI's that the server cut short ("…"). Three blind reviews in a row (2026-11-28) found
+ * reasons cut mid-thought; the server keeps whole sentences since, and asking again gives a kept one whole.
+ */
+export const CUT_SHORT_NOTE = 'Cut short when it was saved; asking again gives it whole.';
+
+/** The server ends a sentence it had to cut with "…" (tools/claude/why-it-dropped.js, `sentenceOf`). */
+export function cutShort(text: string): boolean {
+  return text.trim().endsWith('…');
+}
+
 /** "What happened. What kind of news it was." or, without a clear reason, one sentence saying so. */
 export function readingSentences(reading: Reading): string {
-  return reading.about === 'unclear' ? ABOUT_TEXT.unclear : `${reading.what} ${ABOUT_TEXT[reading.about]}`;
+  if (reading.about === 'unclear') {
+    return ABOUT_TEXT.unclear;
+  }
+  const said = `${reading.what} ${ABOUT_TEXT[reading.about]}`;
+  return cutShort(reading.what) ? `${said} ${CUT_SHORT_NOTE}` : said;
 }
 
 /** "Read by the AI on Nov 22 · not tested · 3 sources" */
@@ -99,8 +114,18 @@ export function siteOf(url: string): string {
   }
 }
 
-/** A search often gives a title in small letters ("why the shares fell today"): it gets its capital back. */
-export function sourceTitle(title: string): string {
+/** A title that is only a web address ("Www.example.com"): a search gave one (a review, 2026-11-28). */
+const BARE_ADDRESS = /^(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/?#]\S*)?$/i;
+
+/**
+ * A search often gives a title in small letters ("why the shares fell today"): it gets its capital back. A title that
+ * is only an address, or none, is named after the page's site: "example.com article".
+ */
+export function sourceTitle(title: string, url = ''): string {
+  const site = url ? siteOf(url) : '';
+  if (site && (!title.trim() || BARE_ADDRESS.test(title.trim()))) {
+    return `${site} article`;
+  }
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 

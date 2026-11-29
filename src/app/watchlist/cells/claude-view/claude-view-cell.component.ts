@@ -2,7 +2,7 @@ import {Component, Input, OnDestroy, OnInit} from "@angular/core";
 import {NgIf} from "@angular/common";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Subscription} from "rxjs";
-import {cellOf, pickIn, ViewCell, ViewsState} from "../../claude-view";
+import {cellOf, NOT_ASKED_TIP, pickIn, ViewCell, ViewsState} from "../../claude-view";
 import {TiedGroups} from "../../tied-groups";
 import {ClaudeViewService} from "../../claude-view.service";
 
@@ -16,7 +16,8 @@ import {ClaudeViewService} from "../../claude-view.service";
  * view of the table ("Key columns") shows the word alone, so its rows stay one line tall.
  *
  * A stock the AI put in its order among those of its group that it compared (the stocks that move together, up to
- * three, best first) says its place: "1st" in the short view, "1st of A" under "All columns"; every compared stock
+ * three, best first) says its place and its group, "1st of A", at every width (review 21: "1st" alone read as "the AI's
+ * number one"); every compared stock
  * says under the pointer what the order is and why it stands where it does (the owner, 2026-11-28: "I need the AI
  * analisys to grade 3 best ones from a group in order").
  *
@@ -34,11 +35,11 @@ import {ClaudeViewService} from "../../claude-view.service";
       <!-- The space before each is for what reads the row aloud or copies it: the gap on the screen is the layout's. -->
       <!-- Its place in Claude's order of its group, after a middot ("Wait 1st" was read as "wait first"). Read aloud whole
            ("1st of A"), also where it shows "1st" alone. -->
-      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> · {{ place.at }}<span class="place-of" *ngIf="!compact"> {{ place.of }}</span></span>
+      <span class="place" *ngIf="cell.place as place" role="img" [attr.aria-label]="place.at + ' ' + place.of"> · {{ place.at }}<span class="place-of"> {{ place.of }}</span></span>
       <span class="short" *ngIf="!compact && cell.short"> {{ cell.short }}</span>
       <span class="from" *ngIf="!compact && cell.from"> {{ cell.from }}</span>
     </span>
-    <ng-template #none><span class="none">{{ waiting ? 'asking…' : '—' }}</span></ng-template>`,
+    <ng-template #none><span class="none" [matTooltip]="waiting ? '' : notAsked">{{ waiting ? 'asking…' : '—' }}</span></ng-template>`,
   styles: [`
     /* The word, then its few words of why beside it: one line a cell. */
     .view { display: inline-flex; align-items: baseline; gap: 2px; white-space: pre; }
@@ -59,12 +60,13 @@ import {ClaudeViewService} from "../../claude-view.service";
     /* A reason longer than its column is cut with "…": the sentence is under the pointer. */
     :host(.when-wide) .short { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     @container (max-width: 1779px) {
-      :host(.when-wide) .place-of, :host(.when-wide) .short, :host(.when-wide) .from { display: none; }
+      :host(.when-wide) .short, :host(.when-wide) .from { display: none; }
     }
   `]
 })
 export class ClaudeViewCellComponent implements OnInit, OnDestroy {
   @Input() symbol = '';
+  readonly notAsked = NOT_ASKED_TIP;
   /**
    * No longer used: the AI's view says nothing about what is held (the owner: "watchilist and portfolio should not be
    * tied together"). Still taken, because the table's template hands it in; it goes with that binding.

@@ -11,7 +11,7 @@ import {
 import {groupsFor, requestFor} from "../claude-groups";
 import {ClaudeViewService, isRefusal, ViewRefusal} from "../claude-view.service";
 import {biggestDropSinceHigh, isoDay} from "../drop-news";
-import {siteOf, sourceTitle} from "../reading";
+import {CUT_SHORT_NOTE, cutShort, siteOf, sourceTitle} from "../reading";
 import {MoreRestDirective} from "../more/more-rest.directive";
 import {ReadingService} from "../reading.service";
 import {TiedGroups} from "../tied-groups";
@@ -53,7 +53,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
              it). The pages open with the details' one control ("Read these details in sentences"). -->
         <dl class="fact-rows ai-rows">
           <div class="verdict"><dt>Verdict</dt><dd><span class="word">{{ word }}</span></dd></div>
-          <div class="why"><dt>Why</dt><dd>{{ said.why }}</dd></div>
+          <div class="why"><dt>Why</dt><dd>{{ said.why }}<span class="cut" *ngIf="cut(said.why)"> {{ cutNote }}</span></dd></div>
           <!-- The order of its group, best first, a place a line: the owner, 2026-11-28, "I need the AI analisys to
                grade 3 best ones from a group in order". -->
           <div class="pick" *ngIf="order as chosen">
@@ -103,6 +103,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
     .order li + li { margin-top: 2px; }
     .first { font-weight: 600; }
     .pick-why, .after { color: var(--ink-2); }
+    .cut { color: var(--ink-3); }
     .after { display: block; margin-top: 2px; }
     /* A link as the details set theirs (their rule is scoped to their own component, so it is said again here). */
     a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(21, 101, 192, 0.35); }
@@ -260,7 +261,14 @@ export class ClaudeViewDetailComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   titleOf(source: ViewSource): string {
-    return sourceTitle(source.title);
+    return sourceTitle(source.title, source.url);
+  }
+
+  readonly cutNote = CUT_SHORT_NOTE;
+
+  /** A sentence the server cut short before it kept sentences whole: said so in its row. */
+  cut(text: string): boolean {
+    return cutShort(text);
   }
 
   siteOf(source: ViewSource): string {
