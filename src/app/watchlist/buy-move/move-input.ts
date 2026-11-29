@@ -38,14 +38,17 @@ export type MoveSources = {
   now?: Date
 };
 
+/** The portfolios counted that are worth something: the ones the move can size. */
+function countedOf(s: MoveSources): (MovePortfolio & { sizing: SizingInput })[] {
+  return s.portfolios.filter((p): p is MovePortfolio & { sizing: SizingInput } => !!p.sizing);
+}
+
 /**
- * Every portfolio counted that is worth something, as an account of the move; the stocks marked DIP BUY once each
- * (what one portfolio holds is offered to the others, and can be added to where it is held); and what all of them hold,
- * funds opened up, as what is owned. The candidates, their context, the tied groups and the correlations are the Buy
- * plan's own (plan-input.ts), worked out on everything counted as if it were one portfolio.
+ * Every portfolio counted as if it were one: what they hold together (a symbol once), the stocks marked DIP BUY that
+ * none of them holds. What the Buy plan's own input and "What you really own" are worked out from.
  */
-export function moveInputFor(s: MoveSources): MoveInput {
-  const counted = s.portfolios.filter((p): p is MovePortfolio & { sizing: SizingInput } => !!p.sizing);
+export function togetherOf(s: MoveSources): PlanSources {
+  const counted = countedOf(s);
   const holdings = new Map<string, Held>();
   counted.forEach(p => p.sizing.holdings.forEach(h => {
     const was = holdings.get(h.symbol);
@@ -58,14 +61,24 @@ export function moveInputFor(s: MoveSources): MoveInput {
     }
   }));
   const value = counted.reduce((sum, p) => sum + p.sizing.portfolioValue, 0);
-  const together: PlanSources = {
+  return {
     sizing: {portfolioValue: value, limitPercent: counted[0]?.sizing.limitPercent ?? 0, holdings: [...holdings.values()]},
     recommendations: [...recommendations.values()],
     stocks: s.stocks, cases: s.cases, tied: s.tied,
     ...(s.watch ? {watch: s.watch} : {}),
     ...(s.now ? {now: s.now} : {}),
   };
-  const plan = planInputFor(together);
+}
+
+/**
+ * Every portfolio counted that is worth something, as an account of the move; the stocks marked DIP BUY once each
+ * (what one portfolio holds is offered to the others, and can be added to where it is held); and what all of them hold,
+ * funds opened up, as what is owned. The candidates, their context, the tied groups and the correlations are the Buy
+ * plan's own (plan-input.ts), worked out on everything counted as if it were one portfolio.
+ */
+export function moveInputFor(s: MoveSources): MoveInput {
+  const counted = countedOf(s);
+  const plan = planInputFor(togetherOf(s));
   const prices: Record<string, number> = {};
   plan.candidates.forEach(c => {
     const price = s.stocks.get(c.symbol)?.quote?.price;

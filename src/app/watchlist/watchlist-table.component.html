@@ -6,6 +6,13 @@
 
 <!-- The portfolio's view: what you own and what to do about it, what could be added, and how the plan was tested. -->
 <div class="view-portfolio" [hidden]="shows !== 'portfolio'">
+<!-- This week's buy, first: which stocks to buy, in which portfolio, how much, and why, across the portfolio shown and
+     the ones it counts (buy-move/). It replaced the Buy plan box and keeps its tags, whys and controls. -->
+<app-buy-move id="buy-move" tabindex="-1" [portfolios]="movePortfolios" [others]="moveOthers" [countWith]="portfolio.countWith ?? []"
+              [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
+              [positions]="movePositions" (countWithChange)="saveCountWith($event)" (settings)="saveMoveSettings($event)"
+              (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-buy-move>
+
 <!-- One box for the portfolio being shown: its cash and limit, today's plan for it as lines, and what it holds. -->
 <app-positions-card [book]="book" [portfolio]="portfolio" [view]="positions" [together]="positionsTogether" [bet]="positionsBet"
                     [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
@@ -18,14 +25,6 @@
   <app-plan-card [steps]="plan" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
                  (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()" (buyPlan)="showBuyPlan()"></app-plan-card>
 </app-positions-card>
-
-<!-- The Buy plan: which of the stocks marked DIP BUY to buy for this portfolio, how much of each, and why (buy-plan/). -->
-<app-buy-plan id="buy-plan" tabindex="-1" [recommendations]="recommendations" [sizing]="sizing" [cash]="portfolio.cash" [keep]="positions.reserve?.dollars"
-              [stocks]="stocksBySymbol" [cases]="couldAddCases" [tied]="tied" [names]="couldAddNames" [loading]="working"
-              [portfolioId]="shownId" [portfolio]="shownName" [positions]="portfolio.positions" [today]="today"
-              [others]="buyPlanOthers" [countWith]="portfolio.countWith ?? []" [savedBudget]="portfolio.planBudgetPercent"
-              (countWithChange)="saveCountWith($event)" (budgetChange)="savePlanBudget($event)"
-              (open)="showStock($event)" (trades)="recordTrades($event)"></app-buy-plan>
 
 <!-- The stocks marked DIP BUY that this portfolio does not hold, each with its size as a share of the portfolio.
      The plan's BUY line jumps here: the box can be named and can take the keyboard without being a tab stop. -->

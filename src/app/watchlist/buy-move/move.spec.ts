@@ -63,6 +63,22 @@ describe('buildMove', () => {
     expect(move.accounts[1].kept).toBe(two.cashToUse);
   });
 
+  it('adds to a stock in the portfolio that holds it, while it has room, so it stays in one portfolio', () => {
+    const holding = {...two, held: {AAA: 1_000}};
+    const move = buildMove(input({accounts: [one, holding], holdings: [{symbol: 'FND', value: 60_000}, {symbol: 'AAA', value: 1_000}]}));
+    const aaa = linesOf(move).filter(l => l.symbol === 'AAA');
+    expect(aaa.map(l => l.account)).toEqual(['p2']);
+    expect(aaa[0].placeWhy).toBe('In Second: it already holds AAA, so AAA stays in one portfolio.');
+  });
+
+  it('says why a stock held in a portfolio with no room is bought in another', () => {
+    const holding = {...two, cashToUse: 0, held: {AAA: 1_000}};
+    const move = buildMove(input({accounts: [one, holding], holdings: [{symbol: 'FND', value: 60_000}, {symbol: 'AAA', value: 1_000}]}));
+    const aaa = linesOf(move).filter(l => l.symbol === 'AAA');
+    expect(aaa.map(l => l.account)).toEqual(['p1']);
+    expect(aaa[0].placeWhy).toBe('In First: Second holds AAA too, but has no cash to use for more.');
+  });
+
   it('passes over a portfolio that already holds as much of a stock as its limit allows', () => {
     const full: MoveAccount = {...one, limitPercent: 1, held: {AAA: 5_000}};
     const move = buildMove(input({accounts: [full, two], config: {maxPositions: 1, minPositions: 1}}));

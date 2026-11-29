@@ -8,7 +8,7 @@ import {startsFolded, WatchlistTableComponent} from "./watchlist-table.component
 import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {PageView} from "./page-view";
 import {CouldAddComponent} from "./could-add/could-add.component";
-import {BuyPlanComponent} from "./buy-plan/buy-plan.component";
+import {BuyMoveComponent} from "./buy-move/buy-move.component";
 import {makeStock} from "./testing/fixtures";
 
 describe('WatchlistTableComponent: the two views of the one page', () => {
@@ -39,11 +39,11 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   // The Buy plan stands under the plan box and over "Could add": it answers which of the stocks marked DIP BUY to buy
   // and how much (the owner, 2026-11-28: "the best decision is made on picking for a buy along with risk mitigation
   // factors"), and "Could add" stays below it for every marked stock with its own size.
-  it('opens on the portfolio\'s view: the plan box, the Buy plan, "Could add", then how the plan was tested', () => {
+  it('opens on the portfolio\'s view: this week\'s buy first, then the plan box, "Could add", and how the plan was tested', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-buy-plan', 'app-could-add', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-buy-move', 'app-positions-card', 'app-could-add', 'app-plan-evidence']);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by
@@ -918,30 +918,57 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.takeProfitPercent).toBeUndefined();
   });
 
-  // The owner weighs what all their accounts hold when buying for one: the Buy plan is handed the other portfolios,
-  // valued today, and its two settings (the loss budget, which portfolios count) are kept with the shown portfolio.
-  it('hands the Buy plan the other portfolios to count, and keeps its loss budget and their ticks with the shown one', () => {
+  // The owner weighs what all their accounts hold when buying for one: "This week's buy" is handed the other
+  // portfolios, spends from the ones ticked, and keeps each portfolio's own settings with that portfolio.
+  it('hands this week\'s buy the portfolios it counts, each with its own settings, and keeps them with each portfolio', () => {
     const fixture = create(), page = fixture.componentInstance;
-    const box = () => fixture.debugElement.query(By.directive(BuyPlanComponent)).componentInstance as BuyPlanComponent;
+    const box = () => fixture.debugElement.query(By.directive(BuyMoveComponent)).componentInstance as BuyMoveComponent;
     page.saveSettings({cash: 5000});
     const first = page.book.active, firstName = page.book.portfolios[0].name;
     page.addPortfolio('Savings');
+    page.saveSettings({cash: 700});
     fixture.detectChanges();
-    expect(page.book.active).not.toBe(first);
-    expect(box().others.map(o => [o.id, o.name, o.value])).toEqual([[first, firstName, 5000]]);
+    const second = page.book.active;
+    expect(second).not.toBe(first);
+    expect(box().others).toEqual([{id: first, name: firstName}]);
+    expect(box().portfolios.map(p => p.id)).withContext('the shown one alone until another is ticked').toEqual([second]);
     page.saveCountWith([first]);
-    page.savePlanBudget(4);
     fixture.detectChanges();
     expect(page.portfolio.countWith).toEqual([first]);
-    expect(page.portfolio.planBudgetPercent).toBe(4);
     expect(box().countWith).toEqual([first]);
-    expect(box().savedBudget).toBe(4);
-    // A change of the plan box's own settings keeps the Buy plan's.
+    expect(box().portfolios.map(p => [p.id, p.cash])).withContext('the shown one first').toEqual([[second, 700], [first, 5000]]);
+    // A setting of the other portfolio is kept with that one, not with the one shown.
+    page.saveMoveSettings({id: first, planBudgetPercent: 4});
+    page.saveMoveSettings({id: first, wholeShares: true});
+    fixture.detectChanges();
+    const other = page.book.portfolios.find(p => p.id === first)!;
+    expect(other.planBudgetPercent).toBe(4);
+    expect(other.wholeShares).toBeTrue();
+    expect(page.portfolio.planBudgetPercent).toBeUndefined();
+    expect(box().portfolios[1]).toEqual(jasmine.objectContaining({budgetPercent: 4, wholeShares: true}));
+    // A change of the plan box's own settings keeps the move's.
     page.saveSettings({cash: 800});
-    expect(page.portfolio.planBudgetPercent).toBe(4);
     expect(page.portfolio.countWith).toEqual([first]);
     page.saveCountWith([]);
     expect(page.portfolio.countWith).toBeUndefined();
+  });
+
+  // A purchase recorded from one portfolio's part of the move is saved in that portfolio, whichever is shown.
+  it('records the purchases from this week\'s buy in the portfolio they were bought in', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    page.saveSettings({cash: 5000});
+    const first = page.book.active;
+    page.addPortfolio('Savings');
+    page.saveSettings({cash: 700});
+    page.recordMoveTrades({id: first, trades: [
+      {symbol: 'ACME', holding: {symbol: 'ACME', shares: 10, price: 50}, cashChange: -500, text: 'Added 10 shares of ACME at 50.00.'},
+      {symbol: 'BOLT', holding: {symbol: 'BOLT', shares: 4, price: 25}, cashChange: -100, text: 'Added 4 shares of BOLT at 25.00.'},
+    ]});
+    const other = page.book.portfolios.find(p => p.id === first)!;
+    expect(Object.keys(other.positions).sort()).toEqual(['ACME', 'BOLT']);
+    expect(other.cash).toBe(4400);
+    expect(Object.keys(page.portfolio.positions)).toEqual([]);
+    expect(page.portfolio.cash).toBe(700);
   });
 
   // The box splits only the cash above what the portfolio keeps outside stocks: the page hands it that amount.

@@ -39,7 +39,7 @@ import {money, shareCount} from "./format";
 import {Portfolio, Position, withoutPosition, withPosition} from "./positions";
 import {
   activeOf, addPortfolio, loadBook, parseBook, PortfolioBook, reconcile, removePortfolio, renamePortfolio, saveBook,
-  NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive
+  NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive, withSettings
 } from "./portfolio-book";
 import {PortfolioStoreService} from "./portfolio-store.service";
 import {StoreService} from "./store.service";
@@ -96,8 +96,8 @@ import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {CouldAddComponent} from "./could-add/could-add.component";
-import {BuyPlanComponent} from "./buy-plan/buy-plan.component";
-import {OtherPortfolio} from "./buy-plan/plan-input";
+import {BuyMoveComponent, MoveSettings} from "./buy-move/buy-move.component";
+import {MovePortfolio} from "./buy-move/move-input";
 import {FocusWhenShownDirective} from "./focus-when-shown.directive";
 import {Addition, Recommendation, RowReading, SizingInput} from "./recommendations";
 import {PageView} from "./page-view";
@@ -175,7 +175,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanEvidenceComponent,
     DipCandidatesComponent,
     CouldAddComponent,
-    BuyPlanComponent,
+    BuyMoveComponent,
     EarningsDateCellComponent,
     DebtEquityCellComponent,
     CostDistributionCellComponent,
@@ -471,8 +471,16 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   couldAddUnchecked: string[] = [];
   /** The names of the companies in "Could add", by symbol: each shows where the pointer rests on its symbol. */
   couldAddNames: Record<string, string> = {};
-  /** The other portfolios, valued today, that the Buy plan can count as owned too. */
-  buyPlanOthers: OtherPortfolio[] = [];
+  /** The owner's other portfolios, valued today, that "This week's buy" can count and spend from too. */
+  moveOthers: { id: string, name: string }[] = [];
+  /** The portfolio shown, then the ones it counts: what "This week's buy" is worked out from. */
+  movePortfolios: MovePortfolio[] = [];
+  /** The case against each stock marked DIP BUY that any of those portfolios could buy or add to, by symbol. */
+  moveCases: Record<string, StockCase> = {};
+  /** The names of those companies, by symbol. */
+  moveNames: Record<string, string> = {};
+  /** What each of those portfolios holds, by its id: a purchase of a stock held is added to it. */
+  movePositions: Record<string, Record<string, Position>> = {};
   /** What the page knows of each of those stocks itself: how far it dropped, how it grows, and two pieces of context. */
   couldAddFacts: Record<string, StockFacts> = {};
   /** The case against each of those stocks: how much its price swings, and what speaks against it among the context. */
@@ -1451,15 +1459,27 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     }));
   }
 
-  /** The Buy plan's ticks of the other portfolios it counts as owned: kept with the shown portfolio. */
+  /** The ticks of the other portfolios "This week's buy" counts and spends from: kept with the shown portfolio. */
   saveCountWith(ids: string[]): void {
     const {countWith, ...rest} = this.portfolio;
     this.updateBook(withActive(this.book, ids.length ? {...rest, countWith: ids} : rest));
   }
 
-  /** The Buy plan's loss budget, in %: kept with the shown portfolio. */
-  savePlanBudget(percent: number): void {
-    this.updateBook(withActive(this.book, {...this.portfolio, planBudgetPercent: percent}));
+  /** A setting of one portfolio's part of "This week's buy" (its loss budget, whole shares only): kept with that portfolio. */
+  saveMoveSettings(settings: MoveSettings): void {
+    const {id, ...rest} = settings;
+    this.updateBook(withSettings(this.book, id, rest));
+  }
+
+  /** The purchases recorded from one portfolio's part of "This week's buy": saved in that portfolio, with one Undo. */
+  recordMoveTrades(recorded: { id: string, trades: Trade[] }): void {
+    const {id, trades} = recorded;
+    if (trades.length === 1) {
+      this.recordTrade(trades[0], true, id);
+    } else if (trades.length > 1) {
+      const symbols = trades.map(trade => trade.symbol);
+      this.applyTrades(trades, `Recorded ${trades.length} purchases: ${symbols.slice(0, -1).join(', ')} and ${symbols[symbols.length - 1]}.`, true, id);
+    }
   }
 
   selectPortfolio(id: string): void {
@@ -1638,11 +1658,28 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.reading = shown.reading;
     this.additions = shown.additions;
     this.sizing = shown.sizing;
-    // The owner's other portfolios, valued today, for the Buy plan's "Also count what you own in".
-    this.buyPlanOthers = plans.filter(it => it.portfolio.id !== shownId && it.plan.sizing).map(it => ({
-      id: it.portfolio.id, name: it.portfolio.name, value: it.plan.sizing!.portfolioValue,
-      holdings: it.plan.sizing!.holdings.map(h => ({symbol: h.symbol, value: h.value})),
+    // The owner's other portfolios, valued today, for "Also count what you own in"; the portfolio shown and the ones
+    // it counts are what "This week's buy" spends from (each with its own cash, limit and loss budget).
+    this.moveOthers = plans.filter(it => it.portfolio.id !== shownId && it.plan.sizing).map(it => ({id: it.portfolio.id, name: it.portfolio.name}));
+    const counted = new Set(this.portfolio.countWith ?? []);
+    const moving = plans.filter(it => it.portfolio.id === shownId || counted.has(it.portfolio.id))
+      .sort((a, b) => (a.portfolio.id === shownId ? 0 : 1) - (b.portfolio.id === shownId ? 0 : 1));
+    this.movePortfolios = moving.map(it => ({
+      id: it.portfolio.id, name: it.portfolio.name, cash: it.portfolio.cash, keep: it.plan.view.reserve?.dollars ?? null,
+      ...(it.portfolio.planBudgetPercent !== undefined ? {budgetPercent: it.portfolio.planBudgetPercent} : {}),
+      ...(it.portfolio.wholeShares ? {wholeShares: true} : {}),
+      ...(it.plan.sizing ? {sizing: it.plan.sizing} : {}),
+      recommendations: it.plan.recommendations,
     }));
+    this.movePositions = Object.fromEntries(moving.map(it => [it.portfolio.id, it.portfolio.positions]));
+    const moveSymbols = new Set(moving.flatMap(it => [
+      ...it.plan.recommendations.map(r => r.symbol), ...(it.plan.sizing?.holdings ?? []).filter(h => h.cases).map(h => h.symbol),
+    ]));
+    this.moveCases = Object.fromEntries([...moveSymbols].flatMap(symbol => {
+      const found = caseOf(this.stocksBySymbol.get(symbol), {log: this.log, today: this.today});
+      return found ? [[symbol, found] as const] : [];
+    }));
+    this.moveNames = Object.fromEntries([...moveSymbols].map(symbol => [symbol, companyName(this.stocksBySymbol.get(symbol))]));
     this.unpricedHeld = this.positions.rows.filter(row => row.view.value === undefined).length;
     this.couldAddUnchecked = shown.unchecked;
     this.couldAddNames = Object.fromEntries([...shown.recommendations, ...shown.additions]
@@ -1691,9 +1728,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.bringIntoView(document.getElementById('could-add'));
   }
 
-  /** Brings the "Buy plan" box into view: the plan's BUY line names it beside "Could add". */
+  /** Brings "This week's buy" into view: the plan's BUY line names it beside "Could add". */
   showBuyPlan(): void {
-    this.bringIntoView(document.getElementById('buy-plan'));
+    this.bringIntoView(document.getElementById('buy-move'));
   }
 
   /** Scrolls a box of the page to the top of the window (without the motion, for who asked for none) and puts the keyboard there. */

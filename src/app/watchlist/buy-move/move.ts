@@ -157,15 +157,31 @@ export function buildMove(input: MoveInput): Move {
   const roomOf = (a: MoveAccount) => Math.min(a.cashToUse, lossPerDollar > 0 ? budgetOf(a) / lossPerDollar : Infinity);
   const given = new Map<string, string[]>(buyers.map(a => [a.id, []]));
   const unplaced: Move['unplaced'] = [];
+  // A stock a portfolio already holds is added to there while that portfolio has room, so it stays in one portfolio;
+  // bought in another, its reason names the one that holds it and why that one could not take more.
+  const heldWhy = new Map<string, string>();
   for (const p of plan.picks) {
     const open = buyers.filter(a => capOf(a, p.symbol, input) > 1);
     if (!open.length) {
       unplaced.push({symbol: p.symbol, why: `Every portfolio already holds as much of ${p.symbol} as its "${LIMIT_NAME}" allows.`});
       continue;
     }
-    const a = open.reduce((best, it) =>
-      roomOf(it) / (given.get(it.id)!.length + 1) > roomOf(best) / (given.get(best.id)!.length + 1) ? it : best);
+    const holders = open.filter(a => (a.held[p.symbol] ?? 0) > 0);
+    const a = holders.length
+      ? holders.reduce((best, it) => it.held[p.symbol] > best.held[p.symbol] ? it : best)
+      : open.reduce((best, it) =>
+        roomOf(it) / (given.get(it.id)!.length + 1) > roomOf(best) / (given.get(best.id)!.length + 1) ? it : best);
     given.get(a.id)!.push(p.symbol);
+    if (holders.length) {
+      heldWhy.set(p.symbol, `In ${a.name}: it already holds ${p.symbol}, so ${p.symbol} stays in one portfolio.`);
+    } else {
+      const elsewhere = input.accounts.filter(b => b.id !== a.id && (b.held[p.symbol] ?? 0) > 0);
+      if (elsewhere.length) {
+        const full = buyers.includes(elsewhere[0]) ? `no room for more under its "${LIMIT_NAME}"` : 'no cash to use for more';
+        heldWhy.set(p.symbol, `In ${a.name}: ${listed(elsewhere.map(b => b.name))} ${elsewhere.length > 1 ? 'hold' : 'holds'} ` +
+          `${p.symbol} too, but ${elsewhere.length > 1 ? 'have' : 'has'} ${full}.`);
+      }
+    }
   }
 
   const placeOrder = new Map(plan.picks.map((p, i) => [p.symbol, i]));
@@ -196,7 +212,7 @@ export function buildMove(input: MoveInput): Move {
       const cases = candidateOf(input, p.symbol)!.cases;
       lines.push({
         symbol: p.symbol, amount, shares, ...(price > 0 ? {price} : {}),
-        placeWhy: buyers.length > 1 ? placeWhyOf(a, buyers, given) : '',
+        placeWhy: heldWhy.get(p.symbol) ?? (buyers.length > 1 ? placeWhyOf(a, buyers, given) : ''),
         amountWhy: buyers.length > 1 ? p.amountWhy.replace(/the plan's risk/g, `the risk ${a.name} buys`) : p.amountWhy,
         ...(!a.wholeShares && price > 0 && amount < price ? {partShare: true} : {}),
         bad: -amount * cases.bad / 100, typical: amount * cases.typical / 100, good: amount * cases.good / 100,
@@ -407,6 +423,10 @@ function elsewhereWhy(a: MoveAccount, given: Map<string, string[]>, accounts: Mo
   const where = accounts.filter(b => (given.get(b.id)?.length ?? 0) > 0).map(b => b.name);
   return `The picks went to ${where.join(' and ')}, which had more room; buying one of them in ${a.name} too would put more on ` +
     'one stock.';
+}
+
+function listed(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 function noneWhy(a: MoveAccount): string {

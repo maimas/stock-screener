@@ -1,0 +1,74 @@
+import {buildMove, MoveAccount, MoveInput, moveWith, checkMove} from './move';
+import {moveViewOf, MOVE_TITLE, NOTHING} from './move-view';
+import type {PlanCandidate} from '../buy-plan/buy-plan';
+
+// What the box "This week's buy" prints. Made-up portfolios, symbols and amounts.
+describe('moveViewOf', () => {
+  const calm = {bad: 23, typical: 4.3, good: 41};
+  const volatile = {bad: 41, typical: 2.4, good: 85};
+  const candidates: PlanCandidate[] = [
+    {symbol: 'AAA', cases: calm, volatility: 30, context: {}},
+    {symbol: 'BBB', cases: volatile, volatility: 60, context: {}},
+    {symbol: 'CCC', cases: volatile, volatility: 70, tied: 'A', context: {}},
+  ];
+  const one: MoveAccount = {id: 'p1', name: 'First', value: 40_000, cashToUse: 8_000, budgetPercent: 5, limitPercent: 100, held: {}};
+  const two: MoveAccount = {id: 'p2', name: 'Second', value: 20_000, cashToUse: 4_000, budgetPercent: 5, limitPercent: 100, held: {}, wholeShares: true};
+  const input = (over: Partial<MoveInput> = {}): MoveInput => ({
+    accounts: [one, two], candidates, holdings: [], correlation: () => 0.3, owned: () => 0,
+    prices: {AAA: 50, BBB: 120, CCC: 700}, ...over,
+  });
+
+  it('is called "This week\'s buy"', () => {
+    expect(MOVE_TITLE).toBe('This week\'s buy');
+  });
+
+  it('answers first: how much to buy, in which portfolios, and the cash kept', () => {
+    const move = buildMove(input());
+    const view = moveViewOf(move, {flags: []});
+    expect(view.answer.text).toBe(`Buy $${move.invested.toLocaleString('en-US', {maximumFractionDigits: 0})} in First and Second · keep ` +
+      `$${Math.round(move.kept).toLocaleString('en-US')} as cash`);
+    expect(view.answer.tag).toBe('Estimate');
+    expect(view.risk!.text).toMatch(/^Bad case −\$[\d,]+ in all, each portfolio within its loss budget$/);
+    expect(view.risk!.also!.text).toMatch(/^All at their bad case −\$[\d,]+$/);
+  });
+
+  it('gives each portfolio its stocks, dollars and shares, cash kept, and bad case against its own loss budget', () => {
+    const move = buildMove(input());
+    const view = moveViewOf(move, {flags: []});
+    expect(view.accounts.map(a => a.name)).toEqual(['First', 'Second']);
+    const second = view.accounts[1];
+    second.rows.forEach(r => expect(r.sharesText).toMatch(/^\d+$/));
+    const first = view.accounts[0];
+    expect(first.cashText).toBe('$8,000');
+    expect(first.keptText).toMatch(/^\$[\d,]+$/);
+    expect(first.badText).toMatch(/^−\$[\d,]+$/);
+    expect(first.budgetText).toBe('$2,000');
+    expect(first.within).toBe(true);
+    first.rows.forEach(r => {
+      expect(r.amountText).toMatch(/^\$[\d,]+$/);
+      expect(r.brief.length).toBeGreaterThan(5);
+      expect(r.more).toContain(r.brief);
+    });
+  });
+
+  it('says "Buy nothing this week" with its reason', () => {
+    const watched = candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: 'too early', day: '2026-11-27'}}));
+    const view = moveViewOf(buildMove(input({candidates: watched})), {flags: []});
+    expect(view.answer.text).toBe(NOTHING);
+    expect(NOTHING).toBe('Buy nothing this week');
+    expect(view.nothing).toContain('none');
+    expect(view.risk).toBeUndefined();
+    expect(view.leftOut.length).toBe(3);
+    expect(view.leftOut.every(l => l.putBack)).toBe(true);
+  });
+
+  it('with amounts typed or the AI\'s, says whose they are and shows the flags in sight', () => {
+    const base = buildMove(input());
+    const amounts = [{account: 'p2', symbol: 'AAA', amount: 9_000}];
+    const other = moveWith(input(), base, amounts);
+    const view = moveViewOf(other, {flags: checkMove(input(), amounts), whose: 'your amounts'});
+    expect(view.answer.text).toContain('(your amounts)');
+    expect(view.flags).toContain('Second: $9,000 is $5,000 more than its $4,000 of cash to use.');
+    expect(view.accounts[1].within).toBe(false);
+  });
+});

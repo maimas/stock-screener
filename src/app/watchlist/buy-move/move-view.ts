@@ -1,0 +1,202 @@
+/**
+ * What the box "This week's buy" prints, from the move: the answer first (how much, where, the cash kept), the bad case
+ * against the loss budgets, then each portfolio's stocks with their dollars, shares, one short why and what speaks
+ * against them. Every figure says what it rests on and why. No Angular.
+ */
+import type {Tag} from '../buy-plan/mix-model';
+import {money, signedMoney} from '../buy-plan/buy-plan';
+import {AlternativeRow, HeadLine, PickRow, viewOf} from '../buy-plan/buy-plan-view';
+import type {StockCase} from '../case-against';
+import type {Move, MoveFlag} from './move';
+import {againstOf} from './angles';
+
+export const MOVE_TITLE = 'This week\'s buy';
+export const NOTHING = 'Buy nothing this week';
+
+export type LineRow = {
+  symbol: string
+  amount: number
+  amountText: string
+  sharesText: string
+  sharesTip: string
+  partShare: boolean
+  bad: string
+  typical: string
+  good: string
+  typicalTone?: 'loss' | 'gain'
+  /** One short why, in the row. */
+  brief: string
+  /** The short why, then why this stock, this amount and this portfolio: what "more" opens. */
+  more: string
+  watch?: PickRow['watch']
+  against: { text: string, tip: string, count: number }
+  group?: string
+  /** The figures of the row, for an order by a column. */
+  n: Record<'amount' | 'shares' | 'bad' | 'typical' | 'good' | 'watch' | 'against', number>
+};
+
+export type AccountView = {
+  id: string
+  name: string
+  cashText: string
+  cashTip: string
+  investedText: string
+  keptText: string
+  keptTip: string
+  badText: string
+  budgetText: string
+  within: boolean
+  riskTip: string
+  budgetPercent: number
+  wholeShares: boolean
+  rows: LineRow[]
+  none?: string
+  notBought: string[]
+  /** The amounts under one share, said in one sentence, where parts of a share can be bought. */
+  partShare?: string
+};
+
+export type MoveView = {
+  answer: { text: string, tag: Tag, tip: string }
+  /** Where the picks came from. */
+  from?: HeadLine
+  /** The bad case of everything bought against the loss budgets, with all at their bad case beside it. */
+  risk?: HeadLine
+  nothing?: string
+  accounts: AccountView[]
+  leftOut: { symbol: string, why: string, putBack: boolean }[]
+  alternatives: AlternativeRow[]
+  /** What the amounts shown break, said in sight (the engine re-checks; it never fixes). */
+  flags: string[]
+};
+
+export type MoveViewOptions = {
+  flags: MoveFlag[]
+  /** Whose amounts these are, when not the engine's: "your amounts", "the AI's amounts". */
+  whose?: string
+  cases?: Record<string, StockCase>
+  resultsIn?: Record<string, number | undefined>
+};
+
+const SPLIT_WHY = 'The engine\'s split: the picks shared out by each portfolio\'s room, each sized so that it carries the same ' +
+  'share of that portfolio\'s risk, within its cash, its "Most I can lose on one stock" and its loss budget for this purchase. ' +
+  'The split itself was not tested: the shadow books record it forward (#13).';
+
+export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
+  const planView = viewOf(move.plan);
+  const from = planView.lines.find(l => l.key === 'from');
+  const pickRows = new Map(planView.rows.map(r => [r.symbol, r]));
+  const picks = new Map(move.plan.picks.map(p => [p.symbol, p]));
+  const buying = move.accounts.filter(a => a.lines.length > 0);
+  const flags = o.flags.map(f => f.text);
+  const leftOut = planView.leftOut;
+  const alternatives = planView.alternatives.filter(a => !a.mine);
+
+  if (move.nothing || !buying.length) {
+    return {
+      answer: {text: NOTHING, tag: from?.tag ?? 'Context', tip: move.nothing ?? ''},
+      ...(from ? {from} : {}),
+      nothing: move.nothing ?? 'Nothing to buy.',
+      accounts: move.accounts.map(a => accountView(a, [], o)),
+      leftOut, alternatives: [], flags,
+    };
+  }
+
+  const names = buying.map(a => a.name);
+  const whose = o.whose ? ` (${o.whose})` : '';
+  const answer = {
+    text: `Buy ${money(move.invested)} in ${listed(names)}${whose} · keep ${money(move.kept)} as cash`,
+    tag: (o.whose === 'the AI\'s amounts' ? 'AI' : o.whose ? 'Context' : 'Estimate') as Tag,
+    tip: o.whose ? `The amounts ${o.whose === 'your amounts' ? 'you typed' : 'the AI gave'}, re-checked by the engine against every ` +
+      'portfolio\'s cash, limit and loss budget; what breaks a rule is said under this line, never changed.' : SPLIT_WHY,
+  };
+  const over = move.accounts.filter(a => a.lines.length && -a.bad > a.budget + 1).map(a => a.name);
+  const several = buying.length > 1;
+  const badText = signedMoney(move.mix.bad.value);
+  const riskText = several
+    ? (over.length ? `Bad case ${badText} in all: over the loss budget in ${listed(over)}` : `Bad case ${badText} in all, each portfolio within its loss budget`)
+    : `Bad case ${badText}, ${over.length ? 'over' : 'within'} your ${money(buying[0].budget)} loss budget`;
+  const risk: HeadLine = {
+    key: 'risk', text: riskText, tag: 'Estimate',
+    tip: `${move.mix.bad.why} Each portfolio's own bad case and loss budget for this purchase stand above its stocks.`,
+    also: {text: `All at their bad case ${signedMoney(move.mix.plainBad.value)}`, tag: 'Tested', tip: move.mix.plainBad.why},
+  };
+
+  const accounts = move.accounts.map(a => accountView(a, a.lines.map(l => {
+    const pick = picks.get(l.symbol);
+    const row = pickRows.get(l.symbol);
+    const brief = row?.brief ?? 'Your amount';
+    const against = againstOf({stockCase: o.cases?.[l.symbol], resultsInDays: o.resultsIn?.[l.symbol]});
+    const tone = Math.round(l.typical) < 0 ? 'loss' as const : Math.round(l.typical) > 0 ? 'gain' as const : undefined;
+    return {
+      symbol: l.symbol,
+      amount: l.amount,
+      amountText: money(l.amount),
+      sharesText: sharesText(l.shares, a.wholeShares),
+      sharesTip: l.price ? `${sharesText(l.shares, a.wholeShares)} ${l.shares === 1 ? 'share' : 'shares'} at today's ` +
+        `${money(l.price)}${a.wholeShares ? ', whole shares only' : ''}.` +
+        (l.partShare ? ' Less than one share: it takes a broker that sells parts of a share; if yours does not, tick ' +
+          '"Whole shares only" for this portfolio.' : '') : 'No price today.',
+      partShare: !!l.partShare,
+      bad: signedMoney(l.bad),
+      typical: signedMoney(l.typical),
+      ...(tone ? {typicalTone: tone} : {}),
+      good: signedMoney(l.good),
+      brief,
+      more: [`${brief}.`, pick?.why, l.amountWhy, l.placeWhy].filter(it => !!it).join(' '),
+      ...(row?.watch ? {watch: row.watch} : {}),
+      against: {text: againstText(against.tags), tip: against.tip, count: against.tags.length},
+      ...(pick?.tied ? {group: pick.tied} : {}),
+      n: {
+        amount: l.amount, shares: l.shares, bad: l.bad, typical: l.typical, good: l.good,
+        watch: row?.n.watch ?? 99, against: against.tags.length,
+      },
+    };
+  }), o));
+
+  return {answer, ...(from ? {from} : {}), risk, accounts, leftOut, alternatives, flags};
+}
+
+function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOptions): AccountView {
+  const keep = a.keep ? ` Less the ${money(a.keep)} you keep outside stocks.` : '';
+  const within = -a.bad <= a.budget + 1;
+  const small = a.lines.filter(l => l.partShare);
+  return {
+    id: a.id, name: a.name,
+    cashText: money(a.cashToUse),
+    cashTip: `Context: the cash ${a.name} can spend.${keep}`,
+    investedText: money(a.invested),
+    keptText: money(a.kept),
+    keptTip: `Context: ${a.keptWhy}`,
+    badText: signedMoney(a.bad),
+    budgetText: money(a.budget),
+    within,
+    riskTip: `Estimate: 1 in 10 half-years would end below ${signedMoney(a.bad)} for what ${a.name} buys: each stock's tested ` +
+      `bad case, combined by how they moved together over the past year. Its loss budget for this purchase is ` +
+      `${a.budgetPercent}% of ${a.name}, ${money(a.budget)}: yours to change here.`,
+    budgetPercent: a.budgetPercent,
+    wholeShares: a.wholeShares,
+    rows,
+    ...(a.none ? {none: a.none} : {}),
+    notBought: a.notBought.map(n => n.why),
+    ...(small.length ? {partShare: `Less than one share: ${small.map(l => `${l.symbol} ${money(l.amount)} (a share is ${money(l.price ?? 0)})`).join(', ')}. ` +
+        'It takes a broker that sells parts of a share.'} : {}),
+  };
+}
+
+/** "3", or "2.81": whole shares as a whole number, parts of a share to two decimals. */
+function sharesText(shares: number, whole: boolean): string {
+  return whole || Number.isInteger(shares) ? String(Math.floor(shares)) : shares.toFixed(2);
+}
+
+/** The first two tags and how many more, as the "Against" column of "Could add" prints them; a dash for none. */
+function againstText(tags: string[]): string {
+  if (!tags.length) {
+    return '—';
+  }
+  return tags.slice(0, 2).join(', ') + (tags.length > 2 ? ` +${tags.length - 2}` : '');
+}
+
+function listed(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
