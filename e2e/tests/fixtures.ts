@@ -41,12 +41,13 @@ export const test = base.extend<{ book: Book }>({
   },
 });
 
-/** Opens the Portfolio view and waits until the prices have arrived and the Buy plan is worked out. */
+/** Opens the Portfolio view and waits until the prices have arrived and "This week's buy" is worked out. */
 export async function openPortfolio(page: Page): Promise<void> {
   await page.goto('/portfolio');
-  const box = page.locator('app-buy-plan');
+  const box = page.locator('app-buy-move');
   await expect(box).toBeVisible();
   await expect(box.locator('.waiting')).toHaveCount(0);
+  await expect(box.locator('ul.headline li.answer')).toBeVisible();
 }
 
 export {expect};

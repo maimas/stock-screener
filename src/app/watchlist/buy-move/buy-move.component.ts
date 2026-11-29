@@ -183,7 +183,9 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     const value = Number((event.target as HTMLInputElement).value);
     const amounts = this.own ?? this.engineAmounts();
     const amount = Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
-    this.own = [...amounts.filter(it => !(it.account === account && it.symbol === symbol)), {account, symbol, amount}];
+    // In place: the rows keep their order, and the keyboard its place (a row moved to the end took the focus with it).
+    const at = amounts.findIndex(it => it.account === account && it.symbol === symbol);
+    this.own = at < 0 ? [...amounts, {account, symbol, amount}] : amounts.map((it, i) => i === at ? {account, symbol, amount} : it);
     this.work();
   }
 
@@ -195,6 +197,8 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** A stock's ×: one the owner put back goes back out; any other is left out of the move by them. */
   leave(symbol: string): void {
     this.recording = undefined;
+    const crosses = () => Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('table.lines tbody button.leave'));
+    const at = crosses().findIndex(b => b.dataset['symbol'] === symbol);
     if (this.putBackList.includes(symbol)) {
       this.putBackList = this.putBackList.filter(it => it !== symbol);
     } else {
@@ -202,8 +206,13 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     }
     this.own = undefined;
     this.work();
-    this.focusOnceShown(box => box.querySelector<HTMLElement>(`.left-by-you button[data-symbol="${symbol}"]`)
-      ?? box.querySelector<HTMLElement>('table.lines tbody button.leave, .left-out summary'));
+    // The keyboard goes on from the × that now stands where this one was (the next stock), else to its "Put back".
+    this.focusOnceShown(box => {
+      const after = crosses();
+      return after[Math.min(Math.max(at, 0), after.length - 1)]
+        ?? box.querySelector<HTMLElement>(`.left-by-you button[data-symbol="${symbol}"]`)
+        ?? box.querySelector<HTMLElement>('.left-out summary');
+    });
   }
 
   /** "Put back": a stock the owner left out, or one the Watchlist's AI did not say buy some of, back among the picks. */
