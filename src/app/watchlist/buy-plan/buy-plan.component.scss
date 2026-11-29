@@ -557,5 +557,8 @@ th[aria-sort="descending"] .sort-head::after {
 
 .ai-picks .said {
   min-width: 16ch;
+  // The AI's reason is a sentence: it wraps in its column (every other cell keeps to one line), or a long one
+  // widened the table past its box.
+  white-space: normal;
   color: var(--ink-2);
 }
