@@ -822,6 +822,10 @@ update whose verdict differs from this first run's or whose ratio leaves 1 to 1.
 
 ## Pre-registered #11 and #12: share splits in the prices (`backtest_splits.py`, 2026-11-28)
 
+> Two sets of tests share the numbers #10 to #12: this one (and #10, losing money, above) and the investor
+> checklists further down (#10 to #13, 2026-11-29). Name them with their subject ("#11, splits"; "#11, investor
+> checks") when quoting them; the page names the tests it shows by what they checked, not by number.
+
 Written and committed (6b284e8) before the script existed. On the development page one stock's year of daily prices
 jumps x8.9 in a day, so its "Swings" read 637%; a split that the prices or the quote's 52-week high do not adjust
 for would make a false drop from the high, and a growing company would be marked DIP BUY for nothing. Neither

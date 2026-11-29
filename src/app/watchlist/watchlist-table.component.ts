@@ -23,6 +23,8 @@ import {MatAutocompleteModule} from "@angular/material/autocomplete";
 import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {SymbolCellComponent} from "./cells/symbol/symbol-cell.component";
 import {NoVerdict, SignalCellComponent} from "./cells/signal/signal-cell.component";
+import {TestedChecksCellComponent} from "./cells/tested-checks/tested-checks-cell.component";
+import {TESTED_CHECKS_COLUMN, TESTED_CHECKS_HELP, testedChecksOf} from "./tested-checks";
 import {GrowthCell, GrowthCellComponent} from "./cells/growth/growth-cell.component";
 import {VolatilityCellComponent} from "./cells/volatility/volatility-cell.component";
 import {inject} from "@angular/core";
@@ -111,7 +113,7 @@ export type ViewMode = 'decision' | 'all';
  * context no test used, and the range says again what stands beside the mark (how far the price dropped): both
  * are under "All columns".
  */
-const DECISION_COLUMNS = ['symbol', 'group', 'signal', 'price', 'growth', 'earnings', 'volatility', 'oneYear', 'claudeView'];
+const DECISION_COLUMNS = ['symbol', 'group', 'signal', 'price', 'growth', 'earnings', 'volatility', 'oneYear', 'claudeView', 'testedChecks'];
 /** The same in the table at the top, in "Dip candidates": there a column also says which list a stock is in. */
 const DIP_DECISION_COLUMNS = [...DECISION_COLUMNS, 'list'];
 /** Where a click on "Claude · not tested" puts each of its words; a stock with no view comes last. */
@@ -167,6 +169,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     NgSwitchCase,
     NgSwitchDefault,
     SignalCellComponent,
+    TestedChecksCellComponent,
     SignalDetailComponent,
     PositionsCardComponent,
     PositionPanelComponent,
@@ -512,6 +515,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   @ViewChild('analystRecommendationCellTemplate', {static: true}) analystRecommendationCellTemplate!: TemplateRef<any>;
   @ViewChild('ownershipCellTemplate', {static: true}) ownershipCellTemplate!: TemplateRef<any>;
   @ViewChild('signalCellTemplate', {static: true}) signalCellTemplate!: TemplateRef<any>;
+  @ViewChild('testedChecksCellTemplate', {static: true}) testedChecksCellTemplate!: TemplateRef<any>;
   @ViewChild('growthCellTemplate', {static: true}) growthCellTemplate!: TemplateRef<any>;
   @ViewChild('volatilityCellTemplate', {static: true}) volatilityCellTemplate!: TemplateRef<any>;
   @ViewChild('claudeViewCellTemplate', {static: true}) claudeViewCellTemplate!: TemplateRef<any>;
@@ -1999,6 +2003,15 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // among the stocks with the same word, the AI's places in their group first (see `viewSortValue`).
         sortValue: (it: Stock) => this.viewSortValue(it.quote?.symbol ?? ''),
         sortStart: 'asc',
+      },
+      {
+        // The investor checks that passed their tests, on DIP BUY rows only (tested-checks.ts). After Claude's view,
+        // which the owner put right beside the mark; a tested fact of its own, and with no sortValue: the owner's story says nothing is ranked by them.
+        columnName: 'testedChecks',
+        columnDisplayName: TESTED_CHECKS_COLUMN,
+        columnTooltip: TESTED_CHECKS_HELP,
+        template: this.testedChecksCellTemplate,
+        templateData: (it: Stock) => ({checks: testedChecksOf(it, signalFor(it))}),
       },
       {
         columnName: 'price',
