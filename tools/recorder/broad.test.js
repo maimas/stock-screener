@@ -25,11 +25,19 @@ const reader = ({missing = [], fail} = {}) => {
 const at = day => new Date(`${day}T22:00:00Z`);
 const run = (storage, day, options = {}) => recordBroad({storage, day, now: at(day), change, symbols: ['AAA', 'BBB', 'CCC'], ...options});
 
-test('the list is the newest test\'s 202 stocks, as that test resolved them, each once', () => {
-  const tested = Object.keys(require('../signal-backtest/seventh_prices_cache.json').ids).sort();
+test('the list is 202 stocks, each once, in order, and cannot be changed', () => {
   assert.equal(BROAD_LIST.length, 202);
-  assert.deepEqual([...BROAD_LIST], tested);
+  assert.equal(new Set(BROAD_LIST).size, 202);
+  assert.deepEqual([...BROAD_LIST], [...BROAD_LIST].sort());
+  assert.ok(BROAD_LIST.every(symbol => /^[A-Z][A-Z.]{0,5}$/.test(symbol)));
   assert.ok(Object.isFrozen(BROAD_LIST));
+});
+
+// The test's saved prices are not in the repository (tools/signal-backtest/.gitignore: *_cache.json), so this one
+// runs only where they were downloaded.
+const CACHE = require('node:path').join(__dirname, '../signal-backtest/seventh_prices_cache.json');
+test('the list is the newest test\'s stocks, the ones it saved its prices under', {skip: !require('node:fs').existsSync(CACHE) && 'no saved prices here'}, () => {
+  assert.deepEqual([...BROAD_LIST], Object.keys(require(CACHE).ids).sort());
 });
 
 test('a day\'s week is the Monday it starts on, Sunday counted with the days before it', () => {
