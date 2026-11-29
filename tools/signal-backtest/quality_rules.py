@@ -698,3 +698,43 @@ GUARD_MAX_SHARE = 0.01
 F1_MIN_MARKS = 20
 F1_LOSS_PERCENT = 31
 F1_CONTRADICTED_SHARE = 0.30
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# PRE-REGISTERED #13, a FORWARD test of the Buy plan's split, through the shadow books (written 2026-11-28, BEFORE
+# the first shadow record exists and before the job that writes them runs anywhere; committed to git alone).
+#   Why: the page's Buy plan (src/app/watchlist/buy-plan/) picks among the stocks marked DIP BUY and sizes them so
+#   that each carries the same share of the plan's risk, counting how the stocks moved together over the past year,
+#   and invests only what keeps a bad half-year within a loss budget. None of that was tested: its weights (fit 45,
+#   tested 35, context 20), its model of a fall (correlations raised 27.5% of the way to 1, set to reproduce #8) and
+#   its budget are choices. The app's own split ("Could add": every DIP BUY sized so that its own tested bad case
+#   costs the same, all the cash) is the one it has to beat. Past prices cannot judge it fairly: the lists are
+#   survivors, and the plan's correlations would be measured on the same years. So it is judged forward.
+#   Data:  the store key `shadow-books` (tools/shadow/books.js, record-week.js): each week, at the recorder's prices,
+#          what each rule would buy for the made-up REFERENCE book, $10,000 in cash and nothing held; scored on all
+#          its money, cash kept included, at 26 weeks (182 days) from the daily log's prices. Only the reference
+#          book is part of the verdict (the portfolios' books depend on what the owner holds and does).
+#   Rule:  BUY PLAN = the batches of rule "buy-plan"; APP SPLIT = the batches of rule "app-split", the same weeks.
+#          Only weeks with a scored batch of both count.
+#   When:  the first day on which at least SHADOW_MIN_BATCHES such weeks are scored (not before 2027-11).
+#   Measure: over those weeks, the 1-in-10 26-week result (the 10th percentile, linear between the two nearest)
+#          and the typical one (the median) of each rule, in % of the $10,000.
+#   Verdict: PASS if BUY PLAN's 1-in-10 result is at least SHADOW_TAIL_POINTS points milder than APP SPLIT's AND
+#          its typical result is no more than SHADOW_TYPICAL_POINTS point lower. Otherwise FAIL. If fewer than
+#          SHADOW_MIN_BATCHES weeks are scored by 2028-06-30: INCONCLUSIVE.
+#   What each outcome does, decided now:
+#     PASS:  the Buy plan becomes the page's default way to split cash, and "Could add" keeps its split as an
+#            alternative beside it; the README quotes the result with its limits.
+#     FAIL:  the Buy plan box says, in its "How to read this", that over N weeks it did not beat the app's split,
+#            with both figures, and its weights and its fall model are looked at again (a new test, a new number).
+#     INCONCLUSIVE: the box says too few weeks were scored, and nothing changes.
+#   Also reported, whatever the verdict (no verdict rests on them): every rule's scoreboard row (the shadow books'
+#   `scoreboard`), each against the market fund's batch of the same week.
+#   Limits said now: weekly batches 26 weeks long overlap, so 20 weeks are far from 20 independent results (about
+#   one half-year of markets); the DIP BUYs of the owner's lists move together; the prices are the recorder's, a
+#   failed day records nothing and the week is tried again the next day; the plan's inputs (prices, analysts'
+#   figures) are the data provider's as they were that day.
+# ---------------------------------------------------------------------------------------------------------------
+SHADOW_MIN_BATCHES = 20
+SHADOW_TAIL_POINTS = 3
+SHADOW_TYPICAL_POINTS = 1
