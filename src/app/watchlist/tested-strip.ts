@@ -53,7 +53,9 @@ export function testedStrip(f: Figures = EVIDENCE): TestedStrip {
         tip: 'The worst tenth: 1 in 10 stocks marked DIP BUY lost this much or more in the 6 months.'},
     ],
     // The years are the span of all the tested lists, the newest among them: the newest list records none of its own.
-    limits: `The tests cover ${f.firstBuy.slice(0, 4)}–${f.lastBuy.slice(0, 4)} only.`,
+    // And that every tested list holds companies that exist today: with 29 failed ones added, an audit (2026-11-27,
+    // tools/signal-backtest/README.md) found DIP BUY about level with the market. A limit, with no figure of its own.
+    limits: `The tests cover ${f.firstBuy.slice(0, 4)}–${f.lastBuy.slice(0, 4)} only, and no failed companies.`,
     bridge: `Other tests: all the lists together, the older ones as well as the newest (above: ${newest.stocks} stocks no earlier test had used).`,
   };
 }

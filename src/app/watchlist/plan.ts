@@ -4,6 +4,7 @@ import {EVIDENCE, Figures, numberWord, takeProfitOffer, textsFor} from "./eviden
 import {money, orderPriceText, shareText, signedPercent as pct} from "./format";
 import {Addition, additions, addLabel, COULD_ADD} from "./recommendations";
 import {marketFear} from "./signal";
+import {BUY_PLAN} from "./buy-plan/buy-plan-view";
 
 /**
  * "Your plan today": the tested plan applied to one portfolio as a short list of steps, in everyday words.
@@ -330,9 +331,12 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
       kind: 'buy', verb: 'BUY', items: [],
       inRows: more.map(it => ({symbol: it.symbol, label: addLabel(it)})),
       text: fresh > 0
-        ? `${stocks(fresh)} could be added: see "${COULD_ADD}"` + (!limit ? '.'
-          : unpriced.length > 0 ? `. ${fresh === 1 ? 'Its size waits' : 'Their sizes wait'} for the prices.`
-            : ` for ${fresh === 1 ? 'its size' : 'the size of each'}.`)
+        ? `${stocks(fresh)} could be added: ` + (!limit ? `see "${COULD_ADD}".`
+          : unpriced.length > 0 ? `see "${COULD_ADD}". ${fresh === 1 ? 'Its size waits' : 'Their sizes wait'} for the prices.`
+            // The Buy plan, beside it, splits the cash its own way; "Could add" is named first, its sizes being the
+            // plan's until pre-registered #13 decides between the two (blind review 62 found only one named).
+            // Within the 80 characters of a line: the box of the sizes, then the box that splits the cash.
+            : `${fresh === 1 ? 'its size' : 'sizes'} in "${COULD_ADD}", your cash split in "${BUY_PLAN}".`)
         : `You could add to ${stocks(more.length)} you own: see "add" in ${more.length === 1 ? 'its row' : 'their rows'}.`,
       why: tested + (!limit ? 'Enter your cash to see the size of each.'
         : 'The size of each is a share of this portfolio, worked out so that a bad half-year would cost about the same for every ' +

@@ -165,7 +165,7 @@ describe('PlanCardComponent, as shown', () => {
   // the sentence itself reads as it did.
   it('makes the name of the "Could add" box, where a line says it, a jump to that box', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: see "Could add" for the size of each.';
+    const sentence = '2 stocks could be added: sizes in "Could add", your cash split in "Buy plan".';
     Object.assign(fixture.componentInstance, {steps: [{...step('buy'), text: sentence}, step('timing')]});
     let asked = 0;
     fixture.componentInstance.couldAdd.subscribe(() => asked++);
@@ -197,7 +197,7 @@ describe('PlanCardComponent, as shown', () => {
   // between a press and its release can be clicked, and the same fault had made a table of the Watchlist dead.
   it('builds nothing anew when the page is looked at again: the lead, the lines and their stocks stay the same nodes', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: see "Could add" for the size of each.';
+    const sentence = '2 stocks could be added: sizes in "Could add", your cash split in "Buy plan".';
     Object.assign(fixture.componentInstance, {
       steps: [{...step('trim'), items: [{symbol: 'ACME', label: 'keep $590'}]}, step('timing'), {...step('buy'), text: sentence}],
     });

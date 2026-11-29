@@ -284,11 +284,13 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       'see that it was when you bought it, so the tests say nothing about it.');
   });
 
+  // Both boxes that size a purchase are named, "Could add" first: its sizes stay the plan's until pre-registered #13
+  // decides between the two (blind review 62 found the line naming only one, beside a Buy plan with other amounts).
   it('says how many stocks could be added and where their sizes are: the line itself lists none', () => {
     const list = steps({candidates: [candidate('MU'), candidate('COHR'), candidate('KO', {cases: CALM})]});
     expect(kinds(list)).toEqual(['buy', 'spread']);
     expect(list[0].verb).toBe('BUY');
-    expect(list[0].text).toBe('3 stocks could be added: see "Could add" for the size of each.');
+    expect(list[0].text).toBe('3 stocks could be added: sizes in "Could add", your cash split in "Buy plan".');
     expect(list[0].items).toEqual([]);
     expect(list[0].inRows).toEqual([]);
     expect(list[0].why).toBe(
@@ -304,7 +306,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
 
   it('says "1 stock" and "its size" for a single stock to buy', () => {
     const list = steps({candidates: [candidate('MU')]});
-    expect(list[0].text).toBe('1 stock could be added: see "Could add" for its size.');
+    expect(list[0].text).toBe('1 stock could be added: its size in "Could add", your cash split in "Buy plan".');
     expect(list[0].why).toContain('This is a stock marked DIP BUY on the Watchlist: the price dropped while the business keeps growing.');
   });
 
@@ -337,7 +339,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   it('asks to look at what to buy, and says in the row of a stock that is owned what could be added to it', () => {
     const list = steps({fear: {vix: 35.9, high: true}, holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
     expect(kinds(list)).toEqual(['timing', 'buy', 'spread', 'hold']);
-    expect(step(list, 'buy').text).toBe('1 stock could be added: see "Could add" for its size.');
+    expect(step(list, 'buy').text).toBe('1 stock could be added: its size in "Could add", your cash split in "Buy plan".');
     expect(step(list, 'buy').inRows).toEqual([{symbol: 'AMD', label: 'add 1.4% ($1,439)'}]);
     expect(toDoVerbs(list)).toEqual(['BUY']);
   });

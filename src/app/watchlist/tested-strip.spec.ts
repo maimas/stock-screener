@@ -60,7 +60,9 @@ describe('testedStrip (what the mark was worth in the tests, as figures)', () =>
     expect(strip.figures.length).toBe(6);
     expect(strip.figures[5]).toEqual(jasmine.objectContaining({label: '1 in 10 DIP BUYs lost', value: '31% or more', risk: true}));
     expect(strip.figures[1].tip).toBe('The middle stock: half did better, half worse. A few big winners pull the average above it.');
-    expect(strip.limits).toBe('The tests cover 2023–2026 only.');
+    // Every tested list holds companies that exist today: with 29 failed ones added, an audit (2026-11-27) found DIP
+    // BUY about level with the market. Said in sight as a limit, with no figure of its own.
+    expect(strip.limits).toBe('The tests cover 2023–2026 only, and no failed companies.');
   });
 
   it('leads into the account of all the tested lists, which stays behind "How to read this"', () => {
