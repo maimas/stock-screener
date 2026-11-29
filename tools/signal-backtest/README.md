@@ -840,12 +840,31 @@ F1, written the same day, is a forward test of the mark through the daily log, t
 have had 26 weeks (not before 2027-05-27): CONTRADICTED if 30% or more of them lost 31% or more (the strip says 1 in
 10). The reader's own lists are a chosen few, so a pass there proves nothing; only a contradiction changes the page.
 
+## The broad record (`tools/recorder/broad.js`, from 2026-11-29)
+
+The daily log follows the reader's own lists and holdings: a few dozen chosen stocks that move together, so a
+forward test there can only contradict (F1). Since 2026-11-29 the app's daily recording also reads, once a week
+(the first recorded day of each Monday-to-Sunday week), a fixed list the same way it reads the log: the 202 stocks
+of pre-registered #7's seventh list, written down once in `tools/recorder/broad-list.js`, never to be changed.
+Nobody picked them for how they went, and a company that fails stays on the list, so the record carries no
+survivor bias from the day it starts: a stock that stops being quoted shows in the status as missing, which a test
+must count, not drop. Each reading holds what a day of the log holds (price, mark, analyst target and rating, the
+rest of `Snap`), with the S&P 500 and the VIX, under the store keys `broad-log-YYYY` (one a year, about 1 MB) and
+`broad-status`. A reading that fails never fails the day; the next day's run tries again. It shows nothing on the
+page.
+
+It is for the questions past prices cannot answer, because the sources keep no history: analysts' targets and
+ratings, an order among DIP BUYs, how the mark does on companies that later fail. Any test on it is written down in
+`quality_rules.py`, with its measure and its mark, before the readings it would use exist. A symbol is looked up as
+the page looks it up, so one may resolve to another listing than the test's saved id.
+
 ## Known limits of these tools
 
 - Every list is of companies that exist today (survivorship bias), and all weekly tests cover one market period.
+  The page's strip says so ("and no failed companies"); the broad record above is free of it from 2026-11-29 on.
 - Analyst targets and ratings have no history in these sources. The app keeps a daily log so they can be tested
   later (in its database, under the store's key `log`; the app records it itself on weekdays, and "Export log"
-  in the Dip candidates card gives a copy).
+  in the Dip candidates card gives a copy), and a weekly broad record of 202 fixed stocks (above).
 - A refresh keeps the same lists of symbols, so companies that are taken over or delisted later drop out of them:
   survivorship grows slowly with every refresh. The update stops if more than a tenth of the stocks go missing.
 - `fundamentals()` dates annual statements by `reportDate`, which is the fiscal year end, not the filing date

@@ -13,6 +13,9 @@
  * the starting lists) plus the stocks you hold (your saved portfolios). The day is merged into the log in the
  * database.
  *
+ * Once a week it also reads a fixed broad list the same way, under keys of its own (broad.js), for testing new
+ * rules forward.
+ *
  * Unlike the page, it records nothing when part of the data does not come back. A day of readings without
  * earnings data would show every stock without a verdict and break the log's DIP BUY runs, and nobody is
  * watching to notice. The outcome of each run is left in the database under recorder-status, which the page shows.
@@ -22,6 +25,7 @@ const {openStorage} = require('../store/open-storage');
 const {localDay} = require('../store/day');
 const {providerUrl} = require('../server/provider-url');
 const {recordShadow} = require('../shadow/job');
+const {recordBroad} = require('./broad');
 
 const ATTEMPTS = 3;
 /** Symbols looked up at the same time, and ids asked for in one request: about what one list on the page does. */
@@ -99,6 +103,7 @@ async function writeDay(change, storage) {
 async function recordDay({
   storage,
   fetchJson = fetchFromProvider, now = new Date(), dryRun = false, retryDelayMs = 30_000, log = console.log,
+  broadSymbols,
 } = {}) {
   if (!storage) {
     throw new Error('recordDay needs a storage');
@@ -127,6 +132,12 @@ async function recordDay({
       // Once a week, what each way of buying would buy at today's prices (tools/shadow/): it keeps its own keys
       // and its own status, and never fails the day.
       await recordShadow({storage, day, stocks: reading.stocks, spy: reading.entry.spy, now});
+      // Once a week, the same reading of a fixed broad list (broad.js), for testing new rules forward: its own keys
+      // and status, apart from the log and the shadow books, and it never fails the day either.
+      await recordBroad({
+        storage, day, now, symbols: broadSymbols, change: app.dayChange,
+        read: symbols => readDay(app, symbols, fetchJson, now),
+      });
     }
     result = {ok: true, day, recorded: Object.keys(reading.entry.s).length, missing: reading.missing};
     log(`${dryRun ? 'Would record' : 'Recorded'} ${result.recorded} stocks for ${day}` +

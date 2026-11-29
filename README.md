@@ -55,6 +55,8 @@ The Portfolio view also has a "Buy plan": which of the stocks marked DIP BUY to 
 | `buy-plan-reviews` | The AI's reviews of the Buy plan, by portfolio (its id, not its name) and plan: KEEP, MORE, LESS or DROP for each pick with its reason, stocks for a second look, what to watch; at most 10 a portfolio | "Ask AI to review" in the Buy plan |
 | `shadow-books` | The shadow books: each week, what each way of buying would have bought on paper, for a made-up $10,000 and for each portfolio with cash to use | The app's daily recording, once a week |
 | `shadow-status` | What the weekly shadow purchase last did, with the made-up $10,000's scoreboard | The app's daily recording |
+| `broad-log-YYYY` | The broad record, one key a year: once a week, the same reading as the daily log for a fixed list of 202 stocks (the newest test's, `tools/recorder/broad-list.js`), so that new rules can be tested forward on stocks nobody picked | The app's daily recording, once a week |
+| `broad-status` | What the weekly broad reading last did | The app's daily recording |
 | `evidence-status` | What the last refresh of the backtests did | `npm run evidence` |
 | `copy-status` | The outcome of the last daily copy | The app, after each daily copy |
 
