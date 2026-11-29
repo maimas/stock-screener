@@ -1,10 +1,10 @@
 import {NO_PRICES, NO_PRICES_SHORT, PORTFOLIOS_UNREAD} from "./plan-trouble";
 import {
-  Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, TemplateRef, ViewChild,
+  Component, EventEmitter, HostBinding, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, TemplateRef, ViewChild,
   ViewChildren
 } from "@angular/core";
 import {MatTableDataSource} from "@angular/material/table";
-import {SmartTableComponent, TableDef} from "../dashboard/dashboard-components/smart-table/smart-table.component";
+import {SmartTableComponent, TableDef, SortKey} from "../dashboard/dashboard-components/smart-table/smart-table.component";
 import {PriceCellComponent} from "./cells/price/price-cell.component";
 import {PercentChangeCellComponent} from "./cells/percent-change/percent-change-cell.component";
 import {PriceRangeCellComponent} from "./cells/price-range/price-range-cell.component";
@@ -23,8 +23,15 @@ import {MatAutocompleteModule} from "@angular/material/autocomplete";
 import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {SymbolCellComponent} from "./cells/symbol/symbol-cell.component";
 import {NoVerdict, SignalCellComponent} from "./cells/signal/signal-cell.component";
-import {GrowthCellComponent} from "./cells/growth/growth-cell.component";
+import {GrowthCell, GrowthCellComponent} from "./cells/growth/growth-cell.component";
 import {VolatilityCellComponent} from "./cells/volatility/volatility-cell.component";
+import {inject} from "@angular/core";
+import {FocusMonitor} from "@angular/cdk/a11y";
+import {ClaudeViewCellComponent} from "./cells/claude-view/claude-view-cell.component";
+import {ClaudeAskComponent} from "./claude-ask/claude-ask.component";
+import {pickIn, shortDay, VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
+import {CHECK_AFTER_DAYS, dayAfter, recordTip, viewRecord} from "./claude-view-record";
+import {ClaudeViewService} from "./claude-view.service";
 import {SignalDetailComponent} from "./signal-detail/signal-detail.component";
 import {BookNotice, PortfolioSettings, PositionsCardComponent, SavedIn} from "./positions-card/positions-card.component";
 import {PositionPanelComponent, Trade} from "./position-panel/position-panel.component";
@@ -32,7 +39,7 @@ import {money, shareCount} from "./format";
 import {Portfolio, Position, withoutPosition, withPosition} from "./positions";
 import {
   activeOf, addPortfolio, loadBook, parseBook, PortfolioBook, reconcile, removePortfolio, renamePortfolio, saveBook,
-  selectPortfolio, stamped, symbolsHeld, withActive
+  NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive
 } from "./portfolio-book";
 import {PortfolioStoreService} from "./portfolio-store.service";
 import {StoreService} from "./store.service";
@@ -40,7 +47,8 @@ import {ListEditorComponent} from "./list-editor/list-editor.component";
 import {PlanCardComponent} from "./plan-card/plan-card.component";
 import {PlanEvidenceComponent} from "./plan-evidence/plan-evidence.component";
 import {PlanStep, toDoVerbs} from "./plan";
-import {planFor} from "./portfolio-plan";
+import {planFor, PortfolioPlan} from "./portfolio-plan";
+import {losingMoney, losingMoneyFact} from "./loss-risk";
 import {
   addList, defaultBook, loadWatchlists, moveList, parseWatchlists, reconcileLists, removeList, renameList, saveWatchlists,
   stampedLists, symbolProblem, WatchlistBook, WatchlistDef, withoutSymbol, withSymbol
@@ -60,37 +68,36 @@ import {
   lastEarnings,
   MarketFear,
   marketFear,
-  MIN_REPORTED_QUARTERS,
   nextEarningsDate,
   signalFor,
   signalSortValue,
+  swingTier,
   whyNoVerdict
 } from "./signal";
 import {factsOf, StockFacts} from "./stock-facts";
+import {caseOf, StockCase} from "./case-against";
 import {alsoFits, Findable, findMatches, notFound} from "./find-stock";
 import {costDistributionFor, trendFor, volatilityFor} from "./market-math";
+import {jumpNote, jumpWithin, PriceJump} from "./price-jump";
 import {CostDistributionCellComponent} from "./cells/cost-distribution/cost-distribution-cell.component";
 import {TrendCellComponent} from "./cells/trend/trend-cell.component";
 import {EarningsDateCellComponent} from "./cells/earnings-date/earnings-date-cell.component";
 import {DebtEquityCellComponent} from "./cells/debt-equity/debt-equity-cell.component";
 import {addDays, biggestDropSinceHigh, DROP_WORDS, DropNews, isoDay, newsQuery, parseHeadlines} from "./drop-news";
-import {movingTogetherText, oneBetText} from "./concentration";
-import {GROUP_HELP, groupBySymbol, groupsAmong, groupTip, NO_GROUPS, TiedGroup, TiedGroups, tiedGroups} from "./tied-groups";
+import {movingTogetherFigures, movingTogetherText, oneBetFacts, oneBetText, TogetherFigure} from "./concentration";
+import {GROUP_HELP, groupBySymbol, groupsAmong, groupTip, keepGroups, keepLetters, KeptGroup, keptGroups, NO_GROUPS, TiedGroup, TiedGroups, tiedGroups} from "./tied-groups";
 import {heldIn, heldText} from "./held-in";
-import {CARD_NOTE, VOLATILITY_COLUMN_NOTE} from "./evidence";
+import {VOLATILITY_COLUMN_NOTE} from "./evidence";
 import {
-  dayChange, DayLog, dipBuySince, loadLog, mergeLogs, missingIn, parseLog, record, saveLog, snapshotOf, SnapshotLog, trackRecord,
-  trimChange
+  dayChange, DayLog, dipBuySince, keepingMarks, loadLog, mergeLogs, missingIn, parseLog, record, saveLog, snapshotOf, SnapshotLog,
+  trackRecord, trimChange
 } from "./snapshot-log";
 import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
-import {DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
+import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {CouldAddComponent} from "./could-add/could-add.component";
-import {WhereItFitsComponent} from "./where-it-fits/where-it-fits.component";
 import {FocusWhenShownDirective} from "./focus-when-shown.directive";
-import {FillsColumnDirective} from "./fills-column.directive";
-import {listColumns} from "./list-columns";
-import {Addition, Fitting, Recommendation, RowReading, SizingInput, whereItFits} from "./recommendations";
+import {Addition, Recommendation, RowReading, SizingInput} from "./recommendations";
 import {PageView} from "./page-view";
 import {finalize, map, of, Subscription, switchMap} from "rxjs";
 
@@ -102,12 +109,19 @@ export type ViewMode = 'decision' | 'all';
  * context no test used, and the range says again what stands beside the mark (how far the price dropped): both
  * are under "All columns".
  */
-const DECISION_COLUMNS = ['symbol', 'group', 'signal', 'price', 'growth', 'earnings', 'volatility', 'oneYear'];
+const DECISION_COLUMNS = ['symbol', 'group', 'signal', 'price', 'growth', 'earnings', 'volatility', 'oneYear', 'claudeView'];
+/** The same in the table at the top, in "Dip candidates": there a column also says which list a stock is in. */
+const DIP_DECISION_COLUMNS = [...DECISION_COLUMNS, 'list'];
+/** Where a click on "Claude · not tested" puts each of its words; a stock with no view comes last. */
+const VIEW_ORDER = new Map<string, number>(VIEW_WORDS.map((word, at) => [word, at]));
 const VIEW_STORAGE_KEY = 'watchlist.view';
 /** Where this browser keeps whether the "Dip candidates" box is folded. */
 const PANE_STORAGE_KEY = 'watchlist.candidates';
 /** How long a message with "Undo" stays: long enough to read it, look at what changed and reach the button. */
 const UNDO_MS = 30_000;
+/** A holding as a stock's details show it: in which portfolio, and what that portfolio's forms need. */
+type Stake = { id: string, name: string, row: PositionRow, budget?: number, cash?: number, keep?: number };
+
 /** The link in a stock's details that returns to the portfolio's view, whose first box is "Your plan today". */
 const BACK_TO_PLAN = 'Back to your plan';
 /** Above this, P/E mostly reflects near-zero earnings rather than valuation. */
@@ -159,19 +173,19 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanEvidenceComponent,
     DipCandidatesComponent,
     CouldAddComponent,
-    WhereItFitsComponent,
     EarningsDateCellComponent,
     DebtEquityCellComponent,
     CostDistributionCellComponent,
     TrendCellComponent,
     GrowthCellComponent,
     VolatilityCellComponent,
+    ClaudeViewCellComponent, ClaudeAskComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatTooltipModule,
     MatSnackBarModule,
     FormsModule,
-    FocusWhenShownDirective, FillsColumnDirective,
+    FocusWhenShownDirective,
   ],
   templateUrl: "./watchlist-table.component.html",
   styleUrls: ["./watchlist-table.component.scss"]
@@ -238,8 +252,24 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   /** DIP BUYs across every list, A to Z: no ranking among them has passed a test. */
   opportunities: Opportunity[] = [];
-  /** The same stocks as the "Dip candidates" box shows them: each says whether the portfolio being shown holds it. */
-  candidates: DipCandidate[] = [];
+  /**
+   * The same stocks as the rows of the table at the top of the Watchlist, in the box "Dip candidates" (the owner:
+   * "a table on the top where it becomes a table like the other ones"): the lists' own rows, so a cell says there
+   * what it says in the stock's list. One data source for as long as the page lives: an open row stays open when
+   * prices arrive again.
+   */
+  readonly dipSource = new MatTableDataSource<Stock>([]);
+  /** That table's columns: the lists' own, and one that says which list a stock is in. */
+  dipDefinition: TableDef[] = [];
+  /** Which of them it shows: the lists' choice ("Key columns" or all of them), with "List" in either. */
+  dipColumns?: string[] = this.view === 'decision' ? DIP_DECISION_COLUMNS : undefined;
+  /**
+   * The marked stocks the AI may be asked about from that table: those in a list of the reader's own. A stock that
+   * is only among those held outside every list is on the page because it is owned, and nothing owned is sent.
+   */
+  dipAskable: Stock[] = [];
+  /** The stocks that became a DIP BUY today, A to Z: named on the line of the box's title. */
+  freshToday: string[] = [];
   /** How many stocks on the page carry each mark, and how many have none (funds, companies too new to judge). */
   marks = {dipBuy: 0, watch: 0, pass: 0, none: 0};
   loaded = false;
@@ -277,6 +307,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       this.status.pending = this.loading;
       this.status.latest = this.newest;
       this.status.failed = this.failedLists.size > 0;
+      this.status.partly = this.failedLists.size > 0 && this.shownLists.some(list => !this.failedLists.has(list.id));
+      this.status.failedNames = this.shownLists.filter(list => this.failedLists.has(list.id)).map(list => list.title);
       this.status.checked = this.lastChecked;
     });
   }
@@ -284,8 +316,52 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** When every list last answered with prices: the bar says it beside the age of the prices themselves. */
   private lastChecked?: Date;
 
+  /**
+   * The names of the lists whose prices did not load and that show no stock: their DIP BUYs are not in "Dip
+   * candidates", which names them (a review, 2026-11-28: the table quietly lost a list's stocks, and the count beside
+   * its title dropped with them). The same array while nothing changes, as the box takes it as an input.
+   */
+  get missingLists(): string[] {
+    const now = this.noPrices ? [] : this.shownLists
+      .filter(list => this.failedLists.has(list.id) && list.dataSource.data.length === 0).map(list => list.title);
+    if (now.join('\n') !== this.missingShown.join('\n')) {
+      this.missingShown = now;
+    }
+    return this.missingShown;
+  }
+
+  private missingShown: string[] = [];
+
+  /**
+   * While the first prices are still coming in: how many of the lists have answered, for "Dip candidates", whose
+   * counts and rows grow until every list is in (a review, 2026-11-28, read a third of the DIP BUYs as the count).
+   * Empty once every list has answered once; a reload keeps the old rows and says nothing here.
+   */
+  get firstLoadText(): string {
+    if (!this.loaded || this.wasComplete || this.pending === 0) {
+      return '';
+    }
+    const answered = this.shownLists.filter(list => list.state !== undefined && list.state !== 'loading').length;
+    return `Still loading: ${answered} of ${this.shownLists.length} lists so far.`;
+  }
+
   /** The lists whose last try to load prices failed: the bar says that the prices on the page are the old ones. */
   private readonly failedLists = new Set<string>();
+
+  /**
+   * A list whose last try to load its prices failed while another list's did not, and that still shows the prices
+   * it had: it says from when, over its rows (a review, 2026-11-28: nothing marked them). When every list failed, the
+   * bar says it for all of them.
+   */
+  isStale(list: Watchlist): boolean {
+    return list.state === 'ready' && this.failedLists.has(list.id) && this.shownLists.some(other => !this.failedLists.has(other.id));
+  }
+
+  /** "Nov 21, 05:55 PM": when the newest of the prices a list still shows is from. */
+  staleTime(list: Watchlist): string {
+    const time = latestQuoteTime(list.dataSource.data);
+    return time ? time.toLocaleString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : 'an earlier load';
+  }
   /** The top bar's requests to load the prices again, for as long as the page is there. */
   private readonly reloads: Subscription;
   /** Market-wide context from the VIX; validated separately from the per-stock verdict. */
@@ -294,8 +370,21 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   indexLine = '';
   /** How much the DIP BUYs are one bet: shared sector and how closely they have moved together. */
   oneBet = '';
+  /** The same as figures with names, for the market line of "Dip candidates": only when it is a risk. */
+  together: TogetherFigure[] = [];
+  /** What the AI said of the stocks in the table at the top, word by word: worked out again only when either changed. */
+  get aiTally(): AiCount[] {
+    const state = this.claudeViews.state$.value, rows = this.dipSource.data;
+    if (this.tallied?.state !== state || this.tallied.rows !== rows) {
+      this.tallied = {state, rows, tally: aiTallyOf(rows.map(row => state.views[this.symbolOf(row)]?.view))};
+    }
+    return this.tallied.tally;
+  }
+  private tallied?: { state: ViewsState, rows: Stock[], tally: AiCount[] };
   /** Which of the stocks on the page moved together over the past year, as groups under a letter. */
   tied: TiedGroups = NO_GROUPS;
+  /** The groups of the page's last grouping with every list in (kept in this browser): their letters stay. */
+  private lettersFrom: KeptGroup[] = keptGroups();
   /** The same groups as the candidates' box shows them: its own stocks of each. */
   tiedCandidates: TiedGroups = NO_GROUPS;
   private groupOf = new Map<string, TiedGroup>();
@@ -307,8 +396,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const group = this.groupOf.get(symbol);
     return {letter: group?.letter, index: group?.index, tip: groupTip(symbol, this.tied)};
   }
-  /** The live record of the verdict since the log began. */
-  trackText = '';
+  /** The live record of the verdict since the log began: a figure with its name, the sentence at the pointer. */
+  track?: TrackFigure;
   /** The daily log: the copy in this browser at first, joined with the one in the database once that is read. */
   log: SnapshotLog = loadLog();
   /** What the daily recorder last did, when it has ever run. */
@@ -339,8 +428,18 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   notice?: BookNotice;
   /** The holdings joined with today's prices, verdicts and tested bad cases. */
   positions: PortfolioView = portfolioView(this.portfolio, new Map(), {today: this.today});
+  /** Every portfolio's plan by its id, with today's prices: what a stock's details show of a holding in any of them. */
+  private plansById = new Map<string, PortfolioPlan>();
+  /** In a stock's details, the portfolio whose holding the reader chose to see there, by symbol. Not saved. */
+  private readonly stakeChoice = new Map<string, string>();
+  /** What `stakeOf` worked out, until the book or the plans change. */
+  private readonly stakes = new Map<string, Stake | undefined>();
+  /** "Growing" with whether the company is losing money, worked out once a stock. */
+  private readonly growthCache = new WeakMap<Stock, GrowthCell | undefined>();
   /** How far the holdings are one bet (where the money is, how they moved over the year), as sentences. */
   positionsTogether = '';
+  /** The same as figures with their names, for the place beside the headline of "What you own". */
+  positionsBet: { label: string, value: string, tip?: string }[] = [];
   /**
    * Who each stock held is, by symbol: the company's name, its sector and its industry. "What you own" shows it
    * when a symbol is pointed at or reached with the keyboard, as the lists do.
@@ -365,10 +464,14 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   sizing?: SizingInput;
   /** How many of the shown portfolio's holdings have no price today: the sizes leave them out, and they are held all the same. */
   unpricedHeld = 0;
+  /** The stocks marked DIP BUY when last checked that the shown portfolio does not hold and that could not be checked today: "Could add" names them. */
+  couldAddUnchecked: string[] = [];
   /** The names of the companies in "Could add", by symbol: each shows where the pointer rests on its symbol. */
   couldAddNames: Record<string, string> = {};
   /** What the page knows of each of those stocks itself: how far it dropped, how it grows, and two pieces of context. */
   couldAddFacts: Record<string, StockFacts> = {};
+  /** The case against each of those stocks: how much its price swings, and what speaks against it among the context. */
+  couldAddCases: Record<string, StockCase> = {};
   /** Today's price of each of those stocks: a row of "Could add" records a purchase starting from it. */
   couldAddPrices: Record<string, number> = {};
   /** "Find a stock", above the lists: every stock in the lists, what is typed, and what is said when nothing fits. */
@@ -379,12 +482,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   findNote = '';
   /** The stocks that got their mark today. */
   newlyMarked: ReadonlySet<string> = new Set<string>();
-  /** What each portfolio has to say about the marked stocks: a stock's details say from it where the stock fits. */
-  private fitting: Fitting[] = [];
-  private fits = new Map<string, string[]>();
   private positionBySymbol = new Map<string, PositionRow>();
   private casesCache = new WeakMap<Stock, TestedCases | null>();
-  private stocksBySymbol = new Map<string, Stock>();
+  /** Every stock of the page by symbol, a new map with each load: the Portfolio view's two boxes read it for their own AI. */
+  stocksBySymbol = new Map<string, Stock>();
   private indexNow?: number;
   /** One year of S&P 500 closes, to compare each position with the index since it was bought. */
   private indexHistory?: ChartSeries;
@@ -397,6 +498,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   @ViewChild('peCellTemplate', {static: true}) peCellTemplate!: TemplateRef<any>;
   @ViewChild('neutralPercentCellTemplate', {static: true}) neutralPercentCellTemplate!: TemplateRef<any>;
   @ViewChild('plainPercentCellTemplate', {static: true}) plainPercentCellTemplate!: TemplateRef<any>;
+  @ViewChild('historyPercentCellTemplate', {static: true}) historyPercentCellTemplate!: TemplateRef<any>;
   @ViewChild('symbolCellTemplate', {static: true}) symbolCellTemplate!: TemplateRef<any>;
   @ViewChild('groupCellTemplate', {static: true}) groupCellTemplate!: TemplateRef<any>;
   @ViewChild('dayRangeCellTemplate', {static: true}) dayRangeCellTemplate!: TemplateRef<any>;
@@ -407,10 +509,17 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   @ViewChild('signalCellTemplate', {static: true}) signalCellTemplate!: TemplateRef<any>;
   @ViewChild('growthCellTemplate', {static: true}) growthCellTemplate!: TemplateRef<any>;
   @ViewChild('volatilityCellTemplate', {static: true}) volatilityCellTemplate!: TemplateRef<any>;
+  @ViewChild('claudeViewCellTemplate', {static: true}) claudeViewCellTemplate!: TemplateRef<any>;
+  /** Claude's views of the stocks, asked for with the button above a list (the column "Claude · not tested"). */
+  private readonly claudeViews = inject(ClaudeViewService);
+  private readonly focusMonitor = inject(FocusMonitor);
+  /** What the heading of that column says, kept while neither the views nor the daily log changed. */
+  private viewHelp?: { of: ViewsState, log: SnapshotLog, text: string };
   @ViewChild('earningsDateCellTemplate', {static: true}) earningsDateCellTemplate!: TemplateRef<any>;
   @ViewChild('debtEquityCellTemplate', {static: true}) debtEquityCellTemplate!: TemplateRef<any>;
   @ViewChild('costDistributionCellTemplate', {static: true}) costDistributionCellTemplate!: TemplateRef<any>;
   @ViewChild('trendCellTemplate', {static: true}) trendCellTemplate!: TemplateRef<any>;
+  @ViewChild('listCellTemplate', {static: true}) listCellTemplate!: TemplateRef<any>;
 
   /** The lists saved in this browser, if you have edited them; the starting lists are shown otherwise. */
   private listsSaved = loadWatchlists();
@@ -470,6 +579,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnInit(): void {
     this.tableDefinition = this.getTableDefinition()
+    this.dipDefinition = this.withListColumn(this.tableDefinition);
   }
 
   /** The address changed to the other view: it starts at its top, or at the stock that was asked for. */
@@ -591,6 +701,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   setView(view: ViewMode): void {
     this.view = view;
     this.visibleColumns = view === 'decision' ? DECISION_COLUMNS : undefined;
+    this.dipColumns = view === 'decision' ? DIP_DECISION_COLUMNS : undefined;
     try {
       localStorage.setItem(VIEW_STORAGE_KEY, view);
     } catch {
@@ -598,25 +709,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  /** Which column each shown list stands in, with how many stocks each list had when that was worked out. */
-  private columnsOf?: { key: string, columns: number[] };
-
   /**
-   * Which of the two columns a list stands in where two lists fit side by side: see `listColumns`. It rests on
-   * how many stocks each list has, so a list keeps its column when a stock's details are opened.
-   */
-  columnOfList(index: number): number {
-    const counts = this.shownLists.map(list => list.symbols.length), key = counts.join(',');
-    if (this.columnsOf?.key !== key) {
-      this.columnsOf = {key, columns: listColumns(counts)};
-    }
-    return this.columnsOf.columns[index];
-  }
-
-  /**
-   * Whether the "Dip candidates" box is folded to the least of it (the marks with their counts, and the stocks
-   * with how far each dropped). Folded, it is a narrow strip and the lists get the room: on a wide window two lists
-   * then stand side by side, so most of the Watchlist is on one screen. Kept in this browser, like the columns.
+   * Whether the table of "Dip candidates" is put away ("Hide the table" in the box): its three lines stay (the
+   * marks with their counts, the market, the tested figures) and the lists begin right under them. Kept in this
+   * browser, like the choice of columns.
    */
   paneFolded = readFolded();
 
@@ -649,6 +745,16 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * and the field is emptied for the next one. When nothing in the lists fits, a sentence beside the field says so
    * and what was typed stays, to be corrected.
    */
+  /**
+   * While "Find a stock" is typed in: what the last Enter said goes, and once two letters or more fit no stock of the
+   * lists, that is said at once. It said so only on Enter, and a reader who typed a stock no list has saw nothing
+   * happen: "not in my lists" could not be told from a search that does not work (a review, 2026-11-27).
+   */
+  onFindInput(typed: string): void {
+    this.findNote = '';
+    this.findProblem = typed.trim().length >= 2 && findMatches(typed, this.findable).length === 0 ? notFound(typed) : '';
+  }
+
   findStock(): void {
     const [symbol, ...others] = findMatches(this.findText, this.findable);
     this.findNote = '';
@@ -674,6 +780,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
+    if (event.key === 'Escape') {
+      this.closeOnEscape(event, target);
+      return;
+    }
     const typing = !!target?.closest?.('input, textarea, select, [contenteditable="true"]');
     if (event.key !== '/' || typing || event.ctrlKey || event.metaKey || event.altKey) {
       return;
@@ -687,6 +797,35 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       return;
     }
     document.getElementById('find-stock')?.focus();
+  }
+
+  /**
+   * Esc while the keyboard is on no control (the page, or its <main>, which a click puts it on): the details opened
+   * last close, as "Close these details" does. Details opened with a click on a symbol or a cell left the keyboard
+   * there, and Esc did nothing; it closed them only while the keyboard was inside them (a review, 2026-11-27). A
+   * field, a button, a link, the details themselves (they close on Esc by themselves) and anything open over the
+   * page keep the key for what they do with it.
+   */
+  private closeOnEscape(event: KeyboardEvent, target: HTMLElement | null): void {
+    const control = target?.closest?.('input, textarea, select, button, a[href], [contenteditable="true"], app-signal-detail, ' +
+      '.cdk-overlay-container, [role="dialog"]');
+    if (control || event.defaultPrevented || this.shows !== 'watchlist' || !this.shownStock) {
+      return;
+    }
+    const stock = this.stocksBySymbol.get(this.shownStock);
+    if (stock) {
+      this.closeStock(stock);
+    }
+  }
+
+  /**
+   * "Skip to your lists" in "Dip candidates": the keyboard goes past the box (a stop a stock) to the first control
+   * of the lists, the choice of columns, and the lists come into view.
+   */
+  toLists(): void {
+    const first = document.querySelector<HTMLElement>('.lists-bar button, .lists-bar input');
+    first?.focus();
+    first?.scrollIntoView({block: 'start'});
   }
 
   /** "/" was pressed on the portfolio's view: the keyboard goes into "Find a stock" once the watchlist is shown. */
@@ -706,14 +845,32 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    */
   closeStock(stock: Stock): void {
     const symbol = stock.quote?.symbol;
+    // Opened from the plan (a symbol in "What you own" or "Could add"), these details are a look-up: closing them,
+    // with Esc or at their foot, goes back to where the reader was, as "Back to your plan" does. Staying on the
+    // Watchlist left the reader a view away from what they were doing (a review, of the Esc key).
+    const toPlan = !!symbol && this.backFrom(symbol) !== '';
+    // A marked stock has a row in the table at the top and one in its list: the reader goes back to the row of the
+    // table they are in (the keyboard is inside the details that are being closed).
+    const within: ParentNode = (document.activeElement as HTMLElement | null)?.closest('app-smart-table')
+      ?? document.querySelector(`tr.detail-row.open[data-detail="${symbol}"]`)?.closest('app-smart-table') ?? document;
     this.tables?.forEach(table => table.collapse(stock));
     if (symbol === this.shownStock) {
       this.tellStock(undefined);
     }
+    if (toPlan) {
+      this.backToPlan();
+      return;
+    }
     setTimeout(() => {
-      const row = document.querySelector(`[data-symbol="${symbol}"]`)?.closest('tr');
+      const row = within.querySelector(`[data-symbol="${symbol}"]`)?.closest('tr');
       row?.scrollIntoView({block: 'nearest'});
-      row?.querySelector<HTMLElement>('button.toggle')?.focus({preventScroll: true});
+      // As the page's own move, not a key's: focused after an Esc, the button counted as reached with the keyboard,
+      // and its tooltip (the company's name) opened over the table and stayed while the pointer moved on (a review,
+      // 2026-11-28).
+      const button = row?.querySelector<HTMLElement>('button.toggle');
+      if (button) {
+        this.focusMonitor.focusVia(button, 'program', {preventScroll: true});
+      }
     });
   }
 
@@ -728,11 +885,77 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * ("which fell furthest this year?") had to be asked list by list.
    */
   listSort: { active: string, direction: 'asc' | 'desc' } = {active: 'signal', direction: 'desc'};
+  /**
+   * The columns the lists follow after that one, where rows are level in it: added with a click on a heading while
+   * the Shift key is held (the owner: "I need tables to support sorting by multiple coluns"). Empty until then.
+   */
+  listSortAlso: SortKey[] = [];
 
-  /** A heading was clicked in one list: the other lists follow, and a list shown later starts the same way. */
-  sortLists(order: { active: string, direction: 'asc' | 'desc' }): void {
-    this.listSort = order;
-    this.tables?.forEach(table => table.sortTo(order.active, order.direction));
+  /**
+   * Said beside "Your lists" once the reader has ordered them: a click on a heading in one list orders every list,
+   * and nothing on the page said so (a review: "sorting one list re-sorts all six"). Nothing while the lists stand
+   * as they start, by mark.
+   */
+  get orderSays(): string {
+    const {active, direction} = this.listSort;
+    if (active === 'signal' && direction === 'desc' && this.listSortAlso.length === 0) {
+      return '';
+    }
+    const nameOf = (column: string) => this.tableDefinition.find(it => it.columnName === column)?.columnDisplayName ?? '';
+    const names = [active, ...this.listSortAlso.map(it => it.active)].map(nameOf).filter(Boolean).map(name => `"${name}"`);
+    return names.length > 0 ? `All lists ordered by ${names.join(', then ')}` : '';
+  }
+
+  /** The order of the table at the top, once the reader has ordered it: it starts A to Z, by "Stock". */
+  private dipSort: { active: string, direction: 'asc' | 'desc', further: SortKey[] } = {active: 'symbol', direction: 'asc', further: []};
+
+  /**
+   * Said in the box at the top once the reader has ordered its table, as the lists' order is said beside "Your
+   * lists" (a review, 2026-11-28: the top table showed only the numbers on its headings). Nothing while A to Z.
+   */
+  get dipOrderSays(): string {
+    const {active, direction, further} = this.dipSort;
+    if (active === 'symbol' && direction === 'asc' && further.length === 0) {
+      return '';
+    }
+    const nameOf = (column: string) => this.dipDefinition.find(it => it.columnName === column)?.columnDisplayName ?? '';
+    const names = [active, ...further.map(it => it.active)].map(nameOf).filter(Boolean).map(name => `"${name}"`);
+    return names.length > 0 ? `Ordered by ${names.join(', then ')}` : '';
+  }
+
+  dipSorted(order: { active: string, direction: 'asc' | 'desc', further?: SortKey[] }): void {
+    this.dipSort = {active: order.active, direction: order.direction, further: order.further ?? []};
+  }
+
+  /** The table at the top back to how it starts: A to Z. */
+  dipOrderBack(): void {
+    this.tables?.find(table => table.dataSource === this.dipSource)?.sortTo('symbol', 'asc');
+    this.dipSort = {active: 'symbol', direction: 'asc', further: []};
+  }
+
+  /**
+   * No stock has an answer of the AI yet (a first visit, or it was never asked): its column is narrow at wide windows
+   * (the styles), every table alike. At 1,920px it was a band of dashes a quarter of the table wide between the mark
+   * and the figures (a review, 2026-11-28). It widens with the first answer.
+   */
+  @HostBinding('class.no-ai') get noAiAnswers(): boolean {
+    return Object.keys(this.claudeViews.state$.value.views).length === 0;
+  }
+
+  /** Back to how the lists start: by mark. */
+  orderByMark(): void {
+    this.sortLists({active: 'signal', direction: 'desc'});
+  }
+
+  /**
+   * A heading was clicked in one list: the other lists follow, and a list shown later starts the same way. With
+   * the Shift key held the click added a column to the order (`further`): the lists follow all of them.
+   */
+  sortLists(order: { active: string, direction: 'asc' | 'desc', further?: SortKey[] }): void {
+    const also = order.further ?? [];
+    this.listSort = {active: order.active, direction: order.direction};
+    this.listSortAlso = also;
+    this.listTables.forEach(table => also.length > 0 ? table.sortTo(order.active, order.direction, also) : table.sortTo(order.active, order.direction));
   }
 
   /** How many stocks have their details open, over all the lists. */
@@ -799,7 +1022,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** Opens a stock's details, scrolls to its row, moves the keyboard there and briefly highlights it. */
   private openStock(symbol: string): void {
     this.tellStock(symbol);
-    this.tables?.forEach(table => {
+    // In its own list: a marked stock also has a row in the table at the top, which is left as it is.
+    this.listTables.forEach(table => {
       const row = table.dataSource.data.find((it: Stock) => it.quote?.symbol === symbol);
       if (row) {
         table.expand(row);
@@ -807,7 +1031,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     });
     // Wait for the details to render so the scroll lands on the final layout.
     setTimeout(() => {
-      const row = document.querySelector(`[data-symbol="${symbol}"]`)?.closest('tr');
+      const row = document.querySelector(`.lists [data-symbol="${symbol}"]`)?.closest('tr');
       if (!row) {
         return;
       }
@@ -846,11 +1070,14 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return stock.symbol;
   }
 
-  /** "Apple Inc | Technology | Consumer Electronics", skipping parts the API doesn't provide (e.g. ETFs). */
+  /**
+   * "ACME Tools Inc · Technology · Tools", skipping parts the API doesn't provide (e.g. ETFs): the middle dot the rest
+   * of the page puts between parts (it was "|", a review, 2026-11-28).
+   */
   symbolTooltip(stock: Stock): string {
     return [stock.quote?.displayName, stock.equity?.company?.sector, stock.equity?.company?.industry]
       .filter(it => !!it)
-      .join(' | ');
+      .join(' · ');
   }
 
   newsFor(stock: Stock): DropNews | undefined {
@@ -868,6 +1095,75 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** The holding in this stock, if there is one. */
   positionOf(stock: Stock): PositionRow | undefined {
     return this.positionBySymbol.get(stock.quote?.symbol);
+  }
+
+  /**
+   * Which portfolio's holding a stock's details show: the one the reader chose there; else the portfolio being
+   * shown, if it holds the stock; else the first that does. A review (2026-11-28) found the details of a stock held
+   * in another portfolio showing none of it, beside a button that switched the whole app (the Portfolio view too)
+   * to see it, without a word.
+   */
+  stakeIdOf(stock: Stock): string {
+    const symbol = stock.quote?.symbol ?? '', shown = activeOf(this.book).id;
+    const chosen = this.stakeChoice.get(symbol);
+    if (chosen && this.book.portfolios.some(it => it.id === chosen)) {
+      return chosen;
+    }
+    const holders = this.book.portfolios.filter(it => !!it.positions[symbol]);
+    return holders.length === 0 || holders.some(it => it.id === shown) ? shown : holders[0].id;
+  }
+
+  /** Shows in this stock's details what that portfolio holds of it. The app goes on showing the portfolio it showed. */
+  showStakeIn(stock: Stock, id: string): void {
+    this.stakeChoice.set(stock.quote?.symbol ?? '', id);
+  }
+
+  /** The holding a stock's details show, with what that portfolio's forms need; nothing when it holds none of it. */
+  stakeOf(stock: Stock): Stake | undefined {
+    const id = this.stakeIdOf(stock), symbol = stock.quote?.symbol ?? '', key = `${id} ${symbol}`;
+    if (!this.stakes.has(key)) {
+      const portfolio = this.book.portfolios.find(it => it.id === id);
+      const view = id === activeOf(this.book).id ? this.positions : this.plansById.get(id)?.view;
+      const row = view?.rows.find(it => it.symbol === symbol);
+      this.stakes.set(key, portfolio && view && row
+        ? {id, name: portfolio.name, row, budget: view.budget, cash: portfolio.cash, keep: view.reserve?.dollars} : undefined);
+    }
+    return this.stakes.get(key);
+  }
+
+  /** The portfolio with that id; the one being shown if there is none. */
+  private portfolioById(id: string): NamedPortfolio {
+    return this.book.portfolios.find(it => it.id === id) ?? activeOf(this.book);
+  }
+
+  /** The book with that portfolio's content replaced, the portfolio being shown left as it was. */
+  private withIn(id: string, portfolio: Portfolio): PortfolioBook {
+    const target = (this.book.portfolios.find(it => it.id === id) ?? activeOf(this.book)).id;
+    return target === activeOf(this.book).id ? withActive(this.book, portfolio)
+      : {...withActive({...this.book, active: target}, portfolio), active: this.book.active};
+  }
+
+  /** " in Savings" for a change to a portfolio other than the one being shown; nothing otherwise. */
+  private inName(id: string): string {
+    return id === activeOf(this.book).id ? '' : ` in ${this.portfolioById(id).name}`;
+  }
+
+  /**
+   * For the mark's hover of a DIP BUY that is losing money: its own bad case as its details count it, beside the
+   * mark's "1 in 10 lost ..." of all DIP BUYs (a review, 2026-11-28, found the two apart with nothing joining them).
+   */
+  private losingLine(stock: Stock): string {
+    const fact = losingMoneyFact(this.casesOf(stock));
+    return fact ? `${fact.label} (${fact.needs}): ${fact.value}.` : '';
+  }
+
+  /** "Growing" with whether the company is losing money (a net loss in its latest yearly report). */
+  private growthOf(stock: Stock): GrowthCell | undefined {
+    if (!this.growthCache.has(stock)) {
+      const growth = growthOutlook(stock);
+      this.growthCache.set(stock, growth && {...growth, losing: losingMoney(stock) === true});
+    }
+    return this.growthCache.get(stock);
   }
 
   /**
@@ -1057,10 +1353,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * A correction of what is recorded ("Edit" in a stock's details). It replaces the holding, so it is said in a
    * sentence and can be taken back, like the purchases and sales entered beside it. The cash is not touched.
    */
-  savePosition(position: Position): void {
+  savePosition(position: Position, id = activeOf(this.book).id): void {
     const shares = `${shareCount(position.shares)} share${position.shares === 1 ? '' : 's'}`;
-    this.changeWithUndo(withActive(this.book, withPosition(this.portfolio, position)),
-      `${position.symbol} is now recorded as ${shares} at ${position.price.toFixed(2)}.`, this.book);
+    this.changeWithUndo(this.withIn(id, withPosition(this.portfolioById(id), position)),
+      `${position.symbol} is now recorded as ${shares} at ${position.price.toFixed(2)}${this.inName(id)}.`, this.book);
   }
 
   /**
@@ -1073,8 +1369,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * @param away the trade was entered away from the plan box (in "Could add"): the sentence and its Undo are then
    *             also shown where the reader is, when the plan box is not on screen
    */
-  recordTrade(trade: Trade, away = false): void {
-    this.applyTrades([trade], trade.text, away);
+  recordTrade(trade: Trade, away = false, id = activeOf(this.book).id): void {
+    this.applyTrades([trade], trade.text, away, id);
   }
 
   /**
@@ -1091,9 +1387,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /** The holdings and the cash after the trades given, saved in one step, said in one sentence, with one Undo. */
-  private applyTrades(trades: Trade[], text: string, away: boolean): void {
+  private applyTrades(trades: Trade[], text: string, away: boolean, id = activeOf(this.book).id): void {
     const before = this.book;
-    let portfolio = this.portfolio;
+    let portfolio: Portfolio = this.portfolioById(id);
     trades.forEach(trade => portfolio = trade.holding ? withPosition(portfolio, trade.holding) : withoutPosition(portfolio, trade.symbol));
     const change = trades.reduce((sum, trade) => sum + trade.cashChange, 0);
     let cashText = portfolio.cash === undefined ? '' : ' Cash was left as it was.';
@@ -1102,7 +1398,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       portfolio = {...portfolio, cash};
       cashText = ` Cash is now ${money(cash)}.`;
     }
-    this.changeWithUndo(withActive(this.book, portfolio), text + cashText, before, away && !this.planBoxOnScreen());
+    const where = this.inName(id) ? ` Recorded${this.inName(id)}.` : '';
+    this.changeWithUndo(this.withIn(id, portfolio), text + where + cashText, before, away && !this.planBoxOnScreen());
   }
 
   /** Whether the top of the plan box, where the notice of a change stands, is in the window now. */
@@ -1111,8 +1408,20 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return !!box && box.top >= 0 && box.top < window.innerHeight - 160;
   }
 
-  removePosition(symbol: string): void {
-    this.changeWithUndo(withActive(this.book, withoutPosition(this.portfolio, symbol)), `Removed ${symbol} from what you own.`, this.book);
+  removePosition(symbol: string, id = activeOf(this.book).id): void {
+    // The button pressed in a stock's details goes with the holding it stood under, and the keyboard fell to the page
+    // (a review, 2026-11-28): it is put back on the row's own button, where Esc and Enter go on from.
+    const details = (document.activeElement as HTMLElement | null)?.closest('tr.detail-row');
+    this.changeWithUndo(this.withIn(id, withoutPosition(this.portfolioById(id), symbol)),
+      `Removed ${symbol} from what you own${this.inName(id)}.`, this.book);
+    if (details) {
+      setTimeout(() => {
+        if (!details.isConnected || (document.activeElement && document.activeElement !== document.body)) {
+          return;
+        }
+        details.previousElementSibling?.querySelector<HTMLElement>('button.toggle')?.focus();
+      });
+    }
   }
 
   /** Applies a change to what is owned, says it in a sentence and offers to take it back. */
@@ -1194,6 +1503,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   private showBook(): void {
     this.portfolio = activeOf(this.book);
+    this.stakes.clear();
     if (this.syncHeldList()) {
       const list = this.heldOutside;
       if (list.dataSource.data.length < list.symbols.length) {
@@ -1287,11 +1597,13 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // How far the stocks of this portfolio are one bet: by what each is worth today, over the year of prices loaded.
     // Not said while a holding has no price (also while the prices are still arriving): it would be about fewer
     // stocks than the headline counts, and NO PRICE says what to do about the one that is missing.
-    this.positionsTogether = this.positions.rows.some(row => row.view.value === undefined) ? ''
-      : oneBetText(this.positions.rows.flatMap(row => {
+    const valued = this.positions.rows.some(row => row.view.value === undefined) ? undefined
+      : this.positions.rows.flatMap(row => {
         const stock = this.stocksBySymbol.get(row.symbol);
         return stock && row.view.value !== undefined ? [{stock, value: row.view.value}] : [];
-      }), this.indexHistory);
+      });
+    this.positionsTogether = valued ? oneBetText(valued, this.indexHistory) : '';
+    this.positionsBet = valued ? oneBetFacts(valued, this.indexHistory) : [];
     this.companyNames = Object.fromEntries(this.positions.rows.map(row => {
       const stock = this.stocksBySymbol.get(row.symbol);
       // The company's name with its sector and industry, as the lists say it for the same symbol.
@@ -1300,6 +1612,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.plan = shown.steps;
     const shownId = activeOf(this.book).id;
     const plans = this.book.portfolios.map(it => ({portfolio: it, plan: it.id === shownId ? shown : planFor(it, context)}));
+    // Kept for a stock's details, which show the holding of the portfolio that holds the stock, whichever is shown.
+    this.plansById = new Map(plans.map(it => [it.portfolio.id, it.plan]));
+    this.stakes.clear();
     this.toDo = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoVerbs(it.plan.steps)]));
     // The marked stocks as recommendations: sized for the portfolio being shown ("Could add"), and for every
     // portfolio where a stock's details say where it fits.
@@ -1308,27 +1623,22 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.additions = shown.additions;
     this.sizing = shown.sizing;
     this.unpricedHeld = this.positions.rows.filter(row => row.view.value === undefined).length;
+    this.couldAddUnchecked = shown.unchecked;
     this.couldAddNames = Object.fromEntries([...shown.recommendations, ...shown.additions]
       .map(it => [it.symbol, companyName(this.stocksBySymbol.get(it.symbol))]));
     this.couldAddFacts = Object.fromEntries([...shown.recommendations, ...shown.additions].flatMap(it => {
       const facts = factsOf(this.stocksBySymbol.get(it.symbol));
       return facts ? [[it.symbol, facts] as const] : [];
     }));
+    this.couldAddCases = Object.fromEntries([...shown.recommendations, ...shown.additions].flatMap(it => {
+      const found = caseOf(this.stocksBySymbol.get(it.symbol), {log: this.log, today: this.today});
+      return found ? [[it.symbol, found] as const] : [];
+    }));
     this.couldAddPrices = Object.fromEntries([...shown.recommendations, ...shown.additions].flatMap(it => {
       const price = this.stocksBySymbol.get(it.symbol)?.quote?.price;
       return isNum(price) && price > 0 ? [[it.symbol, price] as const] : [];
     }));
     this.newlyMarked = new Set(this.opportunities.filter(it => it.isNew).map(it => it.symbol));
-    this.fitting = plans.map(it => ({
-      name: it.portfolio.name, held: Object.keys(it.portfolio.positions),
-      recommendations: it.plan.recommendations, additions: it.plan.additions,
-    }));
-    this.fits.clear();
-    // "held" among the candidates is held in any portfolio, as in the lists, and the tag says in which.
-    this.candidates = this.opportunities.map(it => {
-      const names = heldIn(this.book, it.symbol);
-      return {...it, held: names.length > 0, heldIn: heldText(names, this.book.portfolios.length)};
-    });
   }
 
   /** The name of the portfolio being shown. */
@@ -1341,18 +1651,11 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return activeOf(this.book).id;
   }
 
-  /** Where a stock fits: its size in each portfolio, a line each. Empty unless the stock is marked DIP BUY. */
-  fitsOf(stock: Stock): string[] {
-    const symbol = stock.quote?.symbol ?? '';
-    let lines = this.fits.get(symbol);
-    if (!lines) {
-      lines = whereItFits(symbol, this.fitting);
-      this.fits.set(symbol, lines);
-    }
-    return lines;
-  }
+  // ("Where it fits", a stock's size in each portfolio, stood in its details until the owner had it taken out of
+  // the Watchlist: "remove the where it fits from the app - it should not be in the watchlist". A size is on the
+  // Portfolio view, in the stock's row of "Could add".)
 
-  /** Whether a stock is marked DIP BUY now: only those get a size. */
+  /** Whether a stock is marked DIP BUY now. */
   isMarked(stock: Stock): boolean {
     return signalFor(stock)?.verdict === 'DIP BUY';
   }
@@ -1402,7 +1705,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         entry.s[stock.quote.symbol] = snap;
       }
     });
-    this.recordDay(entry);
+    this.recordDay(keepingMarks(this.log, this.today, entry));
   }
 
   /**
@@ -1502,12 +1805,23 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       }
     });
     this.opportunities = opportunities.sort((a, b) => a.symbol.localeCompare(b.symbol));
+    this.showDipBuys(dipBuys);
     this.marks = {dipBuy: counts['DIP BUY'], watch: counts['WATCH'], pass: counts['PASS'], none: counts.none};
     this.oneBet = movingTogetherText(dipBuys, 'these', 3);
+    this.together = movingTogetherFigures(dipBuys, 3);
     // Which stocks move together, over every stock on the page: one grouping, so that a letter means the same
     // group in the lists, among the candidates, in "Could add" and in "What you own" (the owner: "add the group
     // everywhere so that I can see").
-    this.tied = unique.size > 1 ? tiedGroups([...unique.values()]) : NO_GROUPS;
+    // A group keeps its letter from the last grouping with every list in: a list that did not load turned "C" into
+    // "B", and the AI's "1st of C" with it (a review, 2026-11-28). While a list is missing or still loading, a new
+    // group takes none of those letters either.
+    const grouped = unique.size > 1 ? tiedGroups([...unique.values()]) : NO_GROUPS;
+    const whole = this.failedLists.size === 0 && this.shownLists.every(list => list.state === 'ready' || list.state === 'empty');
+    this.tied = keepLetters(grouped, this.lettersFrom, whole ? [] : this.lettersFrom);
+    if (whole && this.tied.groups.length > 0) {
+      this.lettersFrom = this.tied.groups.map(({index, symbols}) => ({index, symbols}));
+      keepGroups(this.lettersFrom);
+    }
     this.groupOf = groupBySymbol(this.tied);
     this.tiedCandidates = groupsAmong(this.tied, dipBuys.map(stock => stock.quote?.symbol as string));
     this.stocksBySymbol = unique;
@@ -1516,8 +1830,60 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.newest = latestQuoteTime([...unique.values()]);
     this.tellBar();
     this.refreshPositions();
-    this.trackText = trackText(this.log, this.today);
+    this.track = trackFigure(this.log, this.today);
     this.loaded = unique.size > 0;
+  }
+
+  /**
+   * The rows of the table at the top: the stocks marked DIP BUY, A to Z (the page ranks nothing; an order is the
+   * reader's own, by a click on a heading). The table is handed new rows only when they changed, and the button
+   * that asks the AI a new list only when it changed, so that neither is drawn again on every look at the page.
+   */
+  private showDipBuys(dipBuys: Stock[]): void {
+    const same = (a: Stock[], b: Stock[]) => a.length === b.length && a.every((row, at) => row === b[at]);
+    const rows = [...dipBuys].sort((a, b) => this.symbolOf(a).localeCompare(this.symbolOf(b)));
+    if (!same(rows, this.dipSource.data)) {
+      this.dipSource.data = rows;
+    }
+    const listed = new Set(this.watchLists.flatMap(list => list.symbols));
+    const askable = rows.filter(row => listed.has(this.symbolOf(row)));
+    if (!same(askable, this.dipAskable)) {
+      this.dipAskable = askable;
+    }
+    const fresh = this.opportunities.filter(it => it.isNew).map(it => it.symbol);
+    if (fresh.join() !== this.freshToday.join()) {
+      this.freshToday = fresh;
+    }
+  }
+
+  /** The columns of the table at the top: the lists' own, and after the last key column one that says the list. */
+  private withListColumn(columns: TableDef[]): TableDef[] {
+    const list: TableDef = {
+      columnName: 'list',
+      columnDisplayName: 'List',
+      columnTooltip: 'Which of your lists the stock is in.',
+      template: this.listCellTemplate,
+      templateData: (it: Stock) => this.listsOf(it),
+      sortValue: (it: Stock) => this.listsOf(it),
+      sortStart: 'asc',
+    };
+    const after = columns.findIndex(it => it.columnName === 'oneYear');
+    return [...columns.slice(0, after + 1), list, ...columns.slice(after + 1)];
+  }
+
+  /** The names of the lists a stock is in, in the lists' order: "AI CHIPS", or "BIG TECH, AI CHIPS". */
+  listsOf(stock: Stock): string {
+    const symbol = this.symbolOf(stock);
+    return this.shownLists.filter(list => list.symbols.includes(symbol)).map(list => list.title).join(', ');
+  }
+
+  /**
+   * The tables of the lists: every table of the page but the one at the top, which holds stocks of all the lists.
+   * A stock that is looked for opens in its own list, and the lists are ordered together; the table at the top
+   * takes part in neither.
+   */
+  private get listTables(): SmartTableComponent[] {
+    return this.tables?.filter(table => table.dataSource !== this.dipSource) ?? [];
   }
 
   /** True when the stock's DIP BUY run starts today and the log already knew the stock from an earlier day. */
@@ -1528,7 +1894,31 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return Object.keys(this.log.days).some(day => day < this.today && !!this.log.days[day].s[symbol]);
   }
 
+  /** What the heading of "Claude · not tested" says: what the column is, then how Claude's past views turned out. */
+  claudeViewHelp(): string {
+    const of = this.claudeViews.state$.value;
+    if (this.viewHelp?.of !== of || this.viewHelp.log !== this.log) {
+      const record = recordTip(viewRecord(of.history, this.log, this.today));
+      this.viewHelp = {of, log: this.log, text: record ? `${VIEW_HELP}\n\n${record}` : VIEW_HELP};
+    }
+    return this.viewHelp.text;
+  }
+
+  /**
+   * Where a stock goes when the rows are put in order by the AI's column: by its word, and among the stocks with
+   * the same word its place in the AI's order of its group, 1st, 2nd, 3rd, before those with none. With "Group"
+   * first and this column added, a group's rows then follow that order where its words agree with it (the owner,
+   * 2026-11-28: "I need to chose the best ones in order"). A place never takes a stock past another word.
+   */
+  private viewSortValue(symbol: string): number {
+    const state = this.claudeViews.state$.value;
+    const word = VIEW_ORDER.get(state.views[symbol]?.view ?? '') ?? VIEW_WORDS.length;
+    const place = pickIn(symbol, state, this.today, this.claudeViews.tied())?.place ?? 0;
+    return place ? word - (4 - place) / 10 : word;
+  }
+
   private getTableDefinition(): TableDef[] {
+    const page = this;
     return [
       {
         columnName: 'symbol',
@@ -1554,47 +1944,69 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       {
         columnName: 'signal',
         // "Mark", the word every sentence on the page uses for DIP BUY, WATCH and PASS (this heading said "Signal").
-        columnDisplayName: 'Mark',
-        columnTooltip: 'DIP BUY: the price is ' + DIP_PERCENT + '% or more below its highest of the past year and the business is ' +
-          'growing (profit per share on course to grow ' + GROWTH_EPS_PERCENT + '% or more, or sales up ' + GROWTH_REVENUE_PERCENT +
-          '% or more on a year ago; see Growth). WATCH: growing, but no such drop yet. PASS: not growing enough. ' +
-          'No mark for funds, or for companies with fewer than ' + MIN_REPORTED_QUARTERS +
-          ' reported quarters or less than a year of prices.\n\n' + CARD_NOTE + '\n\n' +
-          'The % next to the mark is how far the price is below its highest of the past year; a flag means the company reports ' +
-          'its results within 2 weeks. Sorted by mark, then A to Z: no order inside a mark has passed a test. ' +
-          'Open a row for the evidence, the risks and the context. Not financial advice.',
+        // The figure beside the mark (how far the price is below its highest of the past year) had no name in sight,
+        // and "Past year" stood in the same row: the heading names both, in the word of "Dip candidates" and "Could add".
+        columnDisplayName: 'Mark · dropped',
+        // Short: it was 184 words, covered five rows and was cut off at the foot in a window of 1100px; and it
+        // quoted the pooled tests' average beside a strip that quotes the newest test. What was tested is in the
+        // strip of "Dip candidates" and behind its "How to read this". 50 words at most, as every hover (a recount,
+        // 2026-11-28, found 64).
+        columnTooltip: 'DIP BUY: ' + DIP_PERCENT + '% or more below its high of the past year, and the business is growing. ' +
+          'WATCH: growing, no such drop yet. PASS: not growing enough. NO MARK: a fund, or too little history to judge.' +
+          '\n\nThe % beside the mark is that drop. Test results: in "Dip candidates".',
         template: this.signalCellTemplate,
-        templateData: (it: Stock) => ({signal: signalFor(it), noVerdict: this.noVerdictFor(it)}),
+        templateData: (it: Stock) => ({signal: signalFor(it), noVerdict: this.noVerdictFor(it), losing: this.losingLine(it)}),
         sortValue: (it: Stock) => signalSortValue(signalFor(it), it.quote?.symbol ?? ''),
         sticky: true,
         stickyWideOnly: true
       },
       {
+        // Claude's own view of the stock, asked for by the owner of the page. Not a tested mark, and said so in its
+        // name. It stands beside the mark at the owner's word ("as a column next to Mark · dropped"); its word is set
+        // small and quiet in its cell, so that it does not read as a second mark. Its heading also says how its past
+        // views turned out.
+        columnName: 'claudeView',
+        columnDisplayName: VIEW_HEADING,
+        get columnTooltip(): string {
+          return page.claudeViewHelp();
+        },
+        template: this.claudeViewCellTemplate,
+        // The symbol and nothing else: the AI is never told what the reader holds (the owner: "AI should not know
+        // what I own"), and its cell says nothing about holdings.
+        templateData: (it: Stock) => ({symbol: it.quote?.symbol ?? ''}),
+        // Like every column, it can order the rows: BUY SOME first, then WAIT, AVOID, and the stocks with no view;
+        // among the stocks with the same word, the AI's places in their group first (see `viewSortValue`).
+        sortValue: (it: Stock) => this.viewSortValue(it.quote?.symbol ?? ''),
+        sortStart: 'asc',
+      },
+      {
         columnName: 'price',
         columnDisplayName: 'Price',
+        columnTooltip: 'The price of one share in US dollars, as of the time the bar at the top of the page says.',
         template: this.priceCellTemplate,
         templateData: (it: Stock) => it.quote?.price,
         sortValue: (it: Stock) => it.quote?.price
       },
       {
         columnName: 'growth',
-        columnDisplayName: 'Growth',
-        columnTooltip: 'The two numbers behind the mark. Profit: profit per share (EPS), the next quarter as analysts expect it ' +
-          'plus the last 3 reported, against the last 4 reported. Sales: the latest quarter\'s sales (revenue) against the same ' +
-          'quarter a year earlier. A tick marks a pass (profit ' + GROWTH_EPS_PERCENT + '% or more, sales ' + GROWTH_REVENUE_PERCENT +
-          '% or more); one tick makes the company "growing". Grey without ticks: too little history for the tested rule. ' +
-          'Sorts by the stronger of the two.',
+        // "Growing", the name of this fact in "Dip candidates" and "Could add" (this heading said "Growth").
+        columnDisplayName: 'Growing',
+        // Short: it covered four rows at about 85 words (a review, 2026-11-28), then 54; how each figure is worked out
+        // is in a stock's details ("Growing (enough for the mark)").
+        columnTooltip: 'Profit per share (EPS) and sales, each against a year before. A tick is a pass (profit +' +
+          GROWTH_EPS_PERCENT + '% or more, sales +' + GROWTH_REVENUE_PERCENT + '% or more); one tick makes the company ' +
+          '"growing", which the mark needs. "losing money": a net loss in its latest yearly report.',
         template: this.growthCellTemplate,
-        templateData: (it: Stock) => growthOutlook(it),
+        templateData: (it: Stock) => this.growthOf(it),
         sortValue: (it: Stock) => growthStrength(it)
       },
       {
         columnName: 'earnings',
         columnDisplayName: 'Next results',
-        columnTooltip: 'When the company is expected to report its next quarterly results (its "earnings"). Orange = within ' +
-          '2 weeks: prices often swing sharply on the report, and it changes the growth numbers, so check the mark again ' +
-          'afterwards. If the company has just reported, shows that date and whether its profit per share beat or missed ' +
-          'what analysts expected.',
+        // 50 words at most, as every hover (a recount, 2026-11-28, found 79).
+        columnTooltip: 'When the company next reports its quarterly results. Orange, "in N days": within 2 weeks; prices often ' +
+          'swing on a report and the growth figures change, so check the mark afterwards. Just reported, no next date ' +
+          'yet: the day it reported and how profit compared with forecasts ("beat 9%").',
         template: this.earningsDateCellTemplate,
         templateData: (it: Stock) => ({date: nextEarningsDate(it), days: daysUntilEarnings(it), reported: lastEarnings(it)}),
         sortValue: (it: Stock) => daysUntilEarnings(it),
@@ -1615,11 +2027,16 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       },
       {
         columnName: 'volatility',
-        columnDisplayName: 'Volatility',
+        // "Swings", the name of this fact in "Could add" and in a stock's details (this heading said "Volatility",
+        // a word of the trade).
+        columnDisplayName: 'Swings',
         columnTooltip: VOLATILITY_COLUMN_NOTE + ' Worked out from the past year\'s weekly price changes. ' +
           'It measures risk, not which stocks do better.',
         template: this.volatilityCellTemplate,
-        templateData: (it: Stock) => ({volatility: volatilityFor(it), tier: signalFor(it)?.volatilityTier}),
+        // The word and the colour by the figure alone, on every row: they came with the DIP BUY's tested group only,
+        // and a stock that swung several times as much as any marked one stood as a plain grey number (a review,
+        // 2026-11-28). How often such stocks fell further was tested on marked ones; the hover says so.
+        templateData: (it: Stock) => ({volatility: volatilityFor(it), tier: swingTier(volatilityFor(it)), jump: jumpWithin(it)}),
         sortValue: (it: Stock) => volatilityFor(it)
       },
       {
@@ -1645,13 +2062,13 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnTooltip: 'Price change since the previous close.',
         // Context, like every change of price in the lists: its sign, no green or red (colour is for the mark and
         // what it rests on).
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.priceChangePercent,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.priceChangePercent, 1),
         sortValue: (it: Stock) => it.quote?.priceChangePercent
       },
       {
         columnName: 'dividend',
-        columnDisplayName: 'Div. Yield',
+        columnDisplayName: 'Div. yield',
         columnTooltip: 'Forward annual dividend as a % of the current price. "—" if the stock pays no dividend.',
         template: this.neutralPercentCellTemplate,
         // The API reports 0 for non-payers; show "—" rather than a misleading "0.00%".
@@ -1660,7 +2077,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       },
       {
         columnName: 'dayRange',
-        columnDisplayName: 'Day Range',
+        columnDisplayName: 'Day range',
         columnTooltip: "Today's low and high. The dot marks the current price.",
         template: this.dayRangeCellTemplate,
         templateData: (it: Stock) => ({
@@ -1679,36 +2096,38 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnName: 'trend',
         columnDisplayName: 'vs 200D',
         columnTooltip: 'Price vs its 200-day moving average; the arrow shows whether that average is rising or falling. ' +
-          'Context only: it did not improve dip returns out of sample, so the mark does not use it.',
+          'Context only: in tests on stocks it had not seen before, it did not improve the results of stocks that dropped, ' +
+          'so the mark does not use it.',
         template: this.trendCellTemplate,
         templateData: (it: Stock) => trendFor(it),
         sortValue: (it: Stock) => trendFor(it)?.vs200Percent
       },
       {
         columnName: 'holders',
-        columnDisplayName: 'Holders in Profit',
-        columnTooltip: "Estimated positions cost distribution (like Webull's): where current holders bought over the last year. " +
-          "Dark = bought below today's price (in profit), pale = bought above it. Context only: in the backtests it did not " +
-          'predict dip outcomes, so the mark does not use it.',
+        columnDisplayName: 'Holders in profit',
+        columnTooltip: 'An estimate of the prices at which today\'s holders bought over the last year. ' +
+          "Teal = bought below today's price (in profit), orange = bought above it. Context only: in the tests it did not " +
+          'tell which of the stocks that dropped did well, so the mark does not use it.',
         template: this.costDistributionCellTemplate,
         templateData: (it: Stock) => costDistributionFor(it),
         sortValue: (it: Stock) => costDistributionFor(it)?.profitRatio
       },
       {
         columnName: 'analystRating',
-        columnDisplayName: 'Analyst Rating',
+        columnDisplayName: 'Analyst rating',
         columnTooltip: "The stock's analyst consensus, with the split of ratings from Sell (left) to Strong Buy (right). " +
-          'Sorts by average score; ascending puts the most bullish first. Context only (untestable).',
+          'A click orders the rows by the average rating, the most favourable first. Context only: there is no history of ' +
+          'past ratings to test it on.',
         template: this.analystRecommendationCellTemplate,
         templateData: (it: Stock) => it?.equity?.analysis?.estimate,
         // Provider scale: 1 = Strong Buy … 5 = Sell
         sortValue: (it: Stock) => it?.equity?.analysis?.estimate?.recommendationRate
       },
       // Who holds the stock stands with the two other columns about its holders and its analysts (the owner asked
-      // for it right after "Analyst Rating"; it used to be the last column, a long scroll to the right).
+      // for it right after "Analyst rating"; it used to be the last column, a long scroll to the right).
       {
         columnName: 'ownership',
-        columnDisplayName: 'Inst. Ownership',
+        columnDisplayName: 'Inst. ownership',
         columnTooltip: '% of shares held by institutions (funds, banks, pensions). Hover a cell for insider ownership.',
         template: this.ownershipCellTemplate,
         templateData: (it: Stock) => it.equity?.ownershipSummary,
@@ -1718,32 +2137,32 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnName: 'oneWeek',
         columnDisplayName: '1W',
         columnTooltip: 'Price return over the last week.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return1Week,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return1Week, 7),
         sortValue: (it: Stock) => it.quote?.return1Week
       },
       {
         columnName: 'oneMonth',
         columnDisplayName: '1M',
         columnTooltip: 'Price return over the last month.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return1Month,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return1Month, 31),
         sortValue: (it: Stock) => it.quote?.return1Month
       },
       {
         columnName: 'threeMonths',
         columnDisplayName: '3M',
         columnTooltip: 'Price return over the last 3 months.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return3Month,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return3Month, 92),
         sortValue: (it: Stock) => it.quote?.return3Month
       },
       {
         columnName: 'sixMonths',
         columnDisplayName: '6M',
         columnTooltip: 'Price return over the last 6 months.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return6Month,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return6Month, 183),
         sortValue: (it: Stock) => it.quote?.return6Month
       },
       {
@@ -1751,8 +2170,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnDisplayName: 'Past year',
         columnTooltip: 'How much the price changed over the past year (dividends not included).',
         // Context in the key columns, where the mark and what it rests on are the only things in colour.
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return1Year,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return1Year),
         sortValue: (it: Stock) => it.quote?.return1Year
       },
       {
@@ -1786,7 +2205,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       },
       {
         columnName: 'debtToEquity',
-        columnDisplayName: 'Debt/Equity',
+        columnDisplayName: 'Debt/equity',
         columnTooltip: 'Debt ÷ shareholder equity. Lower = safer balance sheet. Bold above 2 (banks and utilities often run higher). ' +
           'Hover a cell for the industry average.',
         template: this.debtEquityCellTemplate,
@@ -1809,12 +2228,34 @@ function readView(): ViewMode {
   }
 }
 
+/**
+ * Whether "Dip candidates" starts with its table put away: only when the reader put it away ("Hide the table", kept
+ * in this browser). The box is a table across the top of the Watchlist (the owner: "a table on the top where it
+ * becomes a table like the other ones"), so the table is what it starts with, in a window of any width. (While the
+ * box was a pane of sentences it started folded wherever it stood above the lists.)
+ *
+ * @param kept what this browser remembers: 'folded', 'open', or nothing yet
+ */
+export function startsFolded(kept: string | null): boolean {
+  return kept === 'folded';
+}
+
 function readFolded(): boolean {
   try {
-    return localStorage.getItem(PANE_STORAGE_KEY) === 'folded';
+    return startsFolded(localStorage.getItem(PANE_STORAGE_KEY));
   } catch {
     return false;
   }
+}
+
+/**
+ * A change of price over the last `days` days (the whole year without), with the price jump it includes, if any, and
+ * what that jump is in a sentence. Pre-registered #12 (FLAG ONLY): such a change keeps its figure and sign, in the
+ * quiet ink and not in green or red, and says at the pointer what it rests on.
+ */
+function historyCell(stock: Stock, percent: number | undefined, days?: number): { percent?: number, jump?: PriceJump, tip: string } {
+  const jump = jumpWithin(stock, days);
+  return {percent, jump, tip: jump ? jumpNote(jump) : ''};
 }
 
 /** The local calendar day as YYYY-MM-DD: the snapshot log's key. */
@@ -1823,17 +2264,44 @@ function localDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Where the S&P 500 stands, as the figure beside its name in "Dip candidates": "6.8% below its high", "at its high". */
 function indexLineOf(market: MarketSnapshot): string {
   const price = market.spy, high = market.spyHigh52;
   if (!isNum(price) || !isNum(high) || high <= 0) {
     return '';
   }
   const below = Math.max(0, (high - price) / high * 100);
-  return below < 0.5 ? 'The market (S&P 500) is at its highest of the past year'
-    : `The market (S&P 500) is ${below.toFixed(1)}% below its highest of the past year`;
+  return below < 0.5 ? 'at its high' : `${below.toFixed(1)}% below its high`;
 }
 
-function trackText(log: SnapshotLog, today: string): string {
+/** The live record as "Dip candidates" shows it: a name, its figures, and the sentence at the pointer. */
+export type TrackFigure = { label: string, value: string, tip: string };
+
+/**
+ * The record as a figure with its name: "Flagged since Nov 26, 2026 · 18 DIP BUYs · first check Dec 24". It was a
+ * sentence of 22 words around those figures (a review of the page's words, 2026-11-28); the sentence (`trackText`) is
+ * at the pointer. From the first check on, the typical one and the market's, under the tested strip's names.
+ */
+export function trackFigure(log: SnapshotLog, today: string): TrackFigure | undefined {
+  const record = trackRecord(log, today);
+  if (!record.opened || !record.since) {
+    return undefined;
+  }
+  const flagged = `${record.opened} DIP BUY${record.opened === 1 ? '' : 's'}`;
+  const since = new Date(`${record.since}T12:00:00`).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+  const tip = trackText(log, today);
+  if (record.typicalReturn === undefined) {
+    return {label: `Followed since ${since}`, value: flagged, tip};
+  }
+  const firstCheck = dayAfter(record.since, CHECK_AFTER_DAYS);
+  if (today < firstCheck) {
+    return {label: `Flagged since ${since}`, value: `${flagged} · first check ${shortDay(firstCheck)}`, tip};
+  }
+  const market = record.typicalSpyReturn === undefined ? '' : ` · market ${signedPercent(record.typicalSpyReturn)}`;
+  return {label: `Flagged since ${since}`, value: `${flagged} · typical ${signedPercent(record.typicalReturn)}${market}`, tip};
+}
+
+export function trackText(log: SnapshotLog, today: string): string {
   const record = trackRecord(log, today);
   if (!record.opened || !record.since) {
     return '';
@@ -1843,12 +2311,20 @@ function trackText(log: SnapshotLog, today: string): string {
   if (record.typicalReturn === undefined) {
     return `Log started ${since}: following ${flagged} from here.`;
   }
+  // Under four weeks its figures are days of noise beside tests of 6 months, quoted as a result: the AI's own record
+  // waits as long before it says anything (a review, 2026-11-28, found two days quoted beside the tested strip).
+  const firstCheck = dayAfter(record.since, CHECK_AFTER_DAYS);
+  if (today < firstCheck) {
+    const one = record.opened === 1;
+    return `Since ${since} this page has flagged ${flagged}. Too early to tell how ${one ? 'it' : 'they'} did: ` +
+      `${one ? 'it' : 'the first'} can be checked from ${shortDay(firstCheck)}.`;
+  }
   // The middle one, as everywhere the page says how such stocks did ("the typical one"): an average of twenty is
   // ruled by one stock whose first recorded price was wrong.
   const index = record.typicalSpyReturn === undefined ? ''
     : `, against ${signedPercent(record.typicalSpyReturn)} for the market over the same days`;
   return `Since ${since} this page has flagged ${flagged}: the typical one is ${signedPercent(record.typicalReturn)} so far${index}. ` +
-    'A live record, not a backtest.';
+    'Recorded day by day, not worked out from past prices.';
 }
 
 /**

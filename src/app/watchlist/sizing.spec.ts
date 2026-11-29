@@ -1,5 +1,6 @@
 import {casesFor, DEFAULT_LIMIT_PERCENT, lossBudget, riskOf, shareThatFits, sizeForBudget, summarize, TestedCases, volatilityGroup} from "./sizing";
 import {computeSignal} from "./signal";
+import {AnnualStatements} from "../api/microsoft-money.service";
 import {viewOf} from "./positions";
 import {flatCloses, makeStock, NOW, reportedQuarters, weeklyPattern} from "./testing/fixtures";
 import {FIGURES_2026_11_21} from "./testing/figures";
@@ -47,6 +48,44 @@ describe('casesFor (what tested DIP BUYs of that volatility did over 26 weeks: w
 
   it("uses the app's own tested figures when none are given", () => {
     expect(casesFor(computeSignal(growing(20), NOW))!.lossPercent).toBeGreaterThan(0);
+  });
+});
+
+describe('casesFor a DIP BUY losing money (pre-registered #10: a net loss in the latest yearly report filed)', () => {
+  /** The yearly report the data source gives, with only the fields the test reads. */
+  function reporting(stock: ReturnType<typeof growing>, netIncome: number) {
+    stock.equity.analysis.annualStatements = {
+      '2025': {netIncome, endDate: '2025-12-31T00:00:00Z', sourceDate: '2026-02-20T00:00:00Z'},
+    } as unknown as AnnualStatements;
+    return stock;
+  }
+
+  it("counts the bad case 1.15 times its group's: 47% for a volatile one, the typical and good cases its group's", () => {
+    expect(casesFor(computeSignal(reporting(growing(20, [0.10, -1 / 11]), -3e6), NOW), CASES, 1.15))
+      .toEqual({...VOLATILE, lossPercent: 47, losingMoney: true});
+  });
+
+  it('counts 28% for a calm one (24% x 1.15, rounded)', () => {
+    expect(casesFor(computeSignal(reporting(growing(20), -3e6), NOW), CASES, 1.15)).toEqual({...CALM, lossPercent: 28, losingMoney: true});
+  });
+
+  it("leaves a profitable DIP BUY's bad case as its group's", () => {
+    expect(casesFor(computeSignal(reporting(growing(20, [0.10, -1 / 11]), 5e6), NOW), CASES, 1.15)).toEqual(VOLATILE);
+  });
+
+  it("leaves it as its group's when the ratio is 1 (the test had not passed)", () => {
+    expect(casesFor(computeSignal(reporting(growing(20, [0.10, -1 / 11]), -3e6), NOW), CASES, 1)).toEqual(VOLATILE);
+  });
+
+  it('is still unknown for a WATCH that is losing money', () => {
+    expect(casesFor(computeSignal(reporting(growing(5), -3e6), NOW), CASES, 1.15)).toBeUndefined();
+  });
+
+  it('makes the size that fits a loss budget smaller, by the same ratio', () => {
+    const plain = casesFor(computeSignal(growing(20, [0.10, -1 / 11]), NOW), CASES, 1.15)!;
+    const losing = casesFor(computeSignal(reporting(growing(20, [0.10, -1 / 11]), -3e6), NOW), CASES, 1.15)!;
+    expect(sizeForBudget(1000, plain.lossPercent, 10)!.shares).toBe(243);    // $1,000 / 41%
+    expect(sizeForBudget(1000, losing.lossPercent, 10)!.shares).toBe(212);   // $1,000 / 47%
   });
 });
 

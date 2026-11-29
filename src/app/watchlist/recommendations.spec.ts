@@ -1,8 +1,7 @@
 import {
-  additions, addLabel, afterSelling, badCaseTip, COLUMNS, COUNT_SOLD, couldAddLead, equalRiskShare, FIT_NOTE, fitOf, goodCaseTip, NO_SIZE_NOTE,
-  nothingToAdd, sellNote, toSell,
-  badHalfYearLine, COLUMN_HELP, fitBrief, ORDER_NOTE, ownedFit, readingOf, recommend, shareText, sizeLabel, sizeOfNew, sizeRules, sizeTip, SizingInput, splitCell, splitLines, tickHint,
-  whereItFits
+  additions, addLabel, afterSelling, badCaseTip, COLUMNS, COUNT_SOLD, couldAddHeadline, couldAddLead, equalRiskShare, FIT_NOTE, fitOf, goodCaseTip, NO_SIZE_NOTE,
+  nothingToAdd, sellFact, sellNote, splitFacts, tiedFact, toSell, TOGETHER, TOGETHER_MORE,
+  badHalfYearLine, COLUMN_HELP, fitBrief, ORDER_NOTE, typicalCaseTip, ownedFit, readingOf, recommend, shareText, sizeLabel, sizeOfNew, sizeRules, sizeTip, SizingInput, splitCell, splitLines, tickHint
 } from "./recommendations";
 import {CashSplit, SplitPart} from "./cash-split";
 import {TestedCases} from "./sizing";
@@ -180,20 +179,22 @@ describe('fitOf (what the portfolio already holds that is like the stock: facts,
     expect(fit.tied).toBeCloseTo(1, 6);
     expect(fit.recent).toBeCloseTo(1, 6);
     expect(fit.close).toBeTrue();
+    expect(fit.with!.map(it => it.symbol)).withContext('each held stock it moved closely with').toEqual(['AAA', 'BBB', 'CCC']);
     expect(fitBrief(fit)).toEqual({
-      sector: 'Technology (2)', moves: 'closely',
-      tip: 'How closely its price has moved with your stocks: 1.00 over the past year, 1.00 over the last month (0 = not at all, 1 = exactly together).',
+      sector: 'Technology (2)', moves: 'AAA +2',
+      tip: 'Its price moved closely with AAA (1.00), BBB (1.00) and CCC (1.00) over the past year, as the stocks of one group do. ' +
+        'With your stocks on average: 1.00 over the past year, 1.00 over the last month (0 = not at all, 1 = exactly together; closely is 0.5 or more).',
     });
   });
 
-  it('says so when nothing held is in its sector, and says "not closely" when it moves differently', () => {
+  it('says so when nothing held is in its sector, and says "none" when it moved closely with none of them', () => {
     const fit = fitOf(makeStock({symbol: 'NEW', sector: 'Energy', closes: closesFrom(OTHER_CYCLE)}), held)!;
     expect(fit.sameSector).toBe(0);
     expect(fit.close).toBeFalse();
     expect(fitBrief(fit).sector).toBe('Energy (none)');
-    expect(fitBrief(fit).moves).toBe('not closely');
+    expect(fitBrief(fit).moves).toBe('none');
     expect(fitBrief(fit).tip).toMatch(
-      /^How closely its price has moved with your stocks: -?0\.\d\d over the past year, -?0\.\d\d over the last month \(0 = not at all, 1 = exactly together\)\.$/);
+      /^Its price moved closely with none of your stocks over the past year\. With your stocks on average: -?0\.\d\d over the past year, -?0\.\d\d over the last month \(0 = not at all, 1 = exactly together; closely is 0\.5 or more\)\.$/);
   });
 
   it('says one stock in the singular', () => {
@@ -263,28 +264,15 @@ describe('toSell, afterSelling and sellNote (what the plan says to sell some of,
       'The plan says SELL SOME: selling AAA down to $1,000, BBB down to $2,000 and CCC down to $3,000 would free $600 in all.');
     expect(COUNT_SOLD).toBe('Count that money in the split');
   });
-});
 
-describe('whereItFits (one stock marked DIP BUY, a line for each portfolio)', () => {
-  const size = {sharePercent: 20.13, dollars: 2012.99, loss: 825.32, gain: 1711.04, capped: false};
-  const room = {sharePercent: 8.4, dollars: 840, loss: 201.6, gain: 344.4, capped: false};
-
-  it('says the size where the stock is not held, and what can be added where it is', () => {
-    const lines = whereItFits('ACME', [
-      {name: 'Brokerage', held: [], recommendations: [{symbol: 'ACME', cases: VOLATILE, size}], additions: []},
-      {name: 'Retirement', held: ['ACME'], recommendations: [], additions: [{symbol: 'ACME', ...room}]},
-      {name: 'Savings', held: ['ACME'], recommendations: [], additions: []},
-    ]);
-    expect(lines).toEqual([
-      'Brokerage: 20.1% ($2,013)',
-      'Retirement: you own it; add 8.4% ($840)',
-      'Savings: you own it, and it is at its share',
-    ]);
-  });
-
-  it('leaves out a portfolio that is worth nothing yet, and says nothing for a stock that is not marked DIP BUY', () => {
-    expect(whereItFits('ACME', [{name: 'Brokerage', held: [], recommendations: [{symbol: 'ACME', cases: VOLATILE}], additions: []}])).toEqual([]);
-    expect(whereItFits('OTHER', [{name: 'Brokerage', held: [], recommendations: [{symbol: 'ACME', cases: VOLATILE, size}], additions: []}])).toEqual([]);
+  // The owner: "too much text and not much signal". Above the table the sale is a figure with its name, beside the
+  // box that counts it; the sentence that names the stocks is where the pointer rests, and with the explanations.
+  it('gives what the sale would free as a figure with its name, and the sentence as what the pointer shows', () => {
+    expect(sellFact([])).withContext('nothing to sell: nothing to show').toBeUndefined();
+    expect(sellFact([{symbol: 'ACME', keep: 1219.51, free: 1780.49}])).toEqual({
+      label: 'SELL SOME would free', value: '$1,780', tip: 'The plan says SELL SOME: selling ACME down to $1,220 would free $1,780.',
+    });
+    expect(sellFact([{symbol: 'ACME', keep: 1219.51, free: 1780.49}, {symbol: 'ZED', keep: 1612.9, free: 400}])!.value).toBe('$2,180');
   });
 });
 
@@ -301,6 +289,18 @@ describe('the sentences of the "Could add" box', () => {
       'Each size is for adding that one stock alone: once a stock is added, the others are sized again.');
     expect(couldAddLead(1, 'Brokerage')).withContext('one stock: no order and no other size to speak of').toBe(
       '1 stock is marked DIP BUY on the Watchlist (the price dropped while the business keeps growing) and is not in Brokerage yet.');
+  });
+
+  // The owner, of a page where every box began with a paragraph: "too much text and not much signal". Beside the
+  // title stands what the paragraph's first sentence said, as a count and a few words; the paragraph itself is
+  // with the explanations of the box, behind its one control.
+  it('says beside the title how many stocks there are, whose they are not yet, and that they are not ranked', () => {
+    expect(couldAddHeadline(3, 'Brokerage')).toBe('3 stocks marked DIP BUY, not in Brokerage yet · not ranked');
+    expect(couldAddHeadline(1, 'Brokerage')).withContext('one stock: no order to speak of').toBe('1 stock marked DIP BUY, not in Brokerage yet');
+    expect(couldAddHeadline(3, 'Brokerage', 2)).withContext('owned stocks that can be added to say so in their rows').toBe(couldAddHeadline(3, 'Brokerage'));
+    expect(couldAddHeadline(0, 'Brokerage', 2)).toBe('Brokerage holds every stock marked DIP BUY · 2 could be added to');
+    expect(couldAddHeadline(0, 'Brokerage', 1)).toBe('Brokerage holds every stock marked DIP BUY · 1 could be added to');
+    expect(couldAddHeadline(0, 'Brokerage')).toBe('');
   });
 
   // The stocks that are owned, marked and under their share are rows of the same table, after the new ones, so
@@ -321,7 +321,7 @@ describe('the sentences of the "Could add" box', () => {
   it('says under the example what holds for every row, that the split was not tested, and when the cases were', () => {
     expect(sizeRules(F)).toBe(
       'A stock whose price swings more gets a smaller size. No size is more than fits your limit, and none depends on your cash. ' +
-      'How to split money between stocks was not tested. Bad case and good case were tested in 2023–2026, when the market was ' +
+      'The sizes follow from the tested cases; this way of splitting money between stocks was not tested against others. Bad case and good case were tested in 2023–2026, when the market was ' +
       'rising; in a falling market it can be worse.');
   });
 
@@ -337,34 +337,42 @@ describe('the sentences of the "Could add" box', () => {
   it('says that fit is a fact and not a reason to pick, what the brackets and "closely" mean, and where the figures are', () => {
     expect(FIT_NOTE).toBe(
       '"Sector (you own)" and "Moves with yours" say what you already own that is like the stock: its sector with, in brackets, ' +
-      'how many of your stocks are in it, and whether its price has moved closely with theirs (0.5 or more, where 0 is not at ' +
-      'all and 1 is exactly together). The figures for the past year and the last month show where the pointer rests on that ' +
+      'how many of your stocks are in it, and which of them its price has moved closely with (0.5 or more, where 0 is not at ' +
+      'all and 1 is exactly together), as the stocks of one group. The figures show where the pointer rests on that ' +
       'cell. These are facts, not a tested reason to pick one.');
     expect([COLUMNS.sector, COLUMNS.moves]).toEqual(['Sector (you own)', 'Moves with yours']);
   });
 
-  // Two short cells in place of a sentence a row: the sectors stand one under the other, and so do the "closely".
-  it('says a stock\'s fit in two short cells: its sector with how many are owned in it, and "closely" when it moves with them', () => {
+  // Two short cells in place of a sentence a row: the sectors stand one under the other, and so do the stocks held
+  // it moved with. A review found "not closely" beside the letter of a group a held stock was in: the cell names the
+  // holding, by the measure the groups are made by.
+  it('says a stock\'s fit in two short cells: its sector with how many are owned in it, and the held stocks it moved closely with', () => {
     const base = {holdings: 3, sector: 'Technology', sameSector: 2};
-    expect(fitBrief({...base, tied: 0.61, recent: 0.7, close: true})).toEqual({
-      sector: 'Technology (2)', moves: 'closely',
-      tip: 'How closely its price has moved with your stocks: 0.61 over the past year, 0.70 over the last month (0 = not at all, 1 = exactly together).',
+    expect(fitBrief({...base, tied: 0.61, recent: 0.7, with: [{symbol: 'AAA', correlation: 0.66}], close: true})).toEqual({
+      sector: 'Technology (2)', moves: 'AAA',
+      tip: 'Its price moved closely with AAA (0.66) over the past year, as the stocks of one group do. With your stocks on average: ' +
+        '0.61 over the past year, 0.70 over the last month (0 = not at all, 1 = exactly together; closely is 0.5 or more).',
     });
-    expect(fitBrief({holdings: 3, sector: 'Energy', sameSector: 0, tied: 0.31, recent: 0.2, close: false})).withContext('known, and not closely')
+    expect(fitBrief({holdings: 3, sector: 'Energy', sameSector: 0, tied: 0.31, recent: 0.2, with: [], close: false})).withContext('known, and none')
       .toEqual({
-        sector: 'Energy (none)', moves: 'not closely',
-        tip: 'How closely its price has moved with your stocks: 0.31 over the past year, 0.20 over the last month (0 = not at all, 1 = exactly together).',
+        sector: 'Energy (none)', moves: 'none',
+        tip: 'Its price moved closely with none of your stocks over the past year. With your stocks on average: 0.31 over the past year, ' +
+          '0.20 over the last month (0 = not at all, 1 = exactly together; closely is 0.5 or more).',
       });
-    expect(fitBrief({...base, tied: 0.55, close: true}).tip).withContext('too few days for the last month')
-      .toBe('How closely its price has moved with your stocks: 0.55 over the past year (0 = not at all, 1 = exactly together).');
+    expect(fitBrief({...base, tied: 0.55, with: [], close: false}).tip).withContext('too few days for the last month')
+      .toBe('Its price moved closely with none of your stocks over the past year. With your stocks on average: 0.55 over the past year ' +
+        '(0 = not at all, 1 = exactly together; closely is 0.5 or more).');
+    // A held stock of its group a little under 0.5 with it: named too, so that the cell and the letter agree.
+    expect(fitBrief({...base, tied: 0.4, with: [{symbol: 'AAA', correlation: 0.52}], close: true}, ['BBB', 'AAA']).moves).toBe('AAA +1');
+    expect(fitBrief({...base, tied: 0.4, with: [], close: false}, ['BBB']).tip).toContain('closely with BBB over the past year, as the stocks of one group do');
   });
 
   it('has nothing to say about fit for an empty portfolio, or about a stock the page knows too little of', () => {
     expect(fitBrief(undefined)).toEqual({sector: '', moves: '', tip: ''});
     // Blank means "not known" (no prices to compare), never "not closely": a reader could not tell the two apart.
     expect(fitBrief({holdings: 1, sameSector: 0, close: false})).toEqual({sector: '', moves: '', tip: ''});
-    const noSector = fitBrief({holdings: 3, sameSector: 0, tied: 0.7, close: true});
-    expect([noSector.sector, noSector.moves]).withContext('no sector on record').toEqual(['', 'closely']);
+    const noSector = fitBrief({holdings: 3, sameSector: 0, tied: 0.7, with: [{symbol: 'AAA', correlation: 0.7}], close: true});
+    expect([noSector.sector, noSector.moves]).withContext('no sector on record').toEqual(['', 'AAA']);
   });
 
   it('says why there is nothing to add', () => {
@@ -375,11 +383,38 @@ describe('the sentences of the "Could add" box', () => {
   it('says where each number of a row comes from', () => {
     const size = {sharePercent: 20.13, dollars: 2012.99, loss: 825.32, gain: 1711.04, capped: false};
     expect(sizeTip(size)).toBe('An equal share of the risk in this portfolio.');
+    // A review saw 14.9% beside 16.8% for stocks with the same swings, and no reason in sight.
+    expect(sizeTip(size, true)).toBe('An equal share of the risk in this portfolio. Smaller than for others with the same swings: ' +
+      'the company lost money in its latest yearly report, and in tests such stocks did worse in a bad half-year ' +
+      '(its bad case is counted 1.15 times its group\'s).');
+    expect(COLUMN_HELP.size).toContain('A company that lost money in its latest yearly report gets less');
+    expect(COLUMN_HELP.size).withContext('named apart from the tag under "Against"').toContain('"no profit" under "Against" is another measure');
+    expect(COLUMN_HELP.bad).toContain('but for a company that lost money in its latest yearly report: its figure is 1.15 times the group\'s.');
     expect(sizeTip({...size, capped: true})).toBe('Made smaller so that it fits your limit: an equal share of the risk would be more.');
     expect(badCaseTip(VOLATILE)).toBe(
       'In tests, 1 in 10 stocks like this lost 41% or more after 6 months. At this size that would be the amount shown.');
+    // A company losing money has a worse bad case than others with the same swings (pre-registered #10): its tip
+    // says why, so that -47% beside -41% is not left unexplained.
+    expect(badCaseTip({...VOLATILE, lossPercent: 47, losingMoney: true})).toBe(
+      'In tests, 1 in 10 stocks like this lost 47% or more after 6 months. That is more than others with the same swings: ' +
+      'the company lost money in its latest yearly report, and in tests such stocks did worse in a bad half-year. At this size that would be the amount shown.');
+    // The typical result has a column of its own between the two cases (the owner's word, after a review found that
+    // "−$811 · +$1,681" reads as an upside twice the downside): each of the three says its own figure.
+    expect(typicalCaseTip(MIDDLE)).toBe(
+      'In tests, the typical stock like this ended at −0.1% after 6 months: half did better, half worse. At this size that would be the amount shown.');
     expect(goodCaseTip(MIDDLE)).toBe(
-      'In tests, 1 in 10 stocks like this gained 56% or more after 6 months. The typical one ended at −0.1%.');
+      'In tests, 1 in 10 stocks like this gained 56% or more after 6 months. At this size that would be the amount shown.');
+  });
+
+  // In a ticked row the three cases are for the amount the money would buy, and each says so.
+  it('says of a case in a ticked row that it is worked out for the amount the money would buy', () => {
+    expect(badCaseTip(VOLATILE, '$1,000')).toBe(
+      'In tests, 1 in 10 stocks like this lost 41% or more after 6 months. On the $1,000 the money would buy, that would be the amount shown.');
+    expect(typicalCaseTip(MIDDLE, '$1,000')).toBe(
+      'In tests, the typical stock like this ended at −0.1% after 6 months: half did better, half worse. ' +
+      'On the $1,000 the money would buy, that would be the amount shown.');
+    expect(goodCaseTip(MIDDLE, '$1,000')).toBe(
+      'In tests, 1 in 10 stocks like this gained 56% or more after 6 months. On the $1,000 the money would buy, that would be the amount shown.');
   });
 });
 
@@ -401,7 +436,7 @@ describe('readingOf (the first row of "Could add" worked out in words, a line fo
   });
 
   it('has a line for each number of the row, under the name of its column', () => {
-    expect(readingOf(first(VOLATILE, threeInBetween), threeInBetween, F)!.lines.map(it => it.label)).toEqual(['Size', 'Bad case', 'Good case']);
+    expect(readingOf(first(VOLATILE, threeInBetween), threeInBetween, F)!.lines.map(it => it.label)).toEqual(['Size', 'Bad case', 'Typical', 'Good case']);
   });
 
   it('says what the size is a share of, in an order that can be checked, and why it is that share', () => {
@@ -412,20 +447,21 @@ describe('readingOf (the first row of "Could add" worked out in words, a line fo
   });
 
   // What was measured is stocks marked DIP BUY that swing that much, not every stock that does: the sentence says so.
-  it('says what the two cases are and what they come to at that size, with the typical result beside the good one', () => {
-    const [, bad, good] = lines(VOLATILE, threeInBetween);
+  it('says what the two cases are and what they come to at that size, with the typical result between them', () => {
+    const [, bad, typical, good] = lines(VOLATILE, threeInBetween);
     // The limit is the most to lose on one stock ($2,000 here), not the most to hold of it: the size, $2,013, is more
     // than the limit and fits it all the same. Read side by side without that, the two looked like a contradiction.
     expect(bad).toBe('In tests, 1 in 10 stocks marked DIP BUY that swing as much as ACME lost 41% or more after 6 months. ' +
       'On $2,013 that is −$825, within the $2,000 you accept to lose on one stock.');
     // Whole dollars, as in the row: these are worked out from tests, not counted.
-    expect(good).toBe('In the same tests, 1 in 10 gained 85% or more: +$1,711. The typical one ended at +2.4%: +$48.');
+    expect(typical).toBe('In the same tests the typical one ended at +2.4%: +$48. Half did better, half worse.');
+    expect(good).toBe('In the same tests, 1 in 10 gained 85% or more: +$1,711.');
   });
 
   it('says a typical result that is a small loss as a loss', () => {
     // A third of $10,000: $3,333. The typical stock in between ended at −0.1%.
     expect(lines(MIDDLE, worth10000([]), 'ZED')[2]).toBe(
-      'In the same tests, 1 in 10 gained 56% or more: +$1,867. The typical one ended at −0.1%: −$3.');
+      'In the same tests the typical one ended at −0.1%: −$3. Half did better, half worse.');
   });
 
   it('says so when the portfolio would hold fewer than three stocks: the size then counts three', () => {
@@ -469,34 +505,33 @@ describe('the sentences of the cash split in "Could add"', () => {
     stocksBefore: 3, stocksAfter: 4, togetherLossBefore: 2790, togetherLossAfter: 3200, ...o,
   });
   const three = [part({symbol: 'AAA'}), part({symbol: 'BBB'}), part({symbol: 'CCC'})];
-  const ONE_SHORT = 'The one you ticked is $2,013 short of its share. Your $1,000 covers a part of that.';
+  const ONE_SHORT = 'The one you ticked is $2,013 short of its size. Your $1,000 covers a part of that.';
   const CASH_SOURCE = 'The cash is what you entered under "Cash" in the "Your plan today" box.';
-  const BAD_CASE = 'A bad half-year for every marked stock at once: −$2,790 today, −$3,200 after. ' +
+  const BAD_CASE = 'A bad half-year for every DIP BUY at once: −$2,790 today, −$3,200 after. ' +
     'More of your money would be in stocks, and cash cannot fall.';
 
   // With what selling would free counted, the money is no longer the cash alone, and a portfolio may have no cash
   // at all: the column and the heading over the lines then have another name.
   it('names the column of the second amount: by the cash, or by the money once what selling would free is counted', () => {
+    expect(COLUMNS.typical).withContext('between the two cases').toBe('Typical');
     expect(COLUMNS.cash).toBe('With your cash');
     expect(COLUMNS.money).toBe('With the money');
   });
 
-  it('says under the lead that ticking is the way in, and how much cash there is to split', () => {
-    expect(tickHint(1000)).toBe(
-      "Tick the ones you are thinking of buying: the page then splits this portfolio's cash ($1,000) between them.");
+  // The one sentence the box keeps in sight: an instruction, starting with what to do.
+  it('says in one short instruction that ticking is the way in, and how much cash there is to split', () => {
+    expect(tickHint(1000)).toBe('Tick stocks to split your cash ($1,000) between them.');
   });
 
   it('says where to enter the cash when the portfolio has none', () => {
-    const none = 'Tick the ones you are thinking of buying. This portfolio has no cash entered, so there is nothing to split yet: ' +
-      'enter it in the "Your plan today" box, under "Cash".';
+    const none = 'No cash to split yet: enter it in the "Your plan today" box, under "Cash".';
     expect(tickHint(undefined)).toBe(none);
     expect(tickHint(0)).toBe(none);
   });
 
   it('says in the hint that what selling would free is split too, once that is counted', () => {
-    expect(tickHint(4000, 1780.49)).toBe(
-      "Tick the ones you are thinking of buying: the page then splits this portfolio's cash and what selling would free ($5,780) between them.");
-    const freedOnly = 'Tick the ones you are thinking of buying: the page then splits what selling would free ($1,780) between them.';
+    expect(tickHint(4000, 1780.49)).toBe('Tick stocks to split your cash and what selling would free ($5,780) between them.');
+    const freedOnly = 'Tick stocks to split what selling would free ($1,780) between them.';
     expect(tickHint(0, 1780.49)).toBe(freedOnly);
     expect(tickHint(undefined, 1780.49)).toBe(freedOnly);
   });
@@ -504,8 +539,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   // "There is nothing to split yet" over a box that offers money to split would not be the whole truth.
   it('names the other way to have something to split, when the plan says to sell some of a stock and that is not counted', () => {
     expect(tickHint(0, 0, true)).toBe(
-      'Tick the ones you are thinking of buying. This portfolio has no cash entered, so there is nothing to split yet: ' +
-      'enter it in the "Your plan today" box, under "Cash", or tick "Count that money in the split".');
+      'No cash to split yet: enter it in the "Your plan today" box, under "Cash", or tick "Count that money in the split".');
     expect(tickHint(1000, 0, true)).withContext('with cash there is something to split: the hint stays as it is').toBe(tickHint(1000));
     expect(splitLines(split({parts: three, cash: 0, gap: 13896, placed: 0, stocksAfter: 3, togetherLossAfter: 2790}), {offered: true})).toEqual([
       'You ticked 3, but this portfolio has no cash to split. Enter it in the "Your plan today" box, under "Cash", ' +
@@ -529,31 +563,44 @@ describe('the sentences of the cash split in "Could add"', () => {
 
   it('says where the pointer rests what the amount is measured against, with the amount that stood beside it', () => {
     expect(splitCell(part()).tip).toBe(
-      'It is $2,013 short of its share with the stocks you ticked in the portfolio. This covers a part of that, ' +
+      'It is $2,013 short of its size with the stocks you ticked in the portfolio. This covers a part of that, ' +
       'the same part for every stock you ticked.');
     expect(splitCell(part({dollars: 2012.99, bound: 'share'})).tip).toBe(
-      'This is all it is short of its share with the stocks you ticked in the portfolio.');
+      'This is all it is short of its size with the stocks you ticked in the portfolio.');
     expect(splitCell(part({gap: 1219.51, dollars: 1219.51, bound: 'limit'})).tip).withContext('held back by the limit: the row says so under "Size"')
-      .toBe('This is all it is short of its share with the stocks you ticked in the portfolio. Your limit holds that share back.');
+      .toBe('This is all it is short of its size with the stocks you ticked in the portfolio. Your limit holds that share back.');
     expect(splitCell(part({dollars: 0})).tip).withContext('no money at all')
-      .toBe('It is $2,013 short of its share with the stocks you ticked in the portfolio, and there is no money to split.');
+      .toBe('It is $2,013 short of its size with the stocks you ticked in the portfolio, and there is no money to split.');
     expect(splitCell(part({gap: 3000.2, dollars: 2999.9})).tip).withContext('a part by cents: the two print the same')
-      .toBe('This is all it is short of its share with the stocks you ticked in the portfolio.');
+      .toBe('This is all it is short of its size with the stocks you ticked in the portfolio.');
   });
 
   it('says what the columns of a row\'s numbers are, for a heading that is pointed at or reached with the Tab key', () => {
     expect(COLUMN_HELP).toEqual({
-      size: 'What the stock would get if it were the only one you add: a share of what this portfolio is worth, and that share in dollars.',
-      bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks like it lost that much or more after 6 months.',
-      good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks like it gained that much or more after 6 months.',
+      size: 'What the stock would get if it were the only one you add: a share of what this portfolio is worth, and that share in dollars. ' +
+        'With two or more ticked, a ticked row\'s size is bought together with the others, what "Your mix" adds up. ' +
+        'A company that lost money in its latest yearly report gets less: in tests such stocks did worse in a bad half-year. ' +
+        '("no profit" under "Against" is another measure, the profit per share over the past year.)',
+      bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks of its group by "Swings" (calm, in between or volatile) ' +
+        'lost that much or more after 6 months. Stocks of one group share the figure, but for a company that lost money in its ' +
+        "latest yearly report: its figure is 1.15 times the group's.",
+      good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks of its group by "Swings" gained that much or more ' +
+        'after 6 months.',
+      typical: 'What that size would have made in the typical half-year: in tests, the middle stock of its group by "Swings" ended there ' +
+        'after 6 months. Half did better, half worse.',
       cash: 'What the money to split would buy of each stock you ticked. A stock you did not tick shows nothing here.',
+      // Found by a review: these two headings said nothing where the pointer rests. What they say is the note's.
+      sector: 'The stock\'s sector and, in brackets, how many of your stocks are in it. A fact, not a tested reason to pick one.',
+      moves: 'The stocks you own that its price moved closely with over the past year (0.5 or more, where 0 is not at all and 1 is ' +
+        'exactly together), as the stocks of one group: "none" when it moved closely with none. The figures show where the pointer ' +
+        'rests on a cell. A fact, not a tested reason to pick one.',
     });
   });
 
   it('gives a reason, not a bare zero, for a ticked stock that gets nothing, and the whole of it where the pointer rests', () => {
     expect(splitCell(part({gap: 0, dollars: 0, bound: 'none'}))).toEqual({
-      amount: '—', note: 'at its share',
-      tip: 'With the stocks you ticked in the portfolio its share is smaller, and you hold that much of it already.',
+      amount: '—', note: 'at its size',
+      tip: 'With the stocks you ticked in the portfolio its size is smaller, and you hold that much of it already.',
     });
   });
 
@@ -561,16 +608,123 @@ describe('the sentences of the cash split in "Could add"', () => {
     expect(splitLines(split())).toEqual([ONE_SHORT, 'You would hold 4 stocks instead of 3.', BAD_CASE, CASH_SOURCE]);
   });
 
+  // The owner: "too much text and not much signal". What a tick answers stands beside the lead as figures with
+  // their names; each keeps its sentence for the pointer, and the sentences stay with the box's explanations.
+  describe('splitFacts (the answer to a tick as labelled figures)', () => {
+    it('gives what the ticked stock is short of, the cash, the stocks held and the bad half-year, each with its sentence', () => {
+      expect(splitFacts(split())).toEqual({
+        instead: '',
+        facts: [
+          // Not "short of its size": beside a stock, "shares" reads as shares of stock (found by a review).
+          {label: 'The one ticked could take', value: '$2,013', tip: ONE_SHORT},
+          // How the cash is shared, in sight (a review had to work it out from a column).
+          {label: 'Cash to split', value: '$1,000, 50% of the $2,013', tip: CASH_SOURCE},
+          {label: 'Stocks you own', value: '3 today, 4 after', tip: 'You would hold 4 stocks instead of 3.'},
+          {label: 'Bad half-year, every DIP BUY at once', value: '−$2,790 today, −$3,200 after', tip: BAD_CASE},
+        ],
+      });
+    });
+
+    it('names the figure for several, and says what stays cash when the cash covers everything', () => {
+      const facts = splitFacts(split({parts: three, cash: 20000, gap: 13896, placed: 13896, left: 6104, stocksAfter: 6})).facts;
+      expect(facts.map(it => [it.label, it.value])).toEqual([
+        ['The 3 ticked could take', '$13,896 bought together'], ['Cash to split', '$20,000'], ['Stays cash', '$6,104'],
+        ['Stocks you own', '3 today, 6 after'], ['Bad half-year, every DIP BUY at once', '−$2,790 today, −$3,200 after'],
+      ]);
+      expect(splitFacts(split({parts: three, cash: 13896, gap: 13896, placed: 13896, left: 0})).facts.map(it => it.label))
+        .withContext('nothing over: no figure for it').not.toContain('Stays cash');
+    });
+
+    it('leaves out the stocks held when that does not change, and gives one number for a portfolio that held none', () => {
+      expect(splitFacts(split({stocksBefore: 3, stocksAfter: 3})).facts.map(it => it.label)).not.toContain('Stocks you own');
+      expect(splitFacts(split({stocksBefore: 0, stocksAfter: 4})).facts.find(it => it.label === 'Stocks you own')!.value).toBe('4 after');
+    });
+
+    it('names the money by what it is once what selling would free is counted', () => {
+      const withSale = splitFacts(split({cash: 5780.49, gap: 9000, placed: 5780.49}), {freed: 1780.49, cash: 4000}).facts;
+      expect(withSale.map(it => [it.label, it.value]).slice(0, 2)).toEqual([['The one ticked could take', '$9,000'], ['Cash and sale money to split', '$5,780, 64% of the $9,000']]);
+      expect(withSale[withSale.length - 1].value).withContext('after is after selling and buying').toBe('−$2,790 today, −$3,200 after selling and buying');
+      const saleOnly = splitFacts(split({cash: 1780.49, gap: 9000, placed: 1780.49}), {freed: 1780.49, cash: 0}).facts;
+      expect(saleOnly[1].label).toBe('Sale money to split');
+      const over = splitFacts(split({cash: 5780.49, gap: 2012.99, placed: 2012.99, left: 3767.5}), {freed: 1780.49, cash: 4000}).facts;
+      expect(over.map(it => [it.label, it.value])[2]).withContext('not all of it is cash today').toEqual(['Would be left as cash', '$3,768']);
+    });
+
+    it('says for a portfolio with no marked stock yet what the purchase itself could lose', () => {
+      const first = splitFacts(split({togetherLossBefore: 0, togetherLossAfter: 410})).facts;
+      expect([first[first.length - 1].label, first[first.length - 1].value]).toEqual(['Bad half-year, what you would buy', '−$410']);
+    });
+
+    // An owned stock ticked beside new ones is often at its size already: the figure counts the ones with room.
+    it('names the figure by the ticked stocks that have room, when some are at their share already', () => {
+      const atShare = part({symbol: 'CCC', owned: true, gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
+      const facts = splitFacts(split({parts: [part(), part({symbol: 'BBB'}), atShare], cash: 8000, gap: 13896, placed: 8000, stocksAfter: 5})).facts;
+      expect([facts[0].label, facts[0].value]).toEqual(['2 of the 3 ticked could take', '$13,896 bought together']);
+    });
+
+    // Two reviews added up the rows' "Size" ($10,542), found a smaller amount here ($7,896) and stopped trusting the
+    // box; a third could not decode "the same 51% of what each could take", what each could take being in no cell.
+    it('sets what the ticked could take beside their sizes added up, and the cash as a part of it', () => {
+      const three = split({parts: [part(), part({symbol: 'BBB'}), part({symbol: 'CCC'})], cash: 4000, gap: 7896, placed: 4000, stocksAfter: 6});
+      const facts = splitFacts(three, {alone: {ACME: 3514, BBB: 3514, CCC: 3514}}).facts;
+      expect([facts[0].label, facts[0].value]).toEqual(['The 3 ticked could take', '$7,896 bought together, less than alone ($10,542)']);
+      expect(facts[0].tip).toContain(TOGETHER);
+      expect([facts[1].label, facts[1].value]).toEqual(['Cash to split', '$4,000, 51% of the $7,896, the same part for each']);
+      // Without every row's size there is no sum to set beside it.
+      expect(splitFacts(three, {alone: {ACME: 3514}}).facts[0].value).toBe('$7,896 bought together');
+      // In a portfolio of few stocks they can take more: said so, with the reason that fits.
+      const more = splitFacts(three, {alone: {ACME: 2000, BBB: 2000, CCC: 2000}}).facts[0];
+      expect(more.value).toBe('$7,896 bought together, more than alone ($6,000)');
+      expect(more.tip).toContain(TOGETHER_MORE);
+      expect(more.tip).not.toContain(TOGETHER);
+    });
+
+    // Which of the ticked stocks moved together is a fact about them, so it stands with the figures: the stocks
+    // and their group, and the sentence where the pointer rests.
+    it('gives which of the ticked stocks moved together as one more figure, with its sentence', () => {
+      const tied = {groups: [{letter: 'A', index: 0, symbols: ['AAA', 'BBB', 'CCC'], level: 0.7, sector: ''}], alone: ['DDD'], unknown: []};
+      expect(tiedFact(['AAA', 'BBB', 'DDD'], tied)).toEqual({
+        label: 'Moved together', value: 'AAA and BBB (group A)',
+        tip: 'AAA and BBB are both in group A: over the past year they moved closely together.',
+      });
+      expect(tiedFact(['AAA', 'DDD'], tied)).toEqual({
+        label: 'Moved together', value: 'none of the 2', tip: 'None of the 2 you ticked moved closely with another of them over the past year.',
+      });
+      expect(tiedFact(['AAA'], tied)).withContext('one stock has no other to move with').toBeUndefined();
+      // A review had to find the letter of a stock held far up the page: it is named with the ticked.
+      expect(tiedFact(['AAA', 'BBB', 'DDD'], tied, ['CCC', 'EEE'])).toEqual({
+        label: 'Moved together', value: 'AAA and BBB (group A, with CCC you own)',
+        tip: 'AAA and BBB are both in group A: over the past year they moved closely together. CCC, which you own, is in group A too.',
+      });
+      expect(tiedFact(['AAA', 'DDD'], tied, ['CCC'])).toEqual({
+        label: 'Moved together', value: 'AAA with CCC you own (group A)',
+        tip: 'None of the 2 you ticked moved closely with another of them over the past year. AAA is in group A with CCC, which you own.',
+      });
+      expect(tiedFact(['AAA', 'BBB'], {groups: [], alone: [], unknown: []})).withContext('no groups on the page').toBeUndefined();
+    });
+
+    // Where the sentences had one line that said why nothing is split, that line is the answer: no figures.
+    it('gives the one sentence in place of figures when nothing is split, or nothing is short', () => {
+      expect(splitFacts(split({parts: three, cash: 0, gap: 13896, placed: 0, stocksAfter: 3, togetherLossAfter: 2790}))).toEqual({
+        facts: [], instead: 'You ticked 3, but this portfolio has no cash to split. Enter it in the "Your plan today" box, under "Cash".',
+      });
+      const none = part({gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
+      expect(splitFacts(split({parts: [none], gap: 0, placed: 0, left: 1000, stocksAfter: 3, togetherLossAfter: 2790}))).toEqual({
+        facts: [], instead: 'The one you ticked is at its size already, so none of your $1,000 goes to it.',
+      });
+    });
+  });
+
   it('says for several that each gets the same part of what it is short of', () => {
     expect(splitLines(split({parts: three, cash: 8000, gap: 13896, placed: 8000, stocksAfter: 6}))[0]).toBe(
-      'The 3 you ticked are $13,896 short of their shares. Your $8,000 covers a part of that, the same part for each.');
+      'The 3 you ticked are $13,896 short of their sizes bought together. Your $8,000 covers a part of that, the same part for each.');
   });
 
   it('says what stays cash when the cash covers everything', () => {
     expect(splitLines(split({parts: three, cash: 20000, gap: 13896, placed: 13896, left: 6104}))[0]).toBe(
-      'The 3 you ticked are $13,896 short of their shares. Your $20,000 covers all of it, and $6,104 stays cash.');
+      'The 3 you ticked are $13,896 short of their sizes bought together. Your $20,000 covers all of it, and $6,104 stays cash.');
     expect(splitLines(split({parts: three, cash: 13896, gap: 13896, placed: 13896, left: 0}))[0]).toBe(
-      'The 3 you ticked are $13,896 short of their shares. Your $13,896 covers all of it.');
+      'The 3 you ticked are $13,896 short of their sizes bought together. Your $13,896 covers all of it.');
   });
 
   it('says only that there is no cash to split, and where to enter it, when there is none', () => {
@@ -579,14 +733,14 @@ describe('the sentences of the cash split in "Could add"', () => {
     ]);
   });
 
-  it('says that the ticked stocks are at their shares when nothing is short', () => {
+  it('says that the ticked stocks are at their sizes when nothing is short', () => {
     const none = part({gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
     expect(splitLines(split({parts: [none, none, none], gap: 0, placed: 0, left: 1000, stocksAfter: 3, togetherLossAfter: 2790}))).toEqual([
-      'The 3 you ticked are at their shares already, so none of your $1,000 goes to them.',
+      'The 3 you ticked are at their sizes already, so none of your $1,000 goes to them.',
       CASH_SOURCE,
     ]);
     expect(splitLines(split({parts: [none], gap: 0, placed: 0, left: 1000, stocksAfter: 3, togetherLossAfter: 2790}))[0]).toBe(
-      'The one you ticked is at its share already, so none of your $1,000 goes to it.');
+      'The one you ticked is at its size already, so none of your $1,000 goes to it.');
   });
 
   it('says how many stocks the portfolio would hold only when that changes', () => {
@@ -607,17 +761,17 @@ describe('the sentences of the cash split in "Could add"', () => {
     });
   });
 
-  // An owned stock ticked beside new ones is often at its share already. The line then said "The 3 you ticked are
+  // An owned stock ticked beside new ones is often at its size already. The line then said "The 3 you ticked are
   // short", and "the same part for each", with one row beside it saying "at its share".
   it('counts in its first line only the ticked stocks that are short of something, and says where the others stand', () => {
     const atShare = part({symbol: 'CCC', owned: true, gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
     expect(splitLines(split({parts: [part(), part({symbol: 'BBB'}), atShare], cash: 8000, gap: 13896, placed: 8000, stocksAfter: 5}))[0]).toBe(
-      '2 of the 3 you ticked are $13,896 short of their shares; the other is at its share already. ' +
+      '2 of the 3 you ticked are $13,896 short of their sizes bought together; the other is at its size already. ' +
       'Your $8,000 covers a part of that, the same part for each of the 2.');
     expect(splitLines(split({parts: [part(), atShare, {...atShare, symbol: 'DDD'}]}))[0]).toBe(
-      '1 of the 3 you ticked is $2,013 short of its share; the other 2 are at their shares already. Your $1,000 covers a part of that.');
+      '1 of the 3 you ticked is $2,013 short of its size; the other 2 are at their sizes already. Your $1,000 covers a part of that.');
     expect(splitLines(split({parts: [part({dollars: 2012.99, bound: 'share'}), atShare], cash: 3000, placed: 2012.99, left: 987.01}))[0]).toBe(
-      '1 of the 2 you ticked is $2,013 short of its share; the other is at its share already. ' +
+      '1 of the 2 you ticked is $2,013 short of its size; the other is at its size already. ' +
       'Your $3,000 covers all of it, and $987 stays cash.');
   });
 
@@ -630,7 +784,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   it('says why an amount is less than "Size" although the money covers all of it, and only then', () => {
     const smaller = `With the others you ticked in the portfolio a stock's share is smaller than alone: that is why an amount ` +
       `can be less than the stock's "Size".`;
-    // Three ticked, each $2,013 short of its share, and $8,000 to split: every one gets all it is short of.
+    // Three ticked, each $2,013 short of its size, and $8,000 to split: every one gets all it is short of.
     const whole = (symbol: string) => part({symbol, dollars: 2012.99, bound: 'share'});
     const ticked = split({parts: [whole('AAA'), whole('BBB'), whole('CCC')], cash: 8000, gap: 6038.97, placed: 6038.97, left: 1961.03, stocksAfter: 6});
     const said = (alone: Record<string, number>) => splitLines(ticked, {alone});
@@ -667,7 +821,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   it('has no line about a bad half-year while nothing would be bought', () => {
     const none = part({gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
     expect(badHalfYearLine(split({parts: [none], gap: 0, placed: 0, left: 1000, stocksAfter: 3, togetherLossAfter: 2790})))
-      .withContext('the ticked stock is at its share').toBe('');
+      .withContext('the ticked stock is at its size').toBe('');
     expect(badHalfYearLine(split({cash: 0, placed: 0, stocksAfter: 3, togetherLossAfter: 2790}))).withContext('no cash to split').toBe('');
     expect(badHalfYearLine(split(), {keep: 600, keepUnknown: true})).withContext('what is kept outside stocks cannot be worked out').toBe('');
   });
@@ -677,7 +831,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   it('says that an order by a column is the reader\'s own view, not a ranking by the page', () => {
     expect(ORDER_NOTE).toBe(
       'A click on a heading orders the rows by its column, and a second click turns the order round. ' +
-      'That is your own view of them: the page ranks nothing.');
+      'With the Shift key held, a click adds the column to the order. That is your own view of them: the page ranks nothing.');
   });
 
   it('says "1 stock" for one', () => {
@@ -692,20 +846,20 @@ describe('the sentences of the cash split in "Could add"', () => {
   it('says "all" exactly when the two amounts of the sentence print the same', () => {
     const two = [part({symbol: 'AAA', gap: 3000.2, dollars: 2999.9}), part({symbol: 'BBB', gap: 3000.2, dollars: 2999.9})];
     expect(splitLines(split({parts: two, cash: 5999.8, gap: 6000.4, placed: 5999.8, left: 0}))[0]).toBe(
-      'The 2 you ticked are $6,000 short of their shares. Your $6,000 covers all of it.');
+      'The 2 you ticked are $6,000 short of their sizes bought together. Your $6,000 covers all of it.');
     expect(splitLines(split({parts: two, cash: 5999.8, gap: 6001.4, placed: 5999.8, left: 0}))[0]).withContext('a dollar apart')
-      .toBe('The 2 you ticked are $6,001 short of their shares. Your $6,000 covers a part of that, the same part for each.');
+      .toBe('The 2 you ticked are $6,001 short of their sizes bought together. Your $6,000 covers a part of that, the same part for each.');
   });
 
   it('says so when the money that selling would free is counted with the cash', () => {
     const lines = splitLines(split({parts: [part({gap: 4000, dollars: 2780.49})], cash: 2780.49, gap: 4000, placed: 2780.49}), {freed: 1780.49});
     expect(lines[0]).toBe(
-      'The one you ticked is $4,000 short of its share. Your $2,780 (your cash and what selling would free) covers a part of that.');
+      'The one you ticked is $4,000 short of its size. Your $2,780 (your cash and what selling would free) covers a part of that.');
     expect(lines[lines.length - 1]).toBe(
       'The cash is what you entered under "Cash" in the "Your plan today" box; $1,780 of the $2,780 is what SELL SOME would free.');
     const atItsShare = split({parts: [part({owned: true, gap: 0, dollars: 0, bound: 'none'})], cash: 2780.49, gap: 0, placed: 0, left: 2780.49});
     expect(splitLines(atItsShare, {freed: 1780.49})[0]).withContext('nothing ticked is short of anything').toBe(
-      'The one you ticked is at its share already, so none of your $2,780 (your cash and what selling would free) goes to it.');
+      'The one you ticked is at its size already, so none of your $2,780 (your cash and what selling would free) goes to it.');
   });
 
   // Money that is in a stock today cannot "stay" cash, and a portfolio without cash has none to stay.
@@ -714,22 +868,22 @@ describe('the sentences of the cash split in "Could add"', () => {
       parts: [part({gap: 1219.51, dollars: 1219.51, bound: 'limit'})], cash, gap: 1219.51, placed: 1219.51, left: cash - 1219.51,
     });
     expect(splitLines(covered(5780.49), {freed: 1780.49})[0]).toBe(
-      'The one you ticked is $1,220 short of its share. Your $5,780 (your cash and what selling would free) covers all of it, ' +
+      'The one you ticked is $1,220 short of its size. Your $5,780 (your cash and what selling would free) covers all of it, ' +
       'and $4,561 would be left as cash.');
     expect(splitLines(covered(1780.49), {freed: 1780.49})[0]).withContext('no cash entered').toBe(
-      'The one you ticked is $1,220 short of its share. The $1,780 that selling would free covers all of it, ' +
+      'The one you ticked is $1,220 short of its size. The $1,780 that selling would free covers all of it, ' +
       'and $561 would be left as cash.');
     expect(splitLines(covered(4000))[0]).withContext('cash alone: it is cash today and stays so').toBe(
-      'The one you ticked is $1,220 short of its share. Your $4,000 covers all of it, and $2,780 stays cash.');
+      'The one you ticked is $1,220 short of its size. Your $4,000 covers all of it, and $2,780 stays cash.');
   });
 
   it('says so when what selling would free is all there is to split: the portfolio has no cash', () => {
     const lines = splitLines(split({parts: [part({gap: 4000, dollars: 1780.49})], cash: 1780.49, gap: 4000, placed: 1780.49}), {freed: 1780.49});
-    expect(lines[0]).toBe('The one you ticked is $4,000 short of its share. The $1,780 that selling would free covers a part of that.');
+    expect(lines[0]).toBe('The one you ticked is $4,000 short of its size. The $1,780 that selling would free covers a part of that.');
     expect(lines[lines.length - 1]).toBe('This portfolio has no cash entered: the $1,780 is what SELL SOME would free.');
     const atItsShare = split({parts: [part({owned: true, gap: 0, dollars: 0, bound: 'none'})], cash: 1780.49, gap: 0, placed: 0, left: 1780.49});
     expect(splitLines(atItsShare, {freed: 1780.49})[0]).withContext('nothing ticked is short of anything').toBe(
-      'The one you ticked is at its share already, so none of the $1,780 that selling would free goes to it.');
+      'The one you ticked is at its size already, so none of the $1,780 that selling would free goes to it.');
   });
 
   // With a sale counted "after" is after selling AND buying, and the line says so: a purchase alone never lowers
@@ -738,7 +892,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   // bought than is sold; stocks that swing more when less is bought and the sum is up all the same (a calm stock
   // sold, a volatile one bought); the sale, when the sum is down.
   it('says after what, and why the sum went the way it did, once what selling would free is counted', () => {
-    const sums = 'A bad half-year for every marked stock at once';
+    const sums = 'A bad half-year for every DIP BUY at once';
     const lessBought = (o: Partial<CashSplit>) => splitLines(split({
       parts: [part({gap: 1219.51, dollars: 1219.51, bound: 'limit'})], cash: 6780.49, gap: 1219.51, placed: 1219.51, left: 5560.98, ...o,
     }), {freed: 1780.49})[2];
@@ -760,7 +914,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   // The sums are worked out from tests, like the cells of the two case columns: whole dollars, also under $100.
   it('says the sums in whole dollars', () => {
     expect(splitLines(split({togetherLossBefore: 46.4, togetherLossAfter: 127.3}))[2]).toBe(
-      'A bad half-year for every marked stock at once: −$46 today, −$127 after. More of your money would be in stocks, and cash cannot fall.');
+      'A bad half-year for every DIP BUY at once: −$46 today, −$127 after. More of your money would be in stocks, and cash cannot fall.');
     expect(splitLines(split({togetherLossBefore: 0, togetherLossAfter: 80.6}))[2]).toBe(
       'A bad half-year for what you would buy, all at once: −$81. Today that money is cash, and cash cannot fall.');
   });
@@ -777,32 +931,29 @@ describe('the sentences of the cash split in "Could add"', () => {
   // A second limit of the user's own: a share of the portfolio stays outside stocks ("Keep outside stocks"), so only
   // the money above it is split. Here it is $2,000, a fifth of a $10,000 portfolio.
   describe('with a share kept outside stocks', () => {
-    const tick = 'Tick the ones you are thinking of buying';
-
     it('says in the hint how much is above what is kept: that is what is split', () => {
       expect(tickHint(3000, 0, false, 2000)).toBe(
-        `${tick}: the page then splits this portfolio's cash above the $2,000 you keep outside stocks ($1,000) between them.`);
+        'Tick stocks to split your cash above the $2,000 you keep outside stocks ($1,000) between them.');
       expect(tickHint(3000, 1500, false, 2000)).withContext('with what selling would free counted').toBe(
-        `${tick}: the page then splits this portfolio's cash and what selling would free, above the $2,000 you keep outside stocks ($2,500), ` +
-        'between them.');
+        'Tick stocks to split your cash and what selling would free, above the $2,000 you keep outside stocks ($2,500), between them.');
       expect(tickHint(0, 3000, false, 2000)).withContext('no cash entered').toBe(
-        `${tick}: the page then splits what selling would free, above the $2,000 you keep outside stocks ($1,000), between them.`);
+        'Tick stocks to split what selling would free, above the $2,000 you keep outside stocks ($1,000), between them.');
     });
 
     it('says in the hint that there is nothing to split when all the money lies within what is kept', () => {
-      const within = `${tick}. Your cash ($1,500) is within the $2,000 you keep outside stocks, so there is nothing to split yet.`;
+      const within = 'Nothing to split yet: your cash ($1,500) is within the $2,000 you keep outside stocks.';
       expect(tickHint(1500, 0, false, 2000)).toBe(within);
       expect(tickHint(1500, 0, true, 2000)).withContext('a sale is on offer').toBe(`${within} Or tick "Count that money in the split".`);
       expect(tickHint(100, 1500, false, 2000)).toBe(
-        `${tick}. Your cash and what selling would free ($1,600) are within the $2,000 you keep outside stocks, so there is nothing to split yet.`);
+        'Nothing to split yet: your cash and what selling would free ($1,600) are within the $2,000 you keep outside stocks.');
       expect(tickHint(0, 1500, false, 2000)).toBe(
-        `${tick}. What selling would free ($1,500) is within the $2,000 you keep outside stocks, so there is nothing to split yet.`);
+        'Nothing to split yet: what selling would free ($1,500) is within the $2,000 you keep outside stocks.');
       expect(tickHint(3000, 0, false, 0)).withContext('nothing kept: as before').toBe(tickHint(3000));
     });
 
     // With no cash entered, "enter it" alone would mislead: any cash up to what is kept still leaves nothing to split.
     it('says in the hint that only cash above what is kept is split, when no cash is entered', () => {
-      const none = `${tick}. This portfolio has no cash entered, and only cash above the $2,000 you keep outside stocks is split: ` +
+      const none = 'No cash to split yet, and only cash above the $2,000 you keep outside stocks is split: ' +
         'enter it in the "Your plan today" box, under "Cash"';
       expect(tickHint(0, 0, false, 2000)).toBe(`${none}.`);
       expect(tickHint(undefined, 0, true, 2000)).withContext('a sale is on offer').toBe(`${none}, or tick "Count that money in the split".`);
@@ -813,7 +964,7 @@ describe('the sentences of the cash split in "Could add"', () => {
     it('splits nothing while a stock has no price: what is kept cannot be worked out then', () => {
       const unknown = 'one of your stocks has no price, so what you keep outside stocks cannot be worked out yet: ' +
         'nothing is split until its price loads.';
-      expect(tickHint(3000, 0, false, 2000, true)).toBe(`${tick}. O${unknown.slice(1)}`);
+      expect(tickHint(3000, 0, false, 2000, true)).withContext('no "tick": nothing would come of it yet').toBe(`O${unknown.slice(1)}`);
       const nothing = split({parts: [part({dollars: 0})], cash: 0, placed: 0, stocksAfter: 3, togetherLossAfter: 2790});
       expect(splitLines(nothing, {keep: 2000, cash: 3000, keepUnknown: true})).toEqual([`You ticked 1, but ${unknown}`]);
       expect(tickHint(3000, 0, false, 0, true)).withContext('nothing kept: a missing price changes nothing here').toBe(tickHint(3000));
@@ -823,7 +974,7 @@ describe('the sentences of the cash split in "Could add"', () => {
       // $3,000 in cash, $2,000 of it kept: $1,000 against a stock that is $2,013 short.
       const lines = splitLines(split(), {keep: 2000, cash: 3000});
       expect(lines[0]).toBe(
-        'The one you ticked is $2,013 short of its share. Your $1,000 (your cash above the $2,000 you keep outside stocks) covers a part of that.');
+        'The one you ticked is $2,013 short of its size. Your $1,000 (your cash above the $2,000 you keep outside stocks) covers a part of that.');
       expect(lines[lines.length - 1]).toBe(
         'The cash is what you entered under "Cash" in the "Your plan today" box; $2,000 of it stays outside stocks, as you set under ' +
         '"Keep outside stocks".');
@@ -834,7 +985,7 @@ describe('the sentences of the cash split in "Could add"', () => {
       // $3,000 in cash and $1,500 freed, $2,000 kept: $2,500 to split, of which $487 is over.
       const both = splitLines(covered(2500), {keep: 2000, cash: 3000, freed: 1500});
       expect(both[0]).toBe(
-        'The one you ticked is $2,013 short of its share. Your $2,500 (your cash and what selling would free, above the $2,000 you keep ' +
+        'The one you ticked is $2,013 short of its size. Your $2,500 (your cash and what selling would free, above the $2,000 you keep ' +
         'outside stocks) covers all of it, and $487 more would be left as cash.');
       expect(both[both.length - 1]).toBe(
         'The cash is what you entered under "Cash" in the "Your plan today" box, and $1,500 is what SELL SOME would free; $2,000 of the two ' +
@@ -842,7 +993,7 @@ describe('the sentences of the cash split in "Could add"', () => {
       // No cash, $3,000 freed, $2,000 kept: $1,000 to split.
       const freedOnly = splitLines(split(), {keep: 2000, cash: 0, freed: 3000});
       expect(freedOnly[0]).toBe(
-        'The one you ticked is $2,013 short of its share. The $1,000 that selling would free above the $2,000 you keep outside stocks ' +
+        'The one you ticked is $2,013 short of its size. The $1,000 that selling would free above the $2,000 you keep outside stocks ' +
         'covers a part of that.');
       expect(freedOnly[freedOnly.length - 1]).toBe(
         'This portfolio has no cash entered: the money is what SELL SOME would free ($3,000), and $2,000 of it stays outside stocks, as you ' +
@@ -852,7 +1003,7 @@ describe('the sentences of the cash split in "Could add"', () => {
     it('says what is over stays cash on top of what is kept', () => {
       const over = split({parts: [part({dollars: 2012.99, bound: 'share'})], cash: 3000, placed: 2012.99, left: 987.01});
       expect(splitLines(over, {keep: 2000, cash: 5000})[0]).toBe(
-        'The one you ticked is $2,013 short of its share. Your $3,000 (your cash above the $2,000 you keep outside stocks) covers all of it, ' +
+        'The one you ticked is $2,013 short of its size. Your $3,000 (your cash above the $2,000 you keep outside stocks) covers all of it, ' +
         'and $987 more stays cash.');
     });
 

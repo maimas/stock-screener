@@ -1,17 +1,35 @@
+<!-- When columns are out of sight on the right: how many, over the table's right corner, with a button that shows
+     the next ones; at the far end the same button goes back to the first columns. One button whose words change, so
+     that the keyboard stays on it. Above the table rather than in its pinned heading: there it covered the heading
+     of a column in view, and at the far end the last one's. A review (2026-11-28) found 14 of 28 columns out of
+     sight with "All columns" and a heading cut at the edge the only sign of them. -->
+<div class="sideways-bar" *ngIf="hiddenRight > 0 || cutLeft">
+  <button type="button" class="sideways" (click)="scrollSideways()"
+          [matTooltip]="sidewaysTip"
+          matTooltipPosition="above"><span *ngIf="!cutRight" aria-hidden="true">← </span>{{ sidewaysText }}<span *ngIf="cutRight" aria-hidden="true"> →</span></button>
+</div>
 <!-- "cut-left" and "cut-right" say that columns are out of sight on that side: the pinned column there then casts a
-     shadow, and has none while everything on its side is in view. -->
+     shadow, and has none while everything on its side is in view. "fits" (set where the box is measured): no column
+     is out of sight, and the box does not scroll (see the styles). -->
 <div class="table-scroll" [class.cut-left]="cutLeft" [class.cut-right]="cutRight">
 <table mat-table [attr.aria-label]="label || null" [dataSource]="dataSource" [trackBy]="trackByKey" multiTemplateDataRows matSort [matSortActive]="defaultSortColumn"
        [matSortDirection]="defaultSortDirection" matSortDisableClear (matSortChange)="onSort($event)" class="smart-table" [class.short]="!!visibleColumns">
   <ng-container *ngFor="let itemDef of tableDefinition; trackBy: trackByIndex"
                 [matColumnDef]="itemDef.columnName" [sticky]="isSticky(itemDef)">
     <!-- What a column means is shown under the pointer and also when its heading is reached with the Tab key:
-         the heading cell holds the explanation, and focus anywhere inside the cell shows it. -->
+         the heading cell holds the explanation, and focus anywhere inside the cell shows it. It waits half a second:
+         Tab across the headings, or a pointer crossing them, opened a box of up to 90 words at each one, over the
+         tested figures above the table (a review, 2026-11-28). Resting on a heading shows it. -->
+    <!-- The rows can follow several columns: a click with the Shift key held adds a column as the next key. Its
+         heading then shows an arrow of its own (Material draws one for the first key only), and once there are two
+         keys each shows its place as a small number. -->
     <th mat-header-cell scope="col" *matHeaderCellDef mat-sort-header [disabled]="!itemDef.sortValue"
         [start]="itemDef.sortStart ?? 'desc'" [class.starts-up]="itemDef.sortStart === 'asc'"
-        [matTooltip]="itemDef.columnTooltip ?? ''" matTooltipClass="multiline-tooltip" #help="matTooltip"
-        (focusin)="help.show()" (focusout)="help.hide()">
-      <span [class.has-help]="!!itemDef.columnTooltip">{{ itemDef.columnDisplayName }}</span>
+        [attr.data-column]="itemDef.columnName"
+        [class.also-up]="alsoWay(itemDef.columnName) === 'asc'" [class.also-down]="alsoWay(itemDef.columnName) === 'desc'"
+        [matTooltip]="tipOf(itemDef)" matTooltipClass="multiline-tooltip" matTooltipPosition="above" matTooltipShowDelay="500"
+        #help="matTooltip" (focusin)="help.show()" (focusout)="help.hide(0)">
+      <span [class.has-help]="!!itemDef.columnTooltip">{{ itemDef.columnDisplayName }}</span><span class="sort-place" *ngIf="placeOf(itemDef.columnName) as place" aria-hidden="true">{{ place }}</span><span class="visually-hidden" *ngIf="alsoWords(itemDef.columnName) as words">{{ words }}</span>
     </th>
     <td mat-cell *matCellDef="let element">
       <ng-container *ngTemplateOutlet="itemDef.template; context: {templateData: itemDef.templateData(element)}">
@@ -19,15 +37,17 @@
     </td>
   </ng-container>
 
-  <!-- Open/close button, pinned on the right so it stays visible while the table scrolls sideways. -->
-  <ng-container matColumnDef="__toggle" stickyEnd>
+  <!-- Open/close button, first in the row and pinned there, so that it stays in sight while the table scrolls
+       sideways and stands beside the symbol it opens: at the far right end of the row it stood up to 2,500px from it
+       (a review, 2026-11-28). -->
+  <ng-container matColumnDef="__toggle" sticky>
     <th mat-header-cell *matHeaderCellDef class="toggle-cell"><span class="visually-hidden">Details</span></th>
     <td mat-cell *matCellDef="let element" class="toggle-cell">
       <button mat-icon-button type="button" class="toggle"
               [attr.aria-expanded]="isExpanded(element)"
               [attr.aria-label]="(isExpanded(element) ? 'Hide details for ' : 'Show details for ') + rowLabel(element)"
-              [matTooltip]="rowTip(element)" matTooltipPosition="left"
-              (click)="toggle(element)" (keydown.escape)="isExpanded(element) && toggle(element)">
+              [matTooltip]="rowTip(element)" matTooltipPosition="above" #rowTipShown="matTooltip"
+              (click)="rowTipShown.hide(0); toggle(element)" (keydown.escape)="isExpanded(element) && toggle(element)">
         <mat-icon>{{ isExpanded(element) ? 'expand_less' : 'expand_more' }}</mat-icon>
       </button>
     </td>
@@ -44,6 +64,6 @@
   <tr mat-header-row *matHeaderRowDef="rowColumns"></tr>
   <tr mat-row *matRowDef="let row; columns: rowColumns;" class="main-row"
       [class.clickable]="!!detailTemplate" [class.expanded]="isExpanded(row)" (click)="onRowClick(row, $event)"></tr>
-  <tr mat-row *matRowDef="let row; columns: detailColumns" class="detail-row" [class.open]="isExpanded(row)"></tr>
+  <tr mat-row *matRowDef="let row; columns: detailColumns" class="detail-row" [class.open]="isExpanded(row)" [attr.data-detail]="rowKey(row)"></tr>
 </table>
 </div>

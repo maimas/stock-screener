@@ -10,12 +10,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+// The title and, beside it on the same line, what the box holds in a count and a few words (as "What you own"
+// has its count and worth beside its title).
+.head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
 .title {
   margin: 0;
   font-size: var(--text-title);
   font-weight: 500;
   line-height: 1.3;
   color: var(--ink);
+}
+
+.headline {
+  font-size: var(--text-body);
+  color: var(--ink-2);
 }
 
 // Sentences: a size and a width that read easily, a paragraph a thought.
@@ -62,34 +76,20 @@
   cursor: pointer;
 }
 
-// The table and what is said about it. The box is measured, not the window: beside the plan on a very wide window
-// the box is narrow and the two stand one under the other; where the box has the window's whole width they stand
-// side by side, the table as wide as it needs and the sentences in what is left. That halves the height of the box,
-// and the example is read with the row it explains in view.
+// The box is measured, not the window: beside the plan on a very wide window it is narrow, alone on a row it has
+// the window's whole width.
 mat-card-content {
   container-type: inline-size;
 }
 
-// From 1620px: the table with all its columns is about 1,130px, and the sentences beside it need 430px or more.
-@container (min-width: 1620px) {
-  .body {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 56px;
-    align-items: start;
-  }
-
-  // The first heading on the right starts level with the table's own headings.
-  .about > :first-child {
-    margin-top: 14px;
-  }
-}
-
 // The table may be wider than a phone: it scrolls inside the box, the page never does. `position: relative` keeps
 // the table's hidden caption inside this box; without it the caption would be placed against the page and widen it.
+// A heading's focus ring stands 4px out (2px, 2px away), and the box clips what is above it: 4px of the 14px over
+// the table are inside it (a review found the ring's top cut off).
 .table-scroll {
   position: relative;
-  margin-top: 14px;
+  margin-top: 10px;
+  padding-top: 4px;
   overflow-x: auto;
 }
 
@@ -185,6 +185,118 @@ td.starts {
   border-left: 1px solid var(--line);
 }
 
+// In a box under 1,200px (a window of about 1,100px) the cells stand 8px apart. At 12px a table of twenty rows, one
+// of them an owned stock that the limit holds back ("add 19.0% $2,632 at your limit"), was 27px wider than its
+// box, 33px with rows ticked, and scrolled sideways inside its block.
+@container (max-width: 1199px) {
+  th,
+  td {
+    padding-right: 8px;
+  }
+
+  th.starts,
+  td.starts {
+    padding-left: 8px;
+  }
+
+  // The AI's column without its hairline: at 9px it made the table 5px wider than its box at a 1,265 window and 8px at
+  // 1,085. Its violet word sets it apart from the cells before it.
+  th.ai-head.starts,
+  td.ai-cell.starts {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+// "at your limit" on most rows of a portfolio whose limit binds made the table wider than its box: 22px beside the
+// plan on a full-width window with its scroll bar, 28px at 1440, 42px at 1280. In a box under 1,400px the tag reads
+// "limit": its first two words are not drawn (they are still read out), and the sentence is where the pointer rests.
+@container (max-width: 1399px) {
+  .capped .at {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+// The column that gives way. A table of seventeen columns can be wider than its box whatever is trimmed (a bigger
+// portfolio has longer figures in six of them), and "Add" was then cut off at the right. A sector, and the note of
+// a stock that is owned, may take a second line instead: the browser only does that when the table would otherwise
+// not fit, and a row whose sector is short stays one line tall.
+td.fit:not(.moves) {
+  white-space: normal;
+  line-height: 1.3;
+}
+
+// "Against": the tags where the box has room for them, their number where it has not (the rule after this one).
+td.against .count {
+  display: none;
+}
+
+// In a box under 1,100px (a window of about 1,100px) the table has up to eighteen columns since "Swings", "Against"
+// and the AI joined it, and was 126px wider than its box. There its figures are a size smaller, the cells stand 5px
+// apart, a long sector takes two lines, and "Against" shows its first tag and how many more (the rest are a hover
+// away). (At 6px, with "AI: " in every row's word and three ticked, it was 4px over at a 1,085 window.)
+@container (max-width: 1099px) {
+  table {
+    font-size: var(--text-meta);
+  }
+
+  th,
+  td {
+    padding-right: 5px;
+  }
+
+  th.starts,
+  td.starts {
+    padding-left: 5px;
+  }
+
+  th.ai-head.starts,
+  td.ai-cell.starts {
+    padding-left: 0;
+  }
+
+  // The sector's heading may take two lines there: on one line it held its column at its own width, and the
+  // column could not give way (the rule of "td.fit" above).
+  thead th.sector-head > .sort-head {
+    white-space: normal;
+    text-wrap: balance;
+    line-height: 1.25;
+  }
+
+  // The size gives way there as well, after the sector: "add 24.4% $2,837 limit" of an owned stock was 10px more
+  // than the box had. It breaks between its parts only (a share, an amount, the tag).
+  td.size {
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  td.size > span {
+    white-space: nowrap;
+  }
+
+  td.against .tags {
+    display: none;
+  }
+
+  td.against .count {
+    display: inline;
+  }
+
+  // "held" and "new" under the symbol, as a stock's mark stands under its symbol in "What you own" there: the column
+  // is then as wide as a symbol.
+  th[scope="row"] .held,
+  th[scope="row"] .new-mark {
+    display: block;
+    width: fit-content;
+    margin: 2px 0 0;
+  }
+}
+
 // The foot of the table while two or more rows are ticked: one button for all of them, under the tick boxes it
 // belongs to, and the form it opens. Not a row to click, and no line under it.
 tfoot td {
@@ -202,9 +314,21 @@ tfoot app-purchases-form {
 }
 
 // The column of a ticked row's amount is as wide empty as filled ("— nothing to split" is its widest), so the
-// first tick moves no column after it.
-td.cash {
-  min-width: 18ch;
+// first tick moves no column after it. Only in a box with the room for it: in a narrower one (a window of about
+// 1,100px) that reserve made the table 114px wider than its box, ticked or not.
+@container (min-width: 1200px) {
+  td.cash {
+    min-width: 18ch;
+  }
+}
+
+// Below that the column keeps the room of an amount ("$13,333"), so that the amounts a tick puts in it do not widen it
+// and wrap the other rows anew: review 14 saw rows of 38px become 49px at a 1,100 window, and the next click hit
+// another stock.
+@container (max-width: 1199px) {
+  td.cash {
+    min-width: 8ch;
+  }
 }
 
 // A ticked row has one figure to act on, what the money would buy of the stock: it is the row's strong figure,
@@ -213,9 +337,28 @@ tr.ticked td.cash .share {
   font-weight: 600;
 }
 
+// By its colour only: a lighter weight made the column 1px narrower at a tick, enough to wrap a row anew.
 tr.ticked td.size .share {
-  font-weight: 400;
   color: var(--ink-2);
+}
+
+// A ticked row's size bought together keeps the room of its size alone, on a line of no height: a narrower size
+// moved every column after it at a tick, and the rows under the pointer with them. The style sheet draws its words,
+// so the cell's text is only the size it shows; its parts have the classes, so the fonts, of the size alone.
+td.size > span.alone-room {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: inherit;
+}
+
+td.size > span.alone-room > span {
+  white-space: nowrap;
+}
+
+.alone-room [data-text]::before {
+  content: attr(data-text);
 }
 
 // No price arrived: in the amber of what has to be put right first, as in the plan's box.
@@ -382,87 +525,282 @@ tbody tr:hover .symbol,
   color: var(--ink-2);
 }
 
-// What the ticked purchase would do: the result of what the reader just did, so it stands first among what is said
-// about the table, under the name of the column it explains, and in full ink. It is in the page before anything is
-// ticked, empty and without height, and must not be hidden then: a screen reader reads out what appears in a
-// block it already knows, not a block that arrives filled. Its margin is the example's, so the two collapse into
-// one while it is empty and the example stands where it would without it.
+// The sentences behind the figures of a tick, among the explanations of the box.
 .split {
   margin-top: 14px;
 }
 
-// The first of those lines again, beside the lead, where the box has room for both (from 1000px; that band was
-// blank). It is shorter than the lead beside it, so a tick never moves the table. In a narrower box it is left
-// out: the lines under the table are close there.
-.tick-answer {
-  display: none;
+// The other side of a rebalance, above the table: what the sale would free as a figure with its name, and on the
+// same line the box that counts it.
+.sale {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin-top: 4px;
+  font-size: var(--text-body);
+  line-height: 1.6;
 }
 
-@container (min-width: 1000px) {
-  // The top of the box keeps the room the answer to a tick takes (its title with the button, a line of two rows
-  // about the cash, a line about which ticked stocks move together): the lead beside it is two short paragraphs
-  // now, and without that room the first tick pushed the table down by 76px.
-  .top {
-    display: grid;
-    grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
-    column-gap: 56px;
-    align-items: start;
-    min-height: 176px;
-  }
+.sale .fact-label {
+  color: var(--ink-2);
+}
 
-  .tick-answer {
-    display: block;
-    margin-top: 4px;
-    max-width: 720px;
-  }
+.sale .fact strong {
+  font-weight: 600;
+  color: var(--ink);
+}
 
-  // The title and, right beside it, the button for all the ticked rows.
-  .tick-head {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-height: 30px;
-  }
+// The instruction and, with it on one line where there is room, what the plan's sale would free.
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 40px;
+}
 
-  .tick-head .split-title {
-    margin: 0;
-  }
+// The answer to a tick, under the instruction and across the box: its title with the buttons for all the ticked
+// rows, then figures with their names, which run on beside the title and onto further lines under themselves.
+.tick-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 24px;
+  margin-top: 4px;
+}
 
-  .tick-answer p {
-    margin: 2px 0 0;
-    font-size: var(--text-body);
-    line-height: 1.55;
-    color: var(--ink);
-  }
+// The instruction, in that room while nothing is ticked: across it, as near the box's heading as it stood before.
+.tick-answer > .hint {
+  flex: 1 1 100%;
+  margin-top: 2px;
+}
 
-  .tick-answer p.more {
-    font-size: var(--text-meta);
-    color: var(--ink-2);
-  }
+// The AI's part on a line of its own under the answer (in the strip; the panel is a column anyway). Beside it, at its
+// whole width on one line, it left the tested figures and the facts about the mix a third of the strip: one figure
+// a line, six lines at a 1707 window. A line of its own also keeps the AI apart from the two other kinds.
+.tick-answer > .ai-mix {
+  flex: 1 1 100%;
+}
 
-  // One answer to a tick, not two: here the title, the first line and the button for several stand beside the
-  // lead, so under the table the title and that line are left to a screen reader, and the button at the foot is
-  // not drawn while its form is closed (two blocks with one title and two identical buttons were in sight).
-  tfoot .batch-row:not(.open) {
-    display: none;
-  }
+// The title and, right beside it, the buttons for all the ticked rows.
+.tick-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  min-height: 28px;
+}
 
-  tfoot .batch-row.open > td > button.batch {
-    display: none;
-  }
+// What is read out to a screen reader: the figures, or the one sentence in their place. On a line of its own under
+// the title: beside it, at a 1,100 window, the figures wrapped in the right half and left the left half empty (two
+// reviews read the strip as a jumble). A tick no longer moves the table (`toggle`), so the line is affordable.
+.answer {
+  flex: 1 1 100%;
+  min-width: 0;
+}
 
-  .about > .split h3,
-  .about > .split .tied-says,
-  .about > .split p.said-above,
-  .about > .split p:first-of-type {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+// In the strip a name never breaks in the middle ("Most money / in"): a figure that does not fit goes to the next
+// line whole. (In the panel, 300px wide, a name stands over its figure and may wrap.)
+@container (min-width: 700px) and (max-width: 1699px) {
+  .tick-answer dl.facts dt {
     white-space: nowrap;
   }
 }
+
+// On a phone a name and its figure do not fit one line ("Bad half-year, every marked stock at once" and "−$2,032
+// today, −$3,672 after" ran 91px out of the box, and the page scrolled sideways): the figure goes under its name.
+@container (max-width: 699px) {
+  .tick-answer dl.facts > div {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .tick-answer dl.facts dd {
+    min-width: 0;
+  }
+}
+
+// (The figures with their names, `dl.facts`, are styled once for the whole page: styles.scss.)
+
+// While a holding has no price: the one sentence that says the sizes leave it out, in the orange of a warning.
+.intro p.unpriced {
+  margin: 2px 0 6px;
+  max-width: var(--measure);
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--warn);
+}
+
+// The answer's two kinds: each name quiet and small, at the start of its figures' line; a figure keeps its word.
+.fact-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.fact-group > dl.facts {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.facts-kind {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.pair {
+  white-space: nowrap;
+}
+
+// A piece without an amount may wrap: only an amount must not break from its sign. "the same 66% of what each could
+// take" in one piece ran 39px past a 414px phone.
+.pair.words {
+  white-space: normal;
+}
+
+// In place of the figures where nothing is split: the one sentence that says why.
+.answer p.instead {
+  margin: 3px 0 0;
+  max-width: var(--measure);
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+// The warning sign beside a swing that is beyond what the tests saw: the lists' own, in the orange of a warning.
+td.swings .beyond {
+  width: 13px;
+  height: 13px;
+  margin-left: 3px;
+  font-size: var(--text-data);
+  vertical-align: -2px;
+  color: #b34e00;
+}
+
+// A stock beyond what the tests saw (the sign by its swing): its three cases are in the sign's amber on a wash of it,
+// the key beside the title says what that means, and the pointer says why. Review P (high) found L1's dotted underline
+// close to invisible, and the headings' sign for "help at the pointer". Lighter than the ink as well as amber, so not
+// by the hue alone; 4.7:1 on the wash. No room is taken: the table has none to spare at 1,085.
+td.num.beyond-tests,
+.beyond-key .amber {
+  color: var(--warn);
+  background: #fef6ec;
+}
+
+.beyond-key {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.beyond-key .amber {
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+// The ticked stocks side by side, under the table: a step apart from it and from the line under it.
+.compare-block {
+  display: block;
+}
+
+// (While nothing is ticked it holds nothing and takes no room.)
+.compare-block:has(.compare) {
+  margin-top: 14px;
+}
+
+// Under the table, in sight: when the three cases were tested. A caption's size and ink, on one line.
+.caveat {
+  margin: 8px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+// In a ticked row that gets an amount the three cases are for that amount: in the full ink of the amount they
+// belong to, where the cases of the other rows keep the table's own.
+td.for-cash {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+// While something is ticked the answer stays in sight, under the page's bar, as a long table is scrolled: ticking
+// a row far down used to leave it above the window. The rows pass under it, so it has the box's own white and a
+// hairline under it. Only where the answer is two or three lines: in a narrow box it would cover the table.
+// (From 940px: a window of 1,100px with its scroll bar leaves the box 989px.)
+@container (min-width: 940px) {
+  // (The room inside it is there before anything is ticked too: added with the first tick, it moved the table 6px.)
+  .tick-answer {
+    padding: 4px 0 2px;
+  }
+
+  .tick-answer.answering {
+    position: sticky;
+    top: var(--bar-height, 48px);
+    z-index: 2;
+    background: var(--surface, #fff);
+    box-shadow: 0 1px 0 var(--line);
+  }
+
+  // Taller than a fifth of the window (the component measures it), it stays above the table.
+  .tick-answer.answering.too-tall {
+    position: static;
+    box-shadow: none;
+  }
+
+  // Past the table, what stands under it (the side by side, the notes) slides over the answer that sticks: a review
+  // found the side by side's stock names under it, its figures with no name over them.
+  .body > :not(.table-scroll) {
+    position: relative;
+    z-index: 3;
+    background: var(--surface, #fff);
+  }
+}
+
+// The column names stay in sight as a long table is scrolled: five reviews lost them among sixteen columns of
+// look-alike figures ("−$1,441 +$84 +$2,987" with no name over them). They stick under the page's bar, and under the
+// answer to the ticks while that sticks over the table (its height is `--answer-stuck`, kept by the component).
+// Only where the table fits its box, from a box of 980px (a window of 1,085px leaves 989px): below that its box
+// scrolls sideways, and a box that scrolls keeps its headings to itself. Collapsed borders stay behind a stuck cell,
+// so the line under the names is drawn inside them.
+@container (min-width: 980px) {
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  thead th {
+    position: sticky;
+    top: calc(var(--bar-height, 48px) + var(--answer-stuck, 0px));
+    z-index: 1;
+    border-bottom-width: 0;
+    background: var(--surface, #fff);
+    box-shadow: inset 0 -1px 0 var(--line-strong);
+  }
+
+  // A control reached by the keyboard is brought into sight below the names, not under them.
+  tbody :is(input, button, a) {
+    scroll-margin-top: calc(var(--bar-height, 48px) + var(--answer-stuck, 0px) + 72px);
+  }
+}
+
+// Beside the table, in a wide box, the answer covers none of it: the names stick under the page's bar alone.
+@container (min-width: 1700px) {
+  thead th {
+    top: var(--bar-height, 48px);
+  }
+
+  tbody :is(input, button, a) {
+    scroll-margin-top: calc(var(--bar-height, 48px) + 72px);
+  }
+}
+
+// No room is kept for the answer before anything is ticked: two reviews saw the 62 to 90px kept for it as an empty
+// band between the hint and the table. A tick does not move the row under the pointer all the same: the window
+// scrolls by as much as the answer adds (`toggle`).
 
 .split-title {
   margin: 0;
@@ -542,40 +880,24 @@ tbody tr:hover .symbol,
   }
 }
 
-// Under the table in a box that is wide and not wide enough for the sentences beside the table (the box beside the
-// plan on a wide window): the sentences run in two columns. In one column of 492px they stood beside 700px of
-// empty box and made the box taller than the screen.
-@container (min-width: 1000px) and (max-width: 1619px) {
-  .about {
-    columns: 2;
+// Under the table, the one control of the explanations. Opened in a wide box they run in columns (in one column of
+// 56 characters they stood beside 700px of empty box): each block keeps together, and the room between blocks is
+// under them, so that the columns start level. The body belongs to the control's own view, hence ::ng-deep.
+.about {
+  margin-top: 4px;
+}
+
+@container (min-width: 1000px) {
+  .about ::ng-deep .about-body {
+    columns: 2 440px;
     column-gap: 56px;
   }
 
-  // Each block keeps together, and the room between blocks is under them: a margin over a block would push the
-  // top of the second column 14px below the top of the first.
-  .about {
-    margin-top: 14px;
-  }
-
-  .about > * {
+  .about ::ng-deep .about-body > * {
     break-inside: avoid;
     margin-top: 0;
     margin-bottom: 12px;
   }
-
-  // The columns break at one place: what is about the reader's own ticks and the worked example on the left, the
-  // notes about the table on the right. Left to the browser, the notes changed columns when a row was ticked.
-  .about > .reading + .note,
-  .about > .split + .note {
-    break-before: column;
-  }
-
-  // The block for what is ticked takes no room while nothing is ticked: its margin would start the left column
-  // 12px lower than the right one.
-  .about > .split:not(:has(h3)) {
-    margin-bottom: 0;
-  }
-
 }
 
 // What the portfolio already holds that is like the stock: two short cells, so a row is one line tall and the
@@ -589,6 +911,13 @@ tbody tr:hover .symbol,
 // in its heading, and never green or red. The mark's own two facts beside the stock are in full ink.
 td.context {
   color: var(--ink-2);
+}
+
+// What speaks against a stock is in the page's red: the owner's word (2026-11-26: "I want that in red so that we
+// know it's a "no no""), over the quiet grey of the context. A dash, which says there is nothing, stays grey. The
+// warning sign of "Swings", which was tested, is orange and stands in another column: the two never share a cell.
+td.context.against.speaks {
+  color: var(--loss);
 }
 
 // A heading that says what its column is when pointed at or reached with the keyboard: marked as in the lists and
@@ -766,12 +1095,8 @@ td.context {
   border: 4px solid transparent;
 }
 
-th.num .sort-head::after {
-  left: auto;
-  right: calc(100% + 4px);
-}
-
-th[aria-sort] .sort-head {
+th[aria-sort] .sort-head,
+th[data-order] .sort-head {
   color: var(--ink);
 }
 
@@ -785,15 +1110,420 @@ th[aria-sort="descending"] .sort-head::after {
   border-top-color: currentColor;
 }
 
-th:not([aria-sort]) .sort-head:hover::after,
-th:not([aria-sort]) .sort-head:focus-visible::after {
-  margin-top: -2px;
-  border-top-color: var(--ink-3);
+// The arrow of a column the rows follow stands after its words, in every column. (Before them in a column of
+// figures it stood in the room of the column before, and a review read "Group▾ Dropped" as Group's; "What you own"
+// has it after its words too.) A heading of one line then keeps 22px after its words: 4px, the arrow's 8px and 10px
+// before the next column's words, which start at its edge, so the arrow is nearer its own words than any other's
+// (with 14px it stood 2px from the next heading). Only a heading the rows follow gets that room: every heading would
+// make the table wider than its box.
+thead th[aria-sort]:not(.two-lines),
+thead th[data-order]:not(.two-lines) {
+  padding-right: 22px;
 }
 
-th:not([aria-sort]) .sort-head.up:hover::after,
-th:not([aria-sort]) .sort-head.up:focus-visible::after {
+// In a heading of two lines it follows the last word on its line ("tested ▲"): hung after the button, which is as
+// wide as its longer line can be, it stood up to 32px from the words and 2px from the next heading. It takes no
+// width of the line (its margins give back its 12px), so it never moves a word to a line of its own; the heading
+// keeps 22px after its words for it, as a heading of one line does: with 14px, "cash ▲" (set to the right) stood 2px
+// from "Bad case".
+thead th.two-lines > .sort-head::after {
+  position: static;
+  display: inline-block;
+  margin-left: 4px;
+  margin-right: -12px;
+  vertical-align: middle;
+}
+
+thead th.two-lines[aria-sort],
+thead th.two-lines[data-order] {
+  padding-right: 22px;
+}
+
+// A column that orders the rows after the first one (added with Shift+click) has the same arrow, also under the
+// pointer (where a column that is no key shows, paler, which way a click would order it).
+th[data-order="asc"]:not([aria-sort]) .sort-head::after,
+th[data-order="asc"]:not([aria-sort]) .sort-head:hover::after,
+th[data-order="asc"]:not([aria-sort]) .sort-head:focus-visible::after {
   margin-top: -6px;
   border-top-color: transparent;
-  border-bottom-color: var(--ink-3);
+  border-bottom-color: currentColor;
+}
+
+th[data-order="desc"]:not([aria-sort]) .sort-head::after,
+th[data-order="desc"]:not([aria-sort]) .sort-head:hover::after,
+th[data-order="desc"]:not([aria-sort]) .sort-head:focus-visible::after {
+  margin-top: -2px;
+  border-top-color: currentColor;
+  border-bottom-color: transparent;
+}
+
+// No pale arrow at the pointer on a heading the rows do not follow: it stood in the 5 to 12px between this heading
+// and the next, as near the next heading's words as its own (a review read it as the wrong column's). The heading's
+// help is at the pointer; a click shows the arrow, in its room.
+
+// ---- The AI's column: told what this portfolio holds, not tested ----
+// Its word is set small and quiet, like the Watchlist's AI word: bold capitals would read as a second mark beside
+// the tested figures. Its few words follow in the table's own size; the sentence is at the pointer.
+td.ai-cell {
+  white-space: nowrap;
+}
+
+// What the AI says has a colour of its own, a muted violet: its word, its column's name and its heading in "Your mix"
+// (and in the plan box), so that it is not read as one of the tested figures around it. It was a dark gold, which a
+// review found next to the amber of the warnings (▲, "longer than the tests followed"): an opinion read as a warning.
+// Its few words stay quieter, in grey.
+:host {
+  --ai-ink: #6b4fa0;
+}
+
+// In the table's weight, not bold: a review found its bold gold the loudest word of each row, read before the tested
+// figures as the row's verdict.
+.ai-word {
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--ai-ink);
+}
+
+thead th.ai-head .sort-head,
+thead th.ai-head[aria-sort] .sort-head {
+  color: var(--ai-ink);
+}
+
+// The word stands alone under a box of 2,300px; its few words (up to six: "Same bet as Constellation, more debt") are read
+// out with it and are whole at the pointer, with the sentence. Shown, they were cut short mid-word at a 1707 window
+// and, at 2560, were the longest and most readable text of each row, before every tested figure (two reviews).
+.ai-short {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// From a box of 2,300px (a 2,560 window), at the end of the row since a review found the word read first: the few
+// words stand after the word, quieter than the figures, where about 700px stood empty. Six words fit; a longer
+// answer is cut at the end (it is whole at the pointer).
+@container (min-width: 2300px) {
+  thead th.ai-head > .sort-head {
+    max-width: none;
+    white-space: nowrap;
+  }
+
+  .ai-short {
+    position: static;
+    display: inline-block;
+    width: auto;
+    height: auto;
+    max-width: 60ch;
+    clip: auto;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    color: var(--ink-2);
+  }
+}
+
+// Asked of other holdings: the word is grey and struck through, and the pointer and a screen reader say why.
+td.ai-cell.old .ai-word {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.ai-none {
+  color: var(--ink-3);
+}
+
+// ---- "Your mix": the answer to the ticks ----
+// In the strip the title stands once something is ticked, at the start of the line of "With your cash" and its
+// buttons: two reviews found the strip's answer without a name, while the panel had one. (Before a tick the hint
+// says what to do, under the box's own heading.)
+.mix-title,
+.ticked-names {
+  display: none;
+}
+
+.tick-answer.answering > .mix-title {
+  display: block;
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+.tick-answer.answering .tick-head .split-title {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+// The AI's reading of the ticked stocks, from two of them on (one stock alone is the column's reading). In the strip: one line at the end of the figures, the button and, once
+// asked, its few words (the sentence at the pointer). In the panel: a part of its own, the sentence in sight.
+.ai-mix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-height: 28px;
+}
+
+.ai-mix-title {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--ai-ink);
+}
+
+// Its ring is the page's own (`:focus-visible`, styles.scss), shown only when the keyboard brought it here.
+.ai-mix-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// F12 of a review: the AI's buttons here were the browser's own grey ones. A quiet action that reads as a link, as
+// the plan box's "Ask again".
+.ai-mix .link-button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-meta);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.ai-mix .link-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+// Waiting while the AI answers another question (one at a time): grey and without the hand, and the line under it
+// says what it waits for. Review N found it in the link's blue for minutes, a click doing nothing.
+.ai-mix .link-button:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.ai-mix .link-button:disabled:hover {
+  text-decoration: none;
+}
+
+.ai-waiting {
+  margin: 2px 0 0;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.ai-mix-title .quiet {
+  font-weight: 400;
+}
+
+// The AI's figures are its own words: set in the body's weight, not the bold of the tested figures beside them.
+.ai-facts dd {
+  font-weight: 400;
+}
+
+// The AI's sentence in sight in the strip too, on a line of its own under its figures: at the pointer only, it was
+// out of reach of the keyboard and its box covered the table's headings (two reviews).
+.ai-why {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.ai-note,
+.ai-asking {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+// From a box of 1,700px: under that, the 332px of the panel and its gap left the table too little (at a 1707 window,
+// whose box is 1,611px, the table was 122px wider than the 1,279px it had, with the AI's column).
+@container (min-width: 1700px) {
+  // The table as wide as its cells need, the panel right beside it: on a 2560 window the table stretched to the
+  // panel (the "Add" column's 1% width makes a table fill its box) and its eighteen columns stood far apart.
+  .mix-layout {
+    display: grid;
+    grid-template-columns: minmax(0, auto) 300px;
+    justify-content: start;
+    column-gap: 32px;
+    align-items: start;
+  }
+
+  .mix-layout .act {
+    width: auto;
+  }
+
+  .mix-layout > .body {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  // Only the table sets the column's width: the ticked stocks side by side, the caveat and "How to read this" take
+  // the width the table leaves them. (The side by side's parts in one line are wider than the table, and set the
+  // panel 600px away from it on a 2560 window.)
+  .mix-layout > .body > :not(.table-scroll) {
+    contain: inline-size;
+  }
+
+  // The panel: as tall as what it holds, at the right of the table, in sight under the page's bar while the table
+  // scrolls. Before anything is ticked it holds its title and the instruction.
+  .mix-layout > .tick-answer,
+  .mix-layout > .tick-answer.answering {
+    grid-column: 2;
+    grid-row: 1;
+    display: block;
+    position: sticky;
+    top: calc(var(--bar-height, 48px) + 12px);
+    min-height: 0;
+    // Never taller than the window under the bar: at 1920 by 860 it was 868px with the AI's answer, and its foot
+    // ("Ask again") stayed out of sight for as long as the table scrolled. It scrolls inside itself instead.
+    max-height: calc(100vh - var(--bar-height, 48px) - 24px);
+    overflow-y: auto;
+    margin-top: 14px;
+    padding: 14px 16px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface, #fff);
+    box-shadow: none;
+  }
+
+  .mix-title {
+    display: block;
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: 600;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+
+  // In the figures' size and ink: review P found the amounts to buy the least prominent text of the panel.
+  .ticked-names {
+    display: block;
+    margin: 0 0 6px;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  // A stock with its amount and of what on one line: "AVGO $1,333 of" broke from its "$2,632".
+  .ticked-names .name {
+    white-space: nowrap;
+  }
+
+  .mix-layout > .tick-answer > .hint {
+    margin-top: 4px;
+  }
+
+  // "With your cash" and the buttons for all the ticked rows, over the figures.
+  .mix-layout .tick-head {
+    gap: 2px 12px;
+    margin-bottom: 4px;
+  }
+
+  .mix-layout .tick-head .split-title {
+    flex: 1 1 100%;
+    font-size: var(--text-meta);
+    color: var(--ink-2);
+  }
+
+  // A figure a line, its name over it: the figures are "today, after" pairs, too long to stand beside their names.
+  .mix-layout > .tick-answer .fact-group {
+    display: block;
+  }
+
+  .mix-layout > .tick-answer .fact-group + .fact-group {
+    margin-top: 10px;
+  }
+
+  .mix-layout > .tick-answer .facts-kind {
+    margin-bottom: 4px;
+  }
+
+  .mix-layout > .tick-answer dl.facts {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mix-layout > .tick-answer dl.facts > div {
+    display: block;
+    min-height: 0;
+  }
+
+  .mix-layout > .tick-answer dl.facts dt {
+    display: block;
+  }
+
+  .ai-mix {
+    display: block;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .ai-facts {
+    margin-top: 4px;
+  }
+
+  .ai-why {
+    display: block;
+    margin: 2px 0 0;
+    font-size: var(--text-meta);
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+
+  .ai-note,
+  .ai-asking {
+    margin-top: 4px;
+  }
+
+  .ai-ask {
+    margin-top: 6px;
+  }
+}
+
+// From a box of 2,300px the panel is wider: at 300px its figures broke over two lines on a 2,560 window, beside about
+// 700px left empty.
+@container (min-width: 2300px) {
+  .mix-layout {
+    grid-template-columns: minmax(0, auto) 420px;
+  }
+}
+
+// While the AI works: a dot that pulses before the sentence, so a wait of minutes does not look stuck (five reviews
+// found one still sentence). The sentence says how long; a run on this computer cannot be stopped from the page. No
+// pulse where the reader asked for less motion: the dot stays.
+.ai-asking::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #6b4fa0;
+  vertical-align: middle;
+  animation: ai-working 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-working {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-asking::before {
+    animation: none;
+  }
 }

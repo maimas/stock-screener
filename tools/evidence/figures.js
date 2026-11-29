@@ -26,6 +26,12 @@ const SECTIONS = {
   sentiment: 'backtest_sentiment.py',
   several: 'backtest_several.py',
 };
+/** Recorded only once its test has run, like the eighth list's take-profit test; not required. */
+const LOSS_RISK_SCRIPT = 'backtest_loss_risk.py';
+/** Pre-registered #10's verdict on the first whole download (2026-11-28 UTC), which is the result. */
+const LOSS_RISK_REGISTERED = 'PASS';
+/** A ratio outside this range is a sign of broken data, not a result: the test's own value was 1.15. */
+const LOSS_RISK_RATIO_RANGE = [1, 1.6];
 
 /** A re-run with newer data may lose a few companies (taken over, delisted), but not this many: that is a failed download. */
 const MIN_SHARE_OF_STOCKS = 0.9;
@@ -190,6 +196,22 @@ function toFigures(recorded) {
     },
     // The take-profit test (pre-registered #9): there once backtest_validation6.py has recorded it.
     ...(recorded.eighth ? {eighth: takeProfitFigures(recorded.eighth)} : {}),
+    // Losing money as a risk of its own (pre-registered #10): there once backtest_loss_risk.py has recorded it.
+    ...(recorded.lossRisk ? {lossRisk: lossRiskFigures(recorded.lossRisk)} : {}),
+  };
+}
+
+/**
+ * Pre-registered #10, on the eighth list's month-ends 1994-2019: among stocks as volatile as each other, the bad
+ * half-year of those with a net loss in their latest filed yearly report was `worsePoints` points worse. Only after a
+ * PASS does the page multiply a loss-making DIP BUY's tested bad case by `ratio` (worked out on all eight lists'
+ * drops together); otherwise the ratio is 1 and nothing changes.
+ */
+function lossRiskFigures(l) {
+  const passed = l.verdict === 'PASS';
+  return {
+    passed, stocks: l.stocks, fromYear: l.fromYear, toYear: l.toYear, worsePoints: one(-l.gap),
+    ratio: passed ? Number(l.ratio.toFixed(2)) + 0 : 1,
   };
 }
 
@@ -355,6 +377,18 @@ function check(recorded, previous) {
     if (previous.eighth && recorded.eighth) {
       fewer('stocks on the eighth list', recorded.eighth.stocks, previous.eighth.stocks, MIN_SHARE_OF_STOCKS);
     }
+  }
+
+  // Losing money (pre-registered #10). The page sizes a loss-making DIP BUY by a worse bad case because the first
+  // whole download passed; a later run reads the same saved prices, so a different verdict means the data changed.
+  if (recorded.lossRisk) {
+    claim(recorded.lossRisk.verdict === LOSS_RISK_REGISTERED,
+      `The app sizes a DIP BUY that is losing money by a worse bad case (pre-registered #10, ${LOSS_RISK_REGISTERED} on its first ` +
+      `run). ${LOSS_RISK_SCRIPT} now gives ${recorded.lossRisk.verdict}: look at its saved prices before changing what the app does.`);
+    const [low, high] = LOSS_RISK_RATIO_RANGE;
+    claim(!now.lossRisk.passed || (now.lossRisk.ratio >= low && now.lossRisk.ratio <= high),
+      `The bad case of a DIP BUY that is losing money would be multiplied by ${now.lossRisk.ratio} (pre-registered #10). ` +
+      `Outside ${low} to ${high} that looks like broken data, not a result.`);
   }
 
   const REJECTED = {H1: 'a caution on deep dips', H4: 'a 20% dip threshold'};

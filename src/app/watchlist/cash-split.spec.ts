@@ -33,6 +33,9 @@ describe('cashSplit (the portfolio\'s cash split between the stocks ticked in "C
     expect(result.parts[0].dollars).toBeCloseTo(size.dollars, 6);
     expect(result.parts[0].dollars).withContext('31 / 113 of $10,000').toBeCloseTo(2743.36, 2);
     expect(result.parts[0]).toEqual(jasmine.objectContaining({symbol: 'CCC', owned: false, bound: 'share'}));
+    // Its size bought together, as the row shows it: the share of the portfolio that the gap is.
+    expect(result.parts[0].sharePercent).toBeCloseTo(size.sharePercent, 6);
+    expect(result.parts[0].capped).toBe(size.capped);
     expect(result.parts[0].gap).toBeCloseTo(size.dollars, 6);
     expect(result.parts[0].loss).withContext('the bad case on what is bought').toBeCloseTo(size.loss, 6);
     expect(result.parts[0].gain).toBeCloseTo(size.gain, 6);
@@ -102,7 +105,7 @@ describe('cashSplit (the portfolio\'s cash split between the stocks ticked in "C
     expect(alone.parts[0].dollars).toBeCloseTo(733.33, 2);
     expect(alone.parts[0].bound).toBe('share');
     const withNew = split(input, [stock('AAA'), stock('DDD')]);
-    expect(part(withNew, 'AAA')).toEqual({symbol: 'AAA', owned: true, gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
+    expect(part(withNew, 'AAA')).toEqual({symbol: 'AAA', owned: true, gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0, sharePercent: 0, capped: false});
     expect(part(withNew, 'DDD').dollars).withContext('the new one gets all of the $800 in cash').toBeCloseTo(800, 6);
     expect(part(withNew, 'DDD').bound).toBe('cash');
   });

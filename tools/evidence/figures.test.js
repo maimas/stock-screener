@@ -481,3 +481,52 @@ test('render writes the take-profit figures so that they read back as they were,
   const literal = /export const FIGURES = (\{[\s\S]*\}) as const;\n$/.exec(render(figures));
   assert.deepEqual(new Function(`return ${literal[1]}`)().eighth, figures.eighth);
 });
+
+// ---- Pre-registered #10 (backtest_loss_risk.py): losing money as a risk of its own, on the eighth list ----
+
+/** What backtest_loss_risk.py recorded on its first whole run (2026-11-28 UTC). */
+function lossRiskRecorded() {
+  return {
+    drops: 12231, fromYear: 1994, toYear: 2019, gap: -5.8874, halves: [-5.6687, -7.0223], high: -1.2851, low: -11.5918,
+    listStocks: 201, lossBadCase: -42.2617, profitBadCase: -29.0093, mark: -2.0, marketFell: -8.4593, p: 0.015,
+    pooledStocks: 1156, ratio: 1.15, stocks: 183, verdict: 'PASS',
+  };
+}
+
+const withLossRisk = (change = section => section) => ({...recorded(), lossRisk: change(lossRiskRecorded())});
+
+test('toFigures leaves the loss-risk test out of figures recorded before it was run', () => {
+  assert.equal('lossRisk' in toFigures(recorded()), false);
+});
+
+test('toFigures gives the ratio a loss-making DIP BUY\'s bad case is multiplied by, and how much worse it was', () => {
+  assert.deepEqual(toFigures(withLossRisk()).lossRisk,
+    {passed: true, stocks: 183, fromYear: 1994, toYear: 2019, worsePoints: 5.9, ratio: 1.15});
+});
+
+test('toFigures makes the ratio 1 when the loss-risk test did not pass, so nothing on the page changes', () => {
+  const figures = toFigures(withLossRisk(section => ({...section, verdict: 'FAIL', ratio: 1.12})));
+  assert.equal(figures.lossRisk.passed, false);
+  assert.equal(figures.lossRisk.ratio, 1);
+});
+
+test('check finds nothing wrong with the loss-risk test as it was first run', () => {
+  assert.deepEqual(check(withLossRisk(), withLossRisk()).blocking, []);
+});
+
+test('check blocks an update when the loss-risk test no longer gives the verdict of its first run', () => {
+  const {blocking} = check(withLossRisk(section => ({...section, verdict: 'FAIL'})), withLossRisk());
+  assert.equal(blocking.length, 1);
+  assert.match(blocking[0], /losing money by a worse bad case \(pre-registered #10, PASS on its first run\)\. backtest_loss_risk\.py now gives FAIL/);
+});
+
+test('check blocks an update when the loss-risk ratio is out of any believable range', () => {
+  assert.match(check(withLossRisk(section => ({...section, ratio: 2.4})), withLossRisk()).blocking[0], /multiplied by 2\.4.*broken data/);
+  assert.match(check(withLossRisk(section => ({...section, ratio: 0.9})), withLossRisk()).blocking[0], /multiplied by 0\.9/);
+});
+
+test('render writes the loss-risk figures so that they read back as they were', () => {
+  const figures = toFigures(withLossRisk());
+  const literal = /export const FIGURES = (\{[\s\S]*\}) as const;\n$/.exec(render(figures));
+  assert.deepEqual(new Function(`return ${literal[1]}`)().lossRisk, figures.lossRisk);
+});

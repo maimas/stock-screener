@@ -39,6 +39,13 @@ export type SplitPart = {
   /** What the cash gives it: never more than the gap. */
   dollars: number
   bound: SplitBound
+  /**
+   * Its size bought together, as a share of the portfolio: for a stock that is held, the share of what would be
+   * added. A ticked row shows it as its "Size", the gap in dollars beside it.
+   */
+  sharePercent?: number
+  /** The limit made that size smaller. */
+  capped?: boolean
   /** What the tested bad case and the tested good case would mean on the amount bought, in dollars. */
   loss: number
   gain: number
@@ -87,16 +94,18 @@ export function cashSplit(input: SizingInput, cash: number, picked: Picked[], f:
   const wanted = picked.map(it => {
     const whole = sizeOfNew(it.cases, {...input, holdings: aimedAt.filter(other => other.symbol !== it.symbol)}, f);
     const short = whole.dollars - (held.get(it.symbol)?.value ?? 0);
-    return {it, capped: whole.capped, gap: short < CENT ? 0 : short};
+    return {it, capped: whole.capped, gap: short < CENT ? 0 : short, percent: whole.sharePercent};
   });
   const gap = wanted.reduce((sum, it) => sum + it.gap, 0);
   // The same part of its gap for every stock: all of it when the cash is enough.
   const share = gap <= available + CENT ? 1 : available / gap;
 
-  const parts: SplitPart[] = wanted.map(({it, capped, gap: own}) => {
+  const parts: SplitPart[] = wanted.map(({it, capped, gap: own, percent}) => {
     const dollars = own * share;
+    const owned = held.has(it.symbol);
     return {
-      symbol: it.symbol, owned: held.has(it.symbol), gap: own, dollars,
+      symbol: it.symbol, owned, gap: own, dollars,
+      sharePercent: !owned ? percent : input.portfolioValue > 0 ? own / input.portfolioValue * 100 : undefined, capped,
       bound: own === 0 ? 'none' : share < 1 ? 'cash' : capped ? 'limit' : 'share',
       loss: dollars * it.cases.lossPercent / 100, gain: dollars * it.cases.gainPercent / 100,
     };

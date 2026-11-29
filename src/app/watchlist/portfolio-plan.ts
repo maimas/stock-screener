@@ -53,6 +53,12 @@ export type PortfolioPlan = {
    * ticks from the same worth, limit and holdings (cash-split.ts). None while the portfolio is worth nothing.
    */
   sizing?: SizingInput
+  /**
+   * The stocks it does not hold that were marked DIP BUY when last checked and cannot be checked or sized today, A
+   * to Z: a quote, the price history or the earnings figures did not load. Two reviews saw such stocks leave "Could
+   * add" without a word; it names them.
+   */
+  unchecked: string[]
 };
 
 export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPlan {
@@ -63,12 +69,14 @@ export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPl
   // The stocks marked DIP BUY that this portfolio does not own, with what the tests found for their kind. One that
   // another portfolio owns is still offered to this one.
   const candidates: Candidate[] = [];
+  const signalOf = (stock: Stock) => now ? computeSignal(stock, now) : signalFor(stock);
   stocks.forEach((stock, symbol) => {
-    const cases = portfolio.positions[symbol] ? undefined : casesFor(now ? computeSignal(stock, now) : signalFor(stock), figures?.cases);
+    const cases = portfolio.positions[symbol] ? undefined : casesFor(signalOf(stock), figures?.cases);
     if (cases) {
       candidates.push({symbol, cases});
     }
   });
+  const unchecked = uncheckedOf(portfolio, candidates, context, signalOf);
   const steps = planSteps({
     holdings: view.rows.map(row => ({row, boughtAsDipBuy: boughtAsDipBuy(row, context)})),
     candidates,
@@ -78,7 +86,7 @@ export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPl
     takeProfit: portfolio.takeProfitPercent === undefined ? undefined : {percent: portfolio.takeProfitPercent},
   }, figures);
   // What changed since the last day in the log goes first: it is what a daily look is for.
-  const news = whatsNew(context.log, context.today, view.rows);
+  const news = whatsNew(context.log, context.today, view.rows, unchecked);
   // The same candidates as recommendations: each with its size for this portfolio, and with what the portfolio
   // holds that is like it. The cash only counts in what the portfolio is worth.
   const sizing = sizingFor(view);
@@ -90,7 +98,38 @@ export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPl
     additions: sizing ? additions(sizing, figures) : [],
     reading: readingOf(recommendations[0], sizing, figures),
     sizing,
+    unchecked,
   };
+}
+
+/**
+ * The stocks this portfolio does not hold that were marked DIP BUY when last checked and cannot be offered today:
+ *  - marked DIP BUY now, but with no tested cases to size it by: its price history did not load;
+ *  - no mark now (no price, or no earnings figures), and marked DIP BUY in today's reading of the log or in the
+ *    last day's before;
+ *  - not on the page at all, and marked DIP BUY in today's reading: it was read earlier today, so it is in a list.
+ * A stock whose mark changed (WATCH, PASS) is not among them: that is news, said as such.
+ */
+export function uncheckedOf(portfolio: Portfolio, candidates: Candidate[], context: PlanContext,
+                            signalOf: (stock: Stock) => ReturnType<typeof computeSignal>): string[] {
+  const {log, today, stocks} = context;
+  const now = log.days[today]?.s ?? {};
+  const earlier = Object.keys(log.days).filter(day => day < today && Object.keys(log.days[day].s).length > 0).sort().pop();
+  const before = earlier ? log.days[earlier].s : {};
+  const offered = new Set(candidates.map(it => it.symbol));
+  const found = new Set<string>();
+  stocks.forEach((stock, symbol) => {
+    if (portfolio.positions[symbol] || offered.has(symbol)) {
+      return;
+    }
+    const signal = signalOf(stock);
+    if (signal?.verdict === 'DIP BUY' || (!signal && (now[symbol]?.v === 'D' || before[symbol]?.v === 'D'))) {
+      found.add(symbol);
+    }
+  });
+  Object.keys(now).filter(symbol => now[symbol].v === 'D' && !stocks.has(symbol) && !portfolio.positions[symbol])
+    .forEach(symbol => found.add(symbol));
+  return [...found].sort();
 }
 
 /**

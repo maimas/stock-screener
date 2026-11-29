@@ -15,9 +15,16 @@ const fs = require('node:fs');
 const http = require('node:http');
 const {findClaude, runRecipe} = require('./claude-cli');
 const {recipe} = require('./why-it-dropped');
+const {recipe: viewRecipe} = require('./claude-view');
+const {recipe: compareRecipe} = require('./claude-compare');
+const {standsRecipe, mixRecipe} = require('./portfolio-ai');
 
-const MAX_PROMPT = 4000;
-const MAX_BODY = 16 * 1024;                          // a prompt of 4000 characters fits many times over
+/**
+ * A question with every indicator of a stock and what the tests say in full is about 4000 characters; one about a whole
+ * portfolio and the stocks it could add (portfolio-ai.js) can reach 11000. A little more than that is taken.
+ */
+const MAX_PROMPT = 12000;
+const MAX_BODY = 32 * 1024;                          // a prompt of 12000 characters fits twice over
 
 function send(res, status, body) {
   if (res.destroyed || res.writableEnded) {
@@ -61,7 +68,12 @@ function readJson(req) {
  * @param run       runs a recipe on a question; only tests replace it
  * @param available whether Claude Code is installed; only tests replace it
  */
-function createReaderService({recipes = {'why-it-dropped': recipe}, run = runRecipe, available = () => !!findClaude()} = {}) {
+function createReaderService({
+  recipes = {
+    'why-it-dropped': recipe, 'claude-view': viewRecipe, 'claude-compare': compareRecipe,
+    'portfolio-stands': standsRecipe, 'portfolio-mix': mixRecipe,
+  },
+  run = runRecipe, available = () => !!findClaude()} = {}) {
   let busy = false;
 
   const handleRun = async (req, res) => {

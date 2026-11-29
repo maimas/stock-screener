@@ -13,9 +13,11 @@
   color: var(--ink-2);
 }
 
-.earnings-flag {
-  width: 14px;
-  height: 14px;
-  font-size: 14px;
-  color: var(--warn);
+// How far it dropped, in full ink at the size of the table's figures: in a table of DIP BUYs the mark is the same on
+// every row and this is what tells them apart, and it stood small and grey beside the tinted mark (a review,
+// 2026-11-28). "too new" and the other words without a mark stay quiet.
+.below.figure {
+  font-size: var(--text-data);
+  font-weight: 600;
+  color: var(--ink);
 }

@@ -37,7 +37,7 @@ describe('PositionPanelComponent: how long the position has been held', () => {
   // The plan keeps a stock that is marked DIP BUY today whenever it was bought, so it must not read as overdue.
   it('says that the 6 months count from today when an older position is marked DIP BUY again', () => {
     expect(panel({shares: 10, day: '2025-10-01'}).timeText).toBe(
-      'Held 59 weeks. It is marked DIP BUY today, so the plan counts its 6 months from today.');
+      'Held 59 weeks. It is a DIP BUY now, so the plan keeps it as if bought today.');
   });
 
   it('asks for the purchase date when there is none', () => {
@@ -63,30 +63,50 @@ describe('PositionPanelComponent, in everyday words', () => {
     expect(panel({shares: 10, marked: false}).riskText).toBe('');
   });
 
+  // Found by a review: "What you own of it" was five sentences and a paragraph (134 words). The same figures stand
+  // as rows now, a name and a figure each; the sentences are one "more" away.
+  it('gives the holding as figures with their names, the bad half-year before the typical and the good one', () => {
+    expect(panel({shares: 60}).ownFacts.map(it => [it.label, it.value, !!it.over])).toEqual([
+      ['Holding', '60 shares at an average price of 100.00', false],
+      ['Value', '$5,400 · −$600 (−10.0%)', false],
+      ['Held', 'no purchase date recorded', false],
+      ['% of total', '13.5% of your portfolio', false],
+      ['Swings', 'volatile · the cases below are those of volatile DIP BUYs in tests', false],
+      ['Bad case · volatile', '−$2,214 (−41%) · 5.5% of your portfolio · over your limit of $800', true],
+      ['Typical · volatile', '+$130 (+2.4%)', false],
+      ['Good case · volatile', '+$4,590 (+85%)', false],
+    ]);
+    expect(panel({shares: 10, marked: false}).ownFacts.map(it => it.label)).withContext('no tested cases for a stock without the mark').toEqual(
+      ['Holding', 'Value', 'Held', '% of total']);
+  });
+
+  // A review read "Held: week 25 of the 26" above a small typical loss and could not tell from what and over how long
+  // the three cases ran. Each says it where the pointer rests, in the words of "What you own".
+  it('says of each case where the pointer rests that it is the tests\' 6 months on what the holding is worth today', () => {
+    const tips = panel({shares: 60}).ownFacts.filter(it => it.tip).map(it => [it.label, it.tip]);
+    const on = 'Here that is on what it is worth today ($5,400), from today\'s price, not the price paid.';
+    expect(tips).toEqual([
+      ['Bad case · volatile', `In tests, 1 in 10 stocks like this lost 41% or more after 6 months. ${on}`],
+      ['Typical · volatile', `In tests, the typical stock like this ended at +2.4% after 6 months: half did better, half worse. ${on}`],
+      ['Good case · volatile', `In tests, 1 in 10 stocks like this gained 85% or more after 6 months. ${on}`],
+    ]);
+  });
+
   it('gives the typical and the good half-year beside it', () => {
     expect(panel({shares: 60}).rangeText).toBe(
       'A typical half-year in the same tests (+2.4%) would mean +$130, and a good one (+85%) +$4,590.');
   });
 
-  // How big a stock that is not held could be in each portfolio is said beside this panel ("Where it fits"), so the
-  // panel itself no longer works a size out from the limit.
   it('names a holding the way the page does, without the trade\'s word for it', () => {
-    expect(panel().heading).toBe('What you own of it');
-    expect(panel({shares: 10}).saveLabel).toBe('Save');
-    // One act, one name: the first entry of a stock is recorded under the words of every other purchase form.
-    expect(panel().saveLabel).toBe('Record this purchase');
-    expect([panel().heading, panel().saveLabel].join(' ')).not.toMatch(/position/i);
+    expect(panel({shares: 10}).heading).toBe('What you own of it');
+    expect(panel({shares: 10}).heading).not.toMatch(/position/i);
   });
 
   // The panel is on the watchlist's view; which portfolio it reads and writes was chosen on the other view and
-  // stood nowhere here. With several accounts, a holding typed into the wrong one is an error nobody sees.
-  it('says which portfolio it is about when there is more than one, and on what it adds to', () => {
-    const one = panel();
-    expect(one.heading).withContext('one portfolio needs no name').toBe('What you own of it');
-    const named = Object.assign(panel(), {portfolio: 'Retirement'});
-    expect(named.heading).toBe('What you own of it in Retirement');
-    expect(named.saveLabel).withContext('the heading names the portfolio; the button says what is done').toBe('Record this purchase');
-    expect(Object.assign(panel({shares: 10}), {portfolio: 'Retirement'}).saveLabel).withContext('a holding that is there is only saved').toBe('Save');
+  // stood nowhere here. With several accounts, a trade recorded in the wrong one is an error nobody sees.
+  it('says which portfolio it is about when there is more than one', () => {
+    expect(panel({shares: 10}).heading).withContext('one portfolio needs no name').toBe('What you own of it');
+    expect(Object.assign(panel({shares: 10}), {portfolio: 'Retirement'}).heading).toBe('What you own of it in Retirement');
   });
 });
 
@@ -238,18 +258,7 @@ describe('PositionPanelComponent: a purchase or a sale and the cash of the portf
     }]);
   });
 
-  it('settles the first entry of a stock the same way, and never a correction', () => {
-    const fresh = Object.assign(panel({}), {cash: 5000});
-    fresh.ngOnChanges();
-    const saved: unknown[] = [];
-    fresh.trade.subscribe(trade => saved.push(trade));
-    Object.assign(fresh, {shares: 10, price: 90, day: TODAY});
-    expect(fresh.firstResult).toBe('That is $900. Cash would go from $5,000 to $4,100.');
-    fresh.submit();
-    expect(saved).toEqual([{
-      symbol: 'NVDA', holding: {symbol: 'NVDA', shares: 10, price: 90, day: TODAY}, cashChange: -900, text: 'Added 10 shares of NVDA at 90.00.',
-    }]);
-
+  it('never settles a correction against the cash', () => {
     const owned = heldWith(5000);
     owned.ngOnChanges();
     const corrected: unknown[] = [], traded: unknown[] = [];
@@ -284,7 +293,7 @@ describe('PositionPanelComponent, as shown: what can be done with a holding', ()
   afterEach(() => TestBed.resetTestingModule());
 
   it('offers, for a stock that is held: a purchase, a sale, a correction and taking it out, in that order', () => {
-    expect(shown({shares: 10}).buttons()).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove']);
+    expect(shown({shares: 10}).buttons()).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove this holding']);
   });
 
   it('asks for this purchase only, in fields that say so, and says what the page will do with it', () => {
@@ -307,19 +316,23 @@ describe('PositionPanelComponent, as shown: what can be done with a holding', ()
     expect(buttons()).toEqual(['Record this sale', 'Cancel']);
   });
 
-  // Found by a review of the page: under every stock that is not held stood an open form with a quantity, a price,
-  // a date and a filled button, with no Cancel and without the line that nothing is bought. It opens on a button
-  // now, as "Bought more" does.
-  it('offers one button for a stock that is not held, and opens the form on it: nothing like an order stands open', () => {
-    const {el, buttons, press} = shown({});
-    expect(buttons()).toEqual(['Enter what you hold']);
-    expect(el.querySelector('form')).toBeNull();
-    expect(el.querySelector('.intro')?.textContent).toContain('Not in this portfolio.');
-    press('Enter what you hold');
-    expect(buttons()).toEqual(['Record this purchase', 'Cancel']);
-    expect(el.querySelector('form .what')?.textContent?.trim()).toBe('This records a purchase you have made. Nothing is bought here.');
+  it('opens a correction on "Edit", in the holding\'s own numbers, with Save and Cancel', () => {
+    const {el, buttons, press} = shown({shares: 10});
+    press('Edit');
+    expect(Array.from(el.querySelectorAll('label > span')).map(it => it.textContent?.trim())).toEqual(['Shares', 'Price paid', 'Bought on (optional)']);
+    expect(buttons()).toEqual(['Save', 'Cancel']);
     press('Cancel');
-    expect(buttons()).withContext('Cancel puts the one button back').toEqual(['Enter what you hold']);
+    expect(buttons()).withContext('Cancel puts the four back').toEqual(['Bought more', 'Sold some', 'Edit', 'Remove this holding']);
+  });
+
+  // Under every stock that is not held stood this heading over "Not in this portfolio." and a button "Enter what you
+  // hold", which opened a form for a first entry. The owner, with a picture of it: "remove that - I don't need it
+  // there". The page shows the panel under a held stock only; without a holding it has nothing to show.
+  it('shows nothing without a holding: no heading, no sentence, no button, no form', () => {
+    const {el, buttons} = shown({});
+    expect(el.textContent?.trim()).toBe('');
+    expect(buttons()).toEqual([]);
+    expect(el.querySelector('h4, form, p')).toBeNull();
   });
 });
 
@@ -382,7 +395,7 @@ describe('PositionPanelComponent: when a problem is said', () => {
 // and the form turned red as soon as three shares were typed with little cash recorded; in "Could add" it arrived
 // unticked. One rule now, in every form: ticked while the cash covers what is entered, until the reader sets it.
 describe('PositionPanelComponent: the cash box follows the numbers, as in every purchase form', () => {
-  const withCash = (cash: number, o: Parameters<typeof panel>[0] = {shares: 10}) => Object.assign(panel(o), {cash});
+  const withCash = (cash: number) => Object.assign(panel({shares: 10}), {cash});
 
   it('unticks itself when the purchase typed is more than the cash, and says why instead of refusing', () => {
     const p = withCash(40);
@@ -416,15 +429,6 @@ describe('PositionPanelComponent: the cash box follows the numbers, as in every 
     p.changed();
     expect(p.viaCash).toBeTrue();
     expect(p.purchaseProblem).toContain('more than the $1,000 of cash recorded');
-  });
-
-  it('does the same for a stock that is not held yet', () => {
-    const p = withCash(40, {});
-    p.ngOnChanges();
-    Object.assign(p, {shares: 3, price: 200});
-    p.changed();
-    expect(p.viaCash).toBeFalse();
-    expect(p.firstResult).toBe('That is $600. It is more than the $40 of cash recorded, so the cash is left as it is.');
   });
 
   it('leaves the box of a sale alone: what a sale brings goes to the cash whatever its size', () => {
@@ -469,17 +473,13 @@ describe('PositionPanelComponent: a slip in a purchase is pointed out here too',
     p.startRecording('bought');
     Object.assign(p, {boughtShares: 3, boughtPrice: 900, boughtDay: TODAY});
     expect(p.purchaseResult).toMatch(/^That is \$2,700\. You would then hold 13 shares /);
-    expect(p.slipNote).toBe("The price paid is 900% above today's price of 90.00. Check the numbers before you record it.");
+    expect(p.slipNote).toBe("The price paid is 900% above today's price of $90.00. Check the numbers before you record it.");
     expect(p.purchaseProblem).toBeUndefined();
     p.boughtPrice = 91;
     expect(p.slipNote).toBe('');
   });
 
-  it('does so for a stock that is not held yet, and never for a sale or a correction', () => {
-    const fresh = panel({});
-    fresh.ngOnChanges();
-    Object.assign(fresh, {shares: 3, price: 9});
-    expect(fresh.slipNote).toContain("90% below today's price of 90.00");
+  it('never does so for a sale or a correction', () => {
     const held = panel({shares: 10});
     held.startRecording('sold');
     expect(held.slipNote).toBe('');

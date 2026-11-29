@@ -131,7 +131,7 @@ export class PurchaseFormComponent implements OnChanges, AfterViewInit {
   get intro(): string {
     return this.draft && this.filledFromDraft ? 'This is what you typed before. Cancel starts again from the row.'
       : this.startShares() === null ? 'Enter what you bought.'
-      : `Filled in from this row: ${money(this.dollars)} at today's price of ${this.price!.toFixed(2)}. Change it to what you bought.`;
+      : `Filled in from this row: ${money(this.dollars)} at today's price of $${this.price!.toFixed(2)}. Change it to what you bought.`;
   }
 
   /** "$1,000": the cash recorded, as the box in the form names it. */

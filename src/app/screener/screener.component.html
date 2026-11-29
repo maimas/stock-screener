@@ -155,17 +155,34 @@
         </ng-container>
       </p>
 
+      <!-- The box shows the counts; the table of the stocks marked DIP BUY is the page's own, put inside it. -->
       <app-dip-candidates
-        [candidates]="result!.candidates"
         [marks]="marks"
         [loaded]="true"
         [instead]="''"
         [indexLine]="''"
         [oneBet]="''"
-        [trackText]="''"
         [recorderText]="''"
         [evidenceText]="''"
         [folded]="false">
+        <table class="screen-table" *ngIf="result!.candidates.length > 0">
+          <thead>
+          <tr>
+            <th scope="col">Stock</th>
+            <th scope="col" class="num">Below its 1-year high</th>
+            <th scope="col">Growing</th>
+            <th scope="col">Reports</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let c of result!.candidates">
+            <th scope="row" [title]="c.headline"><span class="sym">{{ c.symbol }}</span> <span class="name" *ngIf="c.name">{{ c.name }}</span></th>
+            <td class="num">−{{ c.belowHigh | number:'1.0-1' }}%</td>
+            <td>{{ c.growthText }}</td>
+            <td>{{ c.earningsSoon ? 'within 2 weeks' : '' }}</td>
+          </tr>
+          </tbody>
+        </table>
       </app-dip-candidates>
     </div>
   </div>

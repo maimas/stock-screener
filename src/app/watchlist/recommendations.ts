@@ -1,10 +1,12 @@
 import {Stock} from "../api/microsoft-money.service";
-import {LINKED_CORRELATION, tiedTo} from "./concentration";
+import {LINKED_CORRELATION, pairCorrelation, tiedTo} from "./concentration";
 import type {CashSplit, SplitPart} from "./cash-split";
 import {EVIDENCE, Figures, textsFor} from "./evidence";
 import {money, signedPercent, signedWholeMoney} from "./format";
 import {PortfolioView} from "./portfolio-view";
 import {CASH_LABEL, KEEP_OUT_LABEL, LIMIT_SLACK, PLAN_BOX, TestedCases} from "./sizing";
+import {LOSS_RISK_RATIO} from "./loss-risk";
+import {tickedTogether, TiedGroups} from "./tied-groups";
 
 /**
  * A recommendation: one stock marked DIP BUY, sized for one portfolio. The watchlist finds the stock (the mark is
@@ -50,13 +52,32 @@ export function couldAddLead(count: number, portfolio: string, owned = 0): strin
 }
 
 /**
+ * A figure with its name: what a sentence used to carry, set so that the number is found at a glance (the owner, of
+ * a page of careful sentences: "too much text and not much signal"). `tip` is the sentence it comes from, for the
+ * pointer and the keyboard, so that nothing is said only in short.
+ */
+export type Fact = { label: string, value: string, tip?: string };
+
+/**
+ * Beside the title, in place of the lead's first sentence: how many stocks the table lists, whose they are not
+ * yet, and that the page ranks none of them. The lead itself is with the explanations of the box.
+ */
+export function couldAddHeadline(count: number, portfolio: string, owned = 0): string {
+  if (count === 0) {
+    return owned === 0 ? '' : `${portfolio} holds every stock marked DIP BUY · ${owned} could be added to`;
+  }
+  // One stock: no order to speak of.
+  return count === 1 ? `1 stock marked DIP BUY, not in ${portfolio} yet` : `${count} stocks marked DIP BUY, not in ${portfolio} yet · not ranked`;
+}
+
+/**
  * The names of the columns that hold a row's numbers. The example under the table has a line under each of the
  * first three; the fourth is the split of the cash, shown while something is ticked and explained by its own lines.
  * Once what selling would free is counted in the split the money is no longer the cash alone, and a portfolio may
  * have no cash at all: the fourth column, and the heading over its lines, are then named by `money`.
  */
 export const COLUMNS = {
-  size: 'Size', bad: 'Bad case', good: 'Good case', cash: 'With your cash', money: 'With the money',
+  size: 'Size', bad: 'Bad case', typical: 'Typical', good: 'Good case', cash: 'With your cash', money: 'With the money',
   // A stock's fit, as two short cells that can be read down the table (they were one sentence a row).
   sector: 'Sector (you own)', moves: 'Moves with yours',
 } as const;
@@ -98,7 +119,8 @@ function moneyNamed(own: boolean, counted: boolean): { mid: string, start: strin
 }
 
 /**
- * Under the lead: that ticking is the way in, and how much there is to split (or where to enter the cash).
+ * The one sentence the box keeps in sight: an instruction, that ticking is the way in and how much there is to
+ * split, or why there is nothing to split yet and where to enter the cash.
  *
  * @param freed   what selling would free, once the user asked for it to be counted in the split (`toSell`); else 0
  * @param offered the plan says to sell some of a stock and that money is not counted: where there is nothing to
@@ -107,42 +129,64 @@ function moneyNamed(own: boolean, counted: boolean): { mid: string, start: strin
  *                it is split. 0 when they set no share
  */
 export function tickHint(cash: number | undefined, freed = 0, offered = false, keep = 0, keepUnknown = false): string {
-  const tick = 'Tick the ones you are thinking of buying';
+  const tick = 'Tick stocks to split';
   if (keep > 0 && keepUnknown) {
-    return `${tick}. O${KEEP_UNKNOWN.slice(1)}`;
+    // No "tick": nothing would come of it yet.
+    return `O${KEEP_UNKNOWN.slice(1)}`;
   }
   const own = cash !== undefined && cash > 0 ? cash : 0;
   const there = own + (freed > 0 ? freed : 0);
   if (!(there > 0)) {
     // With a share kept, "enter it" alone would mislead: cash up to that amount still leaves nothing to split.
     return keep > 0
-      ? `${tick}. This portfolio has no cash entered, and only cash above the ${money(keep)} you keep outside stocks is split: ` +
-        `enter it in ${CASH_FIELD}${orCount(offered)}.`
-      : `${tick}. This portfolio has no cash entered, so there is nothing to split yet: enter it in ${CASH_FIELD}${orCount(offered)}.`;
+      ? `No cash to split yet, and only cash above the ${money(keep)} you keep outside stocks is split: enter it in ${CASH_FIELD}${orCount(offered)}.`
+      : `No cash to split yet: enter it in ${CASH_FIELD}${orCount(offered)}.`;
   }
-  const what = freed > 0 ? (own > 0 ? `this portfolio's cash and what selling would free` : 'what selling would free') : `this portfolio's cash`;
+  const named = moneyNamed(own > 0, freed > 0);
   if (!(keep > 0)) {
-    return `${tick}: the page then splits ${what} (${money(there)}) between them.`;
+    return `${tick} ${named.mid} (${money(there)}) between them.`;
   }
   if (there - keep < CENT) {
-    const named = moneyNamed(own > 0, freed > 0);
-    return `${tick}. ${named.start} (${money(there)}) ${named.is} within the ${money(keep)} you keep outside stocks, ` +
-      `so there is nothing to split yet.${offered ? ` Or tick "${COUNT_SOLD}".` : ''}`;
+    return `Nothing to split yet: ${named.mid} (${money(there)}) ${named.is} within the ${money(keep)} you keep outside stocks.` +
+      (offered ? ` Or tick "${COUNT_SOLD}".` : '');
   }
   // With the cash alone the clause reads on; with two kinds of money it is set off, so that it is about both.
   const above = `above the ${money(keep)} you keep outside stocks (${money(there - keep)})`;
-  return freed > 0 ? `${tick}: the page then splits ${what}, ${above}, between them.` : `${tick}: the page then splits ${what} ${above} between them.`;
+  return freed > 0 ? `${tick} ${named.mid}, ${above}, between them.` : `${tick} ${named.mid} ${above} between them.`;
 }
+
+/**
+ * Why two stocks with the same swings get different sizes: a review saw 14.9% beside 16.8% with no reason in sight,
+ * and the one "no profit" tag on a stock with the larger size (pre-registered #10 counts a net loss in the latest
+ * yearly report; "no profit" is the past year's profit per share, which made no difference in tests).
+ */
+export const LOSING_MONEY_LESS = 'A company that lost money in its latest yearly report gets less: in tests such stocks did worse in a ' +
+  'bad half-year. ("no profit" under "Against" is another measure, the profit per share over the past year.)';
 
 /**
  * What the columns of a row's numbers are, said when a heading is pointed at or reached with the Tab key. The
  * worked example under the table says the same with the first row's own amounts.
  */
-export const COLUMN_HELP: Record<'size' | 'bad' | 'good' | 'cash', string> = {
-  size: 'What the stock would get if it were the only one you add: a share of what this portfolio is worth, and that share in dollars.',
-  bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks like it lost that much or more after 6 months.',
-  good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks like it gained that much or more after 6 months.',
+export const COLUMN_HELP: Record<'size' | 'bad' | 'typical' | 'good' | 'cash' | 'sector' | 'moves', string> = {
+  size: 'What the stock would get if it were the only one you add: a share of what this portfolio is worth, and that share in dollars. ' +
+    'With two or more ticked, a ticked row\'s size is bought together with the others, what "Your mix" adds up.' +
+    (LOSS_RISK_RATIO > 1 ? ` ${LOSING_MONEY_LESS}` : ''),
+  bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks of its group by "Swings" (calm, in between or volatile) ' +
+    'lost that much or more after 6 months. Stocks of one group share the figure' +
+    (LOSS_RISK_RATIO > 1 ? `, but for a company that lost money in its latest yearly report: its figure is ${LOSS_RISK_RATIO} times the group's.` : '.'),
+  good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks of its group by "Swings" gained that much or more ' +
+    'after 6 months.',
+  // Between the two: without it "−$825 · +$1,711" reads as an upside twice the downside (a review; the owner's word).
+  // Each names its basis, the stock's group by "Swings": a review read the same three figures in 14 rows as each
+  // stock's own, and a different one as a ranking.
+  typical: 'What that size would have made in the typical half-year: in tests, the middle stock of its group by "Swings" ended there ' +
+    'after 6 months. Half did better, half worse.',
   cash: 'What the money to split would buy of each stock you ticked. A stock you did not tick shows nothing here.',
+  // The two columns about what the portfolio holds that is like the stock (FIT_NOTE says the same in one paragraph).
+  sector: 'The stock\'s sector and, in brackets, how many of your stocks are in it. A fact, not a tested reason to pick one.',
+  moves: `The stocks you own that its price moved closely with over the past year (${LINKED_CORRELATION} or more, where 0 is not at all and 1 is ` +
+    'exactly together), as the stocks of one group: "none" when it moved closely with none. The figures show where the pointer ' +
+    'rests on a cell. A fact, not a tested reason to pick one.',
 };
 
 /**
@@ -153,18 +197,18 @@ export const COLUMN_HELP: Record<'size' | 'bad' | 'good' | 'cash', string> = {
  * row where the pointer rests, with the amount that used to stand beside it.
  *
  * A stock that gets nothing says why in two words beside a dash, so that it does not read as a mistake or as an
- * amount, and in full where the pointer rests: it is at its share already (an owned stock's share gets smaller
+ * amount, and in full where the pointer rests: it is at its size already (an owned stock's share gets smaller
  * once new stocks are ticked beside it), or there is no money to split.
  */
 export function splitCell(part: SplitPart): { amount: string, note: string, tip: string } {
   if (part.bound === 'none') {
     return {
-      amount: '—', note: 'at its share',
-      tip: 'With the stocks you ticked in the portfolio its share is smaller, and you hold that much of it already.',
+      amount: '—', note: 'at its size',
+      tip: 'With the stocks you ticked in the portfolio its size is smaller, and you hold that much of it already.',
     };
   }
   const amount = money(part.dollars), short = money(part.gap);
-  const within = 'of its share with the stocks you ticked in the portfolio';
+  const within = 'of its size with the stocks you ticked in the portfolio';
   // "All" as the two amounts print, like the sentence under the table: a part by cents is all of it on the page.
   const all = part.bound !== 'cash' || amount === short;
   // No money to split: a dash and two words, like a stock at its share. A bold "$0" would read as an amount.
@@ -182,7 +226,7 @@ export function splitCell(part: SplitPart): { amount: string, note: string, tip:
  * "Could add" and under "Dip candidates" alike.
  */
 export const ORDER_NOTE = 'A click on a heading orders the rows by its column, and a second click turns the order round. ' +
-  'That is your own view of them: the page ranks nothing.';
+  'With the Shift key held, a click adds the column to the order. That is your own view of them: the page ranks nothing.';
 
 /** What the lines under the table are told beside the split itself. */
 export type SplitSaid = {
@@ -216,7 +260,7 @@ export type SplitSaid = {
  * included.
  *
  * The first line counts only the ticked stocks that are short of something: an owned stock ticked beside new ones is
- * often at its share already, and its row says so. With more stocks in the portfolio a share is usually smaller
+ * often at its size already, and its row says so. With more stocks in the portfolio a share is usually smaller
  * than the size of a stock that is added alone, and a line says so where the money covers everything and a row's
  * amount is still less than its "Size". Only there: when the money covers a part, that is why an amount is less
  * and the first line says so; a size the limit holds back stays the same amount; and beside fewer than two other
@@ -266,11 +310,11 @@ export function splitLines(split: CashSplit, o: SplitSaid = {}): string[] {
   const all = count === 1 ? 'The one you ticked is' : `The ${count} you ticked are`;
   if (short === 0) {
     const one = count === 1;
-    return [`${all} at ${one ? 'its share' : 'their shares'} already, so none of ${pot} goes to ${one ? 'it' : 'them'}.`, source];
+    return [`${all} at ${one ? 'its size' : 'their sizes'} already, so none of ${pot} goes to ${one ? 'it' : 'them'}.`, source];
   }
   const one = short === 1;
   const who = rest === 0 ? all : `${short} of the ${count} you ticked ${one ? 'is' : 'are'}`;
-  const others = rest === 0 ? '' : `; the ${rest === 1 ? 'other is at its share' : `other ${rest} are at their shares`} already`;
+  const others = rest === 0 ? '' : `; the ${rest === 1 ? 'other is at its size' : `other ${rest} are at their sizes`} already`;
   const each = one ? '' : rest === 0 ? ', the same part for each' : `, the same part for each of the ${short}`;
   // "All" exactly when the two amounts of this sentence print the same: "$6,000 short ... Your $6,000 covers a part
   // of that" was true to the cent and contradicted itself. A row beside it can still be a dollar off, when rounding
@@ -281,7 +325,7 @@ export function splitLines(split: CashSplit, o: SplitSaid = {}): string[] {
     : `, and ${money(split.left)}${keep > 0 ? ' more' : ''} ${counted ? 'would be left as cash' : 'stays cash'}`;
   const covers = money(split.placed) === money(split.gap) ? `covers all of it${over}` : `covers a part of that${each}`;
   const lines = [
-    `${who} ${money(split.gap)} short of ${one ? 'its share' : 'their shares'}${others}. ${pot[0].toUpperCase()}${pot.slice(1)} ${covers}.`,
+    `${who} ${money(split.gap)} short of ${one ? 'its size' : 'their sizes bought together'}${others}. ${pot[0].toUpperCase()}${pot.slice(1)} ${covers}.`,
   ];
   // Why a row's amount is less than its "Size" although the money covers all that the ticked stocks are short of,
   // said only where a row shows it, as the two print. (When the money covers a part, the sentence above says why.)
@@ -305,10 +349,136 @@ export function splitLines(split: CashSplit, o: SplitSaid = {}): string[] {
 }
 
 /**
+ * The answer to a tick as figures with their names, for the place beside the lead: what the ticked stocks are short
+ * of, the money there is to split, what would stay cash, how many stocks the portfolio would hold, and what a bad
+ * half-year could cost today and after. Each carries the sentence of `splitLines` it comes from as its tip.
+ *
+ * Where those sentences have one line that says why nothing is split (no cash, everything within what is kept, a
+ * stock without a price), or that the ticked stocks are at their sizes already, that line is the answer
+ * (`instead`) and there are no figures.
+ */
+/** Why the room for two or more ticked stocks is less than their rows' "Size" added up. */
+export const TOGETHER = 'Bought together, each size can be smaller than alone: the risk is spread over more stocks. A ticked row\'s ' +
+  '"Size" is its size bought together; alone is at the pointer.';
+
+/** The same, where the ticked could take more than their rows' sizes added up: in a portfolio of few stocks. */
+export const TOGETHER_MORE = 'Bought together, each size can be larger than alone: with few stocks in the portfolio, the sizes are ' +
+  'worked out again with all of them in it. A ticked row\'s "Size" is its size bought together; alone is at the pointer.';
+
+/**
+ * "$4,000, 51% of the $7,896, the same part for each": the cash, and the part of what the ticked could take that it
+ * covers, by the figure beside it. Three reviews could not decode "the same 51% of what each could take": what each
+ * could take was in no cell.
+ */
+function cashShared(split: CashSplit, count: number): string {
+  const part = split.gap > 0 ? Math.round(split.cash / split.gap * 100) : 100;
+  if (split.cash >= split.gap - CENT || part >= 100) {
+    return money(split.cash);
+  }
+  return `${money(split.cash)}, ${part}% of the ${money(split.gap)}${count > 1 ? ', the same part for each' : ''}`;
+}
+
+/**
+ * "$7,896 bought together, less than their sizes ($10,542)": what two or more ticked could take, beside the sum the
+ * reader gets by adding up their rows' "Size" (two reviews added them up and stopped trusting the box). Why it is
+ * less is the tip (`TOGETHER`). With one ticked, or without every row's size, the amount alone.
+ */
+function couldTake(split: CashSplit, alone?: Record<string, number>): { value: string, more: boolean } {
+  const count = split.parts.length;
+  if (count < 2) {
+    return {value: money(split.gap), more: false};
+  }
+  const sizes = split.parts.map(part => alone?.[part.symbol]);
+  const sum = sizes.every(size => size !== undefined) ? sizes.reduce((all: number, size) => all + size!, 0) : undefined;
+  const sumSaid = sum === undefined ? '' : money(sum);
+  if (sum === undefined || sumSaid === money(split.gap)) {
+    return {value: `${money(split.gap)} bought together`, more: false};
+  }
+  const more = sum < split.gap;
+  return {value: `${money(split.gap)} bought together, ${more ? 'more' : 'less'} than alone (${sumSaid})`, more};
+}
+
+export function splitFacts(split: CashSplit, o: SplitSaid = {}): { facts: Fact[], instead: string } {
+  const lines = splitLines(split, o);
+  const short = split.parts.filter(part => part.gap > 0).length;
+  // One line, or no ticked stock short of anything: the first sentence is the whole answer.
+  if (lines.length < 2 || short === 0) {
+    return {facts: [], instead: lines[0] ?? ''};
+  }
+  const freed = o.freed ?? 0, counted = freed > 0;
+  const own = (o.cash ?? split.cash - freed) >= CENT;
+  const count = split.parts.length;
+  const take = couldTake(split, o.alone);
+  const facts: Fact[] = [
+    // How much could go into the ticked stocks. Not "short of their shares": beside a stock, "shares" reads as
+    // shares of stock; nor "Room for the 3 ticked", which a review read as money one could put in. The sentence, with
+    // what it is measured by, is the tip.
+    // With two or more ticked, why it is less than their rows' sizes added up (a review could not relate the two).
+    {label: `${short < count ? `${short} of the ${count}` : count === 1 ? 'The one' : `The ${count}`} ticked could take`, value: take.value,
+      tip: count > 1 ? `${lines[0]} ${take.more ? TOGETHER_MORE : TOGETHER}` : lines[0]},
+    // Where the money is from is the last of the sentences.
+    // How it is shared, in sight: the part of the amount above, the same for each (a review had to work it out from a column).
+    {label: !counted ? 'Cash to split' : own ? 'Cash and sale money to split' : 'Sale money to split', value: cashShared(split, count),
+      tip: lines[lines.length - 1]},
+  ];
+  // What is over, said only where the sentence says it: the money covers all, as the two amounts print.
+  if (split.left >= CENT && money(split.placed) === money(split.gap)) {
+    facts.push({label: counted ? 'Would be left as cash' : 'Stays cash', value: money(split.left), tip: lines[0]});
+  }
+  const {stocksBefore: before, stocksAfter: after} = split;
+  if (after > before) {
+    facts.push({
+      label: 'Stocks you own', value: before > 0 ? `${before} today, ${after} after` : `${after} after`,
+      tip: lines.find(line => line.startsWith('You would hold')),
+    });
+  }
+  const bad = badHalfYearLine(split, o);
+  if (bad) {
+    const today = signedWholeMoney(-split.togetherLossBefore), then = signedWholeMoney(-split.togetherLossAfter);
+    facts.push(split.togetherLossBefore > 0
+      ? {label: 'Bad half-year, every DIP BUY at once', value: `${today} today, ${then} after${counted ? ' selling and buying' : ''}`, tip: bad}
+      : {label: 'Bad half-year, what you would buy', value: then, tip: bad});
+  }
+  return {facts, instead: ''};
+}
+
+/**
+ * Which of the ticked stocks moved together over the past year, as one more figure of the answer to a tick: the
+ * stocks with their group, or that none of them did. Its sentence (`tickedTogether`) is the tip. Nothing for fewer
+ * than two ticked stocks, or while no stock on the page is in a group. A fact about the past year; it picks nothing.
+ */
+export function tiedFact(ticked: string[], tied: TiedGroups, held: readonly string[] = []): Fact | undefined {
+  const together = tickedTogether(ticked, tied);
+  if (!together) {
+    return undefined;
+  }
+  const names = (symbols: string[]) => symbols.length < 2 ? symbols.join('') : `${symbols.slice(0, -1).join(', ')} and ${symbols[symbols.length - 1]}`;
+  // With the stocks the portfolio holds in the same group: a review had to find VRT's letter far up the page to see
+  // that the three ticked moved with it too.
+  const shared = tied.groups.map(group => {
+    const members = group.all ?? group.symbols;
+    return {
+      letter: group.letter, symbols: members.filter(symbol => ticked.includes(symbol)),
+      owned: members.filter(symbol => held.includes(symbol) && !ticked.includes(symbol)),
+    };
+  }).filter(it => it.symbols.length > 1 || (it.symbols.length === 1 && it.owned.length > 0));
+  const value = (it: typeof shared[number]) => it.symbols.length === 1
+    ? `${it.symbols[0]} with ${names(it.owned)} you own (group ${it.letter})`
+    : `${names(it.symbols)} (group ${it.letter}${it.owned.length > 0 ? `, with ${names(it.owned)} you own` : ''})`;
+  const ownedSays = shared.filter(it => it.owned.length > 0).map(it => it.symbols.length === 1
+    ? ` ${it.symbols[0]} is in group ${it.letter} with ${names(it.owned)}, which you own.`
+    : ` ${names(it.owned)}, which you own, ${it.owned.length === 1 ? 'is' : 'are'} in group ${it.letter} too.`).join('');
+  return {
+    label: 'Moved together', tip: together + ownedSays,
+    value: shared.length === 0 ? `none of the ${ticked.length}` : shared.map(value).join('; '),
+  };
+}
+
+/**
  * What a bad half-year could cost today and after the ticked purchase, in a sentence: the one line of the split
  * that is about risk. The box shows it under the table among the other lines (`splitLines`) and again beside the
  * answer to a tick, so it is a value of its own. Nothing while nothing would be bought: no money to split, or every
- * ticked stock at its share already.
+ * ticked stock at its size already.
  *
  * The two sums are in whole dollars, like the cells they add up: worked out from tests, not counted. Then why the
  * sum went the way it did, with the reason that holds and only when the two amounts differ as printed: more of the
@@ -328,7 +498,7 @@ export function badHalfYearLine(split: CashSplit, o: SplitSaid = {}): string {
     : ' What you would buy swings more than what you would sell.')
     : lower && counted ? ' Selling takes more off it than what you would buy adds.' : '';
   return split.togetherLossBefore > 0
-    ? `A bad half-year for every marked stock at once: ${today} today, ${then} after${counted ? ' selling and buying' : ''}.${why}`
+    ? `A bad half-year for every DIP BUY at once: ${today} today, ${then} after${counted ? ' selling and buying' : ''}.${why}`
     : `A bad half-year for what you would buy, all at once: ${then}. Today that money is cash, and cash cannot fall.`;
 }
 
@@ -339,24 +509,54 @@ export function badHalfYearLine(split: CashSplit, o: SplitSaid = {}): string {
  * the pointer rests; when it does not move closely the cell says nothing and the tip still has the figures.
  * Nothing for an empty portfolio, or for a stock the page knows too little of.
  */
-export function fitBrief(fit: Fit | undefined): { sector: string, moves: string, tip: string } {
+/**
+ * The stocks held that a stock moved closely with, closest first: each pair at 0.5 or more over the past year, then
+ * any held stock of its group (a group's stocks are 0.5 or more on average, so one of them may be a little under).
+ */
+export function movesWith(fit: Fit | undefined, sameGroup: readonly string[] = []): string[] {
+  const named = (fit?.with ?? []).map(it => it.symbol);
+  return [...named, ...sameGroup.filter(symbol => !named.includes(symbol))];
+}
+
+const SCALE = ' (0 = not at all, 1 = exactly together; closely is 0.5 or more)';
+
+/**
+ * A stock's fit in two short cells: its sector with how many held stocks are in it, and the stocks held that it moved
+ * closely with ("AAA", "AAA +1", or "none"). They name the holding, by the measure the groups are made by: "closely"
+ * beside the letter of another group read as a contradiction to a review. The figures are at the pointer.
+ */
+export function fitBrief(fit: Fit | undefined, sameGroup: readonly string[] = []): { sector: string, moves: string, tip: string } {
   if (!fit) {
     return {sector: '', moves: '', tip: ''};
   }
   const sector = fit.sector ? `${fit.sector} (${fit.sameSector === 0 ? 'none' : fit.sameSector})` : '';
-  // Blank only where it is not known (no prices to compare): "not closely" is said, so that the two can be told apart.
-  const moves = fit.tied === undefined ? '' : fit.close ? 'closely' : 'not closely';
-  const tip = fit.tied === undefined ? ''
-    : `How closely its price has moved with your stocks: ${fit.tied.toFixed(2)} over the past year` +
-      (fit.recent === undefined ? '' : `, ${fit.recent.toFixed(2)} over the last month`) + ' (0 = not at all, 1 = exactly together).';
-  return {sector, moves, tip};
+  const names = movesWith(fit, sameGroup);
+  // Blank only where it is not known (no prices to compare): "none" is said, so that the two can be told apart.
+  if (fit.tied === undefined && names.length === 0) {
+    return {sector, moves: '', tip: ''};
+  }
+  const moves = names.length === 0 ? 'none' : names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`;
+  const figure = new Map((fit.with ?? []).map(it => [it.symbol, it.correlation.toFixed(2)] as const));
+  const first = names.length === 0 ? 'Its price moved closely with none of your stocks over the past year'
+    : `Its price moved closely with ${andList(names.map(symbol => figure.has(symbol) ? `${symbol} (${figure.get(symbol)})` : symbol))} ` +
+      'over the past year, as the stocks of one group do';
+  const average = fit.tied === undefined ? ''
+    : `With your stocks on average: ${fit.tied.toFixed(2)} over the past year` +
+      (fit.recent === undefined ? '' : `, ${fit.recent.toFixed(2)} over the last month`);
+  return {sector, moves, tip: average ? `${first}. ${average}${SCALE}.` : `${first}${SCALE}.`};
+}
+
+/** "AAA", "AAA and BBB", "AAA, BBB and CCC". */
+function andList(items: string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 /**
  * Over the last rows of the table, when new stocks stand above them: the lead counts the new stocks only, and a
- * table with more rows than it counts would read as a miscount.
+ * table with more rows than it counts would read as a miscount. It names their mark, as the box's headline names
+ * the new stocks' one: every row of the box has the same mark, said once a section rather than in each row.
  */
-export const OWNED_ROWS = 'Stocks you own that could be added to';
+export const OWNED_ROWS = 'Stocks you own that could be added to, marked DIP BUY';
 
 /**
  * The sell side of a rebalance: a holding the plan says to sell some of. `keep` is the most of it that fits the
@@ -417,6 +617,15 @@ export function sellNote(sell: ToSell[]): string {
 /** Beside the box under that sentence: the money those sales would free is then split with the cash. */
 export const COUNT_SOLD = 'Count that money in the split';
 
+/**
+ * Above the table, what those sales would free as a figure with its name, beside the box that counts it. The
+ * sentence that names the stocks (`sellNote`) is its tip. Nothing while the plan asks to sell nothing.
+ */
+export function sellFact(sell: ToSell[]): Fact | undefined {
+  return sell.length === 0 ? undefined
+    : {label: 'SELL SOME would free', value: money(sell.reduce((sum, it) => sum + it.free, 0)), tip: sellNote(sell)};
+}
+
 /** In the row of a stock that is owned, where the others say what the portfolio holds that is like them. */
 export function ownedFit(value: number): string {
   return `You own ${money(value)} of it today.`;
@@ -473,10 +682,14 @@ export function readingOf(first: Recommendation | undefined, input: SizingInput 
           `On ${dollars} that is ${signedWholeMoney(-size.loss)}, ${againstLimit}.`,
       },
       {
-        label: COLUMNS.good,
+        label: COLUMNS.typical,
         // Whole dollars, as in the row these lines explain: the amounts are worked out from tests, not counted.
-        text: `In the same tests, 1 in 10 gained ${cases.gainPercent}% or more: ${signedWholeMoney(size.gain)}. ` +
-          `The typical one ended at ${signedPercent(cases.typicalPercent)}: ${signedWholeMoney(size.dollars * cases.typicalPercent / 100)}.`,
+        text: `In the same tests the typical one ended at ${signedPercent(cases.typicalPercent)}: ` +
+          `${signedWholeMoney(size.dollars * cases.typicalPercent / 100)}. Half did better, half worse.`,
+      },
+      {
+        label: COLUMNS.good,
+        text: `In the same tests, 1 in 10 gained ${cases.gainPercent}% or more: ${signedWholeMoney(size.gain)}.`,
       },
     ],
   };
@@ -489,7 +702,7 @@ export function readingOf(first: Recommendation | undefined, input: SizingInput 
  */
 export function sizeRules(f: Figures = EVIDENCE): string {
   return 'A stock whose price swings more gets a smaller size. No size is more than fits your limit, and none depends on your cash. ' +
-    `How to split money between stocks was not tested. Bad case and good case were tested in ${textsFor(f).years}, when the market ` +
+    `The sizes follow from the tested cases; this way of splitting money between stocks was not tested against others. Bad case and good case were tested in ${textsFor(f).years}, when the market ` +
     'was rising; in a falling market it can be worse.';
 }
 
@@ -502,8 +715,8 @@ export const NO_SIZE_NOTE = 'This portfolio is worth nothing yet, so there is no
 /** Under the table, when it has a "Fit" column: what that column is, and that it is not a reason to pick. */
 export const FIT_NOTE = `"${COLUMNS.sector}" and "${COLUMNS.moves}" say what you already own that is like the stock: ` +
   'its sector with, in brackets, how many of your stocks are in it, ' +
-  `and whether its price has moved closely with theirs (${LINKED_CORRELATION} or more, where 0 is not at all and 1 is exactly ` +
-  'together). The figures for the past year and the last month show where the pointer rests on that cell. ' +
+  `and which of them its price has moved closely with (${LINKED_CORRELATION} or more, where 0 is not at all and 1 is exactly ` +
+  'together), as the stocks of one group. The figures show where the pointer rests on that cell. ' +
   'These are facts, not a tested reason to pick one.';
 
 /** In place of the table when it would be empty: no stock is marked at all, or the portfolio holds every one that is. */
@@ -512,26 +725,43 @@ export function nothingToAdd(marked: number): string {
     : 'This portfolio already holds every stock that is marked DIP BUY right now.';
 }
 
-/** Where a row's numbers come from, said when the pointer rests on them. */
-export function sizeTip(size: Sized): string {
-  return size.capped ? 'Made smaller so that it fits your limit: an equal share of the risk would be more.'
+/** Where a row's numbers come from, said when the pointer rests on them; for a company losing money, why it is smaller. */
+export function sizeTip(size: Sized, losingMoney = false): string {
+  const base = size.capped ? 'Made smaller so that it fits your limit: an equal share of the risk would be more.'
     : 'An equal share of the risk in this portfolio.';
+  return losingMoney ? `${base} Smaller than for others with the same swings: the company lost money in its latest yearly report, ` +
+    `and in tests such stocks did worse in a bad half-year (its bad case is counted ${LOSS_RISK_RATIO} times its group's).` : base;
 }
 
-export function badCaseTip(cases: TestedCases): string {
-  return `In tests, 1 in 10 stocks like this lost ${cases.lossPercent}% or more after 6 months. At this size that would be the amount shown.`;
+/**
+ * What the amount of a case is worked out for: the row's size, or, in a ticked row, the amount the money would buy
+ * of the stock (`bought`, as printed).
+ */
+function shownFor(bought?: string): string {
+  return bought ? `On the ${bought} the money would buy, that would be the amount shown.` : 'At this size that would be the amount shown.';
 }
 
-export function goodCaseTip(cases: TestedCases): string {
-  return `In tests, 1 in 10 stocks like this gained ${cases.gainPercent}% or more after 6 months. ` +
-    `The typical one ended at ${signedPercent(cases.typicalPercent)}.`;
+/**
+ * Why a stock's bad case is worse than that of others with the same swings: the company lost money in its latest
+ * yearly report, and losing money was found to be a risk of its own (pre-registered #10, sizing.ts).
+ */
+export const LOSING_MONEY_TIP = 'That is more than others with the same swings: the company lost money in its latest yearly report, ' +
+  'and in tests such stocks did worse in a bad half-year.';
+
+export function badCaseTip(cases: TestedCases, bought?: string): string {
+  return `In tests, 1 in 10 stocks like this lost ${cases.lossPercent}% or more after 6 months. ` +
+    (cases.losingMoney ? `${LOSING_MONEY_TIP} ` : '') + shownFor(bought);
 }
 
-/** In a stock's details on the Watchlist: the heading over its size in each portfolio, and the sentences under it. */
-export const FITS_TITLE = 'Where it fits';
-export const FITS_NOTE = `Its size in each of your portfolios, as a share of what that portfolio is worth. The Portfolio view lists it under "${COULD_ADD}".`;
-export const FITS_NOT_MARKED = 'Only a stock marked DIP BUY gets a size: the tests measured no others, so the app works out no amount for this one.';
-export const FITS_NO_PORTFOLIO = 'None of your portfolios is worth anything yet. Enter the cash of one on the Portfolio view to see a size.';
+export function goodCaseTip(cases: TestedCases, bought?: string): string {
+  return `In tests, 1 in 10 stocks like this gained ${cases.gainPercent}% or more after 6 months. ${shownFor(bought)}`;
+}
+
+/** Between the two: where the middle stock of its kind ended. */
+export function typicalCaseTip(cases: TestedCases, bought?: string): string {
+  return `In tests, the typical stock like this ended at ${signedPercent(cases.typicalPercent)} after 6 months: half did better, half worse. ` +
+    shownFor(bought);
+}
 
 /** A stock marked DIP BUY, with what the tests found for stocks of its kind. */
 export type Marked = { symbol: string, cases: TestedCases };
@@ -570,7 +800,13 @@ export type Fit = {
   tied?: number
   /** The same over the last month: stocks that drift apart over a year often fall together in a sell-off. */
   recent?: number
-  /** Whether either is close. */
+  /**
+   * The stocks held that its price moved closely with over the past year, each pair at 0.5 or more, the closest
+   * first: the measure the groups are made by, so that a row's "Moves with yours" and its group's letter agree (a
+   * review found "not closely" beside the letter of a stock held).
+   */
+  with?: { symbol: string, correlation: number }[]
+  /** Whether it moved closely with any of them. */
   close: boolean
 };
 
@@ -655,10 +891,15 @@ export function fitOf(stock: Stock | undefined, held: Stock[]): Fit | undefined 
   }
   const sector = stock.equity?.company?.sector || undefined;
   const tied = tiedTo(stock, held);
+  const closeTo = held
+    .map(other => ({symbol: other.quote?.symbol ?? '', correlation: other === stock ? undefined : pairCorrelation(stock, other)}))
+    .filter((it): it is { symbol: string, correlation: number } =>
+      !!it.symbol && it.correlation !== undefined && it.correlation >= LINKED_CORRELATION)
+    .sort((a, b) => Math.round(b.correlation * 100) - Math.round(a.correlation * 100) || a.symbol.localeCompare(b.symbol));
   return {
     holdings: held.length, sector,
     sameSector: sector ? held.filter(it => it.equity?.company?.sector === sector).length : 0,
-    tied: tied.year, recent: tied.month, close: tied.close,
+    tied: tied.year, recent: tied.month, with: closeTo, close: closeTo.length > 0,
   };
 }
 
@@ -679,27 +920,6 @@ export function sizeLabel(size: Sized): string {
 /** "add 8.4% ($840)": what can be added to a stock already held. */
 export function addLabel(size: Sized): string {
   return `add ${sizeLabel(size)}`;
-}
-
-/** What one portfolio has to say about the stocks marked DIP BUY. */
-export type Fitting = { name: string, held: string[], recommendations: Recommendation[], additions: Addition[] };
-
-/**
- * Where one stock marked DIP BUY fits, a line for each portfolio: its size where it is not held, what can be
- * added where it is. A portfolio that is worth nothing yet has no line; a stock that is not marked has none.
- */
-export function whereItFits(symbol: string, portfolios: Fitting[]): string[] {
-  const lines: string[] = [];
-  portfolios.forEach(it => {
-    const size = it.recommendations.find(r => r.symbol === symbol)?.size;
-    const more = it.additions.find(a => a.symbol === symbol);
-    if (size) {
-      lines.push(`${it.name}: ${sizeLabel(size)}`);
-    } else if (it.held.includes(symbol)) {
-      lines.push(more ? `${it.name}: you own it; ${addLabel(more)}` : `${it.name}: you own it, and it is at its share`);
-    }
-  });
-  return lines;
 }
 
 /** The bad case counted for a stock held: its own when it is marked DIP BUY, the one of a stock in between when not. */

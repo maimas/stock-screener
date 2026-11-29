@@ -1,5 +1,5 @@
 import {makeStock} from "./testing/fixtures";
-import {byGroup, groupBrief, groupBySymbol, groupsAmong, groupTip, tickedTogether, tiedGroups} from "./tied-groups";
+import {byGroup, GROUPS_STORAGE_KEY, groupBrief, groupBySymbol, groupsAmong, groupTip, keepGroups, keepLetters, keptGroups, tickedTogether, TiedGroup, TiedGroups, tiedGroups} from "./tied-groups";
 
 // The owner, of the sentence "owning all 9 is nearer to one big bet than to 9 separate ones": "this is good info
 // but I can't leverage it since I don't know what stocks move together - maybe we can add something to show the
@@ -108,5 +108,53 @@ describe('tiedGroups (which of the stocks moved together over the past year)', (
     expect(groupTip('ZED', tied)).toContain('it moved closely with YARN (');
     expect(groupTip('SOLO', tied)).toBe('Over the past year it moved closely with none of the others.');
     expect(groupTip('NEW', tiedGroups([...STOCKS, makeStock({symbol: 'NEW'})]))).toBe('Too little price history to compare it with the others.');
+  });
+});
+
+// A review (2026-11-28): when a list did not load, "C" became "B" and "D" became "C", and the AI's "1st of C" changed
+// with them. A letter that changes with what loaded cannot be learnt.
+describe('keepLetters (a group keeps its letter)', () => {
+  const group = (letter: string, index: number, symbols: string[]): TiedGroup => ({letter, index, symbols, level: 0.7, sector: ''});
+  const of = (...groups: TiedGroup[]): TiedGroups => ({groups, alone: [], unknown: []});
+  const said = (tied: TiedGroups) => tied.groups.map(it => `${it.letter} ${it.symbols.join(',')}`);
+
+  it('keeps the letters of the whole page while a list is missing, and gives a new group none of them', () => {
+    const before = [group('A', 0, ['AAA', 'BBB', 'CCC']), group('B', 1, ['DDD', 'EEE']), group('C', 2, ['FFF', 'GGG']), group('D', 3, ['HHH', 'III'])];
+    // The list with group B's stocks did not load: the grouping alone made C into B and D into C.
+    const now = keepLetters(of(group('A', 0, ['AAA', 'BBB', 'CCC']), group('B', 1, ['FFF', 'GGG']), group('C', 2, ['HHH', 'III']), group('D', 3, ['JJJ', 'KKK'])), before, before);
+    expect(said(now)).toEqual(['A AAA,BBB,CCC', 'C FFF,GGG', 'D HHH,III', 'E JJJ,KKK']);
+    expect(now.groups.map(it => it.index)).withContext('the colour goes with the letter').toEqual([0, 2, 3, 4]);
+  });
+
+  it('keeps the letter of a group that lost or gained a stock, and a new group takes a free letter on a whole page', () => {
+    const before = [group('A', 0, ['AAA', 'BBB', 'CCC']), group('B', 1, ['DDD', 'EEE'])];
+    const now = keepLetters(of(group('A', 0, ['DDD', 'EEE', 'XXX']), group('B', 1, ['AAA', 'BBB']), group('C', 2, ['YYY', 'ZZZ'])), before);
+    expect(said(now)).toEqual(['A AAA,BBB', 'B DDD,EEE,XXX', 'C YYY,ZZZ']);
+  });
+
+  it('gives an earlier letter only to a group that half or more of the stocks are from', () => {
+    const before = [group('A', 0, ['AAA', 'BBB']), group('B', 1, ['CCC', 'DDD'])];
+    // One of three stocks from B does not make a group B; one of two does. A's stocks are gone: its letter is free.
+    const now = keepLetters(of(group('A', 0, ['CCC', 'XXX', 'YYY']), group('B', 1, ['DDD', 'ZZZ'])), before);
+    expect(said(now)).toEqual(['A CCC,XXX,YYY', 'B DDD,ZZZ']);
+  });
+
+  it('is the grouping as made where the page has no earlier one', () => {
+    const fresh = of(group('A', 0, ['AAA', 'BBB']), group('B', 1, ['CCC', 'DDD']));
+    expect(keepLetters(fresh, [])).toBe(fresh);
+  });
+
+  it('keeps the groups in this browser, and reads nothing it cannot use', () => {
+    localStorage.removeItem(GROUPS_STORAGE_KEY);
+    expect(keptGroups()).toEqual([]);
+    keepGroups([group('C', 2, ['FFF', 'GGG'])]);
+    expect(keptGroups()).toEqual([{index: 2, symbols: ['FFF', 'GGG']}]);
+    localStorage.setItem(GROUPS_STORAGE_KEY, '{"not": "a list"}');
+    expect(keptGroups()).toEqual([]);
+    localStorage.setItem(GROUPS_STORAGE_KEY, '[{"index": -1, "symbols": ["AAA"]}, {"index": 1, "symbols": [3]}, {"index": 0, "symbols": ["BBB"]}]');
+    expect(keptGroups()).toEqual([{index: 0, symbols: ['BBB']}]);
+    localStorage.setItem(GROUPS_STORAGE_KEY, 'not json');
+    expect(keptGroups()).toEqual([]);
+    localStorage.removeItem(GROUPS_STORAGE_KEY);
   });
 });

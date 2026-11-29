@@ -266,3 +266,15 @@
   .screen-button { transition: none; }
   .spinner { animation: none; border-top-color: var(--ink-2); }
 }
+
+.screen-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+
+  th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid rgba(0, 0, 0, .08); }
+  thead th { font-weight: 600; opacity: .75; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sym { font-weight: 600; }
+  .name { margin-left: .5em; opacity: .7; font-weight: 400; }
+}

@@ -54,7 +54,7 @@ export class TrendCellComponent {
       t.ma50 !== undefined ? `50-day average: ${t.ma50.toFixed(2)}.` : '',
       '',
       'Context only: being above the 200-day average looked like a strong edge on the first test set, but it did not',
-      'improve dip returns on fresh stocks, and it came with more further drops, so the Signal does not use it.',
+      'improve dip returns on fresh stocks, and it came with more further drops, so the mark does not use it.',
     ].filter((line, i, all) => line !== '' || all[i - 1] !== '').join('\n');
   }
 }

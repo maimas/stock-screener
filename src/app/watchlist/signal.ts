@@ -1,6 +1,7 @@
 import {ChartSeries, Stock} from "../api/microsoft-money.service";
 import {costDistributionFor, trendFor, volatilityFor} from "./market-math";
 import {dipBuyHeadline, EVIDENCE, fearText, passHeadline, watchHeadline} from "./evidence";
+import {losingMoney} from "./loss-risk";
 
 /**
  * A buy-the-dip screen. The verdict uses only the rule that passed a pre-registered out-of-sample test, and the
@@ -71,6 +72,11 @@ export type SignalResult = {
   volatilityTier?: 'high' | 'low'
   /** DIP BUYs only: set when the stock is deeper or more volatile than 19 in 20 of the tested DIP BUYs. */
   rareInTests?: string
+  /**
+   * DIP BUYs only: true when the latest yearly report filed shows a net loss, false for a profit; unset with no report
+   * to go by. A loss makes the tested bad case count worse, and so the size smaller (pre-registered #10, loss-risk.ts).
+   */
+  losingMoney?: boolean
   /** The next earnings report is within two weeks: the price may swing and the growth inputs will change. */
   earningsSoon: boolean
   /** Days until that report (0 = today); set only when it is within two weeks. */
@@ -98,6 +104,16 @@ export const GROWTH_REVENUE_PERCENT = 15;
  */
 export const VOL_HIGH = 45;
 export const VOL_LOW = 35;
+
+/**
+ * The group a price's swings put a stock in, by the figure alone: 'high' (volatile, 45% or more a year), 'low'
+ * (calm, under 35%), or neither. A fact about the price, said on every row; how often such stocks fell a further
+ * 20% was tested on stocks marked DIP BUY.
+ */
+export function swingTier(volatility?: number | null): 'high' | 'low' | undefined {
+  return typeof volatility !== 'number' || !Number.isFinite(volatility) ? undefined
+    : volatility >= VOL_HIGH ? 'high' : volatility < VOL_LOW ? 'low' : undefined;
+}
 /** 95th percentiles among the tested DIP BUYs: measured by the backtests, so taken from their figures. */
 export const TESTED_DEPTH_P95 = EVIDENCE.reach.depthP95;
 export const TESTED_VOL_P95 = EVIDENCE.reach.volatilityP95;
@@ -129,7 +145,8 @@ export function marketFear(vix?: number): MarketFear | undefined {
   const high = vix >= VIX_HIGH;
   return {
     vix, high,
-    label: `Market fear ${high ? 'high' : 'normal'} (VIX ${vix.toFixed(1)})`,
+    // "calm", the word of its hover ("under 25 counts as calm"); it said "normal" (a review, 2026-11-28).
+    label: `${high ? 'Market fear high' : 'Market calm'} (VIX ${vix.toFixed(1)})`,
     text: fearText(high),
   };
 }
@@ -243,19 +260,24 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
   let rareInTests: string | undefined;
   if (verdict === 'DIP BUY') {
     if (volatility !== undefined) {
-      volatilityTier = volatility >= VOL_HIGH ? 'high' : volatility < VOL_LOW ? 'low' : undefined;
+      volatilityTier = swingTier(volatility);
     }
+    // One short sentence: with the swings' note in front it came to 78 words (a review of the page's words, 2026-11-28).
+    const deep = (belowHigh ?? 0) >= TESTED_DEPTH_P95, wild = (volatility ?? 0) >= TESTED_VOL_P95;
     const rare = [
-      (belowHigh ?? 0) >= TESTED_DEPTH_P95 ? `this far below its high (${TESTED_DEPTH_P95}%+)` : undefined,
-      (volatility ?? 0) >= TESTED_VOL_P95 ? `this volatile (${TESTED_VOL_P95}%+ a year)` : undefined,
-    ].filter(it => !!it);
-    if (rare.length) {
-      rareInTests = `Only 1 in 20 tested DIP BUYs was ${rare.join(', and only 1 in 20 ')}, so the averages fit this case less well.`;
+      deep ? `further below its high (${TESTED_DEPTH_P95}%+)` : undefined,
+      wild ? `more volatile (${TESTED_VOL_P95}%+ a year)` : undefined,
+    ].filter(it => !!it).join(' and ');
+    if (rare) {
+      rareInTests = `${rare[0].toUpperCase()}${rare.slice(1)} than 19 in 20 tested DIP BUYs: the averages fit it less well.`;
     }
   }
 
+  const losing = verdict === 'DIP BUY' ? losingMoney(stock, now) : undefined;
+
   return {
     verdict, growing, growthText, belowHigh, factors, notes, headline, volatility, volatilityTier, rareInTests,
+    ...(losing === undefined ? {} : {losingMoney: losing}),
     earningsSoon, earningsInDays: earningsSoon ? next : undefined,
     rank: VERDICT_RANK[verdict],
   };

@@ -167,6 +167,52 @@
   color: var(--ink-2);
 }
 
+// Of what the figures are: a quiet line over them, at the size of a label.
+.tested-title {
+  margin: 0;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+// Six figures: on one line where they fit, and as two rows of three where they do not (as "Dip candidates" sets the
+// same strip). By the width of the strip itself, which is the plan's column beside the fields on a wide box: at a
+// 1,100 window five stood on the first line and the risk alone on the second. Under 700px they run on as the page's
+// figures do.
+.record {
+  container-type: inline-size;
+}
+
+@container (min-width: 700px) and (max-width: 1239px) {
+  .record .facts {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+  }
+}
+
+// The one figure that is a loss is told from the gains beside it.
+.record .facts .risk dd {
+  color: var(--loss);
+}
+
+// The two figures measured against the market take the colour of their sign, as on the Watchlist's strip: "Against the
+// market −0.9 points" and "Beat the market 4 in 10" read as gains in black. The gains and the market stay black.
+.record .facts .loss dd {
+  color: var(--loss);
+}
+
+.record .facts .gain dd {
+  color: var(--gain);
+}
+
+// Their limits, that this is no advice, and the way to the tests: one quiet line.
+.tested-limits {
+  margin: 2px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
 @media (max-width: 699px) {
   .step {
     grid-template-columns: minmax(0, 1fr);

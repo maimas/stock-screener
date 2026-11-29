@@ -13,7 +13,10 @@ import {LINKED_CORRELATION, pairCorrelation} from "./concentration";
 
 /** Stocks that moved closely together, under one letter. */
 export type TiedGroup = {
-  /** "A" for the largest group, "B" for the next. What a row shows, and what the list of groups starts with. */
+  /**
+   * "A" for the largest group, "B" for the next, where the page has no earlier grouping; a group keeps its letter
+   * after that (`keepLetters`). What a row shows, and what the list of groups starts with.
+   */
   letter: string
   /** Its place among the groups, from 0: which of the group colours it wears. */
   index: number
@@ -30,7 +33,7 @@ export type TiedGroup = {
 };
 
 export type TiedGroups = {
-  /** The groups, largest first; groups of one size by their first stock, A to Z. */
+  /** The groups, largest first; groups of one size by their first stock, A to Z. In the order of their letters. */
   groups: TiedGroup[]
   /** The stocks that moved closely with none of the others, A to Z. */
   alone: string[]
@@ -108,6 +111,73 @@ export function tiedGroups(stocks: Stock[]): TiedGroups {
     alone: sets.filter(set => set.length === 1).map(([i]) => symbolOf(i)).sort(byName),
     unknown: named.map((_, i) => i).filter(i => !known[i]).map(symbolOf).sort(byName),
   };
+}
+
+/** A group as the page keeps it in this browser: its place among the letters and its stocks. */
+export type KeptGroup = { index: number, symbols: string[] };
+
+/** Where the page keeps the groups of its last grouping with every list in, so that their letters stay. */
+export const GROUPS_STORAGE_KEY = 'groups.letters';
+
+/**
+ * The letters of the groups, kept from an earlier grouping of the page: a letter that changes cannot be learnt (a
+ * review, 2026-11-28: when a list did not load, "C" became "B" and "D" became "C", and the AI's "1st of C" changed
+ * with them). A group keeps the letter of the earlier group that half or more of its stocks were in, the closest
+ * match first; the other groups take the first letters that no group keeps and that are not `reserved` (the letters
+ * of the whole page, while a list is missing or still loading: a new group then takes none of them). The groups come
+ * in the order of their letters.
+ */
+export function keepLetters(next: TiedGroups, before: readonly KeptGroup[], reserved: readonly KeptGroup[] = []): TiedGroups {
+  if (before.length === 0 && reserved.length === 0) {
+    return next;
+  }
+  const matches = next.groups.flatMap((group, at) => before.map(old => ({
+    at, index: old.index, shared: group.symbols.filter(symbol => old.symbols.includes(symbol)).length,
+  })))
+    .filter(it => it.shared > 0 && it.shared * 2 >= next.groups[it.at].symbols.length)
+    .sort((a, b) => b.shared - a.shared || a.at - b.at || a.index - b.index);
+  const kept = new Map<number, number>();
+  const taken = new Set<number>();
+  for (const {at, index} of matches) {
+    if (!kept.has(at) && !taken.has(index)) {
+      kept.set(at, index);
+      taken.add(index);
+    }
+  }
+  const blocked = new Set([...taken, ...reserved.map(it => it.index)]);
+  let free = 0;
+  const groups = next.groups.map((group, at) => {
+    let index = kept.get(at);
+    if (index === undefined) {
+      while (blocked.has(free)) {
+        free++;
+      }
+      index = free;
+      blocked.add(index);
+    }
+    return {...group, index, letter: letterOf(index)};
+  }).sort((a, b) => a.index - b.index);
+  return {...next, groups};
+}
+
+/** The groups the page kept in this browser; none where it keeps nothing or what it kept is not such a list. */
+export function keptGroups(): KeptGroup[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(GROUPS_STORAGE_KEY) ?? '[]');
+    return Array.isArray(kept) ? kept.filter((it): it is KeptGroup => Number.isInteger(it?.index) && it.index >= 0 &&
+      Array.isArray(it.symbols) && it.symbols.every((symbol: unknown) => typeof symbol === 'string')) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Keeps the groups in this browser; a browser that keeps nothing has them as long as the page is open. */
+export function keepGroups(groups: readonly KeptGroup[]): void {
+  try {
+    localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(groups.map(({index, symbols}) => ({index, symbols}))));
+  } catch {
+    // Nothing kept: the letters stay while the page is open.
+  }
 }
 
 /**

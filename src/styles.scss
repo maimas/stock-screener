@@ -10,6 +10,13 @@
   --line-strong: #b4c0c7;
   --surface: #ffffff;
   --surface-2: #f5f9fb;
+  /* The row under the pointer or the keyboard, and an open row: a shade deeper than the details' (--surface-2),
+     which a review (2026-11-28) measured at 1.04:1 on white, too faint to follow a row across 2,500px. The lightest
+     ink is 4.55:1 on it. */
+  --row-hover: #eef4f8;
+  /* Every other row of a stock table: 1.08:1 on white, between white and the row under the pointer. A review
+     (2026-11-28) could not see the first one (1.03:1) at 2560px. The lightest ink is 4.66:1 on it. */
+  --row-stripe: #f4f6f8;
 
   /* Meaning: one colour per meaning, used the same way everywhere. */
   --gain: #1b7f4b;
@@ -22,7 +29,11 @@
   --dip-wash: #f1faf5;
   --dip-line: #b9e4cf;
   --watch: #2f6fa3;
+  --watch-wash: #eff5fb;
+  --watch-line: #bcd3e8;
   --pass: #66737a;
+  --pass-wash: #f1f3f4;
+  --pass-line: #c9d1d6;
 
   /* The frame: the page behind the boxes, and the bar across the top (white on it is 5.7:1). */
   --page: #eef5f9;
@@ -117,12 +128,15 @@ dd {
   text-align: left;
 }
 
-/* The app's marks (DIP BUY, WATCH, PASS): one look wherever a mark is shown, in the lists and where they are explained. */
+/* The app's marks (DIP BUY, WATCH, PASS): one look wherever a mark is shown, in the lists, the top table, the
+   Portfolio view and where they are explained. Tinted, each in its colour on a light wash of it, not filled: a
+   review (2026-11-28, the third in a row to say so) found a filled green "DIP BUY" read as the page's "buy" over the
+   tested figures that say it did no better than the market, and the same mark drawn two ways (tinted in the top
+   table, filled in the lists). Every mark is the same size: the line round it is drawn inside it. */
 .verdict-pill {
   display: inline-block;
   padding: 0 8px;
   border-radius: 9px;
-  color: #fff;
   font-size: var(--text-micro);
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -131,22 +145,30 @@ dd {
 }
 
 .verdict-pill.dip {
-  background: var(--dip);
+  color: var(--dip);
+  background: var(--dip-wash);
+  box-shadow: inset 0 0 0 1px var(--dip-line);
 }
 
 .verdict-pill.watch {
-  background: var(--watch);
+  color: var(--watch);
+  background: var(--watch-wash);
+  box-shadow: inset 0 0 0 1px var(--watch-line);
 }
 
 .verdict-pill.pass {
-  background: var(--pass);
+  color: var(--ink-2);
+  background: var(--pass-wash);
+  box-shadow: inset 0 0 0 1px var(--pass-line);
 }
 
-/* No mark (a fund, too new, no data): outlined, so it does not read as a fourth verdict. */
+/* No mark (a fund, too new, no data): a dashed line on no wash, so that it reads neither as a fourth verdict nor
+   as PASS. */
 .verdict-pill.none {
   color: var(--ink-2);
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
 }
 
 /* A verb of the plan ("KEEP", "SELL SOME"), on the plan card and beside each stock you own: a plain word when it
@@ -224,10 +246,28 @@ dd {
   transform: translateY(-2px);
 }
 
+/* A column that orders the rows after the first one (added with Shift+click): the same arrow, also while the
+   pointer is on the heading (where a column that is no key shows which way a click would order it). */
+.smart-table th.mat-sort-header.also-up:not(.mat-sort-header-disabled):not([aria-sort="ascending"]):not([aria-sort="descending"]) .mat-sort-header-content::after,
+.smart-table th.mat-sort-header.also-up:not(.mat-sort-header-disabled):not([aria-sort="ascending"]):not([aria-sort="descending"]):hover .mat-sort-header-content::after {
+  border-top-color: transparent;
+  border-bottom-color: currentColor;
+  transform: translateY(-2px);
+}
+
+.smart-table th.mat-sort-header.also-down:not(.mat-sort-header-disabled):not([aria-sort="ascending"]):not([aria-sort="descending"]) .mat-sort-header-content::after,
+.smart-table th.mat-sort-header.also-down:not(.mat-sort-header-disabled):not([aria-sort="ascending"]):not([aria-sort="descending"]):hover .mat-sort-header-content::after {
+  border-top-color: currentColor;
+  border-bottom-color: transparent;
+  transform: translateY(2px);
+}
+
 /* The group a stock moves with: a letter with a dot of the group's colour in front of it, the same in every table
    of the page. The letter says which group; the dot lets the eye find the rows of one group. Three colours that
    stay apart for every pair, also for a reader who does not tell red from green, and none of them the green, red
-   or amber that mean something on this page; a fourth group and those after it wear grey. */
+   or amber that mean something on this page; a fourth group and those after it wear grey. The second was an amber
+   (#f2a600) that a review (2026-11-28) read as a warning beside the page's orange ones: a mustard yellow now, which
+   passes the same checks for every pair (dataviz validate_palette, all pairs). */
 .tied-tag {
   display: inline-flex;
   align-items: center;
@@ -255,11 +295,19 @@ dd {
 }
 
 .tied-tag > i.g1 {
-  background: #f2a600;
+  background: #c8b400;
 }
 
 .tied-tag > i.g2 {
   background: #ee7fac;
+}
+
+/* The details of a held stock stand in four columns where the window is wide ("What you own of it" in a column of
+   its own, the owner's ask): wide enough for four of about 590px, as three of the others are in 1,880px. In 1,880px
+   the four wrapped line after line beside a blank right quarter at 2560 (a review, 2026-11-28). The page's rule: the
+   table knows nothing of the details it holds, so the width is said here. */
+app-smart-table .detail:has(.your-stake:not(:empty)) {
+  width: min(2440px, 100cqw);
 }
 
 /* A way past a long table for the Tab key ("Skip the table of 17 stocks"): out of sight until it has the
@@ -290,4 +338,60 @@ form button[type="submit"].mat-mdc-outlined-button:not(:disabled) {
   background-color: var(--brand);
   border-color: var(--brand);
   color: var(--brand-ink);
+}
+
+/* Figures with their names (`dl.facts`): what a sentence used to carry, set so that the number is found at a
+   glance. One after the other on a line, and onto the next where the box is narrow: the name quiet and small, the
+   figure in full ink and strong. Used beside a box's headline, under its fields and for the answer to a tick. */
+dl.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+dl.facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-height: 28px;
+}
+
+dl.facts dt {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+dl.facts dd {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Facts with their names, read down (`dl.fact-rows`): the names in a column of their own, in bold, and what each
+   comes to beside it. For a column of a stock's details (what a mark rests on, its risk, a holding, the business).
+   `dl.facts` above is the other shape: figures one after the other on a line. Markup:
+   `<dl class="fact-rows"><div><dt>name</dt><dd>figure or phrase</dd></div>…</dl>`. */
+dl.fact-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 14px;
+  margin: 2px 0 0;
+  max-width: 70ch;
+  font-variant-numeric: tabular-nums;
+}
+
+dl.fact-rows > div {
+  display: contents;
+}
+
+dl.fact-rows dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+dl.fact-rows dd {
+  margin: 0;
 }

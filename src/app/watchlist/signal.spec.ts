@@ -1,3 +1,4 @@
+import {swingTier} from "./signal";
 import {computeSignal, growthChipText, growthOutlook, whyNoVerdict} from "./signal";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "./testing/fixtures";
 
@@ -48,7 +49,7 @@ describe('the verdict in everyday words', () => {
 
   it('measures the drop from the highest price of the past year, and says so', () => {
     expect(computeSignal(growingDip(8, 250), NOW)?.headline)
-      .toMatch(/^A growing company, 20\.0% below its highest price of the past year\. In tests, /);
+      .toMatch(/^A growing company, 20\.0% below its highest price of the past year\. In the newest test, on \d+ stocks not used before, such stocks gained /);
   });
 });
 
@@ -182,5 +183,13 @@ describe('Signal rank (default sort)', () => {
     expect([buy.verdict, watch.verdict, pass.verdict]).toEqual(['DIP BUY', 'WATCH', 'PASS']);
     expect(buy.rank).toBeGreaterThan(watch.rank);
     expect(watch.rank).toBeGreaterThan(pass.rank);
+  });
+});
+
+// A review (2026-11-28): the word "volatile" came with the DIP BUY's tested group only.
+describe('swingTier', () => {
+  it('puts every stock in a group by its figure alone, marked or not', () => {
+    expect([undefined, null, NaN, 20, 34.9, 35, 44.9, 45, 120].map(it => swingTier(it)))
+      .toEqual([undefined, undefined, undefined, 'low', 'low', undefined, undefined, 'high', 'high']);
   });
 });

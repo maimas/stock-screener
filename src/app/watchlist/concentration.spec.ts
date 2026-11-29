@@ -1,4 +1,4 @@
-import {concentrationOf, movingTogetherText, oneBetOf, oneBetText, tiedTo} from "./concentration";
+import {concentrationOf, movingTogetherFigures, movingTogetherText, oneBetFacts, oneBetOf, oneBetText, tiedTo} from "./concentration";
 import {chartOf, makeStock} from "./testing/fixtures";
 
 /** 80 daily closes built from a repeating cycle of daily returns, optionally mirrored (every return negated). */
@@ -85,13 +85,28 @@ describe('movingTogetherText (how far a group of stocks is one bet, in everyday 
     const stocks = [tech('A', closesFrom(CYCLE)), tech('B', closesFrom(CYCLE, false, 20)), tech('C', closesFrom(CYCLE))];
     expect(movingTogetherText(stocks, 'these', 3)).toBe(
       'All 3 of these stocks are in Technology. Their prices move closely together: owning all 3 is nearer to one big bet than to 3 separate ones. ' +
-      'How closely: 1.00 over the past year and 1.00 over the last month (0 = not at all, 1 = exactly together).');
+      'How closely: 1.00 over the past year and 1.00 over the last month (0 = not at all, 1 = exactly together; closely is 0.5 or more).');
   });
 
   it('leaves the warning out for stocks that go their own ways', () => {
     const stocks = [tech('A', closesFrom(CYCLE)), makeStock({symbol: 'B', sector: 'Utilities', closes: closesFrom(CYCLE, true)})];
     expect(movingTogetherText(stocks, 'your', 2)).toBe(
-      'How closely their prices move together: -1.00 over the past year and -1.00 over the last month (0 = not at all, 1 = exactly together).');
+      'How closely their prices move together: -1.00 over the past year and -1.00 over the last month (0 = not at all, 1 = exactly together; closely is 0.5 or more).');
+  });
+
+  // A review (2026-11-28): "closely" stood beside a year's 0.37, printed first, when the last month's figure was the
+  // close one. When only the last month was close, that is said, and its figure comes first.
+  it('says when only the last month was close, with that figure first', () => {
+    const together = closesFrom(CYCLE), lately = [100];
+    for (let i = 1; i < together.length; i++) {
+      const r = together[i] / together[i - 1] - 1;
+      lately.push(lately[i - 1] * (1 + (i < together.length - 21 ? -r : r)));
+    }
+    const stocks = [tech('A', together), tech('B', lately)];
+    expect(movingTogetherText(stocks, 'these', 2)).toMatch(new RegExp('^Both of these stocks are in Technology\\. Over the last month their ' +
+      'prices moved closely together: owning all 2 is nearer to one big bet than to 2 separate ones\\. How closely: \\d\\.\\d\\d over the ' +
+      'last month and -0\\.\\d\\d over the past year \\(0 = not at all, 1 = exactly together; closely is 0\\.5 or more\\)\\.$'));
+    expect(movingTogetherFigures(stocks, 2)).toEqual([{label: 'Moved together', value: 'closely last month'}, {label: 'In Technology', value: '2 of 2'}]);
   });
 });
 
@@ -215,6 +230,35 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
       '85% of your stock money is in Technology: 2 of your 3 stocks. Over the past year your stocks moved like about 2 separate bets.');
   });
 
+  // The owner had it put in sight beside the headline of "What you own": the same as figures with their names. The
+  // sentences are what the pointer shows on each, and stay with the explanations of the box.
+  it('gives the same as figures with their names: where the money is, how many bets, how much against the market', () => {
+    const half = A.map(r => r / 2);
+    const four = [held('AAA', A), held('BBB', A), held('CCC', B), held('DDD', C)];
+    const said = oneBetText(four, market(half));
+    expect(oneBetFacts(four, market(half))).toEqual([
+      {label: 'Most money in', value: 'Technology, all 4 stocks', tip: said},
+      {label: 'Moved like', value: 'about 3 separate bets', tip: said},
+      {label: 'Swung', value: 'about 1.2 times as much as the market', tip: said},
+    ]);
+    expect(oneBetFacts([held('AAA', A), held('BBB', A)], market(A)).map(it => it.value))
+      .toEqual(['Technology, both stocks', 'one bet', 'about as much as the market']);
+    expect(oneBetFacts([held('AAA', A, 6000), held('BBB', B, 2500), held('CCC', C, 1500, 'Utilities')]).map(it => [it.label, it.value]))
+      .withContext('no market prices: no figure against the market').toEqual([['Most money in', 'Technology, 85%'], ['Moved like', 'about 2 separate bets']]);
+  });
+
+  it('gives no figure for a sector that holds less than half of the money, and none at all for a single stock', () => {
+    const spread = [held('AAA', A, 1000, 'Technology'), held('BBB', B, 1000, 'Energy'), held('CCC', C, 1000, 'Utilities')];
+    expect(oneBetFacts(spread).map(it => [it.label, it.value])).toEqual([['Moved like', '3 separate bets']]);
+    expect(oneBetFacts([held('AAA', A)])).toEqual([]);
+    expect(oneBetFacts([])).toEqual([]);
+  });
+
+  it('says in the figure over how many months, when the stocks share less than a year of prices', () => {
+    const short = (symbol: string, cycle: number[]) => ({stock: makeStock({symbol, closes: path(cycle, 100, 84)}), value: 1000});
+    expect(oneBetFacts([held('AAA', A), short('BBB', B)]).map(it => it.value)).toEqual(['Technology, both stocks', '2 separate bets, over 4 months']);
+  });
+
   it('says "separate bets" without "about" when the stocks moved as separately as they can', () => {
     expect(oneBetText([held('AAA', A, 1000, 'Technology'), held('BBB', B, 1000, 'Energy'), held('CCC', C, 1000, 'Utilities')]))
       .toBe('Over the past year your stocks moved like 3 separate bets.');
@@ -316,5 +360,23 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
     const young = (symbol: string) => ({stock: makeStock({symbol, closes: [100, 101, 99]}), value: 1000});
     expect(oneBetText([held('AAA', A), held('BBB', B), young('NEW'), young('NEWER')])).toContain(
       'Counted for 2 of your 4 stocks: the others have too little price history.');
+  });
+});
+
+// A review (2026-11-28): how far the marked stocks are one bet was said only behind "How to read this".
+describe('movingTogetherFigures (the same, as figures with names for the head of a box)', () => {
+  it('names a close move and a shared sector, each only when it is a risk', () => {
+    const tech = (symbol: string, mirrored = false) => makeStock({symbol, sector: 'Technology', closes: closesFrom(CYCLE, mirrored)});
+    expect(movingTogetherFigures([tech('A'), tech('B'), tech('C')], 3))
+      .toEqual([{label: 'Moved together', value: 'closely'}, {label: 'In Technology', value: '3 of 3'}]);
+    const apart = [tech('A'), tech('B'), makeStock({symbol: 'C', sector: 'Utilities', closes: closesFrom(CYCLE, true)})];
+    expect(movingTogetherFigures(apart, 3)).withContext('-1/3 on average: not close').toEqual([{label: 'In Technology', value: '2 of 3'}]);
+    const mixed = [tech('A'), makeStock({symbol: 'B', sector: 'Utilities', closes: closesFrom(CYCLE, true)}),
+      makeStock({symbol: 'C', sector: 'Energy', closes: closesFrom(CYCLE, true)}), makeStock({symbol: 'D', sector: 'Health Care', closes: closesFrom(CYCLE)})];
+    expect(movingTogetherFigures(mixed, 3)).toEqual([]);
+  });
+
+  it('says nothing for fewer stocks than asked for', () => {
+    expect(movingTogetherFigures([makeStock({symbol: 'A', sector: 'Technology'})], 3)).toEqual([]);
   });
 });
