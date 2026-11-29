@@ -8,6 +8,8 @@ import {Recommendation, SizingInput} from "../recommendations";
 import {caseOf, StockCase} from "../case-against";
 import {groupBySymbol, groupTip, NO_GROUPS, TiedGroup, TiedGroups} from "../tied-groups";
 import {ClaudeViewService} from "../claude-view.service";
+import {localDay, ViewsState} from "../claude-view";
+import {watchWordsOf} from "./watch-words";
 import {MoreComponent} from "../more/more.component";
 import {OrderPlaceComponent} from "../order-place/order-place.component";
 import {TipOnFocusDirective} from "../tip-on-focus.directive";
@@ -24,25 +26,33 @@ import {FundData, fundHoldingsOf} from "./look-through";
 import {aiLineOf, fingerprintOf, PlanReview, reviewRequestOf, ReviewView, reviewViewOf, WatchView} from "./review-view";
 import {BuyPlanReviewService, ReviewState, ReviewStep} from "./buy-plan-review.service";
 
-type Column = 'symbol' | 'group' | 'amount' | 'risk' | 'score' | 'bad' | 'typical' | 'good';
-/** The columns a first click orders from the top (A first, or the smallest first). */
-const FROM_THE_TOP = new Set<Column>(['symbol', 'group']);
+type Column = 'symbol' | 'group' | 'watch' | 'amount' | 'risk' | 'score' | 'bad' | 'typical' | 'good';
+/** The columns a first click orders from the top (A first, or the smallest first; buy some first). */
+const FROM_THE_TOP = new Set<Column>(['symbol', 'group', 'watch']);
 
 export {BUY_PLAN};
 
 /** What the box says about itself, behind its one "How to read this". */
 /** Under the headline: how the plan's amounts stand beside the sizes in "Could add". */
 export const BUY_PLAN_VS_COULD_ADD = 'These amounts differ from "Could add": there each is a stock\'s most on its own, ' +
-  'here the cash is split between the picks. A forward test (#13) is comparing this split with the one "Could add" ' +
-  'makes; it gives a verdict in late 2027 at the earliest.';
+  'here the cash is split between the picks. A forward test (#13) compares this way of splitting, applied to every stock ' +
+  'marked DIP BUY without the Watchlist AI\'s word, with the split "Could add" makes; the plan from the Watchlist AI\'s ' +
+  'picks is recorded beside it. A verdict in late 2027 at the earliest.';
 
-export const BUY_PLAN_ABOUT = 'The plan picks among the stocks marked DIP BUY and sizes them for this portfolio. ' +
+export const BUY_PLAN_ABOUT = 'The plan picks among the stocks marked DIP BUY that the Watchlist\'s AI says buy some of ' +
+  '(among all of them while it was not asked about them in the past week), keeping that AI\'s order within a group, and ' +
+  'sizes them for this portfolio. ' +
   'It scores each stock on how little it moved with what you own (fit), on what the tests found for stocks that swing ' +
   'like it (tested) and on facts no test used (context); it picks the best, counting against a stock each pick already ' +
   'from its tied group, sizes the picks so that each carries the same share of the plan\'s risk, and invests as much ' +
   'as keeps a bad half-year of the plan within your loss budget. Every figure says what it rests on: Tested, Estimate ' +
   '(the tested cases combined by a model), Context (your settings, facts no test used) or AI. Type your own amounts ' +
   'in "Buy" to see their figures; "Back to the plan" undoes them. Nothing here is saved, and the plan is not advice.';
+
+/** At the pointer on the picks' "Watchlist AI" heading. */
+export const WATCH_HEAD = 'What the Watchlist\'s AI says of each stock, asked about it on its own (never about this ' +
+  'portfolio); not tested. The plan picks from the stocks it says buy some of, keeping its order within a group ("1st of A"); ' +
+  '"put back" is a stock you put back.';
 
 /**
  * The Buy plan: which of the stocks marked DIP BUY to buy for the portfolio shown, how much of each, how much to
@@ -114,10 +124,15 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   readonly scoreHead = `0 to 100: fit 45, tested 35, context 20, less ${DEFAULT_CONFIG.sameGroupPenalty} for each pick ` +
     'before it in its group. The weights were not tested.';
   readonly fromPlan = FROM_PLAN_INTRO;
+  readonly watchHead = WATCH_HEAD;
   /** Which amounts buy less than one share at today's price; none when every one buys a share or more. */
   partShare?: string;
   /** The Watchlist's AI views, by symbol, as that column last had them: never asked from here. */
   private watched: Record<string, { view: WatchView['view'], short: string }> = {};
+  /** What the Watchlist's AI said and compared, as the server keeps it: the plan picks from its "buy some". */
+  private viewsState: ViewsState = {views: {}, history: {}, failed: {}};
+  /** What of the views the plan last read, to work the plan out again only when that changed. */
+  private viewsSeen = '';
   private watching?: Subscription;
   private groups = new Map<string, TiedGroup>();
 
@@ -125,6 +140,8 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   /** Why a loss budget typed was changed into the one kept; none when it was taken as typed. */
   budgetNote?: string;
   leaveOut: string[] = [];
+  /** The stocks the owner put back although the Watchlist's AI did not say buy some of them. */
+  putBackList: string[] = [];
   /** The amounts the owner typed, by symbol; none while they typed nothing. */
   own?: Record<string, number>;
   orders: RowOrder<Column>[] = [];
@@ -257,12 +274,23 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     this.store.load(SHADOW_STATUS_KEY).subscribe(stored => {
       this.scoreboard = stored.available ? scoreboardOf(stored.value) : undefined;
     });
-    this.watching = this.views.state$.subscribe(state => this.watched = state.views ?? {});
+    // What the Watchlist's AI said is kept by the server; it is loaded here too, for a page opened on the Portfolio.
+    this.views.start();
+    this.watching = this.views.state$.subscribe(state => {
+      this.watched = state.views ?? {};
+      this.viewsState = state;
+      const seen = viewsKey(state);
+      if (seen !== this.viewsSeen) {
+        this.viewsSeen = seen;
+        this.work();
+      }
+    });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['portfolioId'] && !changes['portfolioId'].firstChange) {
       this.leaveOut = [];
+      this.putBackList = [];
       this.own = undefined;
       this.budgetNote = undefined;
     }
@@ -307,6 +335,11 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
 
   get hasGroups(): boolean {
     return (this.view?.rows ?? []).some(row => !!row.group);
+  }
+
+  /** The plan picks from the Watchlist AI's "buy some": each row says what that AI said. */
+  get hasWatch(): boolean {
+    return (this.view?.rows ?? []).some(row => !!row.watch);
   }
 
   amountOf(row: PickRow): number {
@@ -362,15 +395,26 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     this.work();
   }
 
+  /** A pick's ×: one the owner put back goes back out with the Watchlist AI's reason; any other is left out by them. */
   leave(symbol: string): void {
     this.adding = false;
-    this.leaveOut = [...this.leaveOut, symbol];
+    if (this.putBackList.includes(symbol)) {
+      this.putBackList = this.putBackList.filter(it => it !== symbol);
+    } else {
+      this.leaveOut = [...this.leaveOut, symbol];
+    }
     this.own = undefined;
     this.work();
   }
 
+  /** "Put back": a stock the owner left out, or one the Watchlist's AI did not say buy some of, back among the candidates. */
   putBack(symbol: string): void {
-    this.leaveOut = this.leaveOut.filter(it => it !== symbol);
+    if (this.leaveOut.includes(symbol)) {
+      this.leaveOut = this.leaveOut.filter(it => it !== symbol);
+    } else if (!this.putBackList.includes(symbol)) {
+      this.putBackList = [...this.putBackList, symbol];
+    }
+    this.own = undefined;
     this.work();
   }
 
@@ -392,10 +436,13 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
         }
       }
     });
+    const candidates = [...this.recommendations.map(r => r.symbol), ...this.sizing.holdings.filter(h => h.cases).map(h => h.symbol)];
     const sources: PlanSources = {
       sizing: this.sizing, cash: this.cash, keep: this.keep, recommendations: this.recommendations,
       stocks: this.stocks, cases, tied: this.tied, budgetPercent: this.budgetPercent, leaveOut: this.leaveOut,
       elsewhere: elsewhereOf(this.others, this.countWith),
+      watch: watchWordsOf(this.viewsState, this.today || localDay(new Date()), this.tied, candidates),
+      putBack: this.putBackList,
     };
     this.input = planInputFor(sources);
     this.plan = buildBuyPlan(this.input);
@@ -425,4 +472,11 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
       funds: seen.funds.map(f => `${f.symbol}: its ${holdings(f.symbol)} largest holdings, ${f.seenPercent}% of it`),
     };
   }
+}
+
+/** What of the Watchlist AI's views the plan reads: each stock's newest word and day, and the comparisons kept. */
+function viewsKey(state: ViewsState): string {
+  const views = Object.keys(state.views).sort().map(s => `${s}:${state.views[s].day}:${state.views[s].view}:${state.views[s].short}`);
+  const picks = (state.picks ?? []).map(p => `${p.day}:${p.letter}:${p.asked}`);
+  return `${views.join('|')}#${picks.join('|')}`;
 }

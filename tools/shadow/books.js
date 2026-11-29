@@ -13,7 +13,7 @@
  */
 
 /** The rules, in the order the scoreboard shows them. */
-const RULES = ['buy-plan', 'ai', 'app-split', 'equal', 'by-swings', 'one-bet', 'market'];
+const RULES = ['buy-plan', 'watch-ai', 'ai', 'app-split', 'equal', 'by-swings', 'one-bet', 'market'];
 /** The market's symbol: its price is the daily log's `spy`. */
 const MARKET = 'SPY';
 const DAY = 86_400_000;

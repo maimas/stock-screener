@@ -281,6 +281,29 @@ td.why {
   line-height: 1.45;
 }
 
+// What the Watchlist's AI said of a pick: quiet, as in the Watchlist's own column (the word at the size of secondary
+// text, never bold or coloured, so it does not read as the page's verdict beside the tested figures).
+td.watch .said {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+td.watch .place {
+  color: var(--ink-3);
+}
+
+td.watch .said[data-word="Wait"],
+td.watch .said[data-word="Avoid"],
+td.watch .said[data-word="Not asked"] {
+  color: var(--ink-3);
+}
+
+td.watch .said:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .amount input {
   width: 6.5em;
   font: inherit;

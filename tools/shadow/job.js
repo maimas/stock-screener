@@ -9,6 +9,8 @@ const {emptyBooks, scoreboard} = require('./books');
 const {recordWeek, REFERENCE} = require('./record-week');
 /** Where the AI's reviews of the Buy plan are kept. */
 const {KEY: REVIEWS_KEY} = require('../claude/buy-plan-routes');
+/** Where the Watchlist's AI keeps its views: the plan from its picks is a rule of its own ("watch-ai"). */
+const VIEWS_KEY = 'claude-views';
 
 const BOOKS_KEY = 'shadow-books';
 const STATUS_KEY = 'shadow-status';
@@ -21,7 +23,8 @@ async function recordShadow({storage, day, stocks, spy, now = new Date(), record
     const books = saved && Array.isArray(saved.batches) ? saved : emptyBooks();
     const portfolios = (await storage.read('portfolios')).value;
     const reviews = (await storage.read(REVIEWS_KEY)).value;
-    const after = record({books, day, stocks, spy, portfolios, reviews});
+    const views = (await storage.read(VIEWS_KEY)).value;
+    const after = record({books, day, stocks, spy, portfolios, reviews, views});
     const added = after.batches.length - books.batches.length;
     if (added > 0) {
       await storage.write(BOOKS_KEY, after);

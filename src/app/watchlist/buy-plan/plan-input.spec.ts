@@ -51,6 +51,17 @@ describe('planInputFor', () => {
     expect(planInputFor(sources({cash: undefined, keep: null})).cashToUse).toBe(0);
   });
 
+  it('hands on what the Watchlist\'s AI said of each candidate, and the stocks the owner put back', () => {
+    const watch = {AAA: {word: 'BUY SOME' as const, short: 'Strong orders', day: '2026-11-28'}, HLD: {word: 'WAIT' as const, short: '', day: '2026-11-28'}};
+    const input = planInputFor(sources({watch, putBack: ['HLD']}));
+    expect(input.candidates.find(c => c.symbol === 'AAA')!.watch).toEqual(watch.AAA);
+    expect(input.candidates.find(c => c.symbol === 'HLD')!.watch).toEqual(watch.HLD);
+    expect(input.candidates.find(c => c.symbol === 'BBB')!.watch).toBeUndefined();
+    expect(input.putBack).toEqual(['HLD']);
+    // Without them (the shadow books' "buy-plan" rule), no candidate carries a word.
+    expect(planInputFor(sources()).candidates.every(c => !c.watch)).toBeTrue();
+  });
+
   it('offers the stocks marked DIP BUY, held or not, with their tested cases', () => {
     const input = planInputFor(sources());
     expect(input.candidates.map(c => c.symbol)).toEqual(['AAA', 'BBB', 'HLD']);

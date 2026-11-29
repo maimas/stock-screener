@@ -28,9 +28,14 @@ const VERDICTS = ['AGREE', 'ADJUST'];
 const ACTIONS = ['KEEP', 'MORE', 'LESS', 'DROP'];
 /**
  * Why the engine left a stock out (buy-plan.ts): it scored below the last pick, it would be one more stock of a tied
- * group already picked, it was too small a part of the plan to matter, or the owner left it out.
+ * group already picked, it was too small a part of the plan to matter, the owner left it out, the Watchlist's AI says
+ * wait or avoid ('ai'), or that AI was not asked about it in the past week ('unasked').
  */
-const REASONS = ['score', 'group', 'small', 'owner'];
+const REASONS = ['score', 'group', 'small', 'owner', 'ai', 'unasked'];
+/** The Watchlist AI's words (claude-view.js VIEWS), as the page sends them for a pick or a stock left out. */
+const WATCH_WORDS = ['BUY SOME', 'WAIT', 'AVOID'];
+/** A view of the Watchlist's AI counts while it is at most this many days old (the page's WATCH_DAYS). */
+const WATCH_DAYS = 7;
 const MAX_HOLDINGS = 30;
 /** The most picks the engine makes (DEFAULT_CONFIG.maxPositions in buy-plan.ts). */
 const MAX_PICKS = 8;
@@ -81,6 +86,11 @@ const buyPlanReviewRecipe = {
     'a reason you name, such as news the figures do not show (results, a cut forecast, a lawsuit, a takeover), a figure the news ' +
     'shows is wrong, or picks that are close to one bet. Where recent news contradicts a figure, say which one in the why. ' +
     'Where you disagree with the plan, say so plainly.',
+    'The plan starts from the picks of another AI, the Watchlist\'s AI: asked about each stock on its own and never about ' +
+    'this portfolio, not tested, it says BUY SOME, WAIT or AVOID and puts up to 3 stocks of a group in order. The plan takes only ' +
+    'the stocks it says BUY SOME of (and any the owner put back), keeping its order within a group. Your part is to reason on ' +
+    'that selection for this portfolio: how the picks fit what it holds and each other, the amounts, and whether a stock left ' +
+    'out deserves a second look.',
     'Never propose more than the cash to use in total. Never name a stock that is not among the picks or the stocks the plan ' +
     'left out, and never add back one the owner left out. Never name an account, a broker or a person.',
     'Answer in the required format:',
@@ -191,7 +201,25 @@ function pickFrom(item) {
   if (item.capped === true) {
     pick.capped = true;
   }
+  const watch = watchFrom(item.watch);
+  if (watch) {
+    pick.watch = watch;
+  }
+  if (item.putBack === true) {
+    pick.putBack = true;
+  }
   return {pick};
+}
+
+/**
+ * What the Watchlist's AI said of a stock, as the page sends it: one of its fixed words and its place in its group's
+ * order (1 to 3). Anything else is left out, not refused (the page's own extra); no text of the page's is kept.
+ */
+function watchFrom(given) {
+  if (!isObject(given) || !WATCH_WORDS.includes(given.word)) {
+    return undefined;
+  }
+  return {word: given.word, ...(Number.isInteger(given.place) && given.place >= 1 && given.place <= 3 ? {place: given.place} : {})};
 }
 
 /** One stock the plan left out, checked: why is one of the fixed reasons, its score (when sent) from 0 to 100. */
@@ -207,7 +235,35 @@ function leftOutFrom(item) {
   if (given(item.score) && !isNumber(item.score, 0, 100)) {
     return {error: `The score of ${symbol} is not from 0 to 100.`};
   }
-  return {stock: {...made.stock, ...(given(item.score) ? {score: tenth(item.score)} : {}), reason: item.reason}};
+  const watch = watchFrom(item.watch);
+  return {stock: {...made.stock, ...(given(item.score) ? {score: tenth(item.score)} : {}), reason: item.reason, ...(watch ? {watch} : {})}};
+}
+
+const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+
+/**
+ * The request with the Watchlist AI's own few words of why beside each word the page sent, read from what the server
+ * keeps of that AI's views (`claude-views`, as view-routes.js keeps it: by symbol, then by day): only the newest view of
+ * the past week, and only when it says the same word. It goes one way only: the Watchlist's AI is never told anything
+ * of a portfolio. With nothing kept, the request as it was.
+ */
+function withWatchSaid(request, kept, today) {
+  const views = isObject(kept) && isObject(kept.views) ? kept.views : {};
+  const said = stock => {
+    if (!stock.watch) {
+      return stock;
+    }
+    const days = isObject(views[stock.symbol]) ? Object.keys(views[stock.symbol]).filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day)).sort() : [];
+    const newest = days[days.length - 1];
+    const view = newest ? views[stock.symbol][newest] : undefined;
+    if (!isObject(view) || view.view !== stock.watch.word || daysBetween(newest, today) > WATCH_DAYS ||
+      typeof view.short !== 'string' || !view.short.trim()) {
+      return stock;
+    }
+    const words = plainName(view.short, '').slice(0, 80).trim();
+    return words ? {...stock, watch: {...stock.watch, said: words}} : stock;
+  };
+  return {...request, picks: request.picks.map(said), leftOut: request.leftOut.map(said)};
 }
 
 /** Checks a list of stocks of one kind: at most `most` of them (at least `least`), none twice. */
@@ -365,13 +421,25 @@ const LEGEND = 'How to read the figures: mark = the page\'s tested mark (DIP BUY
   'risk = how much of the plan\'s ups and downs come from that pick; group = stocks with the same letter moved closely together ' +
   'over the past year; (T) = from the page\'s tests.';
 
-/** Why a stock was left out, in the words the question uses. */
+/** Why a stock was left out, in the words the question uses ('ai' is said with the Watchlist AI's own word). */
 const REASON_WORDS = {
   score: 'scored below the last pick',
   group: 'would be one more stock of a group already picked (they moved closely together)',
   small: 'too small a part of the plan to matter',
   owner: 'the owner left it out, so never add it back',
+  ai: 'the Watchlist\'s AI does not say buy some',
+  unasked: 'the Watchlist\'s AI was not asked about it in the past week',
 };
+
+const WATCH_SAYS = {'BUY SOME': 'buy some', WAIT: 'wait', AVOID: 'avoid'};
+const ORDINAL = ['1st', '2nd', '3rd'];
+
+/** "the Watchlist's AI says buy some, its 1st of group A ("Strong orders")". */
+function watchLine(stock) {
+  const w = stock.watch;
+  const place = w.place && stock.group ? `, its ${ORDINAL[w.place - 1]} of group ${stock.group}` : w.place ? `, its ${ORDINAL[w.place - 1]} of its group` : '';
+  return `the Watchlist's AI says ${WATCH_SAYS[w.word]}${place}${w.said ? ` ("${w.said}")` : ''}`;
+}
 
 const ASK = 'Search the recent news for each picked company, then review the plan: for each pick, keep it, put more or less in ' +
   'it, or drop it, and say which of the stocks it left out you would add, each with its reason.';
@@ -411,6 +479,8 @@ function pickLine(stock, holdings, upTo) {
     ...(swings !== undefined ? [`swings ${pct(swings)} a year${among ? `, ${among} among marked stocks${T}` : ''}`]
       : among ? [`swings ${among} among marked stocks${T}`] : []),
     ...(stock.group ? [`group ${stock.group}`] : []),
+    ...(stock.putBack ? [`the owner put it back although ${stock.watch ? watchLine(stock) : 'the Watchlist\'s AI was not asked about it in the past week'}`]
+      : stock.watch ? [watchLine(stock)] : []),
     ...(held ? [`already held: ${pct(held.share)} of the portfolio`] : []),
     ...(stock.capped ? ['held down by the owner\'s limit for one stock'] : []),
     ...figuresOf(stock.facts, upTo),
@@ -419,7 +489,9 @@ function pickLine(stock, holdings, upTo) {
 }
 
 function leftOutLine(stock, withName) {
-  const parts = [...(stock.score !== undefined ? [`score ${whole(stock.score)} of 100`] : []), REASON_WORDS[stock.reason]];
+  const why = stock.reason === 'ai' && stock.watch ? watchLine(stock) : REASON_WORDS[stock.reason];
+  const parts = [...(stock.score !== undefined ? [`score ${whole(stock.score)} of 100`] : []), why,
+    ...(stock.reason !== 'ai' && stock.watch ? [watchLine(stock)] : [])];
   return `- ${named(stock, withName)}: ${parts.join('; ')}`;
 }
 
@@ -568,5 +640,5 @@ function reviewFrom(output, links, request, now) {
 
 module.exports = {
   buyPlanReviewRecipe, VERDICTS, ACTIONS, REASONS, MAX_QUESTION, MAX_HOLDINGS, MAX_PICKS, MAX_LEFT_OUT, MAX_ADD, MAX_WATCH, MAX_CHANGE,
-  PORTFOLIO, reviewRequestFrom, reviewPrompt, reviewFrom, planFingerprint,
+  PORTFOLIO, reviewRequestFrom, reviewPrompt, reviewFrom, planFingerprint, withWatchSaid, WATCH_DAYS,
 };

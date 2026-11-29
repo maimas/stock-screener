@@ -21,6 +21,14 @@
 
     <ng-container *ngIf="!loading && view as v">
       <p class="empty" *ngIf="v.empty" role="status">{{ v.empty }}</p>
+      <!-- With nothing the Watchlist's AI says buy some of, what it left out stays in sight, each with its way back. -->
+      <ul class="left-out" *ngIf="v.empty && v.leftOut.length">
+        <li *ngFor="let l of v.leftOut">
+          <button type="button" class="symbol" (click)="open.emit(l.symbol)" [matTooltip]="nameOf(l.symbol)" appTipOnFocus>{{ l.symbol }}</button>
+          <span class="why-text">{{ l.why }}</span>
+          <button type="button" class="link" *ngIf="l.putBack" (click)="putBack(l.symbol)" [attr.aria-label]="'Put ' + l.symbol + ' back into the plan'">Put back</button>
+        </li>
+      </ul>
 
       <ng-container *ngIf="!v.empty">
         <!-- The figures of the whole plan, each with its name, what it rests on and, under the pointer and the
@@ -69,6 +77,7 @@
             <tr>
               <th scope="col" [attr.aria-sort]="sortedAs('symbol')" [attr.data-order]="wayOf('symbol')"><button type="button" class="sort-head" (click)="sortBy('symbol', $event)">Stock<app-order-place [orders]="orders" column="symbol"></app-order-place></button></th>
               <th scope="col" *ngIf="hasGroups" [attr.aria-sort]="sortedAs('group')" [attr.data-order]="wayOf('group')"><button type="button" class="sort-head" (click)="sortBy('group', $event)" matTooltip="Stocks under one letter moved together over the past year.">Group<app-order-place [orders]="orders" column="group"></app-order-place></button></th>
+              <th scope="col" class="watch-head" *ngIf="hasWatch" [attr.aria-sort]="sortedAs('watch')" [attr.data-order]="wayOf('watch')"><button type="button" class="sort-head" (click)="sortBy('watch', $event)" [matTooltip]="watchHead" matTooltipClass="multiline-tooltip">Watchlist AI<app-order-place [orders]="orders" column="watch"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('amount')" [attr.data-order]="wayOf('amount')"><button type="button" class="sort-head" (click)="sortBy('amount', $event)" matTooltip="How much to buy. Type your own amount to see its figures.">Buy<app-order-place [orders]="orders" column="amount"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('risk')" [attr.data-order]="wayOf('risk')"><button type="button" class="sort-head" (click)="sortBy('risk', $event)" matTooltip="Its share of a bad half-year of the plan: the plan sizes the picks so that the shares are equal. Once they differ (with your own amounts), the largest share fills a bar.">Risk share<app-order-place [orders]="orders" column="risk"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('score')" [attr.data-order]="wayOf('score')"><button type="button" class="sort-head" (click)="sortBy('score', $event)" [matTooltip]="scoreHead">Score<app-order-place [orders]="orders" column="score"></app-order-place></button></th>
@@ -86,6 +95,8 @@
                 <span class="tied-tag" *ngIf="groupOf(row.symbol) as g; else noGroup" [attr.aria-label]="'Group ' + g.letter"><i [class]="'g' + g.index" aria-hidden="true"></i>{{ g.letter }}</span>
                 <ng-template #noGroup><span class="tied-tag none" aria-label="In no group">—</span></ng-template>
               </td>
+              <td *ngIf="hasWatch" class="watch"><span class="said" *ngIf="row.watch as w" tabindex="0" [matTooltip]="w.tip" matTooltipClass="multiline-tooltip"
+                appTipOnFocus [attr.data-word]="w.word">{{ w.word }}<span class="place" *ngIf="w.place"> · {{ w.place }}</span></span></td>
               <td class="num amount">
                 <input type="number" min="0" step="50" [value]="amountOf(row)" (change)="setAmount(row.symbol, $event)"
                        [attr.aria-label]="'Buy ' + row.symbol + ', dollars'" [matTooltip]="row.amountWhy" matTooltipClass="multiline-tooltip" appTipOnFocus>
@@ -181,7 +192,7 @@
             <li *ngFor="let l of v.leftOut">
               <button type="button" class="symbol" (click)="open.emit(l.symbol)" [matTooltip]="nameOf(l.symbol)" appTipOnFocus>{{ l.symbol }}</button>
               <span class="why-text">{{ l.why }}</span>
-              <button type="button" class="link" *ngIf="isLeftByOwner(l.symbol)" (click)="putBack(l.symbol)">Put back</button>
+              <button type="button" class="link" *ngIf="l.putBack" (click)="putBack(l.symbol)" [attr.aria-label]="'Put ' + l.symbol + ' back into the plan'">Put back</button>
             </li>
           </ul>
         </details>

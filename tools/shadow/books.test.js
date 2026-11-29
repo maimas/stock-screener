@@ -25,7 +25,7 @@ function logOf(start, days, prices) {
 }
 
 test('names the rules it keeps books for', () => {
-  assert.deepEqual(RULES, ['buy-plan', 'ai', 'app-split', 'equal', 'by-swings', 'one-bet', 'market']);
+  assert.deepEqual(RULES, ['buy-plan', 'watch-ai', 'ai', 'app-split', 'equal', 'by-swings', 'one-bet', 'market']);
 });
 
 test('a batch keeps what each rule bought, at the day\'s prices, once per day, book and rule', () => {

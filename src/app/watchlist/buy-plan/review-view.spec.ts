@@ -49,6 +49,30 @@ describe('the AI review of the Buy plan', () => {
     expect(JSON.stringify(body)).not.toMatch(/Practice|Brokerage/);
   });
 
+  // The owner, 2026-11-29: "show the watchlist best picks and then reason on the selections": the review is told what the
+  // Watchlist's AI said, as fixed words and places only (the server adds that AI's own few words from what it keeps).
+  it('tells the AI what the Watchlist\'s AI said of each pick and each stock left out, in fixed words only', () => {
+    const day = '2026-11-28';
+    const watched = {
+      ...input, leaveOut: [], putBack: ['BBB'],
+      candidates: candidates.map(c => ({
+        ...c, watch: c.symbol === 'BBB' ? {word: 'WAIT' as const, short: 'until results', day}
+          : c.symbol === 'DDD' ? {word: 'AVOID' as const, short: 'losing money', day, place: 0, of: 'A'}
+            : {word: 'BUY SOME' as const, short: 'strong orders', day, ...(c.symbol === 'CCC' ? {place: 1, of: 'A'} : {})},
+      })),
+    };
+    const body = reviewRequestOf('e2e-1', buildBuyPlan(watched), watched)!;
+    const picks = body['picks'] as { symbol: string, watch?: unknown, putBack?: boolean }[];
+    expect(picks.find(p => p.symbol === 'CCC')!.watch).toEqual({word: 'BUY SOME', place: 1});
+    expect(picks.find(p => p.symbol === 'AAA')!.watch).toEqual({word: 'BUY SOME'});
+    expect(picks.find(p => p.symbol === 'BBB')).toEqual(jasmine.objectContaining({watch: {word: 'WAIT'}, putBack: true}));
+    const left = (body['leftOut'] as { symbol: string, reason: string, watch?: unknown }[]).find(l => l.symbol === 'DDD')!;
+    expect(left.reason).toBe('ai');
+    expect(left.watch).toEqual({word: 'AVOID'});
+    expect(JSON.stringify(body)).not.toContain('strong orders');
+    expect(JSON.stringify(body)).not.toContain('losing money');
+  });
+
   it('asks nothing of a plan with no picks', () => {
     expect(reviewRequestOf('e2e-1', buildBuyPlan({...input, candidates: []}), input)).toBeUndefined();
   });

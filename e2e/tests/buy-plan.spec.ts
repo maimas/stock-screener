@@ -82,8 +82,40 @@ test('a stock left out goes to "Not in the plan" with its reason, and comes back
   await box.locator('summary', {hasText: 'Not in the plan'}).click();
   const item = box.locator('.left-out li', {hasText: first});
   await expect(item).toContainText('You left it out.');
-  await item.getByRole('button', {name: 'Put back'}).click();
+  await item.getByRole('button', {name: `Put ${first} back into the plan`}).click();
   await expect(box.locator('table.picks tbody tr th .symbol', {hasText: new RegExp(`^${first}$`)})).toHaveCount(1);
+});
+
+// The owner, 2026-11-29: "this info in the AI column should be factored in the portfolio picks - the intent for the
+// portfolio is to show the watchlist best picks and then reason on the selections". Made-up views of the Watchlist's
+// AI, answered in this browser only: the stock it would wait on leaves the plan, comes back on "Put back" and goes
+// out again on its ×, with real clicks.
+test('the plan picks from the Watchlist AI\'s "buy some", and a stock it would wait on can be put back', async ({page}) => {
+  const box = await planOrSkip(page);
+  const symbols = (await box.locator('table.picks tbody tr th .symbol').allInnerTexts()).map(s => s.trim());
+  test.skip(symbols.length < 2, 'too few picks today');
+  const [waitOn, ...buy] = symbols;
+  const now = new Date();
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const said = (view: string, short: string) => ({[day]: {view, short, why: `${short}.`, sources: [], asked: `${day}T10:00:00.000Z`}});
+  const views = Object.fromEntries([[waitOn, said('WAIT', 'Results next week')], ...buy.map(s => [s, said('BUY SOME', 'Strong orders')])]);
+  await page.route('**/claude/views', route => route.fulfill({json: {store: 'watchlist', views, failed: {}}}));
+  await page.reload();
+  await expect(box.locator('table.picks tbody tr').first()).toBeVisible({timeout: 120_000});
+  await expect(box.locator('ul.headline li[data-key="from"] .line'))
+    .toHaveText(/^From the Watchlist's AI: the \d+ of \d+ marked DIP BUY it says buy some of$/);
+  await expect(box.locator('table.picks thead th', {hasText: 'Watchlist AI'})).toHaveCount(1);
+  const row = (symbol: string) => box.locator('table.picks tbody tr').filter({has: page.locator('th .symbol', {hasText: new RegExp(`^${symbol}$`)})});
+  await expect(row(waitOn)).toHaveCount(0);
+  await expect(row(buy[0]).locator('td.watch')).toHaveText('Buy some');
+  await box.locator('summary', {hasText: 'Not in the plan'}).click();
+  const item = box.locator('.left-out li', {hasText: waitOn});
+  await expect(item).toContainText('The Watchlist\'s AI says wait: results next week');
+  await item.getByRole('button', {name: `Put ${waitOn} back into the plan`}).click();
+  await expect(row(waitOn).locator('td.watch')).toHaveText(/^Wait\s*·\s*put back$/);
+  await row(waitOn).getByRole('button', {name: `Leave ${waitOn} out of the plan`}).click();
+  await expect(row(waitOn)).toHaveCount(0);
+  await expect(box.locator('.left-out li', {hasText: waitOn})).toContainText('says wait');
 });
 
 test('typed amounts get their own figures, and "Back to the plan" undoes them', async ({page}) => {
@@ -233,8 +265,11 @@ test('the AI\'s review shows beside the picks, tagged AI, and its amounts type i
 test('the headline says what to buy, the bad case against the budget and where the AI differs, each with its why at the keyboard', async ({page}) => {
   await answerReview(page);
   const box = await planOrSkip(page);
-  const lines = box.locator('ul.headline li');
-  await expect(lines).toHaveCount(3);
+  const all = box.locator('ul.headline li');
+  await expect(all).toHaveCount(4);
+  // First, where the picks came from: here the Watchlist's AI was not asked (the e2e page answers /claude with 404).
+  await expect(all.nth(0).locator('.line')).toHaveText(/^From all \d+ marked DIP BUY: the Watchlist's AI was not asked about them in the past week$/);
+  const lines = box.locator('ul.headline li:not([data-key="from"])');
   await expect(lines.nth(0).locator('.line')).toHaveText(/^Buy [A-Z.]+ \$[\d,]+.*: \$[\d,]+ of your \$[\d,]+$/);
   await expect(lines.nth(1).locator('.line').first()).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget for this purchase, −\$[\d,]+$/);
   await expect(lines.nth(1).locator('.also .line')).toHaveText(/^All at their bad case −\$[\d,]+(, over the budget)?$/);
@@ -272,7 +307,7 @@ test('the bars of the risk shares appear once an amount typed over makes the sha
   const input = rows.first().locator('td.amount input');
   await input.fill(String(Number(await input.inputValue()) * 3));
   await input.press('Tab');
-  await expect(box.locator('ul.headline li').first()).toContainText('(your amounts)');
+  await expect(box.locator('ul.headline li[data-key="buy"]')).toContainText('(your amounts)');
   await expect(fills).toHaveCount(count);
   const after = await fills.evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
   expect(after[0]).toBeCloseTo(24, 0);

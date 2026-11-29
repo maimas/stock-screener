@@ -1,4 +1,4 @@
-import {LIMIT_NAME, buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate} from './buy-plan';
+import {LIMIT_NAME, buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate, WatchWord} from './buy-plan';
 import {LIMIT_LABEL} from '../sizing';
 
 // The Buy Plan engine: which candidates, how much of each, how much to keep, and a why for every number.
@@ -207,6 +207,91 @@ describe('buildBuyPlan', () => {
 
   it('gives the same plan every time', () => {
     expect(buildBuyPlan(input())).toEqual(buildBuyPlan(input()));
+  });
+
+  // The owner, 2026-11-29: "this info in the AI column should be factored in the portfolio picks - the intent for the
+  // portfolio is to show the watchlist best picks and then reason on the selections".
+  describe('the Watchlist AI\'s picks', () => {
+    const said = (word: WatchWord['word'], short: string, extra: Partial<WatchWord> = {}): WatchWord =>
+      ({word, short, day: '2026-11-28', ...extra});
+    const watched = (words: Record<string, WatchWord>): PlanCandidate[] =>
+      candidates.map(c => words[c.symbol] ? {...c, watch: words[c.symbol]} : c);
+
+    it('picks only from the stocks the Watchlist\'s AI says buy some of, leaving out the rest with its reason', () => {
+      const plan = buildBuyPlan(input({
+        candidates: watched({
+          AAA: said('BUY SOME', 'Strong orders'), BBB: said('WAIT', 'until results come out'), CCC: said('BUY SOME', 'Growing fast'),
+          DDD: said('AVOID', 'Losing money on each sale'),
+        }),
+      }));
+      expect(plan.picks.map(p => p.symbol).sort()).toEqual(['AAA', 'CCC']);
+      const bbb = plan.leftOut.find(l => l.symbol === 'BBB')!;
+      expect(bbb.reason).toBe('ai');
+      expect(bbb.why).toContain('The Watchlist\'s AI says wait: until results come out');
+      expect(bbb.why).toContain('Nov 28');
+      expect(plan.leftOut.find(l => l.symbol === 'DDD')!.why).toContain('says avoid: losing money on each sale');
+      // EEE was not asked about lately: left out too, and the reason says so.
+      const eee = plan.leftOut.find(l => l.symbol === 'EEE')!;
+      expect(eee.reason).toBe('unasked');
+      expect(eee.why).toContain('not asked');
+      expect(plan.shortlist).toEqual({candidates: 5, buySome: 2, wait: 1, avoid: 1, unasked: 1, putBack: 0});
+    });
+
+    it('says the Watchlist AI\'s word first in a pick\'s why, with its place in its group', () => {
+      const plan = buildBuyPlan(input({
+        candidates: watched({AAA: said('BUY SOME', 'Strong orders'), CCC: said('BUY SOME', 'Growing fast', {place: 1, of: 'A'})}),
+      }));
+      const ccc = plan.picks.find(p => p.symbol === 'CCC')!;
+      expect(ccc.why).toMatch(/^The Watchlist's AI says buy some, 1st of group A: growing fast \(Nov 28\)\. CCC scores/);
+      expect(ccc.watch!.word).toBe('BUY SOME');
+      expect(plan.picks.find(p => p.symbol === 'AAA')!.why).toMatch(/^The Watchlist's AI says buy some: strong orders/);
+    });
+
+    it('keeps the Watchlist AI\'s order within a group, whatever the scores say', () => {
+      // CCC and DDD score the same and A to Z puts CCC first; the AI put DDD first in group A.
+      const words = {
+        AAA: said('BUY SOME', 'Strong orders'), CCC: said('BUY SOME', 'Cheaper', {place: 2, of: 'A'}),
+        DDD: said('BUY SOME', 'Best orders', {place: 1, of: 'A'}),
+      };
+      const plan = buildBuyPlan(input({candidates: watched(words), config: {maxPositions: 2, minPositions: 1}}));
+      expect(plan.picks.map(p => p.symbol)).toEqual(['AAA', 'DDD']);
+      expect(plan.leftOut.find(l => l.symbol === 'CCC')!.reason).toBe('group');
+      // With room for both, the AI's second carries the group's deduction.
+      const both = buildBuyPlan(input({candidates: watched(words)}));
+      expect(both.picks.find(p => p.symbol === 'CCC')!.adjusted).toBe(both.picks.find(p => p.symbol === 'CCC')!.score.total - 15);
+      expect(both.picks.find(p => p.symbol === 'DDD')!.adjusted).toBe(both.picks.find(p => p.symbol === 'DDD')!.score.total);
+    });
+
+    it('plans with a stock the owner put back, and says they did', () => {
+      const plan = buildBuyPlan(input({
+        candidates: watched({AAA: said('BUY SOME', 'Strong orders'), BBB: said('WAIT', 'until results come out')}),
+        putBack: ['BBB', 'EEE'],
+      }));
+      expect(plan.picks.map(p => p.symbol).sort()).toEqual(['AAA', 'BBB', 'EEE']);
+      const bbb = plan.picks.find(p => p.symbol === 'BBB')!;
+      expect(bbb.putBack).toBeTrue();
+      expect(bbb.why).toMatch(/^You put it back: the Watchlist's AI says wait: until results come out \(Nov 28\)\./);
+      expect(plan.picks.find(p => p.symbol === 'EEE')!.why).toMatch(/^You put it back: the Watchlist's AI was not asked about it/);
+      expect(plan.shortlist!.putBack).toBe(2);
+    });
+
+    it('buys nothing when the Watchlist\'s AI says buy some of none, and lists them to put back', () => {
+      const plan = buildBuyPlan(input({
+        candidates: watched({AAA: said('WAIT', 'a'), BBB: said('WAIT', 'b'), CCC: said('AVOID', 'c'), DDD: said('WAIT', 'd'), EEE: said('WAIT', 'e')}),
+      }));
+      expect(plan.picks).toEqual([]);
+      expect(plan.empty).toContain('The Watchlist\'s AI says buy some of none of the 5 stocks marked DIP BUY');
+      expect(plan.empty).toContain('wait on 4, avoid 1');
+      expect(plan.leftOut.map(l => l.symbol).sort()).toEqual(['AAA', 'BBB', 'CCC', 'DDD', 'EEE']);
+      expect(plan.leftOut.every(l => l.reason === 'ai')).toBeTrue();
+    });
+
+    it('picks from every candidate as before when the Watchlist\'s AI was not asked about any of them lately', () => {
+      const plan = buildBuyPlan(input());
+      expect(plan.shortlist).toBeUndefined();
+      expect(plan.leftOut.some(l => l.reason === 'unasked' || l.reason === 'ai')).toBeFalse();
+      expect(plan.picks.every(p => !p.why.startsWith('The Watchlist'))).toBeTrue();
+    });
   });
 
   describe('evaluateAmounts', () => {

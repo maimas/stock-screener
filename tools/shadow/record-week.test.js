@@ -75,3 +75,35 @@ test('records the AI\'s changes, from a review of the portfolio asked in the pas
   assert.equal(week({reviews: reviews('2026-04-20T12:00:00.000Z')}).batches.filter(b => b.rule === 'ai').length, 0, 'a review over a week old');
   assert.equal(week({reviews: {v: 1, reviews: {p1: 'damaged'}}}).batches.filter(b => b.rule === 'ai').length, 0);
 });
+
+// The owner, 2026-11-29: the Buy plan picks from the Watchlist AI's "buy some". Recorded beside the plan as its own rule,
+// "watch-ai", for the made-up book and each portfolio. The "buy-plan" rule that pre-registered #13 judges stays the
+// plan without the Watchlist's AI, whatever that AI said.
+const views = (words, day = '2026-05-01') => ({v: 1, views: Object.fromEntries(Object.entries(words).map(([symbol, view]) =>
+  [symbol, {[day]: {view, short: `${view} reason`, why: `${view} reason.`, sources: [], asked: `${day}T10:00:00.000Z`}}]))});
+
+test('records the plan from the Watchlist AI\'s "buy some" as its own rule, and leaves the "buy-plan" rule as it was', () => {
+  const plain = week();
+  const watched = week({views: views({AAA: 'BUY SOME', BBB: 'WAIT', CCC: 'BUY SOME'})});
+  const rule = (books, book, name) => books.batches.find(b => b.book === book && b.rule === name);
+  for (const book of [REFERENCE, 'p1']) {
+    assert.deepEqual(rule(watched, book, 'buy-plan'), rule(plain, book, 'buy-plan'), `${book}: #13's rule is unchanged`);
+    const fromWatch = rule(watched, book, 'watch-ai');
+    assert.ok(fromWatch, `${book}: a watch-ai batch`);
+    assert.deepEqual(fromWatch.positions.map(p => p.symbol).sort(), ['AAA', 'CCC']);
+  }
+  const total = b => b.cash + b.positions.reduce((sum, p) => sum + p.dollars, 0);
+  assert.ok(Math.abs(total(rule(watched, REFERENCE, 'watch-ai')) - REFERENCE_CASH) < 1, 'on the same money');
+  assert.equal(plain.batches.filter(b => b.rule === 'watch-ai').length, 0, 'no views, no such rule');
+  // Views over a week old do not count; neither does a record that cannot be read.
+  assert.equal(week({views: views({AAA: 'BUY SOME'}, '2026-04-20')}).batches.filter(b => b.rule === 'watch-ai').length, 0);
+  assert.equal(week({views: 'damaged'}).batches.filter(b => b.rule === 'watch-ai').length, 0);
+});
+
+test('records the Watchlist AI\'s "buy none" as all cash kept', () => {
+  const books = week({views: views({AAA: 'WAIT', BBB: 'AVOID', CCC: 'WAIT'})});
+  const none = books.batches.find(b => b.book === REFERENCE && b.rule === 'watch-ai');
+  assert.ok(none);
+  assert.deepEqual(none.positions, []);
+  assert.equal(none.cash, REFERENCE_CASH);
+});

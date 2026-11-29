@@ -11,6 +11,10 @@
  *   market     all the cash in the market fund (SPY, the daily log's `spy`)
  *   ai         for a portfolio the AI reviewed in the past week: the plan with the AI's changes (KEEP, MORE or LESS
  *              by its percent, DROP), applied to that week's plan as the page applies them (review-view.ts)
+ *   watch-ai   the plan from the Watchlist AI's picks, as the page shows it since 2026-11-29: only the stocks that AI
+ *              says buy some of (in a view of the past week), its order kept within a group; all cash when it says buy
+ *              some of none. Recorded only once that AI was asked about any of the stocks marked DIP BUY.
+ * The "buy-plan" rule never reads the Watchlist's AI: pre-registered #13 judges the plan without it.
  * A day without a stock marked DIP BUY records nothing: every rule but the market would hold cash.
  */
 const path = require('node:path');
@@ -33,7 +37,9 @@ function loadEngine() {
   const {tiedGroups} = load('tied-groups.ts');
   const {caseOf} = load('case-against.ts');
   const {aiAmountsOf} = load('buy-plan/review-view.ts');
-  return {buildBuyPlan, planInputFor, signalFor, casesFor, DEFAULT_LIMIT_PERCENT, tiedGroups, caseOf, aiAmountsOf};
+  const {watchWordsOf} = load('buy-plan/watch-words.ts');
+  const {parseViews} = load('claude-view.ts');
+  return {buildBuyPlan, planInputFor, signalFor, casesFor, DEFAULT_LIMIT_PERCENT, tiedGroups, caseOf, aiAmountsOf, watchWordsOf, parseViews};
 }
 
 /** The stocks marked DIP BUY today, with their tested cases, as the page finds them. */
@@ -45,7 +51,7 @@ function dipBuysWith(engine) {
 }
 
 /** Each rule's dollars by symbol, for one book: none when the plan has nothing to buy. */
-function purchases({engine, stocks, bySymbol, recommendations, held, sizing, cash, keep}) {
+function purchases({engine, stocks, bySymbol, recommendations, held, sizing, cash, keep, views, day}) {
   const marked = new Set([...recommendations.map(r => r.symbol), ...sizing.holdings.filter(h => h.cases).map(h => h.symbol)]);
   const cases = {};
   for (const symbol of marked) {
@@ -57,7 +63,8 @@ function purchases({engine, stocks, bySymbol, recommendations, held, sizing, cas
     }
   }
   const tied = engine.tiedGroups(stocks.filter(s => marked.has(s.quote?.symbol)));
-  const input = engine.planInputFor({sizing, cash, keep, recommendations, stocks: bySymbol, cases, tied});
+  const sources = {sizing, cash, keep, recommendations, stocks: bySymbol, cases, tied};
+  const input = engine.planInputFor(sources);
   const plan = engine.buildBuyPlan(input);
   if (plan.empty || plan.picks.length === 0) {
     return undefined;
@@ -71,6 +78,12 @@ function purchases({engine, stocks, bySymbol, recommendations, held, sizing, cas
   const sum = weights.reduce((a, b) => a + b, 0);
   rules['app-split'] = Object.fromEntries(all.map((r, i) => [r.symbol, Math.floor(weights[i] / sum * input.cashToUse)]));
   rules.market = {[MARKET]: Math.floor(input.cashToUse)};
+  // The plan from the Watchlist AI's picks, once that AI was asked lately about any of the stocks marked DIP BUY.
+  const watch = views ? engine.watchWordsOf(views, day, tied, [...marked]) : {};
+  if (Object.keys(watch).length) {
+    const fromWatch = engine.buildBuyPlan(engine.planInputFor({...sources, watch}));
+    rules['watch-ai'] = Object.fromEntries(fromWatch.picks.map(p => [p.symbol, p.amount]));
+  }
   return {rules, cashToUse: input.cashToUse, plan};
 }
 
@@ -98,8 +111,10 @@ function recentReview(reviews, portfolio, day) {
  * @param o.portfolios the saved portfolio book, or none
  * @param o.dipBuys   which stocks are marked DIP BUY (the page's own rule unless a test gives one)
  * @param o.reviews   the kept AI reviews of the Buy plan (`buy-plan-reviews`), or none
+ * @param o.views     what the Watchlist's AI said, as kept under `claude-views`, or none
  */
-function recordWeek({books, day, stocks, spy, portfolios, reviews, engine = loadEngine(), dipBuys = dipBuysWith(engine)}) {
+function recordWeek({books, day, stocks, spy, portfolios, reviews, views, engine = loadEngine(), dipBuys = dipBuysWith(engine)}) {
+  const said = views ? engine.parseViews(views) : undefined;
   const bySymbol = new Map(stocks.filter(s => s.quote?.symbol).map(s => [s.quote.symbol, s]));
   const prices = Object.fromEntries([...bySymbol].map(([symbol, s]) => [symbol, s.quote.price]));
   if (spy > 0) prices[MARKET] = spy;
@@ -113,7 +128,7 @@ function recordWeek({books, day, stocks, spy, portfolios, reviews, engine = load
 
   if (weekIsDue(books, REFERENCE, day)) {
     const sizing = {portfolioValue: REFERENCE_CASH, limitPercent: engine.DEFAULT_LIMIT_PERCENT, holdings: []};
-    const bought = purchases({engine, stocks, bySymbol, recommendations: marked, held: [], sizing, cash: REFERENCE_CASH, keep: null});
+    const bought = purchases({engine, stocks, bySymbol, recommendations: marked, held: [], sizing, cash: REFERENCE_CASH, keep: null, views: said, day});
     if (bought) add(REFERENCE, REFERENCE_CASH, bought.rules);
   }
 
@@ -130,7 +145,7 @@ function recordWeek({books, day, stocks, spy, portfolios, reviews, engine = load
     const sizing = {portfolioValue: value, limitPercent: portfolio.lossBudgetPercent ?? engine.DEFAULT_LIMIT_PERCENT, holdings};
     const recommendations = marked.filter(m => !holdings.some(h => h.symbol === m.symbol));
     const held = holdings.filter(h => h.cases).map(h => ({symbol: h.symbol, cases: h.cases}));
-    const bought = purchases({engine, stocks, bySymbol, recommendations, held, sizing, cash, keep});
+    const bought = purchases({engine, stocks, bySymbol, recommendations, held, sizing, cash, keep, views: said, day});
     if (!bought) continue;
     const review = recentReview(reviews, portfolio.id, day);
     if (review) bought.rules.ai = engine.aiAmountsOf(bought.plan, review);

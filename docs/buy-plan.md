@@ -50,6 +50,21 @@ of the risk is `sᵢ (ρf s)ᵢ / spread²`; the shares add up to 1.
 **Candidates:** the stocks marked DIP BUY that the portfolio does not hold, and those it holds (what is held counts
 against the owner's limit for one stock). The owner can leave any of them out.
 
+**From the Watchlist AI's picks** (the owner, 2026-11-29: "this info in the AI column should be factored in the
+portfolio picks - the intent for the portfolio is to show the watchlist best picks and then reason on the
+selections"): once the Watchlist's AI was asked about any candidate in the past week (`watch-words.ts`, the views the
+Watchlist keeps under `claude-views`), the plan picks only from the candidates it says BUY SOME of. A stock it says
+WAIT or AVOID of, or was not asked about lately, is left out with its word and its few words of why ("The Watchlist's
+AI says wait: until results come out (Nov 28)"), and the owner can put it back. Within a tied group the AI's order
+comes first: a stock it put 2nd waits until its 1st is picked, and then carries the group's deduction. With nothing it
+says buy some of, the plan buys nothing and says so, the stocks it left out in sight to put back. While it was asked
+about none of them, the plan picks from every candidate, as before, and its first line says so. The headline's first
+line says where the picks came from; the picks show the AI's word in a column of their own ("Buy some · 1st of A").
+
+That AI is asked about each stock on its own and is never told what is owned; the word goes one way only, into the
+plan. Its view is not tested: the shadow books record the plan from its picks as a rule of its own (`watch-ai`), and
+the `buy-plan` rule that pre-registered #13 judges stays the plan without it.
+
 **What counts as owned:** this portfolio, and the owner's other portfolios they tick under "Also count what you own
 in" (the owner weighs what all their accounts hold when buying for one; a pretend portfolio is simply not ticked).
 The fit then compares a stock with everything counted, and "already in it" is a share of all the portfolios counted.
@@ -90,7 +105,10 @@ this way, a sector fund more.
 
 "Ask AI to review" sends the plan to the AI (`tools/claude/buy-plan-review.js`, through the same reader as the
 Portfolio view's AI): it says KEEP, MORE, LESS (by up to 50%) or DROP for each pick with a reason, may name up to two
-stocks for a second look (never one the owner left out) and what to watch. It runs in the background and may take
+stocks for a second look (never one the owner left out) and what to watch. It is told what the Watchlist's AI said of
+each pick and each stock left out: the page sends the fixed word and the place in its group, and the server adds that
+AI's few words from what it keeps (the newest view of the past week, when it says the same word). Its part is to
+reason on that selection for this portfolio. It runs in the background and may take
 five minutes; the review is kept under `buy-plan-reviews`, per portfolio and plan (by the plan's fingerprint, each pick
 as SYMBOL:DOLLARS), at most 10 a portfolio.
 
@@ -102,7 +120,9 @@ id, the plan's dollar amounts and the share of each holding, never an account's 
 ## The shadow books (`tools/shadow/`)
 
 Each week, after the daily recording, the recorder buys on paper what each rule would buy: for a made-up $10,000 in
-cash (the reference book) and for each portfolio with cash to use. The rules: the Buy plan, the AI's changes (for a
+cash (the reference book) and for each portfolio with cash to use. The rules: the Buy plan (without the Watchlist's
+AI), the plan from the Watchlist AI's picks (`watch-ai`: once that AI was asked about any stock marked DIP BUY in the
+past week; all cash when it says buy some of none), the AI's changes (for a
 portfolio the AI reviewed in the past week, its KEEP, MORE, LESS and DROP applied to that week's plan), the app's split
 of every DIP BUY, equal dollars, by own swings, one bet per group, the market fund. They are kept under the store key `shadow-books`, never in the daily log, and each week is judged on
 all its money (cash kept included) at 4 and 13 weeks (too early) and at 26 weeks. The box's "Rule scoreboard" shows

@@ -29,7 +29,7 @@ test('keeps the reference book\'s scoreboard with its status, for the page to sh
     record: ({books}) => ({...books, batches: [...books.batches, batch]}),
   });
   const {scoreboard} = (await storage.read(STATUS_KEY)).value;
-  assert.equal(scoreboard.length, 7);
+  assert.equal(scoreboard.length, 8);
   assert.deepEqual(scoreboard.find(r => r.rule === 'market'), {rule: 'market', batches: 1, scored: 0, tooEarly: true, interim: 0});
 });
 
@@ -63,4 +63,12 @@ test('hands the kept AI reviews of the Buy plan to the weekly purchase', async (
   let given;
   await recordShadow({storage, day: '2026-05-04', stocks: [], spy: 500, now, record: o => (given = o.reviews, o.books)});
   assert.deepEqual(given, reviews);
+});
+
+test('hands what the Watchlist\'s AI said to the weekly purchase, for the plan from its picks', async () => {
+  const views = {v: 1, views: {AAA: {'2026-05-01': {view: 'BUY SOME', short: 'Strong orders'}}}};
+  const storage = createMemoryStorage({log: {v: 1, days: {}}, 'claude-views': views});
+  let given;
+  await recordShadow({storage, day: '2026-05-04', stocks: [], spy: 500, now, record: o => (given = o.views, o.books)});
+  assert.deepEqual(given, views);
 });

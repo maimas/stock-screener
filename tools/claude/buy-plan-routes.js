@@ -16,13 +16,22 @@
  * kept is under the store key "buy-plan-reviews", by the page's id of the portfolio: its newest reviews, each with
  * the fingerprint of the plan it was made for (planFingerprint, e.g. "AAA:1200|BBB:800"). A plan whose picks or
  * amounts changed is another plan, with no review until one is asked for; a new review of the same plan replaces the
- * one before. Nothing here is shared with the Watchlist's AI (claude-views): the owner keeps the views apart.
+ * one before.
+ *
+ * The question carries what the Watchlist's AI said of each stock: the page sends its fixed word and place, and this
+ * server adds that AI's own few words from what it keeps (the store key "claude-views", read and never changed). The
+ * owner, 2026-11-29: "the intent for the portfolio is to show the watchlist best picks and then reason on the
+ * selections". It goes one way only: the Watchlist's AI is never told anything of a portfolio.
  */
 const {send, receive} = require('../store/store-server');
 const {runRecipe} = require('./claude-cli');
 const {installedCheck} = require('./reader-routes');
 const {SYMBOL, testedHeadline} = require('./claude-view');
-const {buyPlanReviewRecipe, MAX_PICKS, PORTFOLIO, reviewRequestFrom, reviewPrompt, reviewFrom, planFingerprint} = require('./buy-plan-review');
+const {buyPlanReviewRecipe, MAX_PICKS, PORTFOLIO, reviewRequestFrom, reviewPrompt, reviewFrom, planFingerprint, withWatchSaid} = require('./buy-plan-review');
+const {localDay} = require('../store/day');
+
+/** Where the Watchlist's AI keeps its views (view-routes.js KEY). */
+const VIEWS_KEY = 'claude-views';
 
 const KEY = 'buy-plan-reviews';
 const ROUTE = '/claude/buy-plan-review';
@@ -72,9 +81,18 @@ function buyPlanRoutes({
     return Array.isArray(there) ? there : [];
   };
 
+  /** The request with the Watchlist AI's few words beside its words; as it was when they cannot be read. */
+  const withWatch = async request => {
+    try {
+      return withWatchSaid(request, (await storage.read(VIEWS_KEY)).value, localDay(now()));
+    } catch {
+      return request;
+    }
+  };
+
   /** Asks, keeps what came back, and resolves to why nothing was kept, or nothing. */
   const askAndKeep = async request => {
-    const outcome = await untilFree(reviewPrompt(request, testedHeadline(figures)));
+    const outcome = await untilFree(reviewPrompt(await withWatch(request), testedHeadline(figures)));
     if (!outcome?.ok) {
       return outcome?.reason ?? 'failed';
     }

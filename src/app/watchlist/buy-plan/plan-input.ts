@@ -11,7 +11,7 @@ import {groupBySymbol, TiedGroups} from '../tied-groups';
 import {pairCorrelation} from '../concentration';
 import {daysUntilEarnings, debtToEquity} from '../signal';
 import {volatilityFor} from '../market-math';
-import type {BuyPlanInput, PlanCandidate} from './buy-plan';
+import type {BuyPlanInput, PlanCandidate, WatchWord} from './buy-plan';
 import type {CandidateContext} from './scorecard';
 import {FundData, fundHoldingsOf, FundHolding, LookThrough, lookThrough} from './look-through';
 
@@ -34,6 +34,13 @@ export type PlanSources = {
   /** The owner's loss budget for the plan, in % of the portfolio. */
   budgetPercent?: number
   leaveOut?: string[]
+  /**
+   * What the Watchlist's AI said lately of the candidates (watch-words.ts): with it, the plan picks from the stocks it
+   * says buy some of. The shadow books' "buy-plan" rule passes none (pre-registered #13 judges the plan without it).
+   */
+  watch?: Record<string, WatchWord>
+  /** The stocks the owner put back although the Watchlist's AI did not say buy some. */
+  putBack?: string[]
   now?: Date
   /**
    * The other portfolios the owner counts as owned too: how many, what they are worth together (cash included) and
@@ -58,6 +65,7 @@ export function planInputFor(s: PlanSources): BuyPlanInput {
       beyondTests: !!found?.beyondTests,
       losingMoney: !!tested.losingMoney,
       context: contextOf(stock, now),
+      ...(s.watch?.[symbol] ? {watch: s.watch[symbol]} : {}),
     };
   };
   const candidates: PlanCandidate[] = [
@@ -93,6 +101,7 @@ export function planInputFor(s: PlanSources): BuyPlanInput {
     owned: symbol => owned.get(symbol) ?? 0,
     ...(counted ? {ownedBase: countedValue(s), ownedWhere: `the ${counted.count + 1} portfolios counted`} : {}),
     ...(s.leaveOut?.length ? {leaveOut: s.leaveOut} : {}),
+    ...(s.putBack?.length ? {putBack: s.putBack} : {}),
   };
 }
 

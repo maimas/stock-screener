@@ -158,14 +158,15 @@ describe('BuyPlanComponent', () => {
     });
   });
 
-  // The headline is three lines: what to buy and how much, the bad case against the loss budget, and the AI's line,
-  // which stands only where the AI can be asked (a portfolio shown). Each line carries its tag and, at the pointer
-  // and the keyboard, its reason.
-  it('heads the box with what to buy and how much, then the bad case against the loss budget', () => {
+  // The headline is four lines: where the picks came from, what to buy and how much, the bad case against the loss
+  // budget, and the AI's line, which stands only where the AI can be asked (a portfolio shown). Each line carries its
+  // tag and, at the pointer and the keyboard, its reason.
+  it('heads the box with where the picks came from, what to buy and how much, then the bad case against the loss budget', () => {
     const lines = all('.headline li');
-    expect(lines.length).toBe(2);
-    expect(lines[0].textContent).toMatch(/^\s*Buy [A-Z]{3} \$[\d,]+, /);
-    expect(lines[1].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget for this purchase, −\$3,000/);
+    expect(lines.length).toBe(3);
+    expect(lines[0].textContent).toContain('From all 4 marked DIP BUY');
+    expect(lines[1].textContent).toMatch(/^\s*Buy [A-Z]{3} \$[\d,]+, /);
+    expect(lines[2].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget for this purchase, −\$3,000/);
     lines.forEach(line => {
       expect(line.querySelector('.tag')).withContext(line.textContent ?? '').not.toBeNull();
       expect(line.querySelector('[tabindex="0"]')).withContext(line.textContent ?? '').not.toBeNull();
@@ -195,7 +196,7 @@ describe('BuyPlanComponent', () => {
     fixture.detectChanges();
     expect(box.own![first]).toBe(100);
     expect(text()).toContain('Back to the plan');
-    expect(all('.headline li')[0].textContent).toContain('(your amounts)');
+    expect(all('.headline li')[1].textContent).toContain('(your amounts)');
     expect(box.view!.alternatives.some(a => a.mine)).toBeTrue();
     box.backToPlan();
     fixture.detectChanges();
@@ -318,6 +319,67 @@ describe('BuyPlanComponent', () => {
     expect(box.input!.ownedWhere).toBe('the 2 portfolios counted');
   });
 
+  // The owner, 2026-11-29: "this info in the AI column should be factored in the portfolio picks - the intent for the
+  // portfolio is to show the watchlist best picks and then reason on the selections".
+  describe('from the Watchlist AI\'s picks', () => {
+    const said = (view: 'WAIT' | 'BUY SOME' | 'AVOID', short: string) =>
+      ({view, short, why: `${short}.`, sources: [], asked: '2026-11-27T10:00:00Z', day: '2026-11-27'});
+
+    beforeEach(() => {
+      box.today = '2026-11-28';
+      const views = TestBed.inject(ClaudeViewService);
+      views.state$.next({...views.state$.value, views: {
+        AAA: said('BUY SOME', 'Strong orders'), BBB: said('WAIT', 'Results next week'), CCC: said('BUY SOME', 'Growing fast'),
+        DDD: said('AVOID', 'Losing money'),
+      }});
+      fixture.detectChanges();
+    });
+
+    it('picks only the stocks the Watchlist\'s AI says buy some of, and says so first', () => {
+      expect(box.plan!.picks.map(p => p.symbol).sort()).toEqual(['AAA', 'CCC']);
+      expect(all('.headline li')[0].textContent).toContain('From the Watchlist\'s AI: the 2 of 4 marked DIP BUY it says buy some of');
+      expect(all('.headline li')[0].querySelector('.tag')!.textContent?.trim()).toBe('AI');
+    });
+
+    it('shows the Watchlist AI\'s word in a column of the picks, its reason at the pointer', () => {
+      const heads = all('table.picks thead th').map(th => th.textContent?.trim());
+      expect(heads).toContain('Watchlist AI');
+      const cells = all('table.picks tbody td.watch');
+      expect(cells.length).toBe(2);
+      cells.forEach(cell => expect(cell.textContent?.trim()).toBe('Buy some'));
+      expect(box.view!.rows[0].watch!.tip).toMatch(/^The Watchlist's AI says buy some: (strong orders|growing fast) \(Nov 27\)\.$/);
+    });
+
+    it('lists what it left out with its reason, puts one back and takes it out again on its ×', () => {
+      const out = box.view!.leftOut.find(l => l.symbol === 'BBB')!;
+      expect(out.why).toContain('The Watchlist\'s AI says wait: results next week (Nov 27)');
+      expect(out.putBack).toBeTrue();
+      box.putBack('BBB');
+      fixture.detectChanges();
+      expect(box.plan!.picks.map(p => p.symbol)).toContain('BBB');
+      const cell = all('table.picks tbody tr').find(tr => tr.querySelector('th')?.textContent?.trim() === 'BBB')!.querySelector('td.watch')!;
+      expect(cell.textContent?.replace(/\s+/g, ' ').trim()).toBe('Wait · put back');
+      box.leave('BBB');
+      expect(box.plan!.picks.map(p => p.symbol)).not.toContain('BBB');
+      expect(box.leaveOut).not.toContain('BBB');
+      expect(box.view!.leftOut.find(l => l.symbol === 'BBB')!.why).toContain('says wait');
+    });
+
+    it('keeps the stocks it left out in sight, to put back, when it says buy some of none', () => {
+      const views = TestBed.inject(ClaudeViewService);
+      views.state$.next({...views.state$.value, views: {
+        AAA: said('WAIT', 'a'), BBB: said('WAIT', 'b'), CCC: said('AVOID', 'c'), DDD: said('WAIT', 'd'),
+      }});
+      fixture.detectChanges();
+      expect(text()).toContain('says buy some of none of the 4 stocks marked DIP BUY');
+      const back = all('ul.left-out button.link');
+      expect(back.length).toBe(4);
+      back[0].click();
+      fixture.detectChanges();
+      expect(box.plan!.picks.length).toBe(1);
+    });
+  });
+
   describe('the AI\'s review', () => {
     const route = (r: { url: string }) => r.url.startsWith('/claude/buy-plan-review');
     const reviewOfPlan = () => ({
@@ -343,7 +405,7 @@ describe('BuyPlanComponent', () => {
       expect(all('.ai-review td').map(it => it.textContent?.trim())).toContain('Less −20%');
       expect(all('.ai-review .tag').map(it => it.textContent?.trim())).toContain('AI');
       expect(text()).toContain('ZZZ');
-      const line = all('.headline li')[2];
+      const line = all('.headline li')[3];
       expect(line.textContent).toContain(`Where the AI differs: ${box.plan!.picks[0].symbol} less −20%`);
       expect(line.querySelector('.tag')!.textContent?.trim()).toBe('AI');
     });
@@ -358,22 +420,29 @@ describe('BuyPlanComponent', () => {
       expect(all('p.own').length).toBe(1);
     });
 
-    it('names the picks the Watchlist\'s AI would wait on, while the plan has no review of its own', () => {
+    // The owner, 2026-11-29: "show the watchlist best picks and then reason on the selections". A stock the
+    // Watchlist's AI would wait on is out of the plan; put back, it is a pick again and the AI's line names it.
+    it('names a pick the owner put back although the Watchlist\'s AI would wait on it, while the plan has no review', () => {
       const views = TestBed.inject(ClaudeViewService);
       const first = box.plan!.picks[0].symbol;
-      views.state$.next({...views.state$.value, views: {
-        [first]: {view: 'WAIT', short: 'Results next week', why: 'Results next week.', sources: [], asked: '2026-11-27T10:00:00Z', day: '2026-11-27'},
-      }});
-      TestBed.inject(HttpTestingController).expectOne(route).flush({store: 'watchlist', state: 'none'});
+      box.today = '2026-11-28';
+      const said = (view: 'WAIT' | 'BUY SOME', short: string) =>
+        ({view, short, why: `${short}.`, sources: [], asked: '2026-11-27T10:00:00Z', day: '2026-11-27'});
+      views.state$.next({...views.state$.value, views: Object.fromEntries(recommendations.map(r =>
+        [r.symbol, r.symbol === first ? said('WAIT', 'Results next week') : said('BUY SOME', 'Growing')]))});
+      expect(box.plan!.picks.map(p => p.symbol)).not.toContain(first);
+      box.putBack(first);
+      TestBed.inject(HttpTestingController).match(route).forEach(r => r.flush({store: 'watchlist', state: 'none'}));
       fixture.detectChanges();
-      expect(all('.headline li')[2].textContent).toContain(`the Watchlist's AI says wait on ${first}`);
+      expect(box.plan!.picks.map(p => p.symbol)).toContain(first);
+      expect(all('.headline li')[3].textContent).toContain(`the Watchlist's AI says wait on ${first}`);
     });
 
     it('asks the AI with the plan, never the portfolio\'s name, and says it is reviewing', () => {
       const http = TestBed.inject(HttpTestingController);
       http.expectOne(route).flush({store: 'watchlist', state: 'none'});
       fixture.detectChanges();
-      expect(all('.headline li')[2].textContent).toContain('Not reviewed by the AI yet');
+      expect(all('.headline li')[3].textContent).toContain('Not reviewed by the AI yet');
       box.portfolio = 'Practice';
       all('.ai-review button').find(b => b.textContent?.includes('Ask AI'))!.click();
       const asked = http.expectOne(r => r.method === 'POST' && route(r));
@@ -382,7 +451,7 @@ describe('BuyPlanComponent', () => {
       asked.flush({store: 'watchlist', state: 'asking'}, {status: 202, statusText: 'Accepted'});
       fixture.detectChanges();
       expect(text()).toContain('The AI is reviewing the plan');
-      expect(all('.headline li')[2].textContent).toContain('The AI is reviewing the plan');
+      expect(all('.headline li')[3].textContent).toContain('The AI is reviewing the plan');
     });
   });
 

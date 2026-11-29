@@ -25,6 +25,28 @@ export type PlanCandidate = {
   beyondTests?: boolean
   losingMoney?: boolean
   context: CandidateContext
+  /** What the Watchlist's AI said of it in the past week; none when it was not asked about it lately. */
+  watch?: WatchWord
+};
+
+/**
+ * What the Watchlist's AI said of a stock: asked about the stock on its own, never told what is owned, not tested. The
+ * owner, 2026-11-29: "this info in the AI column should be factored in the portfolio picks - the intent for the
+ * portfolio is to show the watchlist best picks and then reason on the selections".
+ */
+export type WatchWord = {
+  word: 'BUY SOME' | 'WAIT' | 'AVOID'
+  /** Its reason in a few words, as the Watchlist's column shows it; '' when there is none. */
+  short: string
+  /** The day it was asked, YYYY-MM-DD. */
+  day: string
+  /**
+   * Its place in the AI's order among the stocks of its group that it compared side by side: 1 to 3, or 0 for a
+   * stock compared and left out of the order. None when it was not compared.
+   */
+  place?: number
+  /** The letter of that group, as the plan shows it. */
+  of?: string
 };
 
 /** What is held, in dollars (funds included): what a candidate's fit is measured against. */
@@ -68,6 +90,8 @@ export type BuyPlanInput = {
   ownedWhere?: string
   /** Symbols the owner asked to leave out. */
   leaveOut?: string[]
+  /** Symbols the owner put back although the Watchlist's AI did not say buy some of them. */
+  putBack?: string[]
   market?: MarketYardstick
   config?: Partial<PlanConfig>
 };
@@ -102,11 +126,24 @@ export type Pick = {
   capped: boolean
   /** The letter of its tied group, when it has one. */
   tied?: string
+  /** What the Watchlist's AI said of it, when it was asked lately. */
+  watch?: WatchWord
+  /** The owner put it back although the Watchlist's AI did not say buy some. */
+  putBack?: boolean
 };
 
-/** Why a stock is not in the plan, as a code for the AI's review: the owner left it out, its tied group, its score, too small. */
-export type LeftOutReason = 'owner' | 'group' | 'score' | 'small';
-export type LeftOut = { symbol: string, why: string, reason: LeftOutReason, score?: Score };
+/**
+ * Why a stock is not in the plan, as a code for the AI's review: the owner left it out, its tied group, its score, too
+ * small, the Watchlist's AI says wait or avoid ('ai'), or that AI was not asked about it in the past week ('unasked').
+ */
+export type LeftOutReason = 'owner' | 'group' | 'score' | 'small' | 'ai' | 'unasked';
+export type LeftOut = { symbol: string, why: string, reason: LeftOutReason, score?: Score, watch?: WatchWord };
+
+/**
+ * Where the plan picked from, once the Watchlist's AI was asked about any of the candidates: how many of them it says
+ * buy some of (the plan's pool), wait, avoid, how many it was not asked about lately, and how many the owner put back.
+ */
+export type Shortlist = { candidates: number, buySome: number, wait: number, avoid: number, unasked: number, putBack: number };
 
 export type Alternative = {
   name: string
@@ -143,6 +180,8 @@ export type BuyPlan = {
   assumptions: string[]
   /** Why there is no plan, when there is none. */
   empty?: string
+  /** The Watchlist AI's picks the plan picked from; none when that AI was not asked about any candidate lately. */
+  shortlist?: Shortlist
 };
 
 export const ASSUMPTIONS: string[] = [
@@ -168,6 +207,12 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
   }
 
   const leaveOut = new Set((input.leaveOut ?? []).map(s => s.toUpperCase()));
+  const putBack = new Set((input.putBack ?? []).map(s => s.toUpperCase()));
+  // The Watchlist's AI was asked about some of the candidates lately: the plan picks from the ones it says buy some of.
+  const fromWatch = input.candidates.some(c => c.watch);
+  const shortlist: Shortlist | undefined = fromWatch ? {
+    candidates: input.candidates.length, buySome: 0, wait: 0, avoid: 0, unasked: 0, putBack: 0,
+  } : undefined;
   const leftOut: LeftOut[] = [];
   const pool: Scored[] = [];
   const ownedBase = input.ownedBase ?? input.portfolioValue;
@@ -179,21 +224,42 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
       ownedShare: ownedBase > 0 ? input.owned(c.symbol) / ownedBase : 0,
       ...(input.ownedWhere ? {ownedWhere: input.ownedWhere} : {}),
     }, config.weights);
+    const word = c.watch?.word;
+    if (shortlist) {
+      if (word === 'BUY SOME') shortlist.buySome++;
+      else if (word === 'WAIT') shortlist.wait++;
+      else if (word === 'AVOID') shortlist.avoid++;
+      else shortlist.unasked++;
+    }
+    const watch = c.watch ? {watch: c.watch} : {};
     if (leaveOut.has(c.symbol.toUpperCase())) {
-      leftOut.push({symbol: c.symbol, why: 'You left it out.', reason: 'owner', score});
+      leftOut.push({symbol: c.symbol, why: 'You left it out.', reason: 'owner', score, ...watch});
+    } else if (shortlist && word !== 'BUY SOME' && !putBack.has(c.symbol.toUpperCase())) {
+      leftOut.push({symbol: c.symbol, why: watchOutWhy(c.watch), reason: c.watch ? 'ai' : 'unasked', score, ...watch});
     } else {
+      if (shortlist && word !== 'BUY SOME') {
+        shortlist.putBack++;
+      }
       pool.push({c, score, adjusted: score.total, ownCorrelation});
     }
   }
+  if (shortlist && pool.length === 0) {
+    const plan = emptyPlan(input, noneToBuyWhy(shortlist, leftOut.some(l => l.reason === 'owner')));
+    return {...plan, leftOut, shortlist};
+  }
 
-  // Pick the best, counting against a stock each pick already in its tied group.
+  // Pick the best, counting against a stock each pick already in its tied group; within a group, the Watchlist AI's
+  // order comes first: a stock it placed lower waits until those it placed higher are picked.
   const picked: Scored[] = [];
   const inGroup = new Map<string, number>();
   const adjusted = (s: Scored) => s.score.total - config.sameGroupPenalty * (s.c.tied ? inGroup.get(s.c.tied) ?? 0 : 0);
   const order = (a: Scored, b: Scored) => adjusted(b) - adjusted(a) || a.c.symbol.localeCompare(b.c.symbol);
   while (picked.length < config.maxPositions && pool.length > 0) {
-    pool.sort(order);
-    const best = pool.shift()!;
+    const waiting = pool.filter(s => !aheadInGroup(s, pool));
+    const ready = waiting.length ? waiting : [...pool];
+    ready.sort(order);
+    const best = ready[0];
+    pool.splice(pool.indexOf(best), 1);
     best.adjusted = adjusted(best);
     picked.push(best);
     if (best.c.tied) {
@@ -237,12 +303,16 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
   const picks: Pick[] = sized.picks.map((s, i) => {
     const amount = amounts[i];
     const riskShare = mix.contributions[i].share;
+    const back = !!shortlist && s.c.watch?.word !== 'BUY SOME';
     return {
       symbol: s.c.symbol, amount, share: invested > 0 ? amount / invested : 0, riskShare, score: s.score, adjusted: s.adjusted, tag: 'Tested',
       bad: -amount * s.c.cases.bad / 100, typical: amount * s.c.cases.typical / 100, good: amount * s.c.cases.good / 100,
-      why: pickWhy(s, config), amountWhy: amountWhy(s, amount, riskShare, sized.capped[i], sized.picks, input, avgVol),
+      why: (shortlist ? watchInWhy(s.c.watch, back) + ' ' : '') + pickWhy(s, config),
+      amountWhy: amountWhy(s, amount, riskShare, sized.capped[i], sized.picks, input, avgVol),
       capped: sized.capped[i],
       ...(s.c.tied ? {tied: s.c.tied} : {}),
+      ...(s.c.watch ? {watch: s.c.watch} : {}),
+      ...(back ? {putBack: true} : {}),
     };
   });
 
@@ -254,7 +324,64 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
     mix: mixFigures(mix, input, groupsOf(sized.picks.map(s => s.c), mix), 'the plan'),
     alternatives: alternativesFor(sized.picks.map(s => s.c), invested, rho, input.market),
     assumptions: ASSUMPTIONS,
+    ...(shortlist ? {shortlist} : {}),
   };
+}
+
+/** A place in the Watchlist AI's order: 1 to 3; none for a stock it did not place. */
+function placeOf(s: Scored): number | undefined {
+  const place = s.c.watch?.place;
+  return place && place > 0 ? place : undefined;
+}
+
+/** Another stock of its tied group still to be picked stands ahead of it in the Watchlist AI's order. */
+function aheadInGroup(s: Scored, pool: Scored[]): boolean {
+  if (!s.c.tied) {
+    return false;
+  }
+  const mine = placeOf(s);
+  return pool.some(t => t !== s && t.c.tied === s.c.tied && placeOf(t) !== undefined && (mine === undefined || placeOf(t)! < mine));
+}
+
+const PLACES = ['1st', '2nd', '3rd'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Nov 28", for a day YYYY-MM-DD, the same everywhere the engine runs. */
+export function dayName(day: string): string {
+  const [, month, date] = day.split('-').map(Number);
+  return month >= 1 && month <= 12 && date >= 1 ? `${MONTHS[month - 1]} ${date}` : day;
+}
+
+/** "buy some, 1st of group A: growing fast (Nov 28)": the Watchlist AI's word, its place, its reason and its day. */
+function watchSaid(w: WatchWord): string {
+  const word = w.word === 'BUY SOME' ? 'buy some' : w.word === 'WAIT' ? 'wait' : 'avoid';
+  const place = w.place && w.place > 0 && w.of ? `, ${PLACES[w.place - 1]} of group ${w.of}` : '';
+  const short = w.short.trim() ? `: ${w.short.trim().charAt(0).toLowerCase()}${w.short.trim().slice(1)}` : '';
+  return `${word}${place}${short} (${dayName(w.day)})`;
+}
+
+const UNASKED = 'The Watchlist\'s AI was not asked about it in the past week';
+
+/** Why a stock the Watchlist's AI did not say buy some of is out of the plan (the headline's first line says the rule). */
+function watchOutWhy(w: WatchWord | undefined): string {
+  return w ? `The Watchlist's AI says ${watchSaid(w)}.` : `${UNASKED}.`;
+}
+
+/** The first sentence of a pick's why, once the plan picks from the Watchlist AI's picks. */
+export function watchInWhy(w: WatchWord | undefined, putBack: boolean): string {
+  const said = w ? `the Watchlist's AI says ${watchSaid(w)}.` : `${UNASKED.charAt(0).toLowerCase()}${UNASKED.slice(1)}.`;
+  return putBack ? `You put it back: ${said}` : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
+}
+
+/** Why the plan buys nothing when the Watchlist's AI says buy some of none of the candidates. */
+function noneToBuyWhy(s: Shortlist, ownerLeftOut: boolean): string {
+  const rest = [
+    ...(s.wait ? [`wait on ${s.wait}`] : []), ...(s.avoid ? [`avoid ${s.avoid}`] : []),
+    ...(s.unasked ? [`${s.unasked} not asked in the past week`] : []),
+  ].join(', ');
+  const which = s.buySome && ownerLeftOut ? 'of none you did not leave out' : 'of none';
+  return `The Watchlist's AI says buy some ${which} of the ${s.candidates} stocks marked DIP BUY (${rest}): the cash stays ` +
+    'cash. Put one back to plan with it anyway.';
 }
 
 /** The mix figures of the owner's own amounts (symbols of candidates, or the market yardstick), with their reasons. */
@@ -477,7 +604,10 @@ function notPickedWhy(s: Scored, last: Scored | undefined, inGroup: Map<string, 
   }
   const mates = s.c.tied ? inGroup.get(s.c.tied) ?? 0 : 0;
   let reason: string;
-  if (mates > 0) {
+  if (mates > 0 && placeOf(s) !== undefined) {
+    reason = `it would be stock ${mates + 1} from group ${s.c.tied}, and the Watchlist's AI put it ${PLACES[placeOf(s)! - 1]} ` +
+      `of that group (−${config.sameGroupPenalty * mates} points)`;
+  } else if (mates > 0) {
     reason = `it would be stock ${mates + 1} from group ${s.c.tied}, which moved together (−${config.sameGroupPenalty * mates} points)`;
   } else {
     const parts: [number, string[]][] = [

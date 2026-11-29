@@ -4,7 +4,7 @@
  * the pointer and the keyboard. The words are the page's own ("Bad case / Typical / Good case", "Swings").
  */
 import type {Tag} from './mix-model';
-import {BuyPlan, money, PlanFigure, PlanMix, signedMoney} from './buy-plan';
+import {BuyPlan, LeftOut, money, Pick, PlanFigure, PlanMix, signedMoney, watchInWhy, WatchWord} from './buy-plan';
 import type {Score} from './scorecard';
 import {afterPurchase, LookThrough} from './look-through';
 
@@ -39,8 +39,13 @@ export type PickRow = {
   /** The short reason, then why this stock and why this amount: what "more" opens. */
   more: string
   group?: string
+  /**
+   * What the Watchlist's AI said of it, once the plan picks from that AI's picks: its word ("Buy some"), its place in
+   * its group ("1st of A") or "put back" for a stock the owner put back, and the sentence for the pointer.
+   */
+  watch?: { word: string, place: string, tip: string }
   /** The figures of the row, for an order by a column. */
-  n: Record<'symbol' | 'amount' | 'risk' | 'score' | 'bad' | 'typical' | 'good', number>
+  n: Record<'symbol' | 'amount' | 'risk' | 'score' | 'bad' | 'typical' | 'good' | 'watch', number>
 };
 
 export type AlternativeRow = {
@@ -49,7 +54,7 @@ export type AlternativeRow = {
 
 /** A line of the box's headline, with what it rests on and its reason. */
 export type HeadLine = {
-  key: 'buy' | 'risk' | 'ai', text: string, tag: Tag, tip: string
+  key: 'from' | 'buy' | 'risk' | 'ai', text: string, tag: Tag, tip: string
   /** A second figure on the same line, with its own tag: what the line says rests on two kinds of figure. */
   also?: { text: string, tag: Tag, tip: string }
 };
@@ -63,7 +68,8 @@ export type BuyPlanView = {
   riskBars: boolean
   figures: FigureView[]
   rows: PickRow[]
-  leftOut: { symbol: string, why: string }[]
+  /** The stocks not in the plan, with their reason; `putBack` when the owner can bring one back into the plan. */
+  leftOut: { symbol: string, why: string, putBack: boolean }[]
   alternatives: AlternativeRow[]
   assumptions: string[]
   empty?: string
@@ -94,7 +100,11 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     })),
   ];
   if (plan.empty) {
-    return {lines: [], flags: [], riskBars: false, figures: [], rows: [], leftOut: [], alternatives: [], assumptions: plan.assumptions, empty: plan.empty};
+    // With nothing the Watchlist's AI says buy some of, the stocks it left out stay in sight, each with "Put back".
+    return {
+      lines: [], flags: [], riskBars: false, figures: [], rows: [], leftOut: plan.leftOut.map(leftOutRow), alternatives: [],
+      assumptions: plan.assumptions, empty: plan.empty,
+    };
   }
   if (own) {
     alternatives.splice(1, 0, {...altRow('Your amounts', 'The amounts you typed, worked out by the same model.', own.mix), mine: true});
@@ -145,13 +155,15 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     brief: briefOf(p.score),
     more: `${briefOf(p.score)}. ${p.why} ${p.amountWhy}`,
     ...(p.tied ? {group: p.tied} : {}),
-    n: {symbol: 0, amount, risk, score: p.adjusted, bad: p.bad * scale, typical: p.typical * scale, good: p.good * scale},
+    ...(plan.shortlist ? {watch: watchCell(p)} : {}),
+    n: {symbol: 0, amount, risk, score: p.adjusted, bad: p.bad * scale, typical: p.typical * scale, good: p.good * scale, watch: watchRank(p)},
   }));
   const bought = (own ? Object.entries(own.amounts) : plan.picks.map(p => [p.symbol, p.amount] as [string, number]))
     .filter(([, a]) => a > 0)
     .sort(([s1, a1], [s2, a2]) => a2 - a1 || (s1 < s2 ? -1 : 1));
   const within = -mix.bad.value <= -mix.budget.value + 1;
   const lines: HeadLine[] = [
+    fromLine(plan),
     {
       key: 'buy',
       text: `Buy ${bought.map(([s, a]) => `${s} ${money(a)}`).join(', ')}${own ? ' (your amounts)' : ''}: ` +
@@ -183,9 +195,61 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     riskBars,
     figures,
     rows,
-    leftOut: plan.leftOut.map(l => ({symbol: l.symbol, why: l.why})),
+    leftOut: plan.leftOut.map(leftOutRow),
     alternatives,
     assumptions: plan.assumptions,
+  };
+}
+
+/** A stock not in the plan: the owner can put back one they left out, or one the Watchlist's AI did not say buy some of. */
+function leftOutRow(l: LeftOut): BuyPlanView['leftOut'][number] {
+  return {symbol: l.symbol, why: l.why, putBack: l.reason === 'owner' || l.reason === 'ai' || l.reason === 'unasked'};
+}
+
+const WORDS: Record<WatchWord['word'], string> = {'BUY SOME': 'Buy some', 'WAIT': 'Wait', 'AVOID': 'Avoid'};
+const PLACES = ['1st', '2nd', '3rd'];
+
+/** "Buy some" and "1st of A" in a row, the sentence for the pointer; "put back" for a stock the owner put back. */
+function watchCell(p: Pick): NonNullable<PickRow['watch']> {
+  const w = p.watch;
+  const place = p.putBack ? 'put back' : w?.place && w.place > 0 && w.of ? `${PLACES[w.place - 1]} of ${w.of}` : '';
+  return {word: w ? WORDS[w.word] : 'Not asked', place, tip: watchInWhy(w, !!p.putBack)};
+}
+
+/** The order of the column: buy some first, the AI's first of a group before its second, then wait, avoid, not asked. */
+function watchRank(p: Pick): number {
+  const word = p.watch ? ['BUY SOME', 'WAIT', 'AVOID'].indexOf(p.watch.word) : 3;
+  return word * 10 + (p.watch?.place && p.watch.place > 0 ? p.watch.place : 5);
+}
+
+/**
+ * The headline's first line: where the picks came from. The owner, 2026-11-29: "the intent for the portfolio is to show
+ * the watchlist best picks and then reason on the selections".
+ */
+function fromLine(plan: BuyPlan): HeadLine {
+  const s = plan.shortlist;
+  const all = plan.picks.length + plan.leftOut.length;
+  if (!s) {
+    return {
+      key: 'from', tag: 'Context',
+      text: `From all ${all} marked DIP BUY: the Watchlist's AI was not asked about them in the past week`,
+      tip: '"Ask AI about these" on the Watchlist asks it about a list\'s stocks; the plan then picks from the ones it says ' +
+        'buy some of, keeping its order within a group of stocks that moved together.',
+    };
+  }
+  const back = s.putBack ? `${s.putBack} you put back` : '';
+  const text = s.buySome
+    ? `From the Watchlist's AI: the ${s.buySome} of ${s.candidates} marked DIP BUY it says buy some of${back ? `, and ${back}` : ''}`
+    : `From the ${back}: the Watchlist's AI says buy some of none of the ${s.candidates} marked DIP BUY`;
+  const out = [
+    ...(s.wait ? [`wait ${s.wait}`] : []), ...(s.avoid ? [`avoid ${s.avoid}`] : []), ...(s.unasked ? [`not asked lately ${s.unasked}`] : []),
+  ];
+  return {
+    key: 'from', tag: 'AI', text,
+    tip: 'The Watchlist\'s AI is asked about each stock on its own, never about this portfolio, and it was not tested. The ' +
+      'plan picks only from the stocks it says buy some of, keeping its order within a group of stocks that moved together, ' +
+      'then scores and sizes them for this portfolio.' +
+      (out.length ? ` Not in the plan: ${out.join(', ')}; each with its reason under "Not in the plan", where it can be put back.` : ''),
   };
 }
 

@@ -260,3 +260,24 @@ test('other addresses under /claude are left to the other routes, and a wrong me
   assert.equal((await fetch(`${base}/claude/buy-plan-review/p1?plan=${encodeURIComponent(PLAN)}`, {method: 'DELETE'})).status, 405);
   assert.equal(runs.length, 0);
 });
+
+// The owner, 2026-11-29: "show the watchlist best picks and then reason on the selections". The question carries what
+// the Watchlist's AI said of each stock, its few words read from what this server keeps of that AI's views; the page
+// sent only the words. The Watchlist's records are read, never changed.
+test('the question carries the Watchlist AI\'s few words from what is kept, and those records are left as they were', async () => {
+  const views = {v: 1, views: {
+    CCC: {'2026-11-27': {view: 'BUY SOME', short: 'Strong orders', why: 'Orders grew.', sources: [], asked: '2026-11-27T10:00:00.000Z'}},
+    EEE: {'2026-11-27': {view: 'WAIT', short: 'Results next week', why: 'Results soon.', sources: [], asked: '2026-11-27T10:00:00.000Z'}},
+  }};
+  await storage.merge('claude-views', views);
+  const before = JSON.stringify((await storage.read('claude-views')).value);
+  const body = planBody();
+  body.picks[0].watch = {word: 'BUY SOME', place: 1};
+  body.leftOut = [{symbol: 'EEE', name: 'EEE Inc', score: 40, reason: 'ai', watch: {word: 'WAIT'}}];
+  assert.equal((await post(body)).status, 202);
+  await asked(1);
+  assert.match(runs[0].question, /CCC Corp \(CCC\)[^\n]*the Watchlist's AI says buy some, its 1st of its group \("Strong orders"\)/);
+  assert.match(runs[0].question, /EEE Inc \(EEE\)[^\n]*the Watchlist's AI says wait \("Results next week"\)/);
+  runs[0].resolve(reviewAnswer);
+  assert.equal(JSON.stringify((await storage.read('claude-views')).value), before);
+});

@@ -5,7 +5,7 @@
  * proposals: the engine works out their figures before they are shown (tagged AI), and proposals that spend more than
  * the cash or break the loss budget are shown with a flag, never hidden and never fixed. No Angular.
  */
-import {BuyPlan, BuyPlanInput, evaluateAmounts, money, PlanMix, signedMoney} from './buy-plan';
+import {BuyPlan, BuyPlanInput, evaluateAmounts, money, PlanMix, signedMoney, WatchWord} from './buy-plan';
 import type {HeadLine} from './buy-plan-view';
 import type {ReviewStep} from './buy-plan-review.service';
 
@@ -85,13 +85,26 @@ export function reviewRequestOf(portfolio: string, plan: BuyPlan, input: BuyPlan
         ...(c?.volatility !== undefined ? {swings: c.volatility} : {}),
         ...(p.tied ? {group: p.tied} : {}),
         ...(p.capped ? {capped: true} : {}),
+        ...watchOf(p.watch, p.putBack),
       };
     }),
     leftOut: plan.leftOut.slice(0, 20).map(l => ({
-      symbol: l.symbol, ...named(l.symbol), ...(l.score ? {score: part(l.score.total)} : {}), reason: l.reason,
+      symbol: l.symbol, ...named(l.symbol), ...(l.score ? {score: part(l.score.total)} : {}), reason: l.reason, ...watchOf(l.watch),
     })),
     mix: {bad: plan.mix.bad.value, typical: plan.mix.typical.value, good: plan.mix.good.value, plainBad: plan.mix.plainBad.value},
   };
+}
+
+/**
+ * What the Watchlist's AI said of a stock, as the question takes it: its fixed word, its place in its group's order (1
+ * to 3) and whether the owner put it back. Only fixed words and numbers: the server adds that AI's few words of why
+ * from what it keeps itself (buy-plan-routes.js), so the page sends no text of its own.
+ */
+function watchOf(w: WatchWord | undefined, putBack?: boolean): Record<string, unknown> {
+  if (!w) {
+    return putBack ? {putBack: true} : {};
+  }
+  return {watch: {word: w.word, ...(w.place && w.place > 0 ? {place: w.place} : {})}, ...(putBack ? {putBack: true} : {})};
 }
 
 /** The plan's amounts with the AI's changes: MORE and LESS by their percent, DROP to nothing; a pick it skipped stays. */

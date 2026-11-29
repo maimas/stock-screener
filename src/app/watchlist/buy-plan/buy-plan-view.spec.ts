@@ -29,9 +29,11 @@ describe('viewOf', () => {
   // differs (that line comes from the AI's review, aiLineOf). Each with its tag and its reason.
   it('heads the box with what to buy and how much, largest first, and the bad case against the loss budget', () => {
     const view = viewOf(plan);
-    const [buy, risk] = view.lines;
+    const [from, buy, risk] = view.lines;
     const largest = [...plan.picks].sort((a, b) => b.amount - a.amount).map(p => `${p.symbol} ${money(p.amount)}`).join(', ');
-    expect(view.lines.length).toBe(2);
+    expect(view.lines.length).toBe(3);
+    // The Watchlist's AI was not asked about these lately: the plan picks from every stock marked DIP BUY, and says so.
+    expect(from).toEqual(jasmine.objectContaining({key: 'from', text: "From all 4 marked DIP BUY: the Watchlist's AI was not asked about them in the past week", tag: 'Context'}));
     expect(buy).toEqual({key: 'buy', text: `Buy ${largest}: ${money(plan.invested)} of your $14,500`, tag: plan.kept.tag, tip: plan.kept.why});
     expect(risk.key).toBe('risk');
     expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your loss budget for this purchase, −$3,100`);
@@ -41,15 +43,69 @@ describe('viewOf', () => {
     // A review found the budget checked against the model's bad case only, with the tested sum 1.65 times over it in
     // the same row: the line says both, each with its own tag.
     expect(risk.also).toEqual({text: `All at their bad case ${signedMoney(plan.mix.plainBad.value)}, over the budget`, tag: 'Tested', tip: plan.mix.plainBad.why});
-    const roomy = viewOf(buildBuyPlan({...input, lossBudget: 1e6})).lines[1];
+    const roomy = viewOf(buildBuyPlan({...input, lossBudget: 1e6})).lines[2];
     expect(roomy.also!.text).not.toContain('over');
+  });
+
+  // The owner, 2026-11-29: "show the watchlist best picks and then reason on the selections".
+  describe('from the Watchlist AI\'s picks', () => {
+    const day = '2026-11-28';
+    const watched = buildBuyPlan({
+      ...input,
+      candidates: candidates.map(c => ({
+        ...c, watch: c.symbol === 'BBB' ? {word: 'WAIT' as const, short: 'until results come out', day}
+          : c.symbol === 'DDD' ? {word: 'BUY SOME' as const, short: 'Best orders', day, place: 1, of: 'A'}
+            : {word: 'BUY SOME' as const, short: 'Strong orders', day, ...(c.symbol === 'CCC' ? {place: 2, of: 'A'} : {})},
+      })),
+    });
+
+    it('heads the box with where the picks came from: the Watchlist AI\'s "buy some"', () => {
+      const [from] = viewOf(watched).lines;
+      expect(from.key).toBe('from');
+      expect(from.text).toBe('From the Watchlist\'s AI: the 3 of 4 marked DIP BUY it says buy some of');
+      expect(from.tag).toBe('AI');
+      expect(from.tip).toContain('asked about each stock on its own');
+      expect(from.tip).toContain('wait 1');
+      const back = viewOf(buildBuyPlan({...input, candidates: candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: '', day}})), putBack: ['AAA']}));
+      expect(back.lines[0].text).toBe('From the 1 you put back: the Watchlist\'s AI says buy some of none of the 4 marked DIP BUY');
+    });
+
+    it('shows the Watchlist AI\'s word and its place in each row, with its reason under the pointer', () => {
+      const rows = viewOf(watched).rows;
+      const ddd = rows.find(r => r.symbol === 'DDD')!;
+      expect(ddd.watch).toEqual({word: 'Buy some', place: '1st of A', tip: 'The Watchlist\'s AI says buy some, 1st of group A: best orders (Nov 28).'});
+      expect(rows.find(r => r.symbol === 'AAA')!.watch).toEqual({word: 'Buy some', place: '', tip: 'The Watchlist\'s AI says buy some: strong orders (Nov 28).'});
+      // An order by the column: buy some before wait, the AI's places in order.
+      expect(ddd.n.watch).toBeLessThan(rows.find(r => r.symbol === 'CCC')!.n.watch);
+      expect(rows.find(r => r.symbol === 'CCC')!.n.watch).toBeLessThan(rows.find(r => r.symbol === 'AAA')!.n.watch);
+    });
+
+    it('marks a stock the owner put back, and offers every stock the AI left out to be put back', () => {
+      const view = viewOf(watched);
+      const bbb = view.leftOut.find(l => l.symbol === 'BBB')!;
+      expect(bbb.why).toContain('says wait');
+      expect(bbb.putBack).toBeTrue();
+      const back = viewOf(buildBuyPlan({
+        ...input, putBack: ['BBB'],
+        candidates: candidates.map(c => ({...c, watch: c.symbol === 'BBB' ? {word: 'WAIT' as const, short: 'until results', day} : {word: 'BUY SOME' as const, short: '', day}})),
+      }));
+      expect(back.rows.find(r => r.symbol === 'BBB')!.watch).toEqual(jasmine.objectContaining({word: 'Wait', place: 'put back'}));
+    });
+
+    it('lists the stocks to put back when the AI says buy some of none', () => {
+      const none = buildBuyPlan({...input, candidates: candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: '', day}}))});
+      const view = viewOf(none);
+      expect(view.empty).toContain('buy some of none');
+      expect(view.leftOut.map(l => l.symbol)).toEqual(['AAA', 'BBB', 'CCC', 'DDD']);
+      expect(view.leftOut.every(l => l.putBack)).toBeTrue();
+    });
   });
 
   it('heads the box with the amounts typed over, and says when they go over the loss budget', () => {
     const amounts = {CCC: 10_000, DDD: 4_500, AAA: 0};
     const mix = evaluateAmounts(input, amounts);
     expect(-mix.bad.value).withContext('the case needs amounts over the budget').toBeGreaterThan(3_100);
-    const [buy, risk] = viewOf(plan, {amounts, mix}).lines;
+    const [, buy, risk] = viewOf(plan, {amounts, mix}).lines;
     expect(buy.text).toBe('Buy CCC $10,000, DDD $4,500 (your amounts): $14,500 of your $14,500');
     expect(buy.tag).toBe('Context');
     expect(risk.text).toBe(`Bad case ${signedMoney(mix.bad.value)}, over your loss budget for this purchase, −$3,100`);
