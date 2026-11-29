@@ -31,11 +31,11 @@ describe('FullComponent: the frame around the page', () => {
     expect(document.activeElement).toBe(el.querySelector('main'));
   });
 
-  it('offers the two views by name, each at its own address, as the navigation of the app', () => {
+  it('offers the two views and the two tools by name, each at its own address, as the navigation of the app', () => {
     const {el} = shown();
     const links = Array.from(el.querySelectorAll('header nav[aria-label="Views"] a'));
-    expect(links.map(link => link.textContent?.trim())).toEqual(['Portfolio', 'Watchlist']);
-    expect(links.map(link => link.getAttribute('routerLink'))).toEqual(['/portfolio', '/watchlist']);
+    expect(links.map(link => link.textContent?.trim())).toEqual(['Portfolio', 'Watchlist', 'Screen', 'Investors']);
+    expect(links.map(link => link.getAttribute('routerLink'))).toEqual(['/portfolio', '/watchlist', '/screen', '/investors']);
   });
 
   it('asks for the prices to be loaded again when "Reload prices" is clicked', () => {

@@ -1,0 +1,18 @@
+{
+  "test": "pre-registered #13",
+  "data_downloaded": "2026-11-29T05:26:18.686Z",
+  "events": 125,
+  "priced": 80,
+  "unpriced": 45,
+  "meanExcess": -0.035131620497065995,
+  "medianExcess": -0.06828678556318801,
+  "p": 0.8684,
+  "firstHalf": 0.016968027184224917,
+  "secondHalf": -0.07171222418818517,
+  "tests": [
+    false,
+    false,
+    false
+  ],
+  "pass": false
+}

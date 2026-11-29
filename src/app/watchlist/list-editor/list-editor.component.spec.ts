@@ -1,12 +1,13 @@
 import {TestBed} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
+import {HttpClientTestingModule} from "@angular/common/http/testing";
 import {ListEditorComponent} from "./list-editor.component";
 
 // Found by a review of the page: "Delete list" stood a few pixels from "Move up" and "Move down" and deleted the
 // list at once, while deleting a portfolio asks first.
 describe('ListEditorComponent: deleting the list', () => {
   function shown() {
-    TestBed.configureTestingModule({imports: [ListEditorComponent, NoopAnimationsModule]});
+    TestBed.configureTestingModule({imports: [ListEditorComponent, NoopAnimationsModule, HttpClientTestingModule]});
     const fixture = TestBed.createComponent(ListEditorComponent);
     Object.assign(fixture.componentInstance, {list: {id: 'l1', title: 'Tools', symbols: ['ACME', 'ZED']}, first: true, last: false});
     fixture.detectChanges();

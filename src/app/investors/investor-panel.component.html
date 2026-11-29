@@ -1,0 +1,211 @@
+<section class="investors" aria-labelledby="investors-title">
+
+  <h2 class="section-title" id="investors-title">What would they do?</h2>
+  <p class="intro">
+    Seven checklists, each in the style of a famous investor, go through the same stocks. Buffett and Munger speak as
+    one voice, so there are six; where they agree, the page says so. O'Neil (is the stock acting strong?) and
+    Piotroski (is the business getting better?) were added last and are not tested yet.
+  </p>
+  <section class="findings" aria-labelledby="findings-title">
+    <h3 id="findings-title">What the tests found</h3>
+    <ul>
+      <li *ngFor="let f of findings" [class.worked]="f.worked">
+        <strong>{{ f.title }}.</strong> {{ f.text }}
+      </li>
+    </ul>
+    <p class="findings-note">
+      Each test was written down before its data was looked at, with each month seen as it was then. The stocks are
+      today's companies only, so the ones that failed are missing. These checklists come from what each investor
+      wrote and said, not from them.
+    </p>
+  </section>
+
+  <!-- What each one looks for, and where they overlap -->
+  <div class="looks-for">
+    <button type="button" class="link-button" [attr.aria-expanded]="showLooksFor" (click)="showLooksFor = !showLooksFor">
+      {{ showLooksFor ? 'Hide' : 'Show' }} what each one looks for, and where they overlap
+    </button>
+
+    <div *ngIf="showLooksFor" class="looks-for-body">
+      <div class="investor-cards">
+        <div class="investor-card" *ngFor="let investor of investors">
+          <h3>{{ investor.name }}</h3>
+          <p class="question">{{ investor.question }}</p>
+          <ul>
+            <li *ngFor="let check of investor.checks">
+              {{ check.label }}<span class="dealbreaker" *ngIf="investor.dealbreakers.includes(check.id)"> (a must)</span>
+            </li>
+          </ul>
+          <p class="source">From: {{ investor.source }}</p>
+        </div>
+      </div>
+
+      <table class="overlap">
+        <caption>Where they overlap: how many checks each gives to an idea</caption>
+        <thead>
+        <tr>
+          <th scope="col">Idea</th>
+          <th scope="col" *ngFor="let investor of investors">{{ investor.name.split(' ').slice(-1)[0] }}</th>
+          <th scope="col">Shared by</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let row of overlap">
+          <th scope="row">{{ row.theme.label }}</th>
+          <td *ngFor="let investor of investors" class="dots" [attr.aria-label]="row.counts[investor.id] + ' checks'">
+            {{ dots(row.counts[investor.id]) }}
+          </td>
+          <td>{{ row.investors }} of {{ investors.length }}</td>
+        </tr>
+        </tbody>
+      </table>
+
+      <p class="how">
+        Each investor <b>likes</b> a stock when it passes at least 7 in 10 of the checks that could be made,
+        <b>avoids</b> it below 4 in 10 or when it fails a check marked "a must", and is <b>unsure</b> in between.
+        A check without data counts neither way.
+        <b>Buffett &amp; Munger</b> count as one voice, since they were partners and look for the same kind of
+        business: together they <b>like</b> a stock when either of them does (the version the test of dips used),
+        and <b>avoid</b> it when neither likes it and one avoids it. So there are six voices.
+        <b>They agree</b> when at least 4 of the 6 are on one side and none on the other; <b>leaning</b> is 3 on
+        one side and none on the other. O'Neil and Piotroski are not tested yet: their verdicts are for the picture
+        only.
+      </p>
+
+      <div class="bet-key">
+        <h3>What their disagreement says: the kind of bet</h3>
+        <p class="how">
+          Where they disagree, the way they disagree says what kind of risk you would be taking. This is a way to
+          read them, not a tested signal: it says how a stock tends to move, not whether to buy it.
+        </p>
+        <dl>
+          <ng-container *ngFor="let kind of betKinds">
+            <dt><span class="bet" [ngClass]="'bet-' + kind.id">{{ kind.label }}</span></dt>
+            <dd>{{ kind.text }}</dd>
+          </ng-container>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <!-- Which stocks -->
+  <fieldset class="panel">
+    <legend class="panel-title">Stocks to ask about</legend>
+    <div class="pick">
+      <div class="field">
+        <label for="inv-list">A list</label>
+        <select id="inv-list" [ngModel]="selectedListLabel ?? ''" (ngModelChange)="onPresetChange($event)">
+          <option value="">— the symbols I type —</option>
+          <option *ngFor="let list of lists" [value]="list.label">{{ list.label }}</option>
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="inv-symbols">Or type symbols (for example, the stocks you own)</label>
+        <input #invField id="inv-symbols" type="text" placeholder="AAPL, KO, NVDA" [matAutocomplete]="invSuggest.panel"
+               [(ngModel)]="customSymbols" (ngModelChange)="onCustomChange()"
+               (keydown.enter)="!invSuggest.takesEnter() && canAsk && ask()" autocapitalize="characters" spellcheck="false">
+        <app-symbol-suggest #invSuggest [for]="invField" [multi]="true"></app-symbol-suggest>
+      </div>
+      <button type="button" class="ask" [disabled]="!canAsk" (click)="ask()">
+        {{ state === 'loading' ? 'Asking…' : 'Ask them' }}
+      </button>
+    </div>
+    <p class="field-hint" *ngIf="state === 'loading'" role="status">
+      Loading {{ symbols.length }} stocks, 10 at a time…
+    </p>
+  </fieldset>
+
+  <p class="error" role="alert" *ngIf="state === 'error'">
+    {{ errorMessage }} <button type="button" class="link-button" (click)="ask()">Try again</button>
+  </p>
+
+  <!-- The answers -->
+  <ng-container *ngIf="state === 'done'">
+    <div class="filters" role="radiogroup" aria-label="Show">
+      <label *ngFor="let f of filters" class="filter" [class.chosen]="filter === f.value">
+        <input type="radio" name="inv-filter" [value]="f.value" [(ngModel)]="filter">
+        {{ f.label }} <span class="count">{{ count(f.value) }}</span>
+      </label>
+    </div>
+
+    <p *ngIf="shown.length === 0" class="empty">No stock in this group.</p>
+
+    <div class="table-wrap" *ngIf="shown.length > 0">
+      <table class="answers">
+        <thead>
+        <tr>
+          <th scope="col">Stock</th>
+          <th scope="col" class="num">Price</th>
+          <th scope="col" class="num">Below its high</th>
+          <th scope="col" *ngFor="let voice of voices">{{ voice.name }}</th>
+          <th scope="col">Together</th>
+          <th scope="col">Kind of bet</th>
+        </tr>
+        </thead>
+        <tbody>
+        <ng-container *ngFor="let row of shown; trackBy: trackRow">
+          <tr class="stock-row" [class.is-open]="open === row.symbol" (click)="toggle(row.symbol)">
+            <th scope="row">
+              <button type="button" class="symbol" [attr.aria-expanded]="open === row.symbol"
+                      (click)="$event.stopPropagation(); toggle(row.symbol)">
+                {{ row.symbol }}
+              </button>
+              <span class="name">{{ row.name }}</span>
+            </th>
+            <td class="num">{{ row.price !== undefined ? '$' + row.price.toFixed(2) : '–' }}</td>
+            <td class="num">{{ row.belowHigh !== undefined ? row.belowHigh.toFixed(0) + '%' : '–' }}</td>
+            <td *ngFor="let voice of voices">
+              <ng-container *ngIf="voiceOf(row, voice) as v">
+                <span class="verdict" [ngClass]="verdictClass(v.verdict)">{{ verdictWords[v.verdict] }}</span>
+                <span class="score">{{ scoreOf(v) }}</span>
+              </ng-container>
+            </td>
+            <td>
+              <span class="agreement" [ngClass]="agreementClass(row.panel.agreement)">{{ agreementWords[row.panel.agreement] }}</span>
+              <span class="tally">{{ row.panel.likes }} like · {{ row.panel.avoids }} avoid</span>
+            </td>
+            <td>
+              <span class="bets">
+                <span *ngFor="let bet of row.bets" class="bet" [ngClass]="'bet-' + bet.id">{{ bet.label }}</span>
+              </span>
+              <span *ngIf="!row.bets.length" class="tally">–</span>
+            </td>
+          </tr>
+
+          <tr *ngIf="open === row.symbol" class="detail-row">
+            <td [attr.colspan]="voices.length + 5">
+              <p class="bet-line" *ngIf="row.bets.length">
+                <ng-container *ngFor="let bet of row.bets">
+                  <span class="bet" [ngClass]="'bet-' + bet.id">{{ bet.label }}</span> {{ bet.text }}<br>
+                </ng-container>
+                <span class="bet-untested">A way to read their disagreement, not a tested signal.</span>
+              </p>
+              <div class="detail">
+                <div class="detail-investor" *ngFor="let investor of investors">
+                  <ng-container *ngIf="evaluationOf(row, investor) as e">
+                    <h4>
+                      {{ investor.name }}
+                      <span class="verdict" [ngClass]="verdictClass(e.verdict)">{{ verdictWords[e.verdict] }}</span>
+                    </h4>
+                    <p class="detail-note" *ngIf="e.kind">Kind of company: {{ e.kind }}</p>
+                    <p class="detail-note" *ngIf="e.brokenBy">Fails a must: {{ e.brokenBy.label.toLowerCase() }}</p>
+                    <ul class="checks">
+                      <li *ngFor="let o of e.outcomes" [ngClass]="'check-' + o.outcome.result">
+                        <span class="mark" [attr.aria-label]="markWord(o.outcome.result)">{{ mark(o.outcome.result) }}</span>
+                        <span>
+                          {{ o.check.label }}
+                          <span class="value">{{ o.outcome.value }}</span>
+                        </span>
+                      </li>
+                    </ul>
+                  </ng-container>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </ng-container>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</section>

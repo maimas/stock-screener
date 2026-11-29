@@ -1,4 +1,5 @@
 import {
+  suggestionsFrom,
   asList, attachCharts, attachForecasts, chartsPath, forecastsPath, marketOf, pickStockId, quotesPath, SPY_ID, stockIdPath, VIX_ID
 } from "./msn-requests";
 import {ChartData, Stock} from "./microsoft-money.service";
@@ -77,5 +78,26 @@ describe('marketOf', () => {
 
   it('leaves out what did not come back', () => {
     expect(marketOf([])).toEqual({vix: undefined, spy: undefined, spyHigh52: undefined});
+  });
+});
+
+describe('suggestionsFrom (the symbol search, offered while typing)', () => {
+  const row = (fields: object) => JSON.stringify(fields);
+  it('offers each US listing once, with its name and exchange, and skips listings elsewhere and broken rows', () => {
+    const answer = {data: {stocks: [
+      row({RT00S: 'AAPL', RT0SN: 'Apple Inc.', AC040: 'NASDAQ', LS01Z: 'XNAS'}),
+      row({RT00S: 'AAPL', RT0SN: 'Apple Inc.', AC040: 'BMV', LS01Z: 'XMEX'}),
+      row({RT00S: 'APLE', RT0SN: 'Apple Hospitality REIT', AC040: 'NYSE', LS01Z: 'XNYS'}),
+      row({RT00S: 'AAPL', RT0SN: 'Apple Inc.', AC040: 'NASDAQ', LS01Z: 'XNAS'}),
+      '{not json',
+    ]}};
+    expect(suggestionsFrom(answer)).toEqual([
+      {symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ'},
+      {symbol: 'APLE', name: 'Apple Hospitality REIT', exchange: 'NYSE'},
+    ]);
+  });
+  it('offers nothing for an empty or odd answer', () => {
+    expect(suggestionsFrom(undefined)).toEqual([]);
+    expect(suggestionsFrom({data: {}})).toEqual([]);
   });
 });

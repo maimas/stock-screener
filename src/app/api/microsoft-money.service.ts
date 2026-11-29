@@ -3,7 +3,7 @@ import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {catchError, forkJoin, from, map, mergeMap, Observable, of, switchMap, tap, toArray} from 'rxjs';
 import {
   API_KEY, asList, attachCharts, attachForecasts, chartsPath, forecastsPath, marketOf, pickStockId, quotesPath, SPY_ID,
-  stockIdPath, VIX_ID
+  stockIdPath, suggestionsFrom, SymbolSuggestion, VIX_ID
 } from './msn-requests';
 
 // The request paths and the shaping of the answers are in msn-requests.ts, shared with the daily recorder
@@ -32,6 +32,14 @@ export class MicrosoftMoneyService {
 
   getStockId(symbol: string): Observable<any> {
     return this.http.get<any>(stockIdPath(symbol), {headers: this.defaultHeaders});
+  }
+
+  /** Stocks whose symbol or company name fits what was typed, for the suggestions under a symbol field. */
+  searchSymbols(query: string): Observable<SymbolSuggestion[]> {
+    return this.http.get<any>(stockIdPath(encodeURIComponent(query.trim())), {headers: this.defaultHeaders}).pipe(
+      map(suggestionsFrom),
+      catchError(() => of([])),
+    );
   }
 
   getKeyRatios(id: string): Observable<any> {

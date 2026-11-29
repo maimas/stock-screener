@@ -2,6 +2,8 @@ import {Component, ElementRef, EventEmitter, Input, OnChanges, Optional, Output,
 import {NgForOf, NgIf} from "@angular/common";
 import {FormsModule} from "@angular/forms";
 import {MatButtonModule} from "@angular/material/button";
+import {MatAutocompleteModule} from "@angular/material/autocomplete";
+import {SymbolSuggestComponent} from "../../shared/symbol-suggest/symbol-suggest.component";
 import {WatchlistDef} from "../watchlists";
 
 /**
@@ -11,7 +13,7 @@ import {WatchlistDef} from "../watchlists";
 @Component({
   selector: "app-list-editor",
   standalone: true,
-  imports: [NgIf, NgForOf, FormsModule, MatButtonModule],
+  imports: [NgIf, NgForOf, FormsModule, MatButtonModule, MatAutocompleteModule, SymbolSuggestComponent],
   templateUrl: "./list-editor.component.html",
   styleUrls: ["./list-editor.component.scss"]
 })

@@ -19,6 +19,8 @@ import {MatButtonToggleModule} from "@angular/material/button-toggle";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {MatSnackBar, MatSnackBarModule} from "@angular/material/snack-bar";
 import {FormsModule} from "@angular/forms";
+import {MatAutocompleteModule} from "@angular/material/autocomplete";
+import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {SymbolCellComponent} from "./cells/symbol/symbol-cell.component";
 import {NoVerdict, SignalCellComponent} from "./cells/signal/signal-cell.component";
 import {GrowthCell, GrowthCellComponent} from "./cells/growth/growth-cell.component";
@@ -147,6 +149,8 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
   standalone: true,
   imports: [
     SmartTableComponent,
+    MatAutocompleteModule,
+    SymbolSuggestComponent,
     PriceCellComponent,
     SymbolCellComponent,
     PercentChangeCellComponent,
