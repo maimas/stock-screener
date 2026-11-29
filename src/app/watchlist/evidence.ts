@@ -589,8 +589,7 @@ export function textsFor(f: Figures) {
     fearText: (high: boolean): string => high
       ? `${fearHigh.measure} ${fearHigh.found} ${fearHigh.basis}`
       : `The VIX measures how nervous investors are; under ${vix} counts as calm. In tests, stocks bought after a drop in calm months ` +
-        `gained ${pct(f.fear.low.mean)} on average over the next 6 months, against ${pct(f.fear.high.mean)} in fearful months. ` +
-        `Nothing wrong with buying in a calm market; fearful months were just better. ` +
+        `gained ${pct(f.fear.low.mean)} on average in 6 months, against ${pct(f.fear.high.mean)} in fearful ones. ` +
         `Tested on ${f.fear.stocks} stocks, ${f.fear.fromYear} to ${f.fear.toYear}.`,
 
     /** The words of that account in one run, without its tables: what the plan is and how it did when replayed. */
@@ -605,6 +604,18 @@ export function textsFor(f: Figures) {
      * for the sentences that only mention it. The full account is in `planBlocks`, from "How many:" on.
      */
     severalBrief,
+    /**
+     * The same as two figures with their names, for "Your mix" before anything is ticked: a review of the page's words
+     * (2026-11-28) found the strongest tested effect in sight nowhere a stock is picked. The test is the tip.
+     */
+    severalFacts: {
+      facts: [
+        {label: `${several[0].toUpperCase()}${several.slice(1)} together: 1 in 10 lost`, value: `${how.together.badLoss}% or more`},
+        {label: 'One alone', value: `${how.alone.badLoss}% or more`},
+      ],
+      tip: `In a separate test on ${how.stocks} stocks that dropped, ${how.fromYear} to ${how.toYear}: ${severalBrief}. ` +
+        'Holding several does not earn more on average; it makes the result steadier.',
+    } as { facts: { label: string, value: string }[], tip: string },
     /** In "What you own", while the plan covers one or two of the portfolio's stocks. */
     severalCardNote: (covered: number): string => `The plan covers ${covered} of your stocks. In tests, ${severalBrief}.`,
 
@@ -654,6 +665,7 @@ export const FEAR_HIGH_SHORT = TEXTS.fearHighShort;
 /** The account of the plan as the page shows it: paragraphs and small tables, in order. */
 export const PLAN_BLOCKS = TEXTS.planBlocks;
 export const severalCardNote = TEXTS.severalCardNote;
+export const SEVERAL_FACTS = TEXTS.severalFacts;
 /** Under the field "Take a profit at", for the level picked: built once, like the texts above. */
 export const takeProfitBrief = TEXTS.takeProfitBrief;
 export const takeProfitFigures = TEXTS.takeProfitFigures;

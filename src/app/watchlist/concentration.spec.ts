@@ -239,10 +239,11 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
     expect(oneBetFacts(four, market(half))).toEqual([
       {label: 'Most money in', value: 'Technology, all 4 stocks', tip: said},
       {label: 'Moved like', value: 'about 3 separate bets', tip: said},
-      {label: 'Swung', value: 'about 1.2 times as much as the market', tip: said},
+      // The figure without its sentence's words (a review of the page's words, 2026-11-28): the sentence is the tip.
+      {label: 'Swung', value: '1.2× the market', tip: said},
     ]);
     expect(oneBetFacts([held('AAA', A), held('BBB', A)], market(A)).map(it => it.value))
-      .toEqual(['Technology, both stocks', 'one bet', 'about as much as the market']);
+      .toEqual(['Technology, both stocks', 'one bet', 'as much as the market']);
     expect(oneBetFacts([held('AAA', A, 6000), held('BBB', B, 2500), held('CCC', C, 1500, 'Utilities')]).map(it => [it.label, it.value]))
       .withContext('no market prices: no figure against the market').toEqual([['Most money in', 'Technology, 85%'], ['Moved like', 'about 2 separate bets']]);
   });

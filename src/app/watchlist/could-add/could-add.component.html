@@ -61,6 +61,15 @@
                the new sentence out. -->
           <h3 class="mix-title">Your mix</h3>
           <p class="hint" *ngIf="hint && !split" aria-live="polite">{{ hint }}</p>
+          <!-- "Several rather than one" (pre-registered #8), where stocks are picked, until something is ticked: a review
+               of the page's words (2026-11-28) found the strongest tested effect in sight nowhere a pick is made. Two
+               figures with their names; the test at the pointer and the keyboard. -->
+          <div class="fact-group several" *ngIf="!split">
+            <h4 class="facts-kind">Tested</h4>
+            <dl class="facts" [matTooltip]="several.tip" matTooltipClass="multiline-tooltip" tabindex="0">
+              <div *ngFor="let fact of several.facts"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+            </dl>
+          </div>
           <div class="tick-head" *ngIf="split">
             <h3 class="split-title">{{ cashTitle }}</h3>
             <button type="button" class="add batch" *ngIf="canRecord && (batchLines.length > 1 || (batching && batchLines.length > 0))" (click)="startBatch()" [matTooltip]="addTip"

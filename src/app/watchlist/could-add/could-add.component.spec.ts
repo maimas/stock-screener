@@ -9,7 +9,7 @@ import {
 import {MORE_STORAGE_KEY} from "../more/more.service";
 import {TestedCases} from "../sizing";
 import {FACTS_NOTE, StockFacts} from "../stock-facts";
-import {CASES_LIMIT} from "../evidence";
+import {CASES_LIMIT, SEVERAL_FACTS} from "../evidence";
 import {CASE_HELP, COMPARE_NOTE, StockCase} from "../case-against";
 import {CompareTickedComponent} from "../compare-ticked/compare-ticked.component";
 import {Trade} from "../position-panel/position-panel.component";
@@ -313,7 +313,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     expect(tip).toContain(`Alone: ${alone.split(' ').slice(0, 2).join(', ')}`);
     // The rows add up to what the panel says the ticked could take.
     const sum = parts.reduce((all, part) => all + part.gap, 0);
-    expect(say(page(fixture).querySelector('.tick-answer .fact-group dd'))).toContain(`${money(sum)} bought together`);
+    expect(say(page(fixture).querySelector('.tick-answer .fact-group dd'))).toContain(`${money(sum)} together`);
     tick(fixture, 'ZED');
     expect(say(size('ACME'))).withContext('back to one: alone again').toBe(alone);
   });
@@ -345,7 +345,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       .toEqual(['$1,000,', '27% of the $3,692,', 'the same part for each', '3 today,', '5 after']);
     // What the two could take, beside their rows' sizes added up, as a reader adds them (in this portfolio of three
     // stocks, more: the tip says why).
-    expect(say(groups[0].querySelector('dd'))).toBe('$3,692 bought together, more than alone ($3,233)');
+    expect(say(groups[0].querySelector('dd'))).toBe('$3,692 together, $3,233 alone');
   });
 
   // Over the table (a box under 1,700px) the answer stays under the page's bar while the table scrolls: each kind's
@@ -1031,6 +1031,23 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       expect(say(page(fixture).querySelector('p.hint'))).toBe(tickHint(1000));
       expect(headings(fixture)).withContext('the column of the second amount is there from the start, empty: a column that arrives with the first tick moves the others').toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
       expect(splitSays(fixture)).toEqual([]);
+    });
+
+    // "Several rather than one" (pre-registered #8), the strongest tested effect the page has, stood in sight nowhere
+    // a stock is picked (a review of the page's words, 2026-11-28). Before anything is ticked, two figures with their
+    // names under the instruction, the test at the pointer and the keyboard; the answer to a tick takes their place.
+    it('shows the tested case for buying several under the instruction, until something is ticked', () => {
+      const fixture = create();
+      const block = () => page(fixture).querySelector('.tick-answer .several');
+      expect(say(block()!.querySelector('h4'))).toBe('Tested');
+      expect(Array.from(block()!.querySelectorAll('dl.facts > div')).map(row => [say(row.querySelector('dt')), say(row.querySelector('dd'))]))
+        .toEqual(SEVERAL_FACTS.facts.map(fact => [fact.label, fact.value]));
+      const facts = fixture.debugElement.query(By.css('.tick-answer .several dl'));
+      expect(facts.injector.get(MatTooltip).message).toBe(SEVERAL_FACTS.tip);
+      expect(facts.nativeElement.getAttribute('tabindex')).toBe('0');
+      expect(say(page(fixture).querySelector('.tick-answer .answer'))).withContext('not part of the answer read out').toBe('');
+      tick(fixture, 'ACME');
+      expect(block()).withContext('the answer to the tick in its place').toBeNull();
     });
 
     it('says where to enter the cash when the portfolio has none', () => {

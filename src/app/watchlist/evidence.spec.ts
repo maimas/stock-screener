@@ -231,10 +231,21 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
       'gained +20.4% on average over the next 6 months, against +7.3% in calm months, and about 7 in 10 were up. ' +
       'Fear can still get worse first: about 15% fell a further 20%. ' +
       'This rests on only about 16 fearful periods between 1994 and 2026, and a one-day spike may fade before the month ends.');
+    // A review of the page's words (2026-11-28): 56 words at the pointer. Calm months gaining is in the figure.
     expect(t.fearText(false)).toBe(
       'The VIX measures how nervous investors are; under 25 counts as calm. In tests, stocks bought after a drop in calm months ' +
-      'gained +7.3% on average over the next 6 months, against +20.4% in fearful months. ' +
-      'Nothing wrong with buying in a calm market; fearful months were just better. Tested on 424 stocks, 1994 to 2026.');
+      'gained +7.3% on average in 6 months, against +20.4% in fearful ones. Tested on 424 stocks, 1994 to 2026.');
+    expect(t.fearText(false).split(/\s+/).length).toBeLessThanOrEqual(50);
+    // "Several rather than one" (pre-registered #8) where stocks are picked: a review of the page's words found it in
+    // sight nowhere a pick is made. Two figures with their names, the test at the pointer.
+    expect(t.severalFacts.facts).toEqual([
+      {label: 'Three together: 1 in 10 lost', value: '22% or more'},
+      {label: 'One alone', value: '33% or more'},
+    ]);
+    expect(t.severalFacts.tip).toBe('In a separate test on 618 stocks that dropped, 1994 to 2026: three stocks held together had a ' +
+      'milder bad half-year than one alone (1 in 10 lost 22% or more, against 33%). Holding several does not earn more on average; ' +
+      'it makes the result steadier.');
+    expect(t.severalFacts.tip.split(/\s+/).length).toBeLessThanOrEqual(50);
     expect(t.fearHighShort).toBe(
       'in the past a better time to buy stocks that dropped (+20% against +7% on average over 6 months), but fear can get worse first');
   });

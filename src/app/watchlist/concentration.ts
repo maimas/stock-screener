@@ -354,7 +354,8 @@ function oneBetSaid({count, compared, days, topSector, bets, swing}: OneBet): { 
     const span = days === undefined || days >= YEAR_OF_DAYS ? 'year' : `${Math.max(1, Math.round(days / MONTH_OF_DAYS))} months`;
     sentences.push(`Over the past ${span} your stocks moved like ${like}${against}.`);
     likeSaid = span === 'year' ? like : `${like}, over ${span}`;
-    swung = times || undefined;
+    // The figure, without the sentence's words (a review of the page's words, 2026-11-28): the sentence is its tip.
+    swung = swing === undefined ? undefined : Math.abs(swing - 1) < 0.05 ? 'as much as the market' : `${swing.toFixed(1)}× the market`;
     if (compared < count) {
       sentences.push(`Counted for ${compared} of your ${count} stocks: the ${count - compared === 1 ? 'other has' : 'others have'} too little price history.`);
     }

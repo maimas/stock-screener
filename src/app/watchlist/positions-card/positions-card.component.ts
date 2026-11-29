@@ -759,7 +759,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    * in this table and no form in its details (the owner had "Enter what you hold" removed from them): its first
    * purchase is recorded from its row in "Could add".
    */
-  readonly howToChange = 'Bought or sold? Click the stock\'s symbol here to record it; a first purchase is recorded with "Add" in "Could add".';
+  readonly howToChange = 'Bought or sold? Click its symbol to record it. A new stock: "Add" in "Could add".';
 
   /** What the user's limit comes to in dollars, once it is known. */
   /**
@@ -801,10 +801,10 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    */
   readonly profitLabel = TAKE_PROFIT_LABEL;
   readonly profitLevels: readonly number[] = takeProfitOffer().map(it => it.level);
-  readonly profitTooltip = 'A level of your own for taking a profit on a stock you bought as a DIP BUY, in its first 6 months. ' +
-    'Once such a stock is up that much on what you paid, the plan says so, and for the others it gives the price of a sell order ' +
-    'at that level. In a test, selling there made a loss rarer and gave less on average than keeping, so the plan still says KEEP. ' +
-    'Leave it at "no level" to have neither.';
+  // At most 50 words (a review of the page's words, 2026-11-28: 84). "no level" is the field's first choice, in sight.
+  readonly profitTooltip = 'Your own level for taking a profit on a DIP BUY in its first 6 months: once it is up that much, the plan ' +
+    'says so, with a sell order\'s price. Tested: selling there made a loss rarer but gave less on average than keeping; ' +
+    'the plan still says KEEP.';
 
   /** The level in force: the portfolio's, when it is one that is on offer. A level the tests do not offer counts as none. */
   get profitLevel(): number | undefined {

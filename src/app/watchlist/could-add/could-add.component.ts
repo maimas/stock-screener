@@ -24,7 +24,7 @@ import {ariaSortOf, directionIn, inOrders, numberIn, ordersAfterClick, RowOrder}
 import {OrderPlaceComponent} from "../order-place/order-place.component";
 import {AboutComponent} from "../more/about.component";
 import {FACT_COLUMNS, FACT_HELP, FACTS_NOTE, StockFacts} from "../stock-facts";
-import {CASES_LIMIT} from "../evidence";
+import {CASES_LIMIT, SEVERAL_FACTS} from "../evidence";
 import {againstCell, CASE_COLUMNS, CASE_HELP, COMPARE_NOTE, Comparison, sideBySide, StockCase} from "../case-against";
 import {CompareTickedComponent} from "../compare-ticked/compare-ticked.component";
 import {AiStep, PortfolioAiService} from "../portfolio-ai.service";
@@ -474,6 +474,8 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
   }
   /** The one sentence in sight: that ticking is the way to a split of the cash. Nothing while there are no sizes to split by. */
   hint = '';
+  /** "Several rather than one" (pre-registered #8) in figures, under the instruction until something is ticked. */
+  readonly several = SEVERAL_FACTS;
   /** Under the example: what holds for every row, or how to get sizes while there are none. */
   sizeNote = SIZE_RULES;
   /** The portfolio is worth something, so the rows have sizes: their columns and the tick boxes are shown. */
@@ -831,7 +833,9 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
 
   /** Before a case's sentence at the pointer, for a stock beyond what the tests saw: why its cases fit it less well. */
   beyondSaid(row: Row): string {
-    return row.stockCase?.beyondTests ? `${row.stockCase.beyondSays ?? BEYOND_SAID}\n` : '';
+    // The caveat in one line: the whole sentence, with its figures, is the Swings cell's beside them (a review of the
+    // page's words, 2026-11-28, counted 71 words at a case's pointer).
+    return row.stockCase?.beyondTests ? `${BEYOND_SAID}\n` : '';
   }
 
   private sizeCasesKept = new WeakMap<Row, ShownCases>();

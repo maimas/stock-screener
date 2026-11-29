@@ -5,10 +5,12 @@
     <div class="header">
       <h2 class="title">{{ title }}</h2>
       <div class="books">
+        <!-- What a portfolio's plan expects, on the others' buttons only: the plan's "To do today" says it for the one
+             shown, just above (a review of the page's words, 2026-11-28). -->
         <div class="names" role="group" aria-label="Portfolios">
           <button type="button" class="name" *ngFor="let p of book.portfolios; trackBy: trackById"
                   [class.shown]="p.id === book.active" [attr.aria-pressed]="p.id === book.active"
-                  (click)="selectPortfolio.emit(p.id)">{{ p.name }}<span class="todo" *ngIf="toDoText(p.id) as todo"> · {{ todo }}</span></button>
+                  (click)="selectPortfolio.emit(p.id)">{{ p.name }}<span class="todo" *ngIf="p.id !== book.active && toDoText(p.id) as todo"> · {{ todo }}</span></button>
         </div>
         <div class="manage">
           <ng-container *ngIf="naming === 'none'">

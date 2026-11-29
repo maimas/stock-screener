@@ -314,8 +314,8 @@ describe('PositionsCardComponent, in everyday words', () => {
   it('says why the bad case of a company losing money is worse than others with the same swings', () => {
     const losing = {...nvda, cases: {...nvda.cases!, lossPercent: 47, losingMoney: true as const}};
     expect(cardWith([losing]).badCaseTooltip(losing)).toContain(
-      '47% or more after 6 months. That is more than others with the same swings: the company lost money in its latest yearly report, ' +
-      'and in tests such stocks did worse in a bad half-year. Here that would be');
+      '47% or more after 6 months. More than others with the same swings: losing money in its latest yearly report made a bad ' +
+      'half-year worse in tests. Here that would be');
   });
 
   it('explains a bad case as what 1 in 10 such stocks did, and says how it stands against the limit', () => {
@@ -586,10 +586,13 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     expect(el.querySelector('mat-card .lines')).withContext('the lines are inside the box').not.toBeNull();
   });
 
-  it('says on each portfolio\'s button what its plan expects there', () => {
+  // Not on the button of the portfolio shown: the plan's own "To do today" says the same just above it (a review of
+  // the page's words, 2026-11-28). The others' buttons say it, to be read without opening them.
+  it('says on each other portfolio\'s button what its plan expects there', () => {
     const names = (el: HTMLElement) => Array.from(el.querySelectorAll('.names .name')).map(text);
-    expect(names(shown())).toEqual(['Brokerage · to do: SELL SOME, BUY', 'Retirement · to do: BUY']);
-    expect(names(shown(page => page.toDo = {p1: [], p2: ['BUY']}))).toEqual(['Brokerage', 'Retirement · to do: BUY']);
+    expect(names(shown())).toEqual(['Brokerage · to do: SELL SOME, BUY', 'Retirement']);
+    expect(names(shown(page => page.toDo = {p1: [], p2: ['BUY']}))).toEqual(['Brokerage', 'Retirement']);
+    expect(names(shown(page => page.book = {...page.book, active: 'p1'}))).toEqual(['Brokerage', 'Retirement · to do: BUY']);
   });
 
   it('sums the holdings up beside "What you own", not beside the box\'s title', () => {
@@ -726,11 +729,12 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
       });
 
       it('says what it is for where the pointer or the keyboard rests on it', () => {
+        // A review of the page's words (2026-11-28): 84 words at the pointer.
         expect(box().card.profitTooltip).toBe(
-          'A level of your own for taking a profit on a stock you bought as a DIP BUY, in its first 6 months. Once such a stock is up ' +
-          'that much on what you paid, the plan says so, and for the others it gives the price of a sell order at that level. In a ' +
-          'test, selling there made a loss rarer and gave less on average than keeping, so the plan still says KEEP. Leave it at ' +
-          '"no level" to have neither.');
+          'Your own level for taking a profit on a DIP BUY in its first 6 months: once it is up that much, the plan says so, with ' +
+          'a sell order\'s price. Tested: selling there made a loss rarer but gave less on average than keeping; the plan still ' +
+          'says KEEP.');
+        expect(box().card.profitTooltip.split(/\s+/).length).toBeLessThanOrEqual(50);
       });
 
       it('saves the level with the other settings, and "no level" as none', () => {
@@ -877,7 +881,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     const inSight = Array.from(el.querySelectorAll('mat-card p'))
       .filter(p => !p.closest('[hidden]') && !p.classList.contains('saved') && !p.classList.contains('lines')).map(text);
     // And, by the owner's word, one quiet line about the three cases under the table that shows them.
-    expect(inSight).toEqual([CASES_LIMIT, 'Bought or sold? Click the stock\'s symbol here to record it; a first purchase is recorded with "Add" in "Could add".']);
+    expect(inSight).toEqual([CASES_LIMIT, 'Bought or sold? Click its symbol to record it. A new stock: "Add" in "Could add".']);
     const caveat = el.querySelector('p.caveat')!;
     expect(caveat.previousElementSibling?.classList.contains('table-scroll')).withContext('right under the table').toBeTrue();
     expect(shown(page => page.card = cardWith([row('SPCX', {marked: false})])).querySelector('p.caveat'))
@@ -991,8 +995,8 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
   // Once a portfolio holds something, nothing on this view said where a purchase or a sale is recorded. A stock in
   // "Could add" is not owned yet, and its details have no form any more: its row's "Add" records the purchase.
   it('says, under the table, how to change what is recorded for a stock', () => {
-    expect(text(shown().querySelector('p.note.how'))).toBe(
-      'Bought or sold? Click the stock\'s symbol here to record it; a first purchase is recorded with "Add" in "Could add".');
+    // The one instruction in sight, said shorter (a review of the page's words, 2026-11-28).
+    expect(text(shown().querySelector('p.note.how'))).toBe('Bought or sold? Click its symbol to record it. A new stock: "Add" in "Could add".');
     expect(shown().querySelector('.holdings-main p.note.how')).withContext('with the table, not at the foot of the box').not.toBeNull();
     expect(shown(page => page.card = cardWith([])).querySelector('p.note.how')).withContext('the empty portfolio has its own sentence').toBeNull();
   });

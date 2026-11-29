@@ -386,18 +386,18 @@ describe('the sentences of the "Could add" box', () => {
     // A review saw 14.9% beside 16.8% for stocks with the same swings, and no reason in sight.
     expect(sizeTip(size, true)).toBe('An equal share of the risk in this portfolio. Smaller than for others with the same swings: ' +
       'the company lost money in its latest yearly report, and in tests such stocks did worse in a bad half-year ' +
-      '(its bad case is counted 1.15 times its group\'s).');
+      '(its bad case is counted 1.15 times that of stocks that swing alike).');
     expect(COLUMN_HELP.size).toContain('A company that lost money in its latest yearly report gets less');
     expect(COLUMN_HELP.size).withContext('named apart from the tag under "Against"').toContain('"no profit" under "Against" is another measure');
-    expect(COLUMN_HELP.bad).toContain('but for a company that lost money in its latest yearly report: its figure is 1.15 times the group\'s.');
+    expect(COLUMN_HELP.bad).toContain('×1.15 for a company that lost money in its latest yearly report.');
     expect(sizeTip({...size, capped: true})).toBe('Made smaller so that it fits your limit: an equal share of the risk would be more.');
     expect(badCaseTip(VOLATILE)).toBe(
       'In tests, 1 in 10 stocks like this lost 41% or more after 6 months. At this size that would be the amount shown.');
     // A company losing money has a worse bad case than others with the same swings (pre-registered #10): its tip
     // says why, so that -47% beside -41% is not left unexplained.
     expect(badCaseTip({...VOLATILE, lossPercent: 47, losingMoney: true})).toBe(
-      'In tests, 1 in 10 stocks like this lost 47% or more after 6 months. That is more than others with the same swings: ' +
-      'the company lost money in its latest yearly report, and in tests such stocks did worse in a bad half-year. At this size that would be the amount shown.');
+      'In tests, 1 in 10 stocks like this lost 47% or more after 6 months. More than others with the same swings: losing money ' +
+      'in its latest yearly report made a bad half-year worse in tests. At this size that would be the amount shown.');
     // The typical result has a column of its own between the two cases (the owner's word, after a review found that
     // "−$811 · +$1,681" reads as an upside twice the downside): each of the three says its own figure.
     expect(typicalCaseTip(MIDDLE)).toBe(
@@ -576,25 +576,27 @@ describe('the sentences of the cash split in "Could add"', () => {
   });
 
   it('says what the columns of a row\'s numbers are, for a heading that is pointed at or reached with the Tab key', () => {
+    // At most 50 words each (a review of the page's words, 2026-11-28, counted 83 under "Size"), and "group" only
+    // for the lettered groups: blind review 61 read "its group by Swings" as the letter in the Group column.
     expect(COLUMN_HELP).toEqual({
-      size: 'What the stock would get if it were the only one you add: a share of what this portfolio is worth, and that share in dollars. ' +
-        'With two or more ticked, a ticked row\'s size is bought together with the others, what "Your mix" adds up. ' +
-        'A company that lost money in its latest yearly report gets less: in tests such stocks did worse in a bad half-year. ' +
-        '("no profit" under "Against" is another measure, the profit per share over the past year.)',
-      bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks of its group by "Swings" (calm, in between or volatile) ' +
-        'lost that much or more after 6 months. Stocks of one group share the figure, but for a company that lost money in its ' +
-        "latest yearly report: its figure is 1.15 times the group's.",
-      good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks of its group by "Swings" gained that much or more ' +
+      size: 'Its share of the portfolio in dollars, if it were the only stock you add; ticked, its size bought together. ' +
+        'A company that lost money in its latest yearly report gets less: such stocks did worse in a bad half-year ' +
+        '("no profit" under "Against" is another measure).',
+      bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks that swing alike (calm, in between or volatile) ' +
+        'lost that much or more after 6 months. They share the figure; ×1.15 for a company that lost money in its latest yearly report.',
+      good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks that swing alike gained that much or more ' +
         'after 6 months.',
-      typical: 'What that size would have made in the typical half-year: in tests, the middle stock of its group by "Swings" ended there ' +
-        'after 6 months. Half did better, half worse.',
+      typical: 'What that size would have made in the typical half-year: in tests, the middle stock of those that swing alike ended ' +
+        'there after 6 months. Half did better, half worse.',
       cash: 'What the money to split would buy of each stock you ticked. A stock you did not tick shows nothing here.',
       // Found by a review: these two headings said nothing where the pointer rests. What they say is the note's.
       sector: 'The stock\'s sector and, in brackets, how many of your stocks are in it. A fact, not a tested reason to pick one.',
-      moves: 'The stocks you own that its price moved closely with over the past year (0.5 or more, where 0 is not at all and 1 is ' +
-        'exactly together), as the stocks of one group: "none" when it moved closely with none. The figures show where the pointer ' +
-        'rests on a cell. A fact, not a tested reason to pick one.',
+      moves: 'The stocks you own that it moved closely with over the past year (0.5 or more, where 1 is exactly together): ' +
+        '"none" if none. Each cell\'s figures at the pointer. A fact, not a tested reason to pick one.',
     });
+    for (const help of Object.values(COLUMN_HELP)) {
+      expect(help.split(/\s+/).length).withContext(help).toBeLessThanOrEqual(50);
+    }
   });
 
   it('gives a reason, not a bare zero, for a ticked stock that gets nothing, and the whole of it where the pointer rests', () => {
@@ -667,14 +669,16 @@ describe('the sentences of the cash split in "Could add"', () => {
     it('sets what the ticked could take beside their sizes added up, and the cash as a part of it', () => {
       const three = split({parts: [part(), part({symbol: 'BBB'}), part({symbol: 'CCC'})], cash: 4000, gap: 7896, placed: 4000, stocksAfter: 6});
       const facts = splitFacts(three, {alone: {ACME: 3514, BBB: 3514, CCC: 3514}}).facts;
-      expect([facts[0].label, facts[0].value]).toEqual(['The 3 ticked could take', '$7,896 bought together, less than alone ($10,542)']);
+      // Blind review 61: "bought together, less than alone (...)" made the reader weigh two numbers before the one to
+      // act on. The amount first; the sum of the rows' sizes after it, as a reader adds them.
+      expect([facts[0].label, facts[0].value]).toEqual(['The 3 ticked could take', '$7,896 together, $10,542 alone']);
       expect(facts[0].tip).toContain(TOGETHER);
       expect([facts[1].label, facts[1].value]).toEqual(['Cash to split', '$4,000, 51% of the $7,896, the same part for each']);
       // Without every row's size there is no sum to set beside it.
       expect(splitFacts(three, {alone: {ACME: 3514}}).facts[0].value).toBe('$7,896 bought together');
       // In a portfolio of few stocks they can take more: said so, with the reason that fits.
       const more = splitFacts(three, {alone: {ACME: 2000, BBB: 2000, CCC: 2000}}).facts[0];
-      expect(more.value).toBe('$7,896 bought together, more than alone ($6,000)');
+      expect(more.value).toBe('$7,896 together, $6,000 alone');
       expect(more.tip).toContain(TOGETHER_MORE);
       expect(more.tip).not.toContain(TOGETHER);
     });

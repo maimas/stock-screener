@@ -158,6 +158,14 @@ describe('caseOf (a stock\'s risk, for a row of "Could add")', () => {
     expect(CASE_HELP.swings).toContain(VOLATILITY_COLUMN_NOTE);
     expect(CASE_HELP.swings).toContain('19 in 20');
     expect(CASE_HELP.against).toContain('not a tested reason');
+    // A review of the page's words (2026-11-28): 70 and 55 words under the two headings.
+    expect(CASE_HELP.swings).toBe(`${VOLATILITY_COLUMN_NOTE} ⚠ beyond 19 in 20 tested.`);
+    expect(CASE_HELP.against).toBe('Facts against the stock that no test could use or found to matter: it makes no profit, owes a ' +
+      'lot, is priced high for its profit, analysts are not keen or cut their target, or its results are due. ' +
+      'Context, not a tested reason to leave one out.');
+    for (const help of [CASE_HELP.swings, CASE_HELP.against]) {
+      expect(help.split(/\s+/).length).withContext(help).toBeLessThanOrEqual(50);
+    }
   });
 });
 
@@ -220,13 +228,11 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
   it('says by the cases of a stock beyond what the tests saw that they fit it less well, and why at the pointer', () => {
     const deep = marked({below: TESTED_DEPTH_P95 + 3});
     const rare = computeSignal(deep, NOW)!.rareInTests;
-    expect(caseAt(deep).beyondSays).toBe(rare);
     for (const key of ['bad', 'typical', 'good'] as const) {
       expect(caseAt(deep).facts[key]?.value).withContext(key).toMatch(/ · beyond the tests$/);
       expect(caseAt(deep).facts[key]?.tip).withContext(key).toBe(rare);
       expect(caseAt(marked()).facts[key]?.value).withContext(`${key}, within the tests`).not.toContain('beyond the tests');
     }
-    expect(caseAt(marked()).beyondSays).toBeUndefined();
   });
 
   it('says in what a stock is beyond what the tests saw', () => {

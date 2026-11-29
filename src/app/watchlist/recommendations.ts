@@ -160,33 +160,33 @@ export function tickHint(cash: number | undefined, freed = 0, offered = false, k
  * and the one "no profit" tag on a stock with the larger size (pre-registered #10 counts a net loss in the latest
  * yearly report; "no profit" is the past year's profit per share, which made no difference in tests).
  */
-export const LOSING_MONEY_LESS = 'A company that lost money in its latest yearly report gets less: in tests such stocks did worse in a ' +
-  'bad half-year. ("no profit" under "Against" is another measure, the profit per share over the past year.)';
+export const LOSING_MONEY_LESS = 'A company that lost money in its latest yearly report gets less: such stocks did worse in a ' +
+  'bad half-year ("no profit" under "Against" is another measure).';
 
 /**
  * What the columns of a row's numbers are, said when a heading is pointed at or reached with the Tab key. The
  * worked example under the table says the same with the first row's own amounts.
  */
 export const COLUMN_HELP: Record<'size' | 'bad' | 'typical' | 'good' | 'cash' | 'sector' | 'moves', string> = {
-  size: 'What the stock would get if it were the only one you add: a share of what this portfolio is worth, and that share in dollars. ' +
-    'With two or more ticked, a ticked row\'s size is bought together with the others, what "Your mix" adds up.' +
+  // At most 50 words each (a review of the page's words, 2026-11-28, counted 83 under "Size"). "Group" is kept for the
+  // lettered groups: blind review 61 read "its group by Swings" as the letter in the Group column.
+  size: 'Its share of the portfolio in dollars, if it were the only stock you add; ticked, its size bought together.' +
     (LOSS_RISK_RATIO > 1 ? ` ${LOSING_MONEY_LESS}` : ''),
-  bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks of its group by "Swings" (calm, in between or volatile) ' +
-    'lost that much or more after 6 months. Stocks of one group share the figure' +
-    (LOSS_RISK_RATIO > 1 ? `, but for a company that lost money in its latest yearly report: its figure is ${LOSS_RISK_RATIO} times the group's.` : '.'),
-  good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks of its group by "Swings" gained that much or more ' +
+  bad: 'What that size would lose in a bad half-year: in tests, 1 in 10 stocks that swing alike (calm, in between or volatile) ' +
+    'lost that much or more after 6 months. They share the figure' +
+    (LOSS_RISK_RATIO > 1 ? `; ×${LOSS_RISK_RATIO} for a company that lost money in its latest yearly report.` : '.'),
+  good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks that swing alike gained that much or more ' +
     'after 6 months.',
   // Between the two: without it "−$825 · +$1,711" reads as an upside twice the downside (a review; the owner's word).
   // Each names its basis, the stock's group by "Swings": a review read the same three figures in 14 rows as each
   // stock's own, and a different one as a ranking.
-  typical: 'What that size would have made in the typical half-year: in tests, the middle stock of its group by "Swings" ended there ' +
-    'after 6 months. Half did better, half worse.',
+  typical: 'What that size would have made in the typical half-year: in tests, the middle stock of those that swing alike ended ' +
+    'there after 6 months. Half did better, half worse.',
   cash: 'What the money to split would buy of each stock you ticked. A stock you did not tick shows nothing here.',
   // The two columns about what the portfolio holds that is like the stock (FIT_NOTE says the same in one paragraph).
   sector: 'The stock\'s sector and, in brackets, how many of your stocks are in it. A fact, not a tested reason to pick one.',
-  moves: `The stocks you own that its price moved closely with over the past year (${LINKED_CORRELATION} or more, where 0 is not at all and 1 is ` +
-    'exactly together), as the stocks of one group: "none" when it moved closely with none. The figures show where the pointer ' +
-    'rests on a cell. A fact, not a tested reason to pick one.',
+  moves: `The stocks you own that it moved closely with over the past year (${LINKED_CORRELATION} or more, where 1 is exactly together): ` +
+    '"none" if none. Each cell\'s figures at the pointer. A fact, not a tested reason to pick one.',
 };
 
 /**
@@ -395,7 +395,9 @@ function couldTake(split: CashSplit, alone?: Record<string, number>): { value: s
     return {value: `${money(split.gap)} bought together`, more: false};
   }
   const more = sum < split.gap;
-  return {value: `${money(split.gap)} bought together, ${more ? 'more' : 'less'} than alone (${sumSaid})`, more};
+  // The amount first, the rows' sizes added up after it (blind review 61: "bought together, less than alone (...)"
+  // made the reader weigh two numbers before the one to act on). Each half keeps its word, as "3 today, 5 after".
+  return {value: `${money(split.gap)} together, ${sumSaid} alone`, more};
 }
 
 export function splitFacts(split: CashSplit, o: SplitSaid = {}): { facts: Fact[], instead: string } {
@@ -730,7 +732,7 @@ export function sizeTip(size: Sized, losingMoney = false): string {
   const base = size.capped ? 'Made smaller so that it fits your limit: an equal share of the risk would be more.'
     : 'An equal share of the risk in this portfolio.';
   return losingMoney ? `${base} Smaller than for others with the same swings: the company lost money in its latest yearly report, ` +
-    `and in tests such stocks did worse in a bad half-year (its bad case is counted ${LOSS_RISK_RATIO} times its group's).` : base;
+    `and in tests such stocks did worse in a bad half-year (its bad case is counted ${LOSS_RISK_RATIO} times that of stocks that swing alike).` : base;
 }
 
 /**
@@ -745,8 +747,8 @@ function shownFor(bought?: string): string {
  * Why a stock's bad case is worse than that of others with the same swings: the company lost money in its latest
  * yearly report, and losing money was found to be a risk of its own (pre-registered #10, sizing.ts).
  */
-export const LOSING_MONEY_TIP = 'That is more than others with the same swings: the company lost money in its latest yearly report, ' +
-  'and in tests such stocks did worse in a bad half-year.';
+export const LOSING_MONEY_TIP = 'More than others with the same swings: losing money in its latest yearly report made a bad ' +
+  'half-year worse in tests.';
 
 export function badCaseTip(cases: TestedCases, bought?: string): string {
   return `In tests, 1 in 10 stocks like this lost ${cases.lossPercent}% or more after 6 months. ` +

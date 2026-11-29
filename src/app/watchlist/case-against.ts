@@ -62,8 +62,6 @@ export type StockCase = {
   beyondTests: boolean
   /** Under the pointer: what the tests found for stocks that swing like it and, on a line of its own, why it is beyond them. */
   swingsTip: string
-  /** Why it is beyond the tests, for the three cases' pointer: a review read its bad case as certain as any other. */
-  beyondSays?: string
   /** The swing as a number, for an order by the column. */
   volatility?: number
   /** What speaks against it: the company first, then the analysts, then the calendar. Empty for most stocks. */
@@ -85,11 +83,12 @@ export const CASE_COLUMNS: { swings: string, against: string } = {swings: 'Swing
 
 /** What each of the two is, said when its heading is pointed at or reached with the keyboard. */
 export const CASE_HELP: { swings: string, against: string } = {
-  swings: `${VOLATILITY_COLUMN_NOTE} A warning sign marks a stock that dropped further or swings more than 19 in 20 of ` +
-    'the tested ones: the averages fit it less well.',
-  against: 'What speaks against the stock among the facts no test could use, or that made no difference in tests: it makes ' +
-    'no profit, it owes a lot, its price is high for its profit, analysts are not keen or cut their target, its results ' +
-    'are due. Context, not a tested reason to leave one out.',
+  // At most 50 words each (a review of the page's words, 2026-11-28: 70 and 55). What a warning sign says of a stock,
+  // and that the averages fit it less well, is the sign's own tip.
+  swings: `${VOLATILITY_COLUMN_NOTE} ⚠ beyond 19 in 20 tested.`,
+  against: 'Facts against the stock that no test could use or found to matter: it makes no profit, owes a ' +
+    'lot, is priced high for its profit, analysts are not keen or cut their target, or its results are due. ' +
+    'Context, not a tested reason to leave one out.',
 };
 
 const MINUS = '−';
@@ -128,7 +127,6 @@ export function caseOf(stock: Stock | undefined, o: CaseOptions = {}): StockCase
     group,
     beyondTests: !!signal.rareInTests,
     swingsTip: said && signal.rareInTests ? `${said}\n${signal.rareInTests}` : said,
-    beyondSays: signal.rareInTests,
     volatility,
     against,
     againstTip: against.map(it => it.text).join('\n'),
