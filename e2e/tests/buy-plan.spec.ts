@@ -160,8 +160,14 @@ test('the keyboard reaches the headings and orders the rows', async ({page}) => 
 for (const width of [2560, 1920, 1600, 1440, 1366, 1280, 1024, 768, 390].flatMap(w => [w, w - 15])) {
   test(`the box adds no sideways scroll at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 1000});
+    await answerReview(page);
     await openPortfolio(page);
     const box = page.locator('app-buy-plan');
+    // With a plan, its AI review (a long reason, answered here) is in the box before anything is measured.
+    await expect(box.locator('table.picks, p.empty').first()).toBeVisible();
+    if (await box.locator('table.picks').count()) {
+      await expect(box.locator('.ai-review table.ai-picks')).toBeVisible();
+    }
     const edge = await box.evaluate(b => ({right: b.getBoundingClientRect().right, wider: b.scrollWidth - b.clientWidth}));
     expect(edge.right).toBeLessThanOrEqual(width);
     expect(edge.wider, 'something inside the box is wider than it').toBeLessThanOrEqual(0);
@@ -185,13 +191,21 @@ for (const width of [2560, 1920, 1600, 1440, 1366, 1280, 1024, 768, 390].flatMap
  * The AI's review, answered here (no Claude Code starts): the review of the plan the page asked about, the first
  * pick 20% less. Its amounts are worked out by the engine, and one click types them in.
  */
+/**
+ * A reason as long as the AI writes them (about 40 words): with "Results soon." the width tests never saw a reason
+ * widen the review's table past its box, which a long one did until its cells could wrap.
+ */
+const LONG_REASON = 'Results are due next week and the last two quarters missed what analysts expected, so a smaller ' +
+  'amount now leaves room to add after the numbers are out; the drop from its high is large, but most of it came ' +
+  'in the past month.';
+
 async function answerReview(page: import('@playwright/test').Page): Promise<void> {
   await page.route('**/claude/buy-plan-review/**', async route => {
     const plan = new URL(route.request().url()).searchParams.get('plan') ?? '';
     const symbols = plan.split('|').filter(Boolean).map(it => it.split(':')[0]);
     await route.fulfill({json: {store: 'watchlist', state: 'done', review: {
       asked: '2026-11-28T18:00:00.000Z', plan, verdict: 'ADJUST', summary: 'A little less in the first one.',
-      picks: symbols.slice(0, 1).map(symbol => ({symbol, action: 'LESS', changePercent: -20, why: 'Results soon.'})),
+      picks: symbols.slice(0, 1).map(symbol => ({symbol, action: 'LESS', changePercent: -20, why: LONG_REASON})),
       add: [], watch: ['Results of the first pick'], sources: [],
     }}});
   });
