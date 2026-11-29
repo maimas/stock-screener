@@ -816,6 +816,30 @@ about 13% smaller. "Losing money" on the page is the test's own definition, read
 `quoted_figures.json` (section `lossRisk`, recorded by the script) and `npm run evidence`; `figures.js` stops an
 update whose verdict differs from this first run's or whose ratio leaves 1 to 1.6.
 
+## Pre-registered #11 and #12: share splits in the prices (`backtest_splits.py`, 2026-11-28)
+
+Written and committed (6b284e8) before the script existed. On the development page one stock's year of daily prices
+jumps x8.9 in a day, so its "Swings" read 637%; a split that the prices or the quote's 52-week high do not adjust
+for would make a false drop from the high, and a growing company would be marked DIP BUY for nothing. Neither
+question adds a rule about returns.
+
+| | Measure | Mark | Result |
+|---|---|---|---|
+| #11 Unadjusted splits in the tested weekly prices? | weeks within 2% (log) of a split ratio, against the same width just outside | FAULT at 5+ and 3x the control | 132 against 120 (1.10x): **CLEAN** |
+| #12 What a jump guard costs the tested DIP BUYs | DIP BUY rows of the quoted table with a split-like or impossible week in their year | WITHHOLD the mark at 1% or less | 130 of 4,603 (2.82%): **FLAG ONLY** |
+
+By ratio the 132 weeks are 1/2: 6, 2/3: 65, 3/2: 56, 2: 5: real weekly moves of a third or a half, spread like the
+control's. Counted as written: without the 23 stocks that have such a week, the DIP BUY mean would be +11.9%
+(quoted +13.1%) and the median +4.3% (+3.6%); under CLEAN nothing is re-recorded, because those moves are real. No
+tested DIP BUY had a week at x0.4 or less or x2.5 or more in its year. Applied as written: the page keeps the mark of
+a stock whose year of daily closes has a guard move, shows its price-history figures without colour and says they
+rest on a price jump. The first run was cut off after its 80th line by the terminal pipe it was read through; the
+unchanged script was run again to the end.
+
+F1, written the same day, is a forward test of the mark through the daily log, to be run once when 20 first marks
+have had 26 weeks (not before 2027-05-27): CONTRADICTED if 30% or more of them lost 31% or more (the strip says 1 in
+10). The reader's own lists are a chosen few, so a pass there proves nothing; only a contradiction changes the page.
+
 ## Known limits of these tools
 
 - Every list is of companies that exist today (survivorship bias), and all weekly tests cover one market period.
@@ -844,6 +868,8 @@ update whose verdict differs from this first run's or whose ratio leaves 1 to 1.
   on 255 bars and of its high on 99. It has no earnings history, so it gives no row and no position, and no
   figure rests on it; but nothing guards against such a value, so a stock that had both would have to be caught
   by looking at the bars (found by the reviewer of the correction above).
+- One stock of the sixth list (SNV) has prices of 0.005 to 0.22 under its id, another instrument's. It has no
+  earnings rows there, so it gives no dip and no DIP BUY, and no figure rests on it (seen in #11, 2026-11-28).
 - Universe bookkeeping: weekly-data questions have now been looked at on all eight lists (tuning, holdout,
   validation, mid caps, fresh, sixth, seventh, eighth). Pre-registered #9 used the eighth, the 202 names that
   were kept back: **no unused stocks are left**. A new question about weekly prices has only the future to be

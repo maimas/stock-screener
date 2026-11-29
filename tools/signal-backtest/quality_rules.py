@@ -670,6 +670,21 @@ def reached(way, percent):
 #     Limits said now: the lists are the owner's choice (mostly technology), their stocks move together, and a
 #            mark of the owner's lists can be seen before it is logged; a forward look at the AI's words (kept by
 #            stock and day under the store's `claude-views`) stays a look, with no pass mark and no consequence.
+#
+#   RESULT (2026-11-28, backtest_splits.py; the first run was cut off after its 80th line of output by the terminal
+#   pipe it was read through, and the unchanged, deterministic script was run again to the end):
+#   #11 CLEAN: 132 jump bars against 120 control bars over the eight lists (1.10 times; FAULT needed 3 times), by
+#   ratio 1/2: 6, 2/3: 65, 3/2: 56, 2: 5; no list has a spike. The tested weekly prices show no sign of unadjusted
+#   splits; the jump bars are real weekly moves of a third or a half. Counted as written, whatever the verdict: 130
+#   of the quoted table's 4,603 DIP BUY rows (2.82%, 23 stocks) have such a bar in the 52 weeks up to the entry, and
+#   without those stocks the DIP BUY mean would be +11.9% (quoted +13.1%) and the median +4.3% (quoted +3.6%). Under
+#   CLEAN that changes nothing: those are real moves, and leaving them out would bend the figures.
+#   #12 FLAG ONLY: the guard fires on the same 130 rows (2.82% > 1%); no tested DIP BUY had a week at x0.4 or less
+#   or x2.5 or more in its year. Applied as written: a stock whose year of daily closes has a guard move keeps its
+#   mark; its price-history figures lose their colour and say they rest on a price jump. (Context, not part of the
+#   test: those 130 rows averaged +31.0%, median +13.2%.)
+#   Seen on the way, no figure rests on it: the sixth list's SNV has prices of 0.005 to 0.22 (another instrument
+#   under that id) and no earnings rows, so it gives no dip and no DIP BUY.
 # ---------------------------------------------------------------------------------------------------------------
 SPLIT_RATIOS = (1 / 10, 1 / 5, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 2, 2, 3, 4, 5, 10)
 SPLIT_WINDOW = 0.02
