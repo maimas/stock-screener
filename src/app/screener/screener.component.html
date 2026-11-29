@@ -1,0 +1,172 @@
+<section class="screener" aria-label="Stock screener">
+
+  <!-- Universe and criteria controls -->
+  <div class="controls">
+    <h2 class="section-title">Hunt for dip-buy stocks</h2>
+    <p class="intro">Pick a list of stocks to screen, set your criteria, and see which ones are down enough to look at.</p>
+
+    <div class="panels">
+
+      <!-- Universe panel -->
+      <fieldset class="panel universe-panel">
+        <legend class="panel-title">Stock universe</legend>
+
+        <div class="field">
+          <label for="preset-list">Preset list</label>
+          <select id="preset-list" [ngModel]="selectedListLabel ?? ''"
+                  (ngModelChange)="onPresetChange($event)">
+            <option value="">— custom symbols below —</option>
+            <option *ngFor="let list of lists" [value]="list.label">{{ list.label }}</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="custom-symbols">Or paste symbols</label>
+          <textarea id="custom-symbols" class="symbols-input" rows="3"
+                    placeholder="AAPL, MSFT, TSLA …"
+                    [(ngModel)]="customSymbols"
+                    (ngModelChange)="onCustomChange()"
+                    autocapitalize="characters"
+                    spellcheck="false"></textarea>
+          <span class="field-hint" *ngIf="!selectedListLabel && customSymbols.trim()">
+            {{ symbolsToScreen.length }} {{ symbolsToScreen.length === 1 ? 'symbol' : 'symbols' }}
+          </span>
+        </div>
+      </fieldset>
+
+      <!-- Criteria panel -->
+      <fieldset class="panel criteria-panel">
+        <legend class="panel-title">Criteria</legend>
+
+        <!-- Dip depth range -->
+        <div class="field inline">
+          <label for="dip-pct">Dropped at least</label>
+          <span class="number-wrap">
+            <input id="dip-pct" type="number" class="number-input" min="1" max="90" step="1"
+                   [(ngModel)]="criteria.dipPercent">
+            <span class="unit">%</span>
+          </span>
+          <span class="field-hint">from its 52-week high (tested rule: 15%)</span>
+        </div>
+
+        <div class="field inline">
+          <label for="max-dip-pct">Dropped at most</label>
+          <span class="number-wrap">
+            <input id="max-dip-pct" type="number" class="number-input" min="1" max="99" step="1"
+                   [ngModel]="criteria.maxDipPercent ?? ''"
+                   (ngModelChange)="criteria.maxDipPercent = $event === '' || $event === null ? null : +$event">
+            <span class="unit">%</span>
+          </span>
+          <span class="field-hint">leave blank for no upper limit — avoids deep value traps</span>
+        </div>
+
+        <!-- Analyst upside -->
+        <div class="field inline">
+          <label for="analyst-upside">Analyst upside at least</label>
+          <span class="number-wrap">
+            <input id="analyst-upside" type="number" class="number-input" min="0" max="200" step="5"
+                   [ngModel]="criteria.minAnalystUpside ?? ''"
+                   (ngModelChange)="criteria.minAnalystUpside = $event === '' || $event === null ? null : +$event">
+            <span class="unit">%</span>
+          </span>
+          <span class="field-hint">leave blank for no filter — needs ≥3 analysts; skips stocks with no coverage</span>
+        </div>
+
+        <!-- Growth -->
+        <div class="field check">
+          <label>
+            <input type="checkbox" [(ngModel)]="criteria.requireGrowth">
+            Require growth
+          </label>
+          <span class="field-hint">EPS ≥10% or revenue ≥15% (the tested rule)</span>
+        </div>
+
+        <!-- Profitability and debt -->
+        <div class="field check">
+          <label>
+            <input type="checkbox" [(ngModel)]="criteria.excludeUnprofitable">
+            Exclude unprofitable companies
+          </label>
+          <span class="field-hint">drops stocks with zero or negative EPS</span>
+        </div>
+
+        <div class="field check">
+          <label>
+            <input type="checkbox" [(ngModel)]="criteria.excludeHighDebt">
+            Exclude high debt
+          </label>
+          <span class="field-hint">drops stocks where debt/equity exceeds 2×</span>
+        </div>
+
+        <!-- Earnings and volatility -->
+        <div class="field check">
+          <label>
+            <input type="checkbox" [(ngModel)]="criteria.excludeEarningsSoon">
+            Exclude earnings within 2 weeks
+          </label>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Volatility</span>
+          <div class="radio-group" role="radiogroup" aria-label="Volatility filter">
+            <label *ngFor="let opt of volatilityOptions">
+              <input type="radio" name="volatility" [value]="opt.value" [(ngModel)]="criteria.volatility">
+              {{ opt.label }}
+            </label>
+          </div>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="screen-row">
+      <button type="button" class="screen-button" [disabled]="!canScreen" (click)="screen()">
+        {{ loading ? 'Screening…' : 'Screen' }}
+      </button>
+      <span class="screen-hint" *ngIf="selectedListLabel">
+        Will load {{ symbolsToScreen.length }} stocks in batches
+      </span>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" *ngIf="state !== 'idle'">
+
+    <!-- Error -->
+    <div class="error-box" *ngIf="state === 'error'" role="alert">
+      <p>{{ errorMessage }}</p>
+      <button type="button" class="retry-button" (click)="retry()">Try again</button>
+    </div>
+
+    <!-- Loading skeleton -->
+    <div class="loading-row" *ngIf="loading" aria-live="polite" aria-label="Loading stock data">
+      <span class="spinner" aria-hidden="true"></span>
+      Loading prices…
+    </div>
+
+    <!-- Results header + candidates -->
+    <div *ngIf="state === 'done'">
+      <p class="result-summary" aria-live="polite">
+        <ng-container *ngIf="matchCount > 0">
+          <strong>{{ matchCount }}</strong> of {{ totalCount }} stocks matched.
+        </ng-container>
+        <ng-container *ngIf="matchCount === 0">
+          No stocks in this universe matched the criteria ({{ totalCount }} screened).
+        </ng-container>
+      </p>
+
+      <app-dip-candidates
+        [candidates]="result!.candidates"
+        [marks]="marks"
+        [loaded]="true"
+        [instead]="''"
+        [indexLine]="''"
+        [oneBet]="''"
+        [trackText]="''"
+        [recorderText]="''"
+        [evidenceText]="''"
+        [folded]="false">
+      </app-dip-candidates>
+    </div>
+  </div>
+
+</section>

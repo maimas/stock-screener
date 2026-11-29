@@ -39,6 +39,10 @@ export const AppRoutes: Routes = [
           () => import('./material-component/material.module').then(m => m.MaterialComponentsModule)
       },
       {
+        path: 'screen',
+        loadComponent: () => import('./screener/screener.component').then(m => m.ScreenerComponent)
+      },
+      {
         // An address that is no page of the app (a slip of the hand: /portfolios, /Watchlist, /watchlist/ACME)
         // used to show the bar over an empty page, with no way on. It leads to the portfolio's view.
         path: '**',
