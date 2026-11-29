@@ -4,7 +4,7 @@ import {Component} from "@angular/core";
 import {NgIf} from "@angular/common";
 import {TestBed} from "@angular/core/testing";
 import {By} from "@angular/platform-browser";
-import {contextFigure, contextName, dropFact, dropFacts, FELL_BETWEEN_TIP, FELL_TIP, headlinesLine, resultsSoonLine, SignalDetailComponent, swingFacts, SWINGS_TIP, verdictFacts, verdictInputs} from "./signal-detail.component";
+import {contextFigure, contextName, dropFact, dropFacts, FELL_BETWEEN_TIP, FELL_TIP, headlinesLine, NO_HISTORY, resultsSoonLine, SignalDetailComponent, swingFacts, SWINGS_TIP, verdictFacts, verdictInputs} from "./signal-detail.component";
 import {computeSignal, OWNERS_CONTEXT, TARGET_CONTEXT} from "../signal";
 import {DropNews} from "../drop-news";
 import {Reading} from "../reading";
@@ -589,6 +589,64 @@ describe('swingFacts: a stock between calm and volatile', () => {
 // Pre-registered #12 (tools/signal-backtest/quality_rules.py, FLAG ONLY): a stock whose year of prices holds a day
 // that moved by a share split's ratio keeps its mark; its details say what the jump is and what to check, in sight,
 // and the swings row says "jump" in place of its group's word.
+// Blind review 61 (2026-11-28): with the year of prices not loaded, the details said the fall was "under 4%, a gradual
+// slide, not one news event" (the same stock's biggest fall was several times larger), and "Risk of this stock" was
+// gone without a word. Nothing about the fall is worked out without the prices, and the risk part says why it is empty.
+describe('SignalDetailComponent: a stock whose year of prices did not load', () => {
+  beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+
+  it('says the fall is not known, in the row and in the sentence, rather than a gradual slide', () => {
+    const none: DropNews = {headlines: []};
+    expect(dropFact(none, 36, false)).toEqual({label: 'Biggest one-day fall', value: 'not known: the year of prices did not load', quiet: true});
+    expect(dropFacts(none, 36, false)).toBe('The biggest one-day fall is not known: the year of prices did not load.');
+    expect(dropFact(none, 36)?.value).withContext('with the prices, a slide is a slide').toBe('under 4% · a gradual slide, not one news event');
+  });
+
+  it('keeps "Risk of this stock", with one line on what is missing and how to get it', () => {
+    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
+    const stock = makeStock({symbol: 'ABCD', price: 64, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120})});
+    const fixture = TestBed.createComponent(SignalDetailComponent);
+    fixture.componentRef.setInput('stock', stock);
+    fixture.componentRef.setInput('news', {headlines: []});
+    fixture.componentRef.setInput('today', '2026-11-21');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    expect(clean(el.querySelector('.about-stock h4'))).toBe('Why DIP BUY');
+    expect(NO_HISTORY).toBe('The year of prices did not load today, so its swings and its biggest one-day fall are not known. Reload prices to see them.');
+    const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent?.trim() === 'Risk of this stock');
+    expect(risk).withContext('the part stays').toBeTruthy();
+    expect(Array.from(risk!.querySelectorAll('li')).filter(it => !it.closest('[hidden]')).map(clean)).toContain(NO_HISTORY);
+    const fall = Array.from(el.querySelectorAll('dl.fall-fact > div')).map(row => [clean(row.querySelector('dt')), clean(row.querySelector('dd'))]);
+    expect(fall).toEqual([['Biggest one-day fall', 'not known: the year of prices did not load']]);
+    expect(el.querySelector('dl.fall-fact > div')!.classList).withContext('in the quiet ink').toContain('quiet');
+    expect(el.textContent).not.toContain('gradual slide');
+  });
+});
+
+// Blind review 61 (2026-11-28): "For it" and "Neither" broke across lines, one as "Neith" / "er", where the figures
+// beside them were long. The names stay whole on their line; the figures wrap.
+describe('SignalDetailComponent: the names of the context line', () => {
+  it('never shrink or wrap', () => {
+    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
+    const fixture = TestBed.createComponent(SignalDetailComponent);
+    fixture.componentRef.setInput('stock', makeStock({
+      symbol: 'ABCD', price: 64, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}),
+      closes: flatCloses(250, 64),
+    }));
+    fixture.componentRef.setInput('today', '2026-11-21');
+    fixture.detectChanges();
+    const names = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('dl.context-names dt'));
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) {
+      const style = getComputedStyle(name);
+      expect(style.whiteSpace).withContext(name.textContent!).toBe('nowrap');
+      expect(style.flexShrink).withContext(name.textContent!).toBe('0');
+    }
+  });
+});
+
 describe('SignalDetailComponent: a stock whose price jumped by a share split\'s ratio in a day', () => {
   beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
   afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));

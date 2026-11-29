@@ -362,7 +362,11 @@ li {
   cursor: help;
 }
 
+// Whole on their line, the figures beside them wrapping: "Neither" broke as "Neith" / "er" where the figures were
+// long (blind review 61, 2026-11-28).
 .context-names dt {
+  flex: none;
+  white-space: nowrap;
   text-decoration: underline dotted var(--ink-3);
   text-underline-offset: 3px;
 }

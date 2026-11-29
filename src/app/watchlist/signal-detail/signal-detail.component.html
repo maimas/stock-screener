@@ -100,7 +100,7 @@
            sight, some 20 words around three figures (a review of the page's words, 2026-11-28), and opens with the
            details' other sentences. -->
       <dl class="fact-rows mark-facts plain fall-fact" *ngIf="fallFact">
-        <div><dt>{{ fallFact.label }}</dt><dd><app-fig-text [text]="fallFact.value"></app-fig-text></dd></div>
+        <div [class.quiet]="fallFact.quiet"><dt>{{ fallFact.label }}</dt><dd><app-fig-text [text]="fallFact.value"></app-fig-text></dd></div>
       </dl>
       <p class="fall" appMoreRest="details.words"><app-fig-text [text]="fall"></app-fig-text></p>
       <!-- The headlines are shown until the Claude Code on this computer was asked to read the news; then its reading is. -->
