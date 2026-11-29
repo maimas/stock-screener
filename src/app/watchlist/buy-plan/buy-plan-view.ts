@@ -8,6 +8,9 @@ import {BuyPlan, money, PlanFigure, PlanMix, signedMoney} from './buy-plan';
 import type {Score} from './scorecard';
 import {afterPurchase, LookThrough} from './look-through';
 
+/** The box's name. Kept here, with no Angular, so a pure module (the plan card's steps) can name the box. */
+export const BUY_PLAN = 'Buy plan';
+
 export type FigureView = { key: string, label: string, value: string, tag: Tag, tip: string, tone?: 'loss' | 'gain' };
 
 export type PickRow = {

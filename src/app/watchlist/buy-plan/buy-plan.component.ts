@@ -13,7 +13,7 @@ import {OrderPlaceComponent} from "../order-place/order-place.component";
 import {TipOnFocusDirective} from "../tip-on-focus.directive";
 import {ariaSortOf, directionIn, inOrders, ordersAfterClick, RowOrder} from "../row-order";
 import {buildBuyPlan, BuyPlan, BuyPlanInput, DEFAULT_CONFIG, evaluateAmounts} from "./buy-plan";
-import {BuyPlanView, ExposureRow, exposuresOf, HeadLine, lessThanAShare, PickRow, TAG_HELP, viewOf} from "./buy-plan-view";
+import {BUY_PLAN, BuyPlanView, ExposureRow, exposuresOf, HeadLine, lessThanAShare, PickRow, TAG_HELP, viewOf} from "./buy-plan-view";
 import {countedValue, DEFAULT_BUDGET_PERCENT, elsewhereOf, lookThroughOf, OtherPortfolio, planInputFor, PlanSources} from "./plan-input";
 import {scoreboardOf, ScoreboardView, SHADOW_STATUS_KEY} from "./scoreboard-view";
 import {StoreService} from "../store.service";
@@ -28,7 +28,7 @@ type Column = 'symbol' | 'group' | 'amount' | 'risk' | 'score' | 'bad' | 'typica
 /** The columns a first click orders from the top (A first, or the smallest first). */
 const FROM_THE_TOP = new Set<Column>(['symbol', 'group']);
 
-export const BUY_PLAN = 'Buy plan';
+export {BUY_PLAN};
 
 /** What the box says about itself, behind its one "How to read this". */
 /** Under the headline: how the plan's amounts stand beside the sizes in "Could add". */

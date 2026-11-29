@@ -5,7 +5,8 @@ import {provideHttpClient} from "@angular/common/http";
 import {HttpTestingController, provideHttpClientTesting} from "@angular/common/http/testing";
 import {Stock} from "../../api/microsoft-money.service";
 import {Recommendation, SizingInput} from "../recommendations";
-import {BUY_PLAN_VS_COULD_ADD, BuyPlanComponent} from "./buy-plan.component";
+import {BUY_PLAN, BUY_PLAN_VS_COULD_ADD, BuyPlanComponent} from "./buy-plan.component";
+import {BUY_PLAN as VIEW_NAME} from "./buy-plan-view";
 import {fingerprintOf} from "./review-view";
 import {ClaudeViewService} from "../claude-view.service";
 
@@ -48,6 +49,7 @@ describe('BuyPlanComponent', () => {
 
   it('shows the plan\'s figures, each with its name and what it rests on', () => {
     expect(text()).toContain('Buy plan');
+    expect(BUY_PLAN).withContext('the component hands on the name of the pure module').toBe(VIEW_NAME);
     const labels = all('.fact dt').map(it => it.textContent?.trim());
     expect(labels).toEqual(jasmine.arrayContaining(['Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget for this purchase']));
     expect(all('.fact .tag').map(it => it.textContent?.trim())).toContain('Tested');

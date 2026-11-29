@@ -1,9 +1,17 @@
 import {buildBuyPlan, BuyPlanInput, evaluateAmounts, money, PlanCandidate, signedMoney} from './buy-plan';
-import {exposuresOf, lessThanAShare, viewOf} from './buy-plan-view';
+import {BUY_PLAN, exposuresOf, lessThanAShare, viewOf} from './buy-plan-view';
 import {lookThrough} from './look-through';
 
 // What the Buy plan box prints: figures with their names and tags, the picks as rows, and a reason under the pointer
 // for every number. Made-up symbols and amounts.
+// The box's name lives in this pure module, so a pure module elsewhere (the plan card's steps) can name the box
+// without pulling in the component and its services; the component hands on the same name.
+describe("the Buy plan box's name", () => {
+  it('is "Buy plan"', () => {
+    expect(BUY_PLAN).toBe('Buy plan');
+  });
+});
+
 describe('viewOf', () => {
   const candidates: PlanCandidate[] = [
     {symbol: 'AAA', cases: {bad: 23, typical: 4.3, good: 41}, volatility: 30, context: {}},
