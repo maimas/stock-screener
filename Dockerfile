@@ -29,6 +29,9 @@ COPY tools/store ./tools/store
 COPY tools/server ./tools/server
 COPY tools/recorder ./tools/recorder
 COPY tools/claude ./tools/claude
+# The weekly shadow purchase, run by the daily recording. Every file the server loads must be copied here:
+# tools/server/dockerfile.test.js checks it.
+COPY tools/shadow ./tools/shadow
 # What the tests say, quoted to Claude with a stock's figures: read when asked, so it is never a number typed twice.
 COPY tools/signal-backtest/quoted_figures.json ./tools/signal-backtest/quoted_figures.json
 COPY --from=build /app/dist/material-pro-angular-lite ./dist
