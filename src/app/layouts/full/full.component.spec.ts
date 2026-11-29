@@ -91,6 +91,25 @@ describe('FullComponent: the frame around the page', () => {
     expect(button().textContent).toContain('Reload prices');
   });
 
+  // A review (2026-11-28): one list failed while the others loaded, and the bar said that every price was an old one.
+  it('says that some prices could not be loaded when only some lists failed', () => {
+    const {fixture, el, status} = shown();
+    status.failed = true;
+    status.partly = true;
+    fixture.detectChanges();
+    const said = el.querySelector('header .failed')!.textContent!;
+    expect(said).toContain('Some prices could not be loaded.');
+    expect(said).not.toContain('reloaded');
+    // A review (2026-11-28): the bar named no list, and the time of the prices that did load went from it.
+    status.latest = new Date(2026, 10, 21, 17, 55);
+    status.failedNames = ['ACME list'];
+    fixture.detectChanges();
+    expect(el.querySelector('header .failed')!.textContent).toContain('Prices of ACME list could not be loaded.');
+    expect(el.querySelector('header .as-of')?.textContent).withContext('the time of the others stays').toContain('Prices as of');
+    status.failedNames = [];
+    status.partly = false;
+  });
+
   it('says that the prices could not be loaded at all when there are none from before', () => {
     const {fixture, el, status} = shown();
     status.failed = true;

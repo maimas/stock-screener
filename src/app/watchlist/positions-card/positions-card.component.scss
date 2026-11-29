@@ -3,6 +3,12 @@
   color: var(--ink);
 }
 
+// The box is measured, not the window: beside "Could add" on a very wide window it is narrower (1,196px inside at
+// 2560) than alone in a laptop's window (1,344px at 1440).
+mat-card-content {
+  container-type: inline-size;
+}
+
 // The top of the box, read downwards: the title, then which portfolio.
 .header {
   display: grid;
@@ -45,6 +51,7 @@
   .today {
     display: grid;
     grid-template-columns: minmax(0, 820px) minmax(300px, 580px);
+    grid-template-rows: auto 1fr;
     justify-content: start;
     column-gap: 64px;
     align-items: start;
@@ -60,9 +67,11 @@
     gap: 12px;
   }
 
+  // The plan's lines over both rows: the second row (the AI's reading of the portfolio) then starts right under the
+  // numbers, not under the plan's last line, which left 300px empty between them at 1440 and 1707.
   .today > .plan-lines {
     grid-column: 1;
-    grid-row: 1;
+    grid-row: 1 / span 2;
     margin-top: 0;
   }
 
@@ -91,12 +100,14 @@
   color: var(--ink);
 }
 
-// Which columns the table shows, at the end of the heading's line and so right above the table's own end: the
-// same control as above the lists, in the same words, so it is known when it is met again. Material's toggle is
-// 48px tall, too loud for a choice of columns; its label lives inside the toggle, hence ::ng-deep.
+// Which columns the table shows, on the heading's line right after the headline: the same control as above the
+// lists, in the same words, so it is known when it is met again. It stood at the box's right edge, meant to be over
+// the table's end, but the table is as wide as its cells and a review found it "detached at the far right" on a
+// 1920 and a 2560 window. Material's toggle is 48px tall, too loud for a choice of columns; its label lives inside
+// the toggle, hence ::ng-deep.
 .columns {
   align-self: center;
-  margin-left: auto;
+  margin-left: 10px;
   font-size: var(--text-data);
 }
 
@@ -244,6 +255,15 @@ input:focus-visible {
 }
 
 // An entry that was not taken, said right under the two fields in the colour of a loss.
+.limit-warning {
+  flex-basis: 100%;
+  margin: 0;
+  max-width: var(--measure);
+  font-size: var(--text-data);
+  line-height: 1.5;
+  color: var(--warn);
+}
+
 .problem {
   flex-basis: 100%;
   margin: 0;
@@ -343,6 +363,27 @@ input:focus-visible {
   gap: 4px 16px;
 }
 
+// The question before a holding is removed, and then its notice, in a row of the table that spans it: kept at the
+// left of the box while the table is scrolled sideways (the × is at the right end).
+tbody tr.ask-row td,
+tbody tr.removed-row td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: var(--surface-2, #f6f7f9);
+}
+
+.in-sight {
+  position: sticky;
+  left: 0;
+}
+
+tbody tr.removed-row .in-sight {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
 .ask .question {
   font-weight: 500;
   color: var(--ink);
@@ -403,9 +444,11 @@ input:focus-visible {
   color: var(--ink-3);
 }
 
-// What to do after acting on the plan: under the table and its legend, at the size of the sentences around it.
+// What to do after acting on the plan: under the table, at the size of the sentences around it, and on one line
+// where the box has the room.
 .note.how {
   margin-top: 12px;
+  max-width: none;
 }
 
 // A heading that explains itself when pointed at or reached with the keyboard is marked as in the lists: a dotted
@@ -438,11 +481,76 @@ th[appTipOnFocus] > span {
   max-width: 100%;
 }
 
-// The notes stay beside the table down to a column of about 40 characters: in the box beside "Could add" on a wide
-// window they used to drop under a long table and run to the foot of the screen, with a blank band beside the rows.
-.holdings > .notes-about {
-  flex: 1 1 264px;
-  max-width: var(--measure);
+// The foot of the table: the two "case" columns added up for the marked stocks, as if their cases came true
+// together. A line sets it off from the rows; its name is quiet, its two figures as strong as a total is.
+tfoot .together th,
+tfoot .together td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--ink-3);
+  border-bottom: 0;
+}
+
+tfoot .together th {
+  text-align: right;
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+tfoot .together td.num {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+tfoot .together th .sub {
+  font-size: inherit;
+}
+
+// Under the table, in sight: when the three cases were tested. A caption's size and ink, on one line.
+.caveat {
+  margin: 8px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+// In the row of a stock without a purchase date, where the weeks would stand: the way to add the date.
+.add-date {
+  font-size: var(--text-data);
+}
+
+// The comparison with the market, and what the entries come to under the fields: figures with their names
+// (`dl.facts`, styles.scss). The comparison has the line under the headline to itself, so that the choice of
+// columns stays at the end of the headline's line, above the table's own end, at every width.
+.own-facts {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+.settings-facts {
+  margin-top: 8px;
+  max-width: 580px;
+}
+
+// The one control of the box's explanations, at its foot. Opened in a wide box they run in columns (in one column
+// of 56 characters they stood beside an empty box): each block keeps together. The body belongs to the control's
+// own view, hence ::ng-deep.
+.about {
+  margin-top: 6px;
+}
+
+@media (min-width: 1200px) {
+  .about ::ng-deep .about-body {
+    columns: 2 440px;
+    column-gap: 56px;
+  }
+
+  .about ::ng-deep .about-body > * {
+    break-inside: avoid;
+    margin-top: 0;
+    margin-bottom: 10px;
+  }
 }
 
 // The table scrolls sideways inside this box when the box is narrower than the table (a phone). The box is the
@@ -484,6 +592,122 @@ table.every td.group {
 
 table.every td.row-actions {
   padding: 0;
+}
+
+// In a box under 1,400px every column with those gaps does not fit: beside "Could add" on a 2560 window the table
+// was 1,323px in a box of 1,196px, and since "Typical" joined it, 1,375px in the 1,344px of a 1440 window; "Bought"
+// and the remove button were cut off. The gaps are closer there, and the few words under the weeks ("DIP BUY
+// today: counts from today") may take two lines.
+@container (max-width: 1399px) {
+  table.every th,
+  table.every td {
+    padding-right: 8px;
+  }
+
+  table.every th.group,
+  table.every td.group {
+    padding-left: 8px;
+  }
+
+  table.every td.row-actions {
+    padding: 0;
+  }
+
+  table.every .held-note {
+    max-width: 17ch;
+    white-space: normal;
+  }
+
+  // The arrow of the column the rows follow hangs in the room after its heading, which is 8px here: at its full
+  // size it reached 4px into the next heading ("Result" ran into "Market since"). Smaller and closer, it stays clear.
+  table.every .sort::after {
+    left: calc(100% + 1px);
+    transform: scale(0.75);
+    transform-origin: left center;
+  }
+}
+
+/// Between those two, the amount beside the plan's word is what gives way: it stands under the word, in the rows
+// that have one, when every column would otherwise be wider than the box (4px at a 1280 window with its scroll bar).
+@container (min-width: 1100px) and (max-width: 1399px) {
+  table.every td.plan {
+    white-space: normal;
+  }
+
+  table.every td.plan > span {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  table.every td.plan > .plan-verb {
+    margin-right: 8px;
+  }
+
+  table.every td.plan > .plan-note {
+    margin-left: 0;
+  }
+}
+
+// In a box under 1,100px (a window of about 1,100px) every column was 1,136px in a box of 1,004px, and of 989px
+// with the window's scroll bar: "Bought" and the remove button were off the edge. There the table is set a size
+// smaller, its cells stand 6px apart, a stock's mark stands under its symbol and the result in percent under the
+// result in dollars. The key columns, since "Swings" and "Against" joined them (96px too wide, 111px with the
+// scroll bar), only a size smaller and 6px apart: 912px, each row as tall as in a wider box. (With every cut they were 795px
+// in the box of 1,004px, their rows three lines tall, which a review found.) (`.key`, not `table`: the rules must
+// outweigh the 8px of every column under 1,400px.)
+@container (max-width: 1099px) {
+  table:is(.every, .key),
+  table:is(.every, .key) .sub,
+  table:is(.every, .key) .held-note {
+    font-size: var(--text-meta);
+  }
+
+  table:is(.every, .key) th,
+  table:is(.every, .key) td {
+    padding-right: 6px;
+  }
+
+  table:is(.every, .key) th.group,
+  table:is(.every, .key) td.group {
+    padding-left: 6px;
+  }
+
+  // "Good case" is set to the right and "Against" to the left: 6px apart their two dashes read as one ("— —", three
+  // reviews). As in "Could add", a column that starts another kind has room on its left too.
+  table:is(.every, .key) th.against-head,
+  table:is(.every, .key) td.against {
+    padding-left: 6px;
+  }
+
+  table:is(.every, .key) td.row-actions {
+    padding: 0;
+  }
+
+  table.every th .verdict-pill {
+    display: block;
+    width: fit-content;
+    margin: 2px 0 0;
+  }
+
+  table.every td .sub.percent {
+    display: block;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  // Made smaller from its left, so that the last heading's arrow (there, unseen, on every heading) ends within its
+  // cell's 6px: around its middle it reached 0.8px past them, and the table scrolled by 1px at a 1,100 window.
+  table:is(.every, .key) .sort::after {
+    left: 100%;
+    transform: scale(0.7);
+    transform-origin: left center;
+  }
+
+  // A heading takes the click on the room after it as far as its cell's 6px: the 16px of a wider box reached 10px
+  // past the key columns' last heading, and the table scrolled sideways by that much.
+  table:is(.every, .key) .sort::before {
+    right: -6px;
+  }
 }
 
 // While the first prices are arriving: the room the table will take, drawn as its rows' lines, so that what
@@ -566,6 +790,28 @@ th[aria-sort="ascending"] .sort::after {
 th[aria-sort="descending"] .sort::after {
   margin-top: -2px;
   border-top-color: currentColor;
+}
+
+// A column that orders the rows after the first one (added with Shift+click) has the same arrow, also under the
+// pointer, and stands in the full ink like the first.
+th[data-order] .sort {
+  color: var(--ink);
+}
+
+th[data-order="asc"]:not([aria-sort]) .sort::after,
+th[data-order="asc"]:not([aria-sort]) .sort:hover::after,
+th[data-order="asc"]:not([aria-sort]) .sort:focus-visible::after {
+  margin-top: -6px;
+  border-top-color: transparent;
+  border-bottom-color: currentColor;
+}
+
+th[data-order="desc"]:not([aria-sort]) .sort::after,
+th[data-order="desc"]:not([aria-sort]) .sort:hover::after,
+th[data-order="desc"]:not([aria-sort]) .sort:focus-visible::after {
+  margin-top: -2px;
+  border-top-color: currentColor;
+  border-bottom-color: transparent;
 }
 
 // On the way to a click on another column: a paler arrow, the way that column would go first.
@@ -743,5 +989,173 @@ tbody tr:last-child td {
 @media (prefers-reduced-motion: reduce) {
   .name {
     transition: none;
+  }
+}
+
+// ---- "Swings" and "Against", as in "Could add" ----
+// The warning sign beside a swing beyond what the tests saw: the lists' own, in the orange of a warning.
+td.swings .beyond {
+  width: 13px;
+  height: 13px;
+  margin-left: 3px;
+  font-size: var(--text-data);
+  vertical-align: -2px;
+  color: #b34e00;
+}
+
+// What speaks against a stock: short tags in the page's red (the owner's word), a grey dash for nothing.
+td.against {
+  color: var(--ink-3);
+}
+
+td.against.speaks {
+  color: var(--loss);
+}
+
+td.against .count {
+  display: none;
+}
+
+@container (max-width: 1099px) {
+  td.against .tags {
+    display: none;
+  }
+
+  td.against .count {
+    display: inline;
+  }
+}
+
+// ---- The AI's reading of the portfolio as it stands: not tested ----
+// Beside the plan and its numbers, a part of its own with a hairline over it where it stands under them. Its
+// heading is quiet: it is not the plan.
+.ai-stands {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  max-width: 580px;
+}
+
+// In the AI's own colour, the muted violet of "Could add": what the AI says is set apart from the plan.
+.ai-stands-title {
+  margin: 0 0 4px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: #6b4fa0;
+}
+
+// Its ring is the page's own (`:focus-visible`, styles.scss), shown only when the keyboard brought it here.
+.ai-stands-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.ai-stands-title .quiet {
+  font-weight: 400;
+}
+
+.ai-stands .fact-rows {
+  font-size: var(--text-body);
+}
+
+.ai-why,
+.ai-old,
+.ai-note,
+.ai-asking {
+  margin: 4px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+// A reading asked of other holdings says so first, in the AI's colour, with a capital.
+.ai-stands p.ai-old {
+  margin: 0 0 4px;
+  color: #6b4fa0;
+  font-weight: 500;
+}
+
+.ai-stands p.ai-old::first-letter {
+  text-transform: uppercase;
+}
+
+.ai-ask {
+  margin-top: 4px;
+  font-size: var(--text-meta);
+}
+
+// Waiting while the AI answers another question (one at a time): grey and without the hand, and the line under it
+// says what it waits for. Review N found it in the link's blue for minutes, a click doing nothing.
+.ai-ask:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.ai-ask:disabled:hover {
+  text-decoration: none;
+}
+
+.ai-waiting {
+  margin: 2px 0 0;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+// In a wide box it stands under the numbers, in their column.
+@media (min-width: 1200px) {
+  .today > .ai-stands {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+}
+
+// In a box wide enough for a third column it stands beside the numbers, in the room the box had empty at the right.
+// From 2,100px: at 1,800 (a 1,920 window) the third column squeezed the plan's lines to 600px, with an empty block
+// under the numbers (two reviews); there it stands under the numbers, as at 1,440, and the plan has its 820px.
+@container (min-width: 2100px) {
+  .today {
+    grid-template-columns: minmax(0, 820px) minmax(300px, 580px) minmax(300px, 520px);
+  }
+
+  .today > .ai-stands {
+    grid-column: 3;
+    grid-row: 1;
+    margin-top: 0;
+    padding-top: 0;
+    padding-left: 24px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
+// While the AI works: a dot that pulses before the sentence, so a wait of minutes does not look stuck (five reviews
+// found one still sentence). The sentence says how long; a run on this computer cannot be stopped from the page. No
+// pulse where the reader asked for less motion: the dot stays.
+.ai-asking::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #6b4fa0;
+  vertical-align: middle;
+  animation: ai-working 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-working {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-asking::before {
+    animation: none;
   }
 }

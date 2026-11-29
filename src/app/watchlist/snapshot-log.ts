@@ -70,6 +70,17 @@ export function record(log: SnapshotLog, day: string, entry: DayLog, maxDays = 8
   return {v: 1, days};
 }
 
+/**
+ * The day's readings without those that would put "no mark" over a mark recorded earlier that day. A stock's mark
+ * may change within a day, but it does not go: a reading with none is one whose forecasts did not load (a batch that
+ * failed), and over the morning's DIP BUY it had "What's new" say the stock was no longer one (found 2026-11-28).
+ */
+export function keepingMarks(log: SnapshotLog, day: string, entry: DayLog): DayLog {
+  const before = log.days[day]?.s ?? {};
+  return {...entry, s: Object.fromEntries(Object.entries(entry.s)
+      .filter(([symbol, snap]) => snap.v !== '-' || (before[symbol]?.v ?? '-') === '-'))};
+}
+
 /** The start of the stock's current unbroken run as a DIP BUY, or undefined if it is not one today. */
 export function dipBuySince(log: SnapshotLog, symbol: string, today: string): { day: string, price: number, spy?: number } | undefined {
   let start: { day: string, price: number, spy?: number } | undefined;

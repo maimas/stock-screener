@@ -13,7 +13,11 @@
 
 const ABOUT = ['company', 'industry', 'market', 'unclear'];
 const MAX_SOURCES = 3;
-const MAX_SENTENCE = 240;
+/**
+ * A longer answer is taken for no sentence. Above the 80 words a view's sentence about a fall is kept (claude-view.js),
+ * which goes through here: at 240 a sentence the AI wrote longer than asked was lost whole.
+ */
+const MAX_SENTENCE = 600;
 const MAX_NAME = 80;
 const MAX_TITLE = 140;
 
@@ -106,6 +110,28 @@ function pageAddress(text) {
 }
 
 /**
+ * The pages an answer names that a search of the same run really returned: at most three, each once, under the
+ * title the search gave it. A page the answer made up is not among them, so it is never shown.
+ */
+function returnedSources(named, links) {
+  const returned = new Map();
+  (Array.isArray(links) ? links : []).forEach(link => {
+    const address = pageAddress(link?.url);
+    if (address && !returned.has(address)) {
+      returned.set(address, oneLine(link.title ?? '').slice(0, MAX_TITLE) || address);
+    }
+  });
+  const sources = [];
+  (Array.isArray(named) ? named : []).forEach(source => {
+    const address = pageAddress(source?.url);
+    if (address && returned.has(address) && sources.length < MAX_SOURCES && !sources.some(it => it.url === address)) {
+      sources.push({title: returned.get(address), url: address});
+    }
+  });
+  return sources;
+}
+
+/**
  * The reading the page shows, made from Claude's answer and from the pages its searches returned.
  * `no-answer`: the answer is not one plain sentence about one of the four kinds. `no-source`: it names no page the
  * search returned, so there is nothing to check it against and it is not shown.
@@ -122,24 +148,39 @@ function readingFrom(output, links, now) {
   if (!sentence || sentence.length > MAX_SENTENCE || /https?:\/\//i.test(sentence)) {
     return {ok: false, reason: 'no-answer'};
   }
-  const returned = new Map();
-  (Array.isArray(links) ? links : []).forEach(link => {
-    const address = pageAddress(link?.url);
-    if (address && !returned.has(address)) {
-      returned.set(address, oneLine(link.title ?? '').slice(0, MAX_TITLE) || address);
-    }
-  });
-  const sources = [];
-  (Array.isArray(output.sources) ? output.sources : []).forEach(source => {
-    const address = pageAddress(source?.url);
-    if (address && returned.has(address) && sources.length < MAX_SOURCES && !sources.some(it => it.url === address)) {
-      sources.push({title: returned.get(address), url: address});
-    }
-  });
+  const sources = returnedSources(output.sources, links);
   if (!sources.length) {
     return {ok: false, reason: 'no-source'};
   }
-  return {ok: true, reading: {what: /[.!?]$/.test(sentence) ? sentence : `${sentence}.`, about: output.about, sources, readAt}};
+  return {ok: true, reading: {what: /[.!?…]$/.test(sentence) ? sentence : `${sentence}.`, about: output.about, sources, readAt}};
 }
 
-module.exports = {recipe, requestFrom, promptFor, readingFrom};
+/** Words that end in a full stop without ending a sentence: "U.S.", "Inc.", "approx.". */
+const ABBREVIATION = /^(?:(?:[A-Za-z]\.){2,}|(?:Inc|Corp|Co|Ltd|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|approx|est|etc|No|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.)["')\]]*$/;
+
+/** A word that ends a sentence: it ends in ".", "!" or "?", is no abbreviation, and the next word starts a sentence. */
+function endsSentence(word, next) {
+  return /[.!?]["')\]]*$/.test(word) && !ABBREVIATION.test(word) && /^["'(\[]?[A-Z0-9]/.test(next);
+}
+
+/**
+ * A sentence of Claude's in at most so many words, as the page shows it. Over the cap, the whole sentences that fit
+ * are kept (three blind reviews in a row, 2026-11-28, found reasons cut mid-thought, and what was cut was most often
+ * how much or until when); only a single sentence longer than the cap is cut, and it ends with "…", so that it does
+ * not read as if it were whole. A whole one ends with a full stop, whatever sign it came with.
+ */
+function sentenceOf(text, mostWords) {
+  const words = oneLine(text).split(' ').filter(Boolean);
+  if (words.length > mostWords) {
+    for (let at = mostWords - 1; at >= 0; at--) {
+      if (endsSentence(words[at], words[at + 1])) {
+        return words.slice(0, at + 1).join(' ');
+      }
+    }
+    return `${words.slice(0, mostWords).join(' ').replace(/[.,;:!?]+$/, '')}…`;
+  }
+  const whole = words.join(' ');
+  return !whole || /[.!?…]$/.test(whole) ? whole : `${whole.replace(/[,;:]+$/, '')}.`;
+}
+
+module.exports = {recipe, requestFrom, promptFor, readingFrom, oneLine, plainName, isDay, returnedSources, sentenceOf};

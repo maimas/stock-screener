@@ -4,7 +4,7 @@ import {By} from "@angular/platform-browser";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {MatSnackBar} from "@angular/material/snack-bar";
 import {of, Subject} from "rxjs";
-import {WatchlistTableComponent} from "./watchlist-table.component";
+import {startsFolded, WatchlistTableComponent} from "./watchlist-table.component";
 import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {PageView} from "./page-view";
 import {CouldAddComponent} from "./could-add/could-add.component";
@@ -55,9 +55,22 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   it('keeps the watchlist\'s view in the page while it is hidden: what is marked, the lists and the new-list button', () => {
     const fixture = create();
     const classes = Array.from(part(fixture, '.view-watchlist').children).map(it => it.tagName === 'DIV' ? `.${it.className}` : it.tagName.toLowerCase());
-    expect(classes).toEqual(['app-dip-candidates', '.lists-bar', '.lists']);
+    expect(classes).toEqual(['.page-tools', 'app-dip-candidates', '.lists-bar', '.lists']);
     // "New list" is at the top, on the line of "Your lists", not under the last list at the bottom of the page.
     expect(part(fixture, '.lists-bar .new-list button')).toBeTruthy();
+  });
+
+  // The owner, 2026-11-28: "this should probably go on the top of the page". In the line of "Your lists" the choice of
+  // columns and "Find a stock" stood under "Dip candidates", below the first screen of a wide window; the choice sets
+  // the columns of the top table too.
+  it('puts the choice of columns and "Find a stock" at the top of the Watchlist, before "Dip candidates"', () => {
+    const fixture = create();
+    const toggle = part(fixture, '.view-watchlist > .page-tools > mat-button-toggle-group.columns');
+    expect(toggle).withContext('the choice of columns, in the bar at the top').toBeTruthy();
+    expect(toggle!.getAttribute('aria-label')).toBe('Columns shown in the tables');
+    expect(part(fixture, '.view-watchlist > .page-tools > form.find')).withContext('"Find a stock", beside it').toBeTruthy();
+    expect(part(fixture, '.lists-bar .columns')).withContext('not said twice').toBeNull();
+    expect(part(fixture, '.lists-bar form.find')).toBeNull();
   });
 
   it('shows the watchlist\'s view when the address asks for it, and loads no price again', () => {
@@ -142,6 +155,31 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.backFrom('ACME')).withContext('the way back is used up').toBe('');
   }));
 
+  // Found by a review: Esc closed the details of a stock that was opened from the plan and left the reader on the
+  // Watchlist, a view away from what they were doing.
+  it('goes back to the plan when the details of a stock opened from it are closed', fakeAsync(() => {
+    const fixture = create(), page = fixture.componentInstance;
+    const asked: PageView[] = [];
+    page.go.subscribe(view => asked.push(view));
+    page.showStock('ACME');
+    show(fixture, 'watchlist');
+    flush();
+    expect(page.backFrom('ACME')).not.toBe('');
+    page.closeStock({quote: {symbol: 'ACME'}} as never);
+    flush();
+    expect(asked).withContext('to the Watchlist for the stock, and back on closing it').toEqual(['watchlist', 'portfolio']);
+  }));
+
+  it('says beside "Your lists" that a click on one heading ordered every list, and gives the way back', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    expect(page.orderSays).withContext('as the lists start, by mark: nothing to say').toBe('');
+    page.sortLists({active: 'growth', direction: 'desc'});
+    fixture.detectChanges();
+    expect(page.orderSays).toBe('All lists ordered by "Growing"');
+    page.orderByMark();
+    expect(page.orderSays).toBe('');
+  });
+
   it('starts at the top again when the watchlist is opened by its tab: there is nothing to go back to', fakeAsync(() => {
     const fixture = create(), page = fixture.componentInstance;
     show(fixture, 'watchlist');
@@ -150,29 +188,41 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.backFrom('ACME')).toBe('');
   }));
 
-  // Folded, "Dip candidates" is a narrow strip and the lists get the room; the page lays the lists out by it.
-  it('folds "Dip candidates" when its box asks for it, says so to the layout, and remembers it in this browser', () => {
-    const fixture = create(), page = fixture.componentInstance;
-    const view = part(fixture, '.view-watchlist');
-    expect(page.paneFolded).withContext('open to start with').toBeFalse();
-    expect([view.classList.contains('pane-folded'), view.classList.contains('key-columns')]).toEqual([false, true]);
+  // "Dip candidates" is a box across the top of the Watchlist with the table of the marked stocks in it (the owner:
+  // "a table on the top where it becomes a table like the other ones"). The table is shown until the reader puts it
+  // away, in a window of any width; while the box was a pane of sentences it started folded above the lists.
+  it('starts "Dip candidates" with its table shown, until the reader has put it away', () => {
+    expect(startsFolded(null)).toBeFalse();
+    expect(startsFolded('open')).toBeFalse();
+    expect(startsFolded('folded')).withContext('the reader\'s own choice').toBeTrue();
+  });
 
+  it('puts the table of "Dip candidates" away when its box asks for it, and remembers it in this browser', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    expect(page.paneFolded).withContext('shown to start with').toBeFalse();
     page.foldPane(true);
     fixture.detectChanges();
-    expect(view.classList.contains('pane-folded')).toBeTrue();
     expect(part(fixture, 'app-dip-candidates mat-card').classList.contains('folded')).toBeTrue();
-    expect(TestBed.createComponent(WatchlistTableComponent).componentInstance.paneFolded).withContext('the next visit starts folded').toBeTrue();
-
-    // Side by side, each list is told its column, so that it can stand right under the one above it there.
-    const columns = Array.from(view.querySelectorAll<HTMLElement>('.lists > section.list')).map(list => list.style.gridColumnStart);
-    expect(columns.slice(0, 2)).withContext('the first two lists start the two columns').toEqual(['1', '2']);
-    expect(columns.every(column => column === '1' || column === '2')).toBeTrue();
-
-    page.setView('all');
-    fixture.detectChanges();
-    expect(view.classList.contains('key-columns')).withContext('with every column the lists stay one under the other').toBeFalse();
+    expect(TestBed.createComponent(WatchlistTableComponent).componentInstance.paneFolded).withContext('the next visit starts with it away').toBeTrue();
     page.foldPane(false);
     expect(TestBed.createComponent(WatchlistTableComponent).componentInstance.paneFolded).toBeFalse();
+  });
+
+  // The lists stand one under the other at every width, each as wide as the window: the owner asked for them
+  // stacked (2026-11-27). From 2240px two used to stand side by side while they showed their key columns.
+  it('stacks the lists one under the other: no list is put in a column, whichever columns they show', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    const view = part(fixture, '.view-watchlist');
+    const columns = () => Array.from(view.querySelectorAll<HTMLElement>('.lists > section.list')).map(list => list.style.gridColumnStart);
+    expect(columns().length).toBeGreaterThan(1);
+    expect(columns()).withContext('with the key columns').toEqual(columns().map(() => ''));
+    expect(view.classList.contains('key-columns')).toBeFalse();
+
+    page.foldPane(true);
+    page.setView('all');
+    fixture.detectChanges();
+    expect(columns()).withContext('with every column').toEqual(columns().map(() => ''));
+    expect(view.classList.contains('pane-folded')).withContext('the layout does not follow the box').toBeFalse();
   });
 
   // The BUY line says: see "Could add". In a laptop window that box is two screens down.
@@ -355,20 +405,44 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     });
 
     // Found by a review of the page: on a day without prices the Watchlist said so in every list, six alerts and
-    // six buttons. It is said once, above the lists.
-    it('says once above the lists that no price arrived, with one "Try again"', () => {
+    // six buttons; then once above the lists, besides the bar and "Dip candidates": three times in sight (a review,
+    // 2026-11-28). The box at the top says it, with its "Try again"; nothing more above the lists.
+    it('says that no price arrived at the top of "Dip candidates", and not again above the lists', () => {
       const fixture = create(), page = fixture.componentInstance;
       show(fixture, 'watchlist');
-      expect(part(fixture, '.lists-failed')).withContext('while loading').toBeNull();
       state(page, {loading: 0});
       (page as unknown as { failedLists: Set<string> }).failedLists.add('any');
       fixture.detectChanges();
-      const line = part(fixture, '.lists-failed');
-      expect(line.getAttribute('role')).toBe('alert');
-      expect(say(line.querySelector('p'))).toBe('Today\'s prices could not be loaded: the data source did not answer.');
-      const loadAll = spyOn(page, 'loadAll');
-      line.querySelector('button')!.click();
-      expect(loadAll).toHaveBeenCalledTimes(1);
+      expect(page.noPrices).toBeTrue();
+      expect(part(fixture, '.lists-failed')).toBeNull();
+      expect(say(part(fixture, 'app-dip-candidates .failed p'))).toBe('Today\'s prices could not be loaded: the data source did not answer.');
+    });
+
+    // A review (2026-11-28): while the lists came in one by one, the box's counts and rows grew under the reader.
+    it('says in "Dip candidates" how many lists have answered while the first prices come in', () => {
+      const fixture = create(), page = fixture.componentInstance;
+      show(fixture, 'watchlist');
+      const lists = page.shownLists;
+      lists.forEach((list, i) => list.state = i === 0 ? 'ready' : 'loading');
+      state(page, {loaded: true, pending: lists.length, wasComplete: false});
+      expect(page.firstLoadText).toBe(`Still loading: 1 of ${lists.length} lists so far.`);
+      state(page, {pending: 0, wasComplete: true});
+      expect(page.firstLoadText).withContext('every list has answered once').toBe('');
+    });
+
+    // A review (2026-11-27): with no price at all, every list kept only its name, and the reader lost even which stocks
+    // they follow. The symbols need no price.
+    it('names the stocks of a list whose prices did not load', () => {
+      const fixture = create(), page = fixture.componentInstance;
+      show(fixture, 'watchlist');
+      const list = page.shownLists.find(it => it.symbols.length > 0)!;
+      list.state = 'error';
+      state(page, {loading: 0});
+      (page as unknown as { failedLists: Set<string> }).failedLists.add(list.id);
+      fixture.detectChanges();
+      const error = Array.from(fixture.nativeElement.querySelectorAll('.lists section.list .placeholder'))
+        .find(it => say((it as HTMLElement).querySelector('h3')) === list.title) as HTMLElement;
+      expect(say(error.querySelector('.symbols-only'))).toBe(`In this list: ${list.symbols.join(', ')}`);
     });
 
     // Seen on the page: after "Try again" had loaded every price, the bar still said that prices could not be
@@ -429,6 +503,26 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     page.sortLists({active: 'oneYear', direction: 'asc'});
     tables.forEach(table => expect(table.sortTo).toHaveBeenCalledOnceWith('oneYear', 'asc'));
     expect(page.listSort).toEqual({active: 'oneYear', direction: 'asc'});
+  });
+
+  // The owner: "I need tables to support sorting by multiple coluns". A click with the Shift key held adds a column.
+  it('orders every list by several columns once one was added in a list, says them in their order, and goes back to by mark', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    const tables = [{sortTo: jasmine.createSpy('sortTo')}, {sortTo: jasmine.createSpy('sortTo')}];
+    (page as unknown as { tables: unknown }).tables = tables;
+    const also = [{active: 'oneYear', direction: 'desc' as const}];
+    page.sortLists({active: 'group', direction: 'asc', further: also});
+    tables.forEach(table => expect(table.sortTo).toHaveBeenCalledOnceWith('group', 'asc', also));
+    expect(page.listSort).toEqual({active: 'group', direction: 'asc'});
+    expect(page.listSortAlso).withContext('a list shown later starts with them').toEqual(also);
+    expect(page.orderSays).toBe('All lists ordered by "Group", then "Past year"');
+    // A column added to the order the lists start with is said too: they no longer stand as they start.
+    page.sortLists({active: 'signal', direction: 'desc', further: [{active: 'volatility', direction: 'desc'}]});
+    expect(page.orderSays).toBe('All lists ordered by "Mark · dropped", then "Swings"');
+    page.orderByMark();
+    expect(page.listSortAlso).toEqual([]);
+    expect(page.orderSays).toBe('');
+    tables.forEach(table => expect(table.sortTo.calls.mostRecent().args).toEqual(['signal', 'desc']));
   });
 
   // Found by a review of the page: each stock opened from the plan stays open on the watchlist, and they could
@@ -522,12 +616,12 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     });
   });
 
-  describe('"Find a stock", above the lists', () => {
-    it('stands in the line of "Your lists", named for a screen reader, and offers the stocks of the lists while typing', fakeAsync(() => {
+  describe('"Find a stock", at the top of the Watchlist', () => {
+    it('stands in the bar at the top, named for a screen reader, and offers the stocks of the lists while typing', fakeAsync(() => {
       const fixture = create(), page = fixture.componentInstance;
       page.findable = [{symbol: 'ACME', name: 'Acme Tools Inc'}, {symbol: 'ZED', name: 'Zed Energy Corp'}, {symbol: 'ZAP', name: 'Acme Zap Co'}];
       fixture.detectChanges();
-      const form = part(fixture, '.lists-bar form.find')!;
+      const form = part(fixture, '.page-tools form.find')!;
       expect(form.getAttribute('role')).toBe('search');
       expect(say(form.querySelector('label'))).toBe('Find a stock in your lists, by its symbol or its company\'s name');
       const input = form.querySelector('input')!;
@@ -542,7 +636,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
       flush();
     }));
 
-    it('says so beside the field when nothing in the lists fits, keeps what was typed, and takes the sentence back on the next key', () => {
+    it('says so beside the field when nothing in the lists fits, keeps what was typed, and takes the sentence back once something fits', () => {
       const fixture = create(), page = fixture.componentInstance;
       show(fixture, 'watchlist');
       page.findable = [{symbol: 'ACME', name: 'Acme Tools Inc'}];
@@ -551,9 +645,32 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
       fixture.detectChanges();
       expect(say(part(fixture, '.find-problem'))).toBe('"nope" is not in your lists. "Edit list" on a list adds a stock.');
       expect(page.findText).toBe('nope');
-      part(fixture, '#find-stock')!.dispatchEvent(new Event('input'));
+      const field = part(fixture, '#find-stock') as HTMLInputElement;
+      field.value = 'ac';
+      field.dispatchEvent(new Event('input'));
       fixture.detectChanges();
-      expect(say(part(fixture, '.find-problem'))).toBe('');
+      expect(say(part(fixture, '.find-problem'))).withContext('something fits again').toBe('');
+    });
+
+    // A review (2026-11-27): a stock no list has showed nothing while it was typed, and "not in my lists" could not be
+    // told from a search that does not work.
+    it('says so while typing, as soon as two letters or more fit no stock of the lists', () => {
+      const fixture = create(), page = fixture.componentInstance;
+      show(fixture, 'watchlist');
+      page.findable = [{symbol: 'ACME', name: 'Acme Tools Inc'}];
+      fixture.detectChanges();
+      const field = part(fixture, '#find-stock') as HTMLInputElement;
+      const type = (text: string) => {
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        return say(part(fixture, '.find-problem'));
+      };
+      expect(type('ac')).withContext('the start of a symbol').toBe('');
+      expect(type('tools')).withContext('a word of the name').toBe('');
+      expect(type('q')).withContext('one letter: too soon to say').toBe('');
+      expect(type('qq')).toBe('"qq" is not in your lists. "Edit list" on a list adds a stock.');
+      expect(type('')).toBe('');
     });
 
     it('empties the field once the stock is found, ready for the next one', () => {
@@ -751,6 +868,20 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(box.names).withContext('the names of its companies, for the symbols').toEqual({ACME: 'Acme Tools Inc'});
   });
 
+  // The owner asked for a stock's risk to stand in "Could add". The page hands the box the case against each of its
+  // stocks (case-against.ts), by symbol, as it hands it what it knows of each stock.
+  it('hands "Could add" the case against each of its stocks', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    const found = {
+      swings: '85%', beyondTests: false, swingsTip: 'Volatile.', volatility: 85, against: [], againstTip: '', facts: {},
+    };
+    page.couldAddCases = {ACME: found};
+    fixture.detectChanges();
+    const box = fixture.debugElement.query(By.directive(CouldAddComponent)).componentInstance as CouldAddComponent;
+    expect(box.cases).toEqual({ACME: found});
+    expect(Object.keys(create().componentInstance.couldAddCases)).withContext('none before the stocks are known').toEqual([]);
+  });
+
   // How far the stocks of the shown portfolio are one bet: said from what each is worth today and from the year of
   // prices the page has loaded, in place of the sentence that quoted a figure for the last month.
   it('works out for "What you own" how far the stocks of the shown portfolio are one bet', () => {
@@ -765,11 +896,14 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     page.savePosition({symbol: 'ACME', shares: 10, price: 100});
     page.savePosition({symbol: 'ZED', shares: 10, price: 100});
     expect(page.positionsTogether).toBe('Both of your stocks are in Technology. Over the past year your stocks moved like one bet.');
+    // The same as figures, for the place beside the headline of "What you own".
+    expect(page.positionsBet.map(it => [it.label, it.value])).toEqual([['Most money in', 'Technology, both stocks'], ['Moved like', 'one bet']]);
 
     // A third holding whose quote did not load: the sentence would be about two stocks under a headline of three.
     // NO PRICE says what to do; until then the sentence is not shown.
     page.savePosition({symbol: 'GONE', shares: 5, price: 20});
     expect(page.positionsTogether).withContext('a holding has no price').toBe('');
+    expect(page.positionsBet).withContext('nor the figures').toEqual([]);
   });
 
   it('saves the level for taking a profit with the portfolio, and takes a save without one as "no level"', () => {

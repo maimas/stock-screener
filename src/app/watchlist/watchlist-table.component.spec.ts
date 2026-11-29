@@ -4,6 +4,8 @@ import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {WatchlistTableComponent} from "./watchlist-table.component";
 import {PriceStatusService} from "./price-status.service";
 import {stockIdPath} from "../api/msn-requests";
+import {MatTableDataSource} from "@angular/material/table";
+import type {Stock} from "../api/microsoft-money.service";
 
 describe('WatchlistTableComponent: the page and the top bar', () => {
   beforeEach(() => {
@@ -34,6 +36,18 @@ describe('WatchlistTableComponent: the page and the top bar', () => {
     expect(status.pending).withContext('the six starting lists, none answered yet').toBe(6);
   }));
 
+  // A recount (2026-11-28): three headings of the key columns said 64, 54 and 79 words on hover; the longest covered
+  // five rows. The page gives one hover 50 words at most.
+  it('says on hover what the mark, "Growing" and "Next results" mean in 50 words or fewer', () => {
+    const fixture = TestBed.createComponent(WatchlistTableComponent);
+    fixture.detectChanges();
+    const tipOf = (column: string) => fixture.componentInstance.tableDefinition.find(it => it.columnName === column)?.columnTooltip ?? '';
+    for (const column of ['signal', 'growth', 'earnings']) {
+      expect(tipOf(column)).withContext(column).not.toBe('');
+      expect(tipOf(column).trim().split(/\s+/).length).withContext(column).toBeLessThanOrEqual(50);
+    }
+  });
+
   // Found by a review of the page: a reload that failed said nothing, and the old prices looked fresh.
   it('tells the top bar when the prices could not be loaded, so that it can say the ones shown are old', fakeAsync(() => {
     const status = TestBed.inject(PriceStatusService), http = TestBed.inject(HttpTestingController);
@@ -47,6 +61,31 @@ describe('WatchlistTableComponent: the page and the top bar', () => {
     }
     expect(status.pending).toBe(0);
     expect(status.failed).toBeTrue();
+  }));
+
+  // A review (2026-11-28): a list whose prices did not load again kept its old ones with nothing to say so, and the
+  // bar named no list.
+  it('marks a list whose prices did not load again while others did, with their time, and names it to the top bar', fakeAsync(() => {
+    const status = TestBed.inject(PriceStatusService);
+    const fixture = TestBed.createComponent(WatchlistTableComponent);
+    fixture.detectChanges();
+    flushMicrotasks();
+    const page = fixture.componentInstance;
+    const [stale, fresh] = page.shownLists;
+    stale.dataSource = new MatTableDataSource([{quote: {symbol: 'ACME', timeLastUpdated: '2026-11-21T17:55:00Z'}} as unknown as Stock]);
+    stale.state = 'ready';
+    fresh.state = 'ready';
+    (page as unknown as { failedLists: Set<string> }).failedLists.add(stale.id);
+    expect(page.isStale(stale)).toBeTrue();
+    expect(page.isStale(fresh)).toBeFalse();
+    expect(page.staleTime(stale)).toBe(new Date('2026-11-21T17:55:00Z').toLocaleString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}));
+    (page as unknown as { tellBar(): void }).tellBar();
+    flushMicrotasks();
+    expect(status.failedNames).toEqual([stale.title]);
+    expect(status.partly).toBeTrue();
+    status.failedNames = [];
+    status.partly = false;
+    status.failed = false;
   }));
 
   it('stops listening to the top bar once the page is gone', () => {

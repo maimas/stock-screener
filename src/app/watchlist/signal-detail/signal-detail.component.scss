@@ -28,6 +28,26 @@
   color: var(--ink-2);
 }
 
+// The one control for the sentences: at the end of the first line, a size quieter than the links beside it.
+.words {
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  font-size: var(--text-meta);
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.words:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
 // The way back to the view these details were opened from, and "Close these details" at their foot: links, like
 // every other one in the details.
 .back,
@@ -69,21 +89,46 @@
   grid-column: 1 / -1;
 }
 
+// Nothing to say about the reader's stake (a stock without the mark that is not held: the owner had the two
+// headings with "No size" and "Not in this portfolio" under them removed): the group takes no room.
+.your-stake:empty {
+  display: none;
+}
+
 @container (min-width: 760px) {
   .sections {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  // Two columns: this stock down the left (the mark and its risk, then why it dropped), the reader's stake on
-  // the right, beside both.
-  .about-stock,
-  .dropped {
+  // Two columns: what the mark rests on, its risk and the business down the left; on the right the reader's
+  // stake and, under it, why the price dropped, then the AI's view. The stake of a stock that is not held is a
+  // line or two, and with both of the tall groups down the left the details were 868px beside an empty half;
+  // this way the two columns are near each other in height (for a stock that is held they are as they were).
+  .about-stock {
     grid-column: 1;
+    grid-row: 1 / span 3;
   }
 
   .your-stake {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1;
+  }
+
+  .dropped,
+  .sections:has(> .your-stake:empty) .dropped {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .ai-view {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  // (Without a stake to show the first row of the right half is empty and takes no room: why it dropped then
+  // starts at the top, beside the stock.)
+  .sections {
+    grid-template-rows: auto auto 1fr;
   }
 
   // Opened, the rule's two parts stand side by side.
@@ -97,20 +142,69 @@
 
 // From 1280px: three columns of 380px or more, a column a subject. In a narrower list (one of two side by side
 // on a wide window is 1,116px) three columns were 280px each, a few words a line, and the buttons of "What you
-// own of it" wrapped.
+// own of it" wrapped. The stock; the reader's stake over why it dropped (as in two columns); the AI's view in a
+// column of its own (the owner, 2026-11-26: "AI view needs to be in a new column so that it's cleaner UX"). With
+// the stake over the AI's view instead, the details of a held stock were 741px with the middle column half empty.
 @container (min-width: 1280px) {
   .sections {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .about-stock,
-  .dropped {
-    grid-column: auto;
+  .sections {
+    grid-template-rows: auto 1fr;
+  }
+
+  .about-stock {
+    grid-column: 1;
+    grid-row: 1 / span 2;
   }
 
   .your-stake {
-    grid-column: auto;
-    grid-row: auto;
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dropped,
+  .sections:has(> .your-stake:empty) .dropped {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .ai-view {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+// From 1680px, under a stock that is held: four columns of 380px or more, "What you own of it" in one of its own
+// between the stock and why it dropped (the owner, 2026-11-27, of a held stock's details at about 2,000px, the stake
+// over why it dropped: "move the what you own in its column"). A stock that is not held keeps the three columns
+// above: no column stands empty for a stake it does not have. Narrower, four columns would be a few words a line
+// and the stake's buttons would wrap, so it stays over why it dropped there.
+@container (min-width: 1680px) {
+  .sections:has(> .your-stake:not(:empty)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto;
+
+    .about-stock {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .your-stake {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .dropped {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .ai-view {
+      grid-column: 4;
+      grid-row: 1;
+    }
   }
 }
 
@@ -126,22 +220,59 @@ section {
   color: var(--ink-2);
 }
 
-// The line that says so, over the group.
+// The line that opens it: what is behind it, set like a heading of the details, then, quieter, that it is the
+// same under every such stock (so it can be passed over the second time).
 .the-rule .same {
   margin: 16px 0 -8px;
+  max-width: none;
   font-size: var(--text-meta);
-  font-weight: 500;
   color: var(--ink-2);
 }
 
-// A section's heading is what the eye jumps between in three columns of sentences: it is set in the full ink and
-// in bold, never fainter than the text under it, with more room above it than below.
-h4 {
-  margin: 0 0 4px;
+.the-rule .rule-title {
   font-size: var(--text-data);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+// That the rule is the same under every DIP BUY is at the pointer and the keyboard: its title is underlined with dots,
+// as every name that says more at the pointer, and shows the ring when Tab reaches it.
+.the-rule .rule-title.has-tip {
+  cursor: help;
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
+}
+
+.the-rule .rule-title.has-tip:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+// A section's heading is what the eye jumps between in three columns: in the full ink and in bold, the size of the
+// text under it and never smaller than the names of its rows (it was 13px over 14px bold names, and lost to them),
+// with more room above it than below. The owner, 2026-11-26: "clean, clear, easy to read".
+h4 {
+  margin: 0 0 6px;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.4;
   color: var(--ink);
+}
+
+// The rows of every section of the details (the page's `dl.fact-rows`, also in the parts built elsewhere: the
+// business, the AI's view, what you own of it): the name of a row steps back, a size smaller and in the softer ink,
+// so that what it comes to is read first; the figures in it are strong (app-fig-text). As the page's tested strip
+// (`dl.facts`) sets a quiet name beside a strong figure. The owner: "important info needs to catch the eye".
+:host ::ng-deep dl.fact-rows {
+  align-items: baseline;
+  row-gap: 4px;
+}
+
+:host ::ng-deep dl.fact-rows dt {
+  font-size: var(--text-data);
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 p {
@@ -153,31 +284,34 @@ p {
   font-weight: 500;
 }
 
+// The fall as a row, its figure strong: the first thing under "Why it dropped". Its sentence, when the details'
+// sentences are open, under it.
+.fall-fact {
+  margin-bottom: 8px;
+}
+
+.fall {
+  margin-bottom: 8px;
+}
+
 // What the mark rests on: a row a fact. The name of the fact stands first, in bold, in a column of its own, so
 // the names read down and the figures read down; a tick stands before a fact that is enough for DIP BUY, a dash
 // before one that is not (never red: red is a loss on this page, and a WATCH is not one).
-.facts {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 3px 14px;
-  margin: 2px 0 0;
-  max-width: 70ch;
-}
-
-.facts > div {
-  display: contents;
-}
-
-.facts dt {
+// (The grid itself is the page's `dl.fact-rows`, in styles.scss: names and phrases, read down. Here is only what
+// the rows of a mark add to it: the room for a sign before the name.)
+.mark-facts dt {
   position: relative;
   padding-left: 18px;
-  font-weight: 600;
-  white-space: nowrap;
+}
+
+// Rows with nothing to judge (the risk's two figures): no room kept for a sign before the name.
+.mark-facts.plain dt {
+  padding-left: 0;
 }
 
 // A fact that is not enough for the mark: a dash. A fact with nothing to judge (since when it has the mark) has
 // no sign before it.
-.facts .unmet dt::before {
+.mark-facts .unmet dt::before {
   content: "";
   position: absolute;
   left: 2px;
@@ -186,7 +320,7 @@ p {
   border-top: 2px solid var(--ink-3);
 }
 
-.facts .met dt::before {
+.mark-facts .met dt::before {
   content: "";
   position: absolute;
   top: 0.38em;
@@ -198,11 +332,7 @@ p {
   transform: rotate(45deg);
 }
 
-.facts dd {
-  margin: 0;
-}
-
-.facts .needs {
+.mark-facts .needs {
   color: var(--ink-2);
 }
 
@@ -223,6 +353,44 @@ ul {
 li {
   margin: 3px 0;
   max-width: 70ch;
+}
+
+// The lines of the context by name, by whether they speak for the stock, against it, or neither, under the heading.
+// The lines themselves at the pointer: the names underlined with dots, as every name that explains itself is.
+.context-names {
+  margin: 2px 0 4px;
+  cursor: help;
+}
+
+.context-names dt {
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
+}
+
+// The names quiet, their figures in full ink: the figures are what differs from stock to stock.
+.context-names dd {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.context-names dd b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+// Early days: in the quiet ink, as the page's other untested notes.
+.mark-facts .quiet dd {
+  color: var(--ink-2);
+}
+
+// A risk figure that says what it is at the pointer: its name underlined with dots, as the market's figures are.
+.mark-facts .has-tip {
+  cursor: help;
+}
+
+.mark-facts .has-tip > dt {
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
 }
 
 // Untested context keeps its +/- reading from the old tooltip, as a marker rather than a colour wash.
@@ -279,6 +447,12 @@ a:hover {
 .disclaimer {
   color: var(--ink-3);
   font-size: var(--text-meta);
+}
+
+// The headlines are where to read further, not what to read first: a size under the sentences, so the columns'
+// facts are not outshouted by three lines of underlined blue.
+.dropped li {
+  font-size: var(--text-data);
 }
 
 .hint {

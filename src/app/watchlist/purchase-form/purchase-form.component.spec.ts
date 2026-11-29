@@ -52,7 +52,7 @@ describe('PurchaseFormComponent (a purchase recorded in a row of "Could add")', 
   // is the word for buying. So the first thing the form says is what it is: a record of something done, not an order.
   it('says first that it records a purchase already made and buys nothing, then where its numbers come from', () => {
     expect(say(part(create(), '.what'))).toBe('This records a purchase you have made. Nothing is bought here.');
-    expect(say(part(create(), '.intro'))).toBe("Filled in from this row: $2,013 at today's price of 50.00. Change it to what you bought.");
+    expect(say(part(create(), '.intro'))).toBe("Filled in from this row: $2,013 at today's price of $50.00. Change it to what you bought.");
     expect(say(part(create({dollars: undefined}), '.intro'))).withContext('a row without a size').toBe('Enter what you bought.');
   });
 
@@ -161,7 +161,7 @@ describe('PurchaseFormComponent (a purchase recorded in a row of "Could add")', 
     fixture.componentInstance.viaCash = false;
     fixture.detectChanges();
     expect(say(part(fixture, '.caution'))).toBe(
-      "The price paid is 900% above today's price of 50.00. That is $20,130, 10 times the amount in its row ($2,013). " +
+      "The price paid is 900% above today's price of $50.00. That is $20,130, 10 times the amount in its row ($2,013). " +
       'Check the numbers before you record it.');
     expect(part(fixture, '.caution')!.getAttribute('role')).toBe('status');
     expect(submitted(fixture).length).withContext('it is a question, not a refusal').toBe(1);

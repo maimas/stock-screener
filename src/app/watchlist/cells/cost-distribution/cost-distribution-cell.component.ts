@@ -40,6 +40,14 @@ export class CostDistributionCellComponent {
     return this._distribution;
   }
 
+  /**
+   * What the cell shows: the share of owners in profit in whole percent. The heading says "Holders in profit", and
+   * "Could add" writes the same figure the same way; the words stay for a screen reader (`profitText`).
+   */
+  get shortText(): string {
+    return this._distribution ? `${Math.round(this._distribution.profitRatio)}%` : '—';
+  }
+
   get profitText(): string {
     return this._distribution ? `${this._distribution.profitRatio.toFixed(1)}% in profit` : '—';
   }
@@ -69,7 +77,7 @@ export class CostDistributionCellComponent {
       `Average holder cost: ${d.averageCost.toFixed(2)} (${vs > 0 ? '+' : ''}${vs.toFixed(1)}% from here).`,
       '',
       'Teal = bought below today\'s price (in profit), orange = bought above it. Solid line = price, dashed = average cost.',
-      'Context only: in a 2022–2026 backtest this did not predict dip outcomes on its own, so the Signal does not score it.',
+      'Context only: in the tests it did not tell which of the stocks that dropped did well, so the mark does not use it.',
     ].join('\n');
   }
 

@@ -20,10 +20,11 @@ type RatingSegment = {
 /**
  * The five parts of the bar run from red (Sell) to green (Strong Buy), and the word the ratings come to wears the
  * colour of its side. They were grey for a while ("what analysts say cannot be tested"); the owner asked for the
- * colours back on 2026-11-26. The tooltip still says that the rating cannot be tested.
+ * colours back on 2026-11-26. The tooltip still says that the rating cannot be tested. In sentence case ("Strong buy"):
+ * in capitals it stood in the row of the page's tested mark and read as one (a review, 2026-11-27).
  */
 const CONSENSUS_LABELS: Record<string, { label: string, color: string, textColor: string, labelColor: string }> = {
-  strongbuy: {label: 'Strong Buy', color: '#1b7f4b', textColor: '#fff', labelColor: 'var(--gain)'},
+  strongbuy: {label: 'Strong buy', color: '#1b7f4b', textColor: '#fff', labelColor: 'var(--gain)'},
   buy: {label: 'Buy', color: '#a8d5b8', textColor: '#12402a', labelColor: 'var(--gain)'},
   hold: {label: 'Hold', color: '#d5dbdf', textColor: '#2c383f', labelColor: 'var(--ink-2)'},
   underperform: {label: 'Underperform', color: '#f3b4b0', textColor: '#5c1512', labelColor: 'var(--loss)'},

@@ -1,22 +1,96 @@
 import {MoreComponent} from "../more/more.component";
+import {MoreService} from "../more/more.service";
+import {BusinessFactsComponent} from "../business-facts/business-facts.component";
+import {ClaudeViewDetailComponent} from "../claude-view-detail/claude-view-detail.component";
+import {resultsSoonLine} from "../results-soon";
+
+// The sentence lives in a file without a component (results-soon.ts), so that code which is not part of the page
+// can say it too; it is still found here by what imported it from this file before.
+export {resultsSoonLine} from "../results-soon";
 import {MoreRestDirective} from "../more/more-rest.directive";
 import {Component, EventEmitter, HostListener, Input, OnChanges, Output} from "@angular/core";
 import {NgForOf, NgIf} from "@angular/common";
 import {Stock} from "../../api/microsoft-money.service";
-import {DIP_PERCENT, revenueConsensusMillions, signalFor, SignalResult} from "../signal";
-import {AFTER_BUYING_NOTES, DIP_BUY_TEST_NOTES, volatilityNote} from "../evidence";
+import {DIP_PERCENT, OWNERS_CONTEXT, revenueConsensusMillions, signalFor, SignalResult, swingTier, TARGET_CONTEXT} from "../signal";
+import {AFTER_BUYING_NOTES, DIP_BUY_TEST_NOTES, EVIDENCE, inTen, VOLATILITY_GROUPS_NOTE, volatilityNote} from "../evidence";
 import {BIG_DROP_PERCENT, DropNews, Headline} from "../drop-news";
 import {dipBuySince, SnapshotLog, valueBefore} from "../snapshot-log";
 import {NoVerdict} from "../cells/signal/signal-cell.component";
 import {DropReadingComponent} from "../drop-reading/drop-reading.component";
+import {FigTextComponent} from "../fig-text/fig-text.component";
+import {MatTooltipModule} from "@angular/material/tooltip";
+import {losingMoneyFact} from "../loss-risk";
+import {casesFor} from "../sizing";
+import {JUMP_NOTE, jumpNote, jumpWithin} from "../price-jump";
+import {CHECK_AFTER_DAYS, dayAfter} from "../claude-view-record";
+import {shortDay} from "../claude-view";
 
 type ContextLine = { mark: 'plus' | 'minus' | 'neutral', text: string };
+
+/**
+ * The short name of a line of the untested context, as the page names the same fact elsewhere ("Analyst target",
+ * "vs 200D", "Holders in profit"): the names stand in sight under the heading, by whether the line speaks for the
+ * stock, against it or neither. Three bare counts stood there ("For it 2 · Against it 0 · Neither 3"), which read like
+ * a vote on the stock and named nothing (a review, 2026-11-28). A line of a kind not known here is named by its first
+ * words.
+ */
+export function contextName(text: string): string {
+  const moved = /^(Median analyst target|Analysts' EPS estimate|Analysts' revenue estimate)\b.*? (raised|cut) to /.exec(text);
+  if (moved) {
+    const what = moved[1] === 'Median analyst target' ? 'Analyst target' : moved[1] === "Analysts' EPS estimate" ? 'Profit estimate' : 'Sales estimate';
+    return `${what} ${moved[2]}`;
+  }
+  const kinds: [boolean, string][] = [
+    [text.startsWith(TARGET_CONTEXT), 'Analyst target'],
+    [text.startsWith('Analysts rate it'), 'Analyst rating'],
+    [text.includes('(P/E)'), 'P/E'],
+    [text.startsWith('Not profitable'), 'Losing money'],
+    [text.startsWith('High debt'), 'Debt'],
+    [text.includes('from its average of the past 200 days'), 'vs 200D'],
+    [text.includes(OWNERS_CONTEXT), 'Holders in profit'],
+    [/^Reported \d+ days? ago/.test(text), 'Last results'],
+  ];
+  return kinds.find(([is]) => is)?.[1] ?? text.split(/[:;(,]/)[0].trim().split(/\s+/).slice(0, 3).join(' ');
+}
+
+/**
+ * The figure of a line of the untested context, to stand beside its name ("Analyst target +81.0%"): a name alone
+ * asked to be trusted where the page's rule is figures with names (a review, 2026-11-28). Nothing for a line whose
+ * name says it all ("Losing money") or of a kind not known here.
+ */
+export function contextFigure(text: string): string {
+  const first = (pattern: RegExp, after = '') => {
+    const found = pattern.exec(text);
+    return found ? `${found[1].replace('-', '−')}${after}` : undefined;
+  };
+  const owners = text.indexOf(OWNERS_CONTEXT);
+  const figure =
+    first(/^(?:Median analyst target|Analysts' EPS estimate|Analysts' revenue estimate)\b.*\(([+−-]?[\d.]+%)\)$/) ??
+    (text.startsWith(TARGET_CONTEXT) ? first(/\(([+−-]?[\d.]+%) from here/) : undefined) ??
+    // With its scale: "Analyst rating 1.33" gave none (review 24, 2026-11-28).
+    first(/^Analysts rate it ([\d.]+)/, ' (1 buy to 5 sell)') ??
+    first(/^The price is ([\d.]+) times the yearly profit/) ??
+    first(/owes ([\d.]+) times/, '×') ??
+    first(/^The price is ([+−-]?[\d.]+%) from its average of the past 200 days/) ??
+    (owners > 0 ? /([\d.]+)$/.exec(text.slice(0, owners))?.[1]?.concat('%') : undefined) ??
+    first(/^Reported (\d+ days? ago)/);
+  return figure ?? '';
+}
 
 /**
  * One thing a mark rests on, as a row of the details: its name, its figure, what the mark needs of it (where that
  * is a number), and whether it is enough. `ok` is left out where there is nothing to judge.
  */
-export type MarkFact = { label: string, value: string, needs?: string, ok?: boolean };
+export type MarkFact = { label: string, value: string, needs?: string, ok?: boolean, tip?: string, quiet?: boolean };
+
+/** What the two rows of a stock's swings are, at the pointer: a figure with nothing to say what it is read as a forecast. */
+export const SWINGS_TIP = 'How much the price moves up and down in a year (its volatility). The tests put the stocks ' +
+  'they marked into calm, in between and volatile by it: the more a stock swings, the deeper its bad case was.';
+export const FELL_TIP = 'In the tests: of the stocks marked DIP BUY that swing as this one does, how many fell a further ' +
+  '20% or more within 13 weeks of the mark.';
+export const FELL_BETWEEN_TIP = 'In the tests: of the stocks marked DIP BUY, how many fell a further 20% or more within ' +
+  '13 weeks of the mark, the calm ones and the volatile ones apart. There is no figure for the stocks between the two, ' +
+  'so the range of the two is given.';
 
 const NO_VERDICT_TEXT: Record<NoVerdict, string> = {
   'fund': "A fund has no profit of its own, so the mark, which rests on a company's growth, does not apply.",
@@ -40,7 +114,7 @@ const REVISION_DAYS = 20;
   // does for a reader who came by the keyboard. Not a stop for the Tab key.
   host: {tabindex: '-1'},
   standalone: true,
-  imports: [NgIf, NgForOf, DropReadingComponent, MoreComponent, MoreRestDirective],
+  imports: [NgIf, NgForOf, DropReadingComponent, MoreComponent, MoreRestDirective, BusinessFactsComponent, ClaudeViewDetailComponent, FigTextComponent, MatTooltipModule],
   templateUrl: "./signal-detail.component.html",
   styleUrls: ["./signal-detail.component.scss"]
 })
@@ -72,14 +146,41 @@ export class SignalDetailComponent implements OnChanges {
     this.closeDetails.emit();
   }
 
+  /** What the one control at the head of the details opens, here and in the panels handed in: the sentences. */
+  static readonly WORDS = 'details.words';
+
+  constructor(private readonly more: MoreService) {
+  }
+
+  /** The sentences that say the figures in words are shown (asked for once, they stay open under every stock). */
+  get wordsOpen(): boolean {
+    return this.more.isOpen(SignalDetailComponent.WORDS);
+  }
+
+  toggleWords(): void {
+    this.more.toggle(SignalDetailComponent.WORDS);
+  }
+
   title = '';
   lead = '';
   /** What the mark rests on, a row a fact; then, for a DIP BUY, since when it has the mark. */
   facts: MarkFact[] = [];
   tests: readonly string[] = [];
   risks: string[] = [];
+  /** The risk of this one stock as figures: how much its price swings, and how often such stocks fell further in the tests. */
+  riskFacts: MarkFact[] = [];
+  /** There is something to say under "Risk of this stock": a figure or a line. */
+  hasRisk = false;
+  /** The sentence that says those two figures in words: behind "more" while the figures are shown. */
+  swings = '';
+  /** The other lines about its risk (unlike most tested stocks; results due): each shows its first sentence. */
+  otherRisks: string[] = [];
   afterBuying: readonly string[] = [];
   context: ContextLine[] = [];
+  /** The context's lines by name and figure, by whether they speak for the stock, against it, or neither: in sight while folded. */
+  contextNames: { label: string, items: { name: string, figure: string }[] }[] = [];
+  /** The context's lines, each with its marker, at the pointer on their names. */
+  contextTip = '';
   symbol = '';
   /** The company's name, for a search of the news about it. */
   name = '';
@@ -91,7 +192,11 @@ export class SignalDetailComponent implements OnChanges {
   /** Whether that line starts with the name (set stronger), or the name is not known and it starts with the sector. */
   named = false;
   /** What the chart shows: the biggest one-day fall since the high, or that there was none. */
+  /** At the rule's title: what stood beside it in sight. */
+  readonly ruleSame = 'The same under every stock marked DIP BUY.';
   fall = '';
+  /** The fall as a figure with its name, in sight; `fall` says it in a sentence, with the details' other sentences. */
+  fallFact?: MarkFact;
   /**
    * The stock's page at the data source (its chart, the company's figures). A stock's name on the page opens these
    * details; this is the one way out of the app, and it says so.
@@ -119,20 +224,48 @@ export class SignalDetailComponent implements OnChanges {
     this.facts = signal ? [...verdictFacts(signal), ...(since ? [since] : [])] : [];
     this.tests = isDipBuy ? DIP_BUY_TEST_NOTES : [];
     this.afterBuying = isDipBuy ? AFTER_BUYING_NOTES : [];
-    this.risks = [
-      signal?.volatilityTier && signal.volatility !== undefined ? volatilityNote(signal.volatilityTier, signal.volatility) : '',
+    // Every stock marked DIP BUY gets the two figures, also one that is neither calm nor volatile: a review found
+    // "Risk of this stock" under one DIP BUY and not under the next.
+    const swings = isDipBuy && signal?.volatility !== undefined;
+    this.swings = !swings ? '' : signal!.volatilityTier ? volatilityNote(signal!.volatilityTier, signal!.volatility!) : VOLATILITY_GROUPS_NOTE;
+    this.riskFacts = swings ? swingFacts(signal!.volatilityTier, signal!.volatility!)
+      // Not marked DIP BUY: how much its price swings is a fact about it all the same (the list shows it in its row,
+      // and a review found the details silent on it). How often such stocks fell further was tested for marked
+      // stocks only, so that figure is left out here.
+      : signal?.volatility !== undefined ? [{label: 'Swings', value: `${signal.volatility.toFixed(0)}% a year`,
+        needs: `${swingWord(signal.volatility)}tested for stocks marked DIP BUY only`}] : [];
+    // A year of prices with a day that moved by a share split's ratio, or beyond any real day (pre-registered #12,
+    // FLAG ONLY): the swings row says "jump" in place of its group's word, and what the jump is stands among the risks.
+    const jump = jumpWithin(stock);
+    if (jump) {
+      this.riskFacts = this.riskFacts.map(fact => fact.label === 'Swings' ? {...fact, needs: JUMP_NOTE, tip: jumpNote(jump)} : fact);
+    }
+    // A DIP BUY that is losing money has its bad case counted worse, and so a smaller size (pre-registered #10).
+    const losing = losingMoneyFact(casesFor(signal));
+    if (losing) {
+      this.riskFacts = [...this.riskFacts, losing];
+    }
+    this.otherRisks = [
+      jump ? jumpNote(jump) : '',
       signal?.rareInTests ?? '',
       signal?.earningsInDays !== undefined ? resultsSoonLine(signal.earningsInDays) : '',
     ].filter(it => !!it);
+    this.risks = [this.swings, ...this.otherRisks].filter(it => !!it);
+    this.hasRisk = this.risks.length > 0 || this.riskFacts.length > 0;
 
     this.context = [
       ...(signal?.factors ?? []).map(it => ({mark: it.points > 0 ? 'plus' : it.points < 0 ? 'minus' : 'neutral', text: it.reason} as ContextLine)),
       ...this.revisions(symbol),
       ...(signal?.notes ?? []).map(text => ({mark: 'neutral', text} as ContextLine)),
     ];
+    const named = (mark: ContextLine['mark'], label: string) =>
+      ({label, items: this.context.filter(it => it.mark === mark).map(it => ({name: contextName(it.text), figure: contextFigure(it.text)}))});
+    this.contextNames = [named('plus', 'For it'), named('minus', 'Against it'), named('neutral', 'Neither')].filter(it => it.items.length > 0);
+    this.contextTip = this.context.map(it => `${it.mark === 'plus' ? '+' : it.mark === 'minus' ? '−' : '·'} ${it.text}`).join('\n');
 
     this.headlines = this.news?.headlines ?? [];
-    this.fall = dropFacts(this.news);
+    this.fall = dropFacts(this.news, signal?.belowHigh);
+    this.fallFact = dropFact(this.news, signal?.belowHigh);
     this.headlinesIntro = headlinesLine(this.news);
   }
 
@@ -164,10 +297,16 @@ export class SignalDetailComponent implements OnChanges {
     const days = Math.round((Date.parse(this.today) - Date.parse(since.day)) / 86_400_000);
     const spyNow = this.log!.days[this.today]?.spy;
     const index = since.spy && spyNow ? `, the market ${signed((spyNow / since.spy - 1) * 100)}%` : '';
+    // Until the first check, in the quiet ink and with why at the pointer: two days in, these figures stood in the
+    // bold of the tested ones while "Dip candidates" says it is too early to tell (a review of the page's words,
+    // 2026-11-28). The same four weeks as the page's record and the AI's.
+    const firstCheck = dayAfter(since.day, CHECK_AFTER_DAYS);
+    const early = this.today < firstCheck;
     return {
       label: 'Marked',
       value: `${logDay(since.day)}, ${days} day${days === 1 ? '' : 's'} ago at ${since.price.toFixed(2)}: ` +
         `${signed((price / since.price - 1) * 100)}% since${index}`,
+      ...(early ? {quiet: true, tip: `Too early to tell: a few days of prices say little beside tests of 6 months. The first check is on ${shortDay(firstCheck)}.`} : {}),
     };
   }
 
@@ -198,8 +337,13 @@ export class SignalDetailComponent implements OnChanges {
 
 }
 
-/** What the chart shows about the fall: its biggest single day since the high, or that no day stands out. Empty until the news was looked up. */
-export function dropFacts(news: DropNews | undefined): string {
+/**
+ * What the chart shows about the fall: its biggest single day since the high, or that there was none. Empty until
+ * the news was looked up. With how far the price is below its high, it says how much of that drop the day is: a
+ * stock more than a third below its high showed a fall of 9% eight months before, with the cheerful headlines of
+ * that week, under "Why it dropped" (a review, 2026-11-27), and read as the cause.
+ */
+export function dropFacts(news: DropNews | undefined, belowHigh?: number): string {
   if (!news) {
     return '';
   }
@@ -208,7 +352,37 @@ export function dropFacts(news: DropNews | undefined): string {
   }
   // Daily bars are stamped at midnight US Eastern (as UTC), so show the drop's calendar day in UTC.
   const when = news.drop.date.toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
-  return `Biggest one-day fall since the high: ${news.drop.changePercent.toFixed(1)}% on ${when}.`;
+  // The true minus, as everywhere else on the page: a hyphen stood here (a review, 2026-11-28).
+  const day = `Biggest one-day fall since the high: ${news.drop.changePercent.toFixed(1).replace('-', '−')}% on ${when}`;
+  if (belowHigh === undefined || !(belowHigh > 0)) {
+    return `${day}.`;
+  }
+  const share = -news.drop.changePercent / belowHigh, drop = `${belowHigh.toFixed(0)}% drop`;
+  return share >= 0.5 ? `${day}, most of the ${drop}.`
+    : share >= 0.3 ? `${day}, less than half of the ${drop}: the rest came on other days.`
+      : `${day}, a small part of the ${drop}: most of it came on other days.`;
+}
+
+/**
+ * The fall as a figure with its name, a row of the details: "Biggest one-day fall · −17.3% on Nov 5 · under half of the
+ * 36% drop". The sentence that says it (`dropFacts`) stood in sight, some 20 words around three figures (a review of the
+ * page's words, 2026-11-28); it opens with the details' other sentences. Nothing until the news was looked up.
+ */
+export function dropFact(news: DropNews | undefined, belowHigh?: number): MarkFact | undefined {
+  if (!news) {
+    return undefined;
+  }
+  const label = 'Biggest one-day fall';
+  if (!news.drop) {
+    return {label, value: `under ${BIG_DROP_PERCENT}% · a gradual slide, not one news event`};
+  }
+  const when = news.drop.date.toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
+  const day = `${news.drop.changePercent.toFixed(1).replace('-', '−')}% on ${when}`;
+  if (belowHigh === undefined || !(belowHigh > 0)) {
+    return {label, value: day};
+  }
+  const share = -news.drop.changePercent / belowHigh, drop = `${belowHigh.toFixed(0)}% drop`;
+  return {label, value: `${day} · ${share >= 0.5 ? 'most' : share >= 0.3 ? 'under half' : 'a small part'} of the ${drop}`};
 }
 
 /** What leads into the headlines from the week of that fall, or says that there are none. A slide has no such week. */
@@ -239,8 +413,45 @@ export function verdictFacts(signal: SignalResult): MarkFact[] {
       ? {label: 'Dropped', value: 'its highest price of the past year is not known'}
       : {
         label: 'Dropped', value: `${signal.belowHigh.toFixed(1)}% below its highest price of the past year`,
-        needs: `DIP BUY needs ${DIP_PERCENT}% or more`, ok: signal.belowHigh >= DIP_PERCENT,
+        needs: `needs ${DIP_PERCENT}%`, ok: signal.belowHigh >= DIP_PERCENT,
       },
+  ];
+}
+
+/**
+ * How much the price swings and what that meant in the tests, as two rows: the stock's own figure with the group
+ * it puts the stock in, then how many stocks of that group fell a further 20% within 13 weeks of the mark, with
+ * the other group's figure beside it. The same figures as `volatilityNote`, which says them in a sentence.
+ */
+/** "volatile · " or "calm · " by the figure alone, for a stock not marked DIP BUY, as its row says it. */
+function swingWord(volatility: number): string {
+  const tier = swingTier(volatility);
+  return tier === 'high' ? 'volatile · ' : tier === 'low' ? 'calm · ' : '';
+}
+
+export function swingFacts(tier: 'high' | 'low' | undefined, volatility: number): MarkFact[] {
+  const fell = EVIDENCE.fresh.fellPercent;
+  if (!tier) {
+    // Neither calm nor volatile: the tests have a figure for each of those groups and none for the stocks between, so
+    // the row gives the range of the two. It led with the calm stocks' figure for a stock that is not calm (a review,
+    // 2026-11-28).
+    const low = Math.round(Math.min(fell.calm, fell.volatile) / 10), high = Math.round(Math.max(fell.calm, fell.volatile) / 10);
+    const range = low === high ? inTen(fell.calm) : low >= 1 && high <= 9 ? `${low} to ${high} in 10` : `${inTen(fell.calm)} to ${inTen(fell.volatile)}`;
+    return [
+      {label: 'Swings', value: `${volatility.toFixed(0)}% a year`, needs: 'between calm and volatile', tip: SWINGS_TIP},
+      {
+        label: 'Fell a further 20%', value: `${range} stocks like it, within 13 weeks of the mark`,
+        needs: `calm ones ${inTen(fell.calm)}, volatile ones ${inTen(fell.volatile)}`, tip: FELL_BETWEEN_TIP,
+      },
+    ];
+  }
+  const own = tier === 'high' ? fell.volatile : fell.calm, other = tier === 'high' ? fell.calm : fell.volatile;
+  return [
+    {label: 'Swings', value: `${volatility.toFixed(0)}% a year`, needs: tier === 'high' ? 'volatile' : 'calm', tip: SWINGS_TIP},
+    {
+      label: 'Fell a further 20%', value: `${inTen(own)} such stocks, within 13 weeks of the mark`,
+      needs: `${tier === 'high' ? 'calm' : 'volatile'} ones: ${inTen(other)}`, tip: FELL_TIP,
+    },
   ];
 }
 
@@ -249,24 +460,12 @@ function millions(value: number): string {
   return value >= 1000 ? `$${(value / 1000).toFixed(2)}B` : `$${value.toFixed(0)}M`;
 }
 
-/**
- * That the company is about to report its results, and what that does to the mark: said in the page's own words
- * ("reports its results", "mark"), for today, tomorrow or a number of days.
- */
-export function resultsSoonLine(days: number): string {
-  return `Reports its results ${earningsWhen(days)}: the price may swing, and the report will change the growth numbers this mark rests on.`;
-}
-
-function earningsWhen(days: number): string {
-  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
-}
-
 function logDay(day: string): string {
   return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
 }
 
 function signed(value: number): string {
   const fixed = value.toFixed(1);
-  // A change that rounds to nothing is "0.0", never "-0.0".
-  return Number(fixed) === 0 ? '0.0' : `${Number(fixed) > 0 ? '+' : ''}${fixed}`;
+  // A change that rounds to nothing is "0.0", never "-0.0"; the true minus, as everywhere else on the page.
+  return Number(fixed) === 0 ? '0.0' : `${Number(fixed) > 0 ? '+' : ''}${fixed.replace('-', '−')}`;
 }

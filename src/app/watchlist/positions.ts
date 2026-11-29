@@ -36,7 +36,7 @@ export type Portfolio = {
 
 /**
  * Every backtest held a purchase for 26 weeks. Weeks 26 to 52 were tested twice (pre-registered #6 P3 and #7 G4):
- * the kept stocks beat the market on one list and not on the next, so there is no rule beyond 26 weeks, and a
+ * the kept stocks beat the market in one test and not on the next, so there is no rule beyond 26 weeks, and a
  * position older than that is beyond what the tests agree on.
  */
 export const TESTED_DAYS = 26 * 7;

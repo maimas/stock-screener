@@ -13,7 +13,8 @@ import {PositionRow} from "./portfolio-view";
  */
 
 /** The columns of the table that the rows can be ordered by, in the order they stand in. */
-export type SortColumn = 'symbol' | 'plan' | 'value' | 'weight' | 'result' | 'market' | 'bad' | 'good' | 'held' | 'shares' | 'paid' | 'now' | 'bought';
+export type SortColumn = 'symbol' | 'plan' | 'value' | 'weight' | 'result' | 'market' | 'bad' | 'typical' | 'good' | 'held' | 'shares' | 'paid' | 'now'
+  | 'bought';
 export type RowSort = { column: SortColumn, direction: 'asc' | 'desc' };
 
 /** Until a column is clicked: the biggest share of the portfolio first. */
@@ -24,6 +25,11 @@ const PLAN_ORDER: StepKind[] = ['missing', 'trim', 'review', 'hold', 'outside'];
 
 /** The columns read from the top on a first click (A to Z; the plan's order). Every other one starts with its biggest. */
 const FROM_THE_TOP = new Set<SortColumn>(['symbol', 'plan']);
+
+/** Whether a first click on a column's heading starts from the top (A, or what asks for something) and not from its biggest. */
+export function readsFromTheTop(column: SortColumn): boolean {
+  return FROM_THE_TOP.has(column);
+}
 
 /** What the plan says about each stock, by symbol: only the kind of step matters here. */
 type Plans = ReadonlyMap<string, { kind: StepKind }>;
@@ -63,6 +69,10 @@ export function nextSort(current: RowSort, column: SortColumn): RowSort {
 }
 
 /** What a row is ordered by in a column, as its cell shows it: undefined where the cell is a dash. */
+export function positionKey(row: PositionRow, column: SortColumn, plans?: Plans): number | string | undefined {
+  return keyOf(row, column, plans);
+}
+
 function keyOf(row: PositionRow, column: SortColumn, plans?: Plans): number | string | undefined {
   const view = row.view;
   switch (column) {
@@ -84,6 +94,8 @@ function keyOf(row: PositionRow, column: SortColumn, plans?: Plans): number | st
     // The size of the loss, so that "biggest first" is the stock that could lose most.
     case 'bad':
       return row.cases ? dollars(row.risk?.loss) : undefined;
+    case 'typical':
+      return row.cases ? dollars(row.risk?.typical) : undefined;
     case 'good':
       return row.cases ? dollars(row.risk?.gain) : undefined;
     // The cell counts weeks.

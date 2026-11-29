@@ -731,6 +731,115 @@ counted as a fall: for the tuning list's rule E in the later half, 20.0% where i
 still fails. The two free looks (`explore_least_tied.py`, `explore_gain_loss.py`) moved
 by a few tenths and read the same, and their tables are left too.
 
+## Two audits of 2026-11-27: what the page's figures rest on
+
+Asked to "continue researching - if the strategy needs to be change or a new one established, experiment with that
+as well", with full authority. Neither audit adds a rule; neither records a figure.
+
+### The forecast in "growing" was the one at the results (`audit_lookahead.py`)
+
+`fundamentals()` builds the profit outlook from the next quarter's `EpsForecast`, which is the consensus that
+quarter's surprise is measured against (`EpsSurprise = EpsActual - EpsForecast` in 2,670 of 2,692 quarters of the
+validation list): the consensus on the day of the results, up to 13 weeks after the dip date, where the page only
+sees the day's. Re-run on the six out-of-sample lists (the same 994 stocks and 16,652 dips as the quoted table,
+which the script reproduces to the decimal):
+
+| "Growing" as | DIP BUYs | Mean 26w | Median | Over every dip (90% CI, P) |
+|---|---|---|---|---|
+| tested (profit outlook >= 10% or sales >= 15%) | 4,603 | +13.1% | +3.6% | +3.3 (+1.4 to +5.2, 0.2%) |
+| sales >= 15% only, no forecast | 4,024 | +13.8% | +3.5% | +3.9 (+1.8 to +6.2, 0.1%) |
+| sales, or the profit outlook when results are <= 30 days away | 4,197 | +13.6% | +3.4% | +3.7 (+1.7 to +5.8, 0.2%) |
+| sales, or past-year profit up >= 10% (actuals only) | 7,764 | +11.6% | +4.2% | +1.8 (+0.7 to +2.8, 0.5%) |
+
+The look-ahead is real and did not flatter the result: the 579 DIP BUYs that were "growing" by the profit outlook
+alone did worse than the others (+6.7% when the results were more than 45 days away). The quoted figures stand.
+
+### Lists of survivors, and 29 companies that failed (`audit_survivors.py`, `audit_survivors_more.py`)
+
+Every list holds companies that exist today. The provider still serves the prices of failed ones, so 72 US
+companies that went bankrupt, were seized or wound down between 2022 and mid-2026 were written down from memory by
+name, before any of their data was looked at; 64 were found, 6 tickers now belong to another company and were left
+out by name, 29 had a dip the rule could judge in the quoted window (531 dips, 141 DIP BUYs from 18 companies). The
+prices after a failure are over-the-counter prints that mean nothing ($0.000001, weekly jumps of 99,900%), so each
+company's prices stop at its failure date (written from memory, approximate) and a position open then counts at
+the first close on or after it. The failed companies' DIP BUYs averaged -55.4% (6% of them up). Added to the six
+lists (29 companies, 3% of the stocks):
+
+| | Six lists, as quoted | With the failed companies |
+|---|---|---|
+| DIP BUY mean / median / 1 in 10 | +13.1% / +3.6% / -34.6% | +11.1% / +2.3% / -37.7% |
+| DIP BUY over every dip | +3.3 points (P 0.2%) | +3.2 points (P 0.1%) |
+| DIP BUY against the market over the same weeks | +2.9 points | +0.9 points |
+| Volatile DIP BUYs losing money (past 4 quarters), 1 in 10 | -40.2% | -52.8% |
+| Volatile profitable DIP BUYs, 1 in 10 | -40.5% | -42.9% |
+
+Counting the failed companies twice (6% of the stocks) puts DIP BUYs 1.0 point behind the market; the edge over
+every dip stays near +3 at any weight. A 20% stop-loss still lowers the average with them (keep +11.1% against
++7.4%; counted three times +7.4% against +6.0%) and still makes a loss more frequent (58% against 47%), so stops stay
+out. Companies taken over are missing from the lists too; that bias points the other way and is not measured.
+Claude's reading: the DIP BUY edge over other drops survives; the level does not, and once failures count the mark
+earns about what the market does; the risk that lists of survivors hide sits in companies losing money, which led
+to pre-registered #10.
+
+On 30 years of the seven lists used for long-history questions (`explore_quality_long.py`, a free look), the
+research's favourites turned upside down among drops: an operating profit of 10%+ of assets -1.4 points against
+every drop, an operating loss +8.6, buybacks -2.0, issuing shares +1.8. That is what lists of survivors do to a
+quality signal (the loss-makers that failed are missing), so profitability cannot be tested for return on these
+lists, and no such test was spent on the eighth list's history.
+
+### Pre-registered #10: losing money is a risk of its own (`backtest_loss_risk.py`): PASS
+
+Written, reviewed and committed (843bef7) before the eighth list's monthly history was downloaded; run once on its
+201 stocks' month-ends (183 with a drop the test could judge, 12,231 drops of 15%+, entries 1994-2019). The question:
+among drops, is a net loss in the latest filed yearly report a risk beyond how much the stock swings? The reviewer
+found that the first draft's overall gap mostly measured volatility (loss-makers swing more), so the test compares
+inside volatility fifths. On closes only (the provider's monthly high and low are the last day's), rows across a 4x
+monthly jump left out by a rule that reads no outcome (218 drops of 13 stocks).
+
+| | Seven used lists (exploration) | Eighth list (the test) | Mark |
+|---|---|---|---|
+| Bad case, loss-makers minus profitable ones as volatile (M1) | -8.0 points | -5.9 (90% range -11.6 to -1.3, P 1.5%) | -2 or worse, P under 10% |
+| 1994-2006 / 2007-2019 (M2) | -6.8 / -9.3 | -5.7 / -7.0 | both below 0 |
+| Months after which the market fell (M3) | -6.6 | -8.5 | below 0 |
+| Without matching, over all drops (context) | -13.2 | -13.3 | |
+| Entries 2020-2026 (context, not part of the test) | -12.7 | -11.6 | |
+
+Verdict PASS. Power, simulated before the download on 100 random 201-stock draws from the used lists: 87% with the
+gap as seen there, 37% with half of it, 0% with none, so the eighth list's -5.9 sits between "as seen" and "half".
+The averages are not part of the test (on lists of survivors they flatter the loss-makers: +17.1% against +6.1% here).
+
+Consequence, as fixed before the run: the page counts a loss-making DIP BUY's tested bad case 1.15 times its
+volatility group's (the loss-makers' bad case against their whole volatility fifth's, weighted, on all eight lists'
+1994-2019 drops together, 1,156 stocks; 1.11 on the eighth list alone). The sizing rule then gives it a position
+about 13% smaller. "Losing money" on the page is the test's own definition, read from the same yearly reports
+(`src/app/watchlist/loss-risk.ts`). No mark, no order, no reason to sell changes. The figures reach the page through
+`quoted_figures.json` (section `lossRisk`, recorded by the script) and `npm run evidence`; `figures.js` stops an
+update whose verdict differs from this first run's or whose ratio leaves 1 to 1.6.
+
+## Pre-registered #11 and #12: share splits in the prices (`backtest_splits.py`, 2026-11-28)
+
+Written and committed (6b284e8) before the script existed. On the development page one stock's year of daily prices
+jumps x8.9 in a day, so its "Swings" read 637%; a split that the prices or the quote's 52-week high do not adjust
+for would make a false drop from the high, and a growing company would be marked DIP BUY for nothing. Neither
+question adds a rule about returns.
+
+| | Measure | Mark | Result |
+|---|---|---|---|
+| #11 Unadjusted splits in the tested weekly prices? | weeks within 2% (log) of a split ratio, against the same width just outside | FAULT at 5+ and 3x the control | 132 against 120 (1.10x): **CLEAN** |
+| #12 What a jump guard costs the tested DIP BUYs | DIP BUY rows of the quoted table with a split-like or impossible week in their year | WITHHOLD the mark at 1% or less | 130 of 4,603 (2.82%): **FLAG ONLY** |
+
+By ratio the 132 weeks are 1/2: 6, 2/3: 65, 3/2: 56, 2: 5: real weekly moves of a third or a half, spread like the
+control's. Counted as written: without the 23 stocks that have such a week, the DIP BUY mean would be +11.9%
+(quoted +13.1%) and the median +4.3% (+3.6%); under CLEAN nothing is re-recorded, because those moves are real. No
+tested DIP BUY had a week at x0.4 or less or x2.5 or more in its year. Applied as written: the page keeps the mark of
+a stock whose year of daily closes has a guard move, shows its price-history figures without colour and says they
+rest on a price jump. The first run was cut off after its 80th line by the terminal pipe it was read through; the
+unchanged script was run again to the end.
+
+F1, written the same day, is a forward test of the mark through the daily log, to be run once when 20 first marks
+have had 26 weeks (not before 2027-05-27): CONTRADICTED if 30% or more of them lost 31% or more (the strip says 1 in
+10). The reader's own lists are a chosen few, so a pass there proves nothing; only a contradiction changes the page.
+
 ## Known limits of these tools
 
 - Every list is of companies that exist today (survivorship bias), and all weekly tests cover one market period.
@@ -759,6 +868,8 @@ by a few tenths and read the same, and their tables are left too.
   on 255 bars and of its high on 99. It has no earnings history, so it gives no row and no position, and no
   figure rests on it; but nothing guards against such a value, so a stock that had both would have to be caught
   by looking at the bars (found by the reviewer of the correction above).
+- One stock of the sixth list (SNV) has prices of 0.005 to 0.22 under its id, another instrument's. It has no
+  earnings rows there, so it gives no dip and no DIP BUY, and no figure rests on it (seen in #11, 2026-11-28).
 - Universe bookkeeping: weekly-data questions have now been looked at on all eight lists (tuning, holdout,
   validation, mid caps, fresh, sixth, seventh, eighth). Pre-registered #9 used the eighth, the 202 names that
   were kept back: **no unused stocks are left**. A new question about weekly prices has only the future to be

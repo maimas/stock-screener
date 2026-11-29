@@ -20,11 +20,30 @@ const routes = require('./proxy.conf.json');
 const {createMemoryStorage} = require('./tools/store/storage-memory');
 const {startStore} = require('./tools/store/store-server');
 const {readerRoutes} = require('./tools/claude/reader-routes');
+const {viewRoutes, oneAtATime} = require('./tools/claude/view-routes');
+const {runRecipe} = require('./tools/claude/claude-cli');
+const {recipe: readingRecipe} = require('./tools/claude/why-it-dropped');
+const {recipe: viewRecipe} = require('./tools/claude/claude-view');
+const {recipe: compareRecipe} = require('./tools/claude/claude-compare');
+const {portfolioRoutes} = require('./tools/claude/portfolio-routes');
+const {standsRecipe, mixRecipe} = require('./tools/claude/portfolio-ai');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
 const alsoAllow = process.env.DEV_LAN_HOST ? [process.env.DEV_LAN_HOST] : [];
-startStore({storage, port, alsoAllow, routes: [readerRoutes({storage})], where: 'memory only: nothing survives when this server stops'});
+// Claude Code runs one thing at a time here too: a view of a stock waits while a fall is being read, and the other way round.
+const inTurn = oneAtATime();
+const routesOfClaude = [
+  viewRoutes({
+    storage, run: inTurn(question => runRecipe(viewRecipe, question)), compare: inTurn(question => runRecipe(compareRecipe, question)),
+  }),
+  // The Portfolio view's own AI, told the portfolio it judges against (the views' AI above never is).
+  portfolioRoutes({
+    storage, stands: inTurn(question => runRecipe(standsRecipe, question)), mix: inTurn(question => runRecipe(mixRecipe, question)),
+  }),
+  readerRoutes({storage, run: inTurn(question => runRecipe(readingRecipe, question))}),
+];
+startStore({storage, port, alsoAllow, routes: routesOfClaude, where: 'memory only: nothing survives when this server stops'});
 
 const local = {target: `http://127.0.0.1:${port}`, secure: false, logLevel: 'warn'};
 module.exports = {

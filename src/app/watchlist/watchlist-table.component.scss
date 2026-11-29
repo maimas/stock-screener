@@ -1,3 +1,16 @@
+// A list whose prices did not load again: said over its rows, in the colour of a warning, with "Try again". It stands
+// on the page between the list's head and its table, in line with the list's name above it.
+.stale {
+  margin: 4px 0 6px;
+  padding: 0 24px;
+  font-size: var(--text-meta);
+  color: var(--warn);
+}
+
+.stale .link-button {
+  margin-left: 8px;
+}
+
 // A quiet action that reads as a link ("Edit list").
 .link-button {
   margin-left: 4px;
@@ -11,14 +24,30 @@
   cursor: pointer;
 }
 
-// The heading of the lists, with the one control that is about all of them right beside it: at the far end of a
-// wide window the control was more than a thousand pixels from the heading it belongs to.
+// At the top of the Watchlist, before "Dip candidates": the choice of columns and "Find a stock", which are about
+// every table of the page (the owner, 2026-11-28: "this should probably go on the top of the page"). At the start of
+// the line, as low as they were in the line of "Your lists".
+.page-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+}
+
+// The heading of the lists, with what is about the lists alone beside it.
 .lists-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 24px;
   margin: 32px 0 12px;
+}
+
+// That the lists follow a column the reader clicked: a quiet line in the bar, with the way back.
+.order-says {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
 }
 
 .lists-title {
@@ -43,33 +72,65 @@
   margin-bottom: 24px;
 }
 
-// The key columns of every list on one grid (the table fixes its layout where its box has room for it): "Price"
-// starts at the same place in each list, so the lists can be read down the page as one table. The cells live
-// inside the smart table, hence ::ng-deep.
+// The key columns of the lists and of the table at the top on one grid (the table fixes its layout where its box
+// has room for it): a column starts at the same place in every table, so they are read down the page as one. The
+// top table's own "List" stands last, from a box of 1,780px, and a list's last column takes its share there. A
+// review (2026-11-28) found every column 80 to 200px apart between the top table and the lists, and "losing money"
+// cut in "Growing" in both. The cells live inside the smart table, hence ::ng-deep.
 ::ng-deep .smart-table.short {
-  .mat-column-symbol { width: 13%; }
-  // "Group" between the stock and its mark. The widths used to add up to the whole table without it, which left
-  // it in the page and 0px wide: no letter in sight, and a tab stop on nothing.
-  .mat-column-group { width: 6%; }
-  .mat-column-signal { width: 14%; }
-  .mat-column-price { width: 9%; }
-  .mat-column-growth { width: 21%; }
-  .mat-column-earnings { width: 17%; }
-  .mat-column-volatility { width: 11%; }
-  .mat-column-oneYear { width: 9%; }
+  // Nine columns (the AI's untested view stands right after the mark, at the owner's word; the order is the page's
+  // list of columns, not this one's): the shares add up to 100. A column added here has to take its share from
+  // these, or it is 0px wide. They hold from a box of 1,200px (1,152px beside the row's own button, the cells 8px
+  // apart each side) to one of 1,779px. What each column needs there, with room for a heading's arrow and its place
+  // among the columns the rows are ordered by ("Group 1 ▲"): stock 95, group 75, mark 142, AI 132 ("Buy some · 2nd
+  // of A"), price 79, growing 293 ("Profit +NN% ✓ Sales +NNN% ✓ losing money": it was cut by up to 74px at 1280),
+  // next results 120, swings 111, past year 92; what is over goes to "Growing" and the AI. Change them together,
+  // and run the check for cut cells at each width and at 15px less. (At 8.25% a symbol with its "held" tag was cut by
+  // 1px in a window of 1,250px.)
+  .mat-column-symbol { width: 8.4%; }
+  // "Group" between the stock and its mark: a dot and a letter; its heading and arrow are the wider of the two.
+  .mat-column-group { width: 6.51%; }
+  .mat-column-signal { width: 12.33%; }
+  .mat-column-price { width: 6.86%; }
+  // The widest cell of all: two figures with their ticks, and "losing money" after them for a company losing money.
+  .mat-column-growth { width: 25.85%; }
+  // The day of the next report; with how soon it is when that is within two weeks ("Dec 9 in 13 days"), or how the
+  // last report did ("Nov 12 beat 161%").
+  .mat-column-earnings { width: 10.42%; }
+  .mat-column-volatility { width: 9.64%; }
+  .mat-column-oneYear { width: 7.99%; }
+  // The AI's word, small and quiet, and its place in its group after it ("Buy some · 2nd of A").
+  .mat-column-claudeView { width: 12%; }
+  // Its heading ("AI · not tested") takes two lines there, so the column is as wide as its cells need and no wider.
+  th.mat-column-claudeView {
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+// In a box under 1,200px (a window of up to about 1,250px) nine key columns need more than the box has, and the
+// widest cells were cut. "Past year" gives way there, in the lists and in the top table: it is the one key column
+// that is context and not what a mark rests on, and it stays under "All columns". (It gave way under 1,100px until
+// "Growing" came to say "losing money" for a company losing money.)
+@container (max-width: 1199px) {
+  ::ng-deep .smart-table.short .mat-column-oneYear {
+    display: none;
+  }
 }
 
 // With every column shown a list is wider than any window and scrolls sideways. There each column has a least
 // width, the widest it is in any list, so that it starts at the same place in every list and can be read down the
 // page here too (a column was as wide as its own list's content: "Price" stood at 195px in one list and at 251px
-// in the next). A cell with more in it than this still gets the room it needs.
+// in the next). A cell with more in it than this still gets the room it needs. "Growing", "Next results" and
+// "Holders in profit" were measured again after their cells were made shorter at the owner's word (209px, 124px
+// and 141px at their widest, with a heading's arrow): 244px, 230px and 198px left gaps of up to 106px.
 ::ng-deep .smart-table:not(.short) {
   .mat-column-symbol { min-width: 116px; }
   .mat-column-group { min-width: 64px; }
   .mat-column-signal { min-width: 144px; }
   .mat-column-price { min-width: 70px; }
-  .mat-column-growth { min-width: 244px; }
-  .mat-column-earnings { min-width: 230px; }
+  .mat-column-growth { min-width: 216px; }
+  .mat-column-earnings { min-width: 136px; }
   .mat-column-52wRange { min-width: 138px; }
   .mat-column-volatility { min-width: 108px; }
   .mat-column-projection { min-width: 124px; }
@@ -77,7 +138,7 @@
   .mat-column-dividend { min-width: 92px; }
   .mat-column-dayRange { min-width: 120px; }
   .mat-column-trend { min-width: 100px; }
-  .mat-column-holders { min-width: 198px; }
+  .mat-column-holders { min-width: 150px; }
   .mat-column-analystRating { min-width: 170px; }
   .mat-column-ownership { min-width: 130px; }
   .mat-column-oneWeek { min-width: 80px; }
@@ -130,23 +191,6 @@
 // A list that got the keyboard from the link before the one above it: no ring around the whole list.
 .lists > section.list:focus {
   outline: none;
-}
-
-// Not one price arrived: one line above the lists, in the amber of what has to be put right first, with the way on.
-.lists-failed {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: 0 0 12px;
-}
-
-.lists-failed p {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: 500;
-  color: var(--warn);
 }
 
 // In a stock's details: which portfolio its forms record into. The portfolios as small buttons, the chosen one
@@ -284,6 +328,12 @@
   margin: 0 0 12px;
 }
 
+// The stocks of a list whose prices did not load, by symbol: quiet, under what the list says about it.
+.placeholder .symbols-only {
+  font-size: var(--text-meta);
+  color: var(--ink-3);
+}
+
 .skeleton-row {
   background: linear-gradient(90deg, var(--line) 25%, var(--surface-2) 50%, var(--line) 75%);
   background-size: 200% 100%;
@@ -333,110 +383,145 @@
 }
 
 // ---- The two views on a wide window ----
-// Each view is one column until the window is wide enough for two things side by side. The page is made for a
-// browser window that fills a large monitor: what belongs together is then on screen together.
+// Both views are one column at every width: each box, and each list, as wide as the window.
 
-// Portfolio, from 2500px: the plan and what you own on the left, with how the plan was tested right under it, and
-// what could be added on the right, down the side of both. The two share the window evenly: the holdings with their
-// key columns and the notes beside them need about 1,180px, and a row of "Could add" has up to fourteen cells (the
-// stock, what its mark rests on, the plan's numbers, the context, what you own that is like it, "Add"), which
-// need about 1,190px. In a narrower window the two stand one under the other, each as wide as the window. The two
-// columns end where they end: the shorter one leaves its room at the bottom of the page, never a hole in the
-// middle of the first screen.
-@media (min-width: 2500px) {
-  .view-portfolio {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    align-items: start;
-    column-gap: 24px;
-  }
+// Portfolio: the boxes stand one under the other at every width. From 2500px "Could add" stood beside the plan in
+// half the window (about 1,250px); since it has "Your mix", a panel of 300px at the right of its table (the owner's
+// choice of 2026-11-27), it needs the window's whole width.
 
-  .view-portfolio > app-could-add {
-    grid-column: 2;
-    grid-row: 1;
-  }
+// Watchlist: one column at every width. "Dip candidates" is a box across the top with the table of the marked stocks
+// in it (the owner: "a table on the top where it becomes a table like the other ones"), and the lists follow under
+// it. (It used to be a pane beside the lists from 1800px, 232 to 900px wide and pinned under the bar.) The lists
+// stand one under the other at every width, each as wide as the window: the owner asked for them stacked
+// (2026-11-27). From 2240px two of them used to stand side by side while they showed their key columns.
 
-  // Under both, as wide as the window: in the left half only it was a column of text 1,400px tall beside an empty
-  // half of the page.
-  .view-portfolio > app-plan-evidence {
-    grid-column: 1 / -1;
-    grid-row: 2;
+// ---- The table at the top, in "Dip candidates" ----
+// The lists' own table with one more column, "List". It is handed into the box by this page, so its cells are
+// styled from here (inside the smart table, hence ::ng-deep).
+
+// Which list a stock is in: a quiet name. A long one takes a second line inside its row (two lines of this size
+// are lower than a row); one longer still is cut there, and its whole is at the pointer.
+.in-list {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  line-height: 1.2;
+  color: var(--ink-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+// With every column shown a column is as wide as what is in it: the name stays on one line there.
+::ng-deep .smart-table:not(.short) .in-list {
+  white-space: nowrap;
+}
+
+// In a box under 1,780px the top table has the nine key columns of the lists, on their shares, so that its columns
+// stand where theirs do: "List" gives way there (the list a stock is in is also in its details), and it stays under
+// "All columns".
+@container (max-width: 1779px) {
+  ::ng-deep .dip-table .smart-table.short .mat-column-list {
+    display: none;
   }
 }
 
-// Watchlist, from 1800px: the stocks marked DIP BUY in a pane on the left that stays in view under the bar, and the
-// lists on the right. A click on a candidate opens its row in the lists beside it, with the candidates still there
-// to go on to the next one.
-@media (min-width: 1800px) {
-  .view-watchlist {
-    display: grid;
-    grid-template-columns: 480px minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "candidates bar"
-      "candidates lists";
-    align-items: start;
-    column-gap: 24px;
+// From a box of 1,780px the AI's column has the room for its few words of why beside the word ("Buy some · 2nd of
+// A  Strong business, unusually cheap price now" is about 370px; the owner, told the table has the room: "I want
+// it"), in the top table and in the lists alike since 2026-11-28 (the column read three ways, a review). The cell
+// shows them from the same width (the figure stands in the cell's own styles too: change both). The top table's
+// "List" (213px with a name on one line) stands last, and a list's last column takes its share. The other columns
+// keep what their widest cells need, the cells 12px apart each side, of the 1,732px beside the row's own button at
+// 1780; all that is left goes to the reason: 448px at 1780.
+@container (min-width: 1780px) {
+  ::ng-deep .smart-table.short {
+    .mat-column-symbol { width: 5.95%; }
+    .mat-column-group { width: 4.79%; }
+    .mat-column-signal { width: 8.66%; }
+    .mat-column-claudeView { width: 25.87%; }
+    .mat-column-price { width: 5.02%; }
+    .mat-column-growth { width: 17.38%; }
+    .mat-column-earnings { width: 7.39%; }
+    .mat-column-volatility { width: 6.87%; }
+    .mat-column-oneYear { width: 5.77%; }
+    .mat-column-list { width: 12.3%; }
   }
+  ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 18.07%; }
+}
 
-  .view-watchlist > app-dip-candidates {
-    grid-area: candidates;
-    position: sticky;
-    top: calc(var(--bar-height) + 24px);
-    // On a screen too short for the whole pane, the pane scrolls by itself instead of being cut off at the bottom.
-    max-height: calc(100vh - var(--bar-height) - 48px);
-    overflow-y: auto;
+// From 2,240px (a window of 2,288px and wider, up to 2560) the reason has more than its longest few words need
+// (about 400px): with all that was left over it was 770px at 2560, a hole of about 380px between the reason and
+// "Price" (a review, 2026-11-27). Here it gets 420px of need like the others get theirs, and what is left over is
+// spread evenly, about 49px a column at 2240 and 85px at 2560.
+@container (min-width: 2240px) {
+  ::ng-deep .smart-table.short {
+    .mat-column-symbol { width: 6.93%; }
+    .mat-column-group { width: 6.01%; }
+    .mat-column-signal { width: 9.07%; }
+    .mat-column-claudeView { width: 21.39%; }
+    .mat-column-price { width: 6.2%; }
+    .mat-column-growth { width: 15.96%; }
+    .mat-column-earnings { width: 8.07%; }
+    .mat-column-volatility { width: 7.66%; }
+    .mat-column-oneYear { width: 6.79%; }
+    .mat-column-list { width: 11.92%; }
   }
+  ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 18.71%; }
+}
 
-  .view-watchlist > .lists-bar {
-    grid-area: bar;
-    margin-top: 0;
+// While no stock on the page has an answer of the AI (a first visit, or it was never asked: the class "no-ai"),
+// its column holds a dash a row and needs no room for words of why: at 1,920px it was 472px of dashes between the
+// mark and the figures, a quarter of the table (a review, 2026-11-28). It keeps what "Buy some · 2nd of A" needs
+// (132px at 1780, and its even part of what is left over at 2240), and the rest is spread evenly over the other
+// columns, in every table alike, so that the top table's columns still stand over the lists'.
+@container (min-width: 1780px) {
+  :host(.no-ai) ::ng-deep .smart-table.short {
+    .mat-column-symbol { width: 7.98%; }
+    .mat-column-group { width: 6.82%; }
+    .mat-column-signal { width: 10.69%; }
+    .mat-column-claudeView { width: 7.62%; }
+    .mat-column-price { width: 7.05%; }
+    .mat-column-growth { width: 19.41%; }
+    .mat-column-earnings { width: 9.42%; }
+    .mat-column-volatility { width: 8.9%; }
+    .mat-column-oneYear { width: 7.8%; }
+    .mat-column-list { width: 14.31%; }
   }
+  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 22.11%; }
+}
 
-  .view-watchlist > .lists {
-    grid-area: lists;
+@container (min-width: 2240px) {
+  :host(.no-ai) ::ng-deep .smart-table.short {
+    .mat-column-symbol { width: 8.39%; }
+    .mat-column-group { width: 7.47%; }
+    .mat-column-signal { width: 10.53%; }
+    .mat-column-claudeView { width: 8.26%; }
+    .mat-column-price { width: 7.66%; }
+    .mat-column-growth { width: 17.42%; }
+    .mat-column-earnings { width: 9.53%; }
+    .mat-column-volatility { width: 9.12%; }
+    .mat-column-oneYear { width: 8.25%; }
+    .mat-column-list { width: 13.37%; }
+  }
+  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 21.62%; }
+}
+
+// How far apart the cells stand, in the lists and in the top table alike (columns that line up need one spacing):
+// 8px each side in a box of 1,200 to 1,499px, which is what nine key columns need there; the smart table's own 12px
+// over it, 6px under it and 4px under 900px. (The selectors weigh more than the smart table's own rule for the same
+// cells, which carries Angular's attribute selectors.)
+@container (min-width: 1200px) and (max-width: 1499px) {
+  :host ::ng-deep app-smart-table .smart-table.short.mat-mdc-table .mat-mdc-cell:not(.toggle-cell):not(.detail-cell),
+  :host ::ng-deep app-smart-table .smart-table.short.mat-mdc-table .mat-mdc-header-cell:not(.toggle-cell) {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 }
 
-// From 2300px the pane is wide enough for the candidates and what is said about them side by side.
-@media (min-width: 2300px) {
-  .view-watchlist {
-    grid-template-columns: 900px minmax(0, 1fr);
-  }
-}
-
-// ---- The pane folded ("Show less" in "Dip candidates") ----
-// Folded, the pane is a strip as wide as its two columns (a stock, how far it dropped): the lists get the rest.
-@media (min-width: 1800px) {
-  .view-watchlist.pane-folded {
-    grid-template-columns: 232px minmax(0, 1fr);
-  }
-}
-
-// With the pane folded, a wide window has room for two lists side by side while they show their key columns, and
-// most of the Watchlist is on one screen. With every column shown a list needs the whole width, so the lists stay
-// one under the other.
-//
-// The lists differ in length, and a grid lines its rows up across both columns: a short list beside a long one
-// left a hole under it. So the grid has many low rows (4px: `GRID_ROW_PX` in fills-column.directive.ts says the
-// same) and each list takes as many of them as it is tall (`appFillsColumn` measures it); the page says which
-// column a list is in (`columnOfList`), and "dense" sets each list at the first free place of its column. The
-// lists of a column then stand one right under the other, the same gap between them all the way down.
-@media (min-width: 2480px) {
-  .view-watchlist.pane-folded.key-columns > .lists {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 4px;
-    grid-auto-flow: row dense;
-    column-gap: 24px;
-    align-items: start;
-  }
-
-  // The gap under a list is part of the rows it takes.
-  .view-watchlist.pane-folded.key-columns > .lists > .list {
-    margin-bottom: 0;
-  }
+// With every column shown the column has a least width, like the others of a list.
+::ng-deep .dip-table .smart-table:not(.short) .mat-column-list {
+  min-width: 150px;
 }
 
 // "How the plan was tested" while the first prices arrive: in the page, keeping its room, and out of sight. The

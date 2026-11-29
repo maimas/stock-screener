@@ -34,6 +34,24 @@ li.over {
   font-weight: 500;
 }
 
+// The holding as figures with their names: the page's `dl.fact-rows` (styles.scss), the names read down in a
+// column of their own, the figures beside them. Here is only what a holding adds to it.
+// A bad half-year that is over the reader's limit: the colour of a warning, as the sentence had.
+.own-facts .over dd {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+// The same in sentences, once asked for: quieter, under the figures.
+.in-words {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+
+.in-words .holding {
+  margin: 0 0 2px;
+}
+
 .intro,
 .hint {
   color: var(--ink-3);
@@ -123,15 +141,16 @@ input:focus-visible {
   margin: 8px 0 4px;
 }
 
-// What the first-entry form is, before anything else in it: in the full ink, as in the forms of "Could add".
-.what {
-  margin: 0 0 6px;
-  font-size: var(--text-data);
-  font-weight: 500;
-  color: var(--ink);
-}
-
 // "Remove" takes a holding away: it stays in the line of the other three (a wider gap dropped it to a line of its own).
 .actions .remove {
   margin-left: 0;
+  // What it does cannot be put back from here: the red of "Delete list".
+  color: var(--loss);
+}
+
+// "Edit" and "Remove" are the lesser two of the four: closer set, so that all four stand in one row of the
+// details' column ("Remove" used to wrap to a row of its own).
+.actions button[mat-button] {
+  min-width: 0;
+  padding: 0 10px;
 }

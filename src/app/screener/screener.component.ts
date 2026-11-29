@@ -1,5 +1,5 @@
 import {Component} from '@angular/core';
-import {NgForOf, NgIf} from '@angular/common';
+import {DecimalPipe, NgForOf, NgIf} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
 import {SymbolSuggestComponent} from '../shared/symbol-suggest/symbol-suggest.component';
@@ -31,7 +31,7 @@ type ScreenState = 'idle' | 'loading' | 'done' | 'error';
 @Component({
   selector: 'app-screener',
   standalone: true,
-  imports: [NgIf, NgForOf, FormsModule, MatAutocompleteModule, DipCandidatesComponent, SymbolSuggestComponent],
+  imports: [NgIf, NgForOf, DecimalPipe, FormsModule, MatAutocompleteModule, DipCandidatesComponent, SymbolSuggestComponent],
   templateUrl: './screener.component.html',
   styleUrls: ['./screener.component.scss'],
 })

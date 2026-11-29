@@ -1,6 +1,7 @@
 import {TestBed} from "@angular/core/testing";
 import {PlanCardComponent} from "./plan-card.component";
 import {PlanStep, StepKind} from "../plan";
+import {testedStrip} from "../tested-strip";
 
 const step = (kind: StepKind): PlanStep => ({kind, verb: kind, text: 'What to do.', why: 'Why.', items: []});
 const cardWith = (...kinds: StepKind[]) => Object.assign(new PlanCardComponent(), {steps: kinds.map(step)});
@@ -49,14 +50,79 @@ describe('PlanCardComponent', () => {
     expect(card.empty).withContext('not known while prices are arriving').toBe(false);
   });
 
-  it('keeps the evidence off the card: one short line, and a way to the rest', () => {
+  it('keeps the evidence off the card: the tested figures, one quiet line, and a way to the rest', () => {
     const card = cardWith('buy');
-    expect(card.record.length).toBeLessThanOrEqual(110);
-    expect(card.record).toMatch(/Not advice/);
+    expect(card.tested).toEqual(testedStrip());
+    expect(card.disclaimer).toBe('Not advice; no guarantee.');
     let asked = 0;
     card.tests.subscribe(() => asked++);
     card.showTests();
     expect(asked).toBe(1);
+  });
+});
+
+// The owner's word, after a review: the plan's box said "In tests on new stocks: +9.3% ... (the market: +10.2%)" in
+// a sentence, a gain without its loss, while the Watchlist gave another test's +13.1% for the same mark. Both pages
+// now show one strip of figures, from the newest test (the owner's choice between it and all lists pooled).
+describe('PlanCardComponent: what the plan did in its test, as figures', () => {
+  function shown(): HTMLElement {
+    const fixture = TestBed.createComponent(PlanCardComponent);
+    Object.assign(fixture.componentInstance, {steps: [step('buy')]});
+    fixture.detectChanges();
+    return fixture.nativeElement;
+  }
+  const said = (el?: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('shows the same strip as the Watchlist: of what, then six figures with their names, the risk among them', () => {
+    const el = shown(), strip = testedStrip();
+    expect(said(el.querySelector('.record .tested-title'))).toBe(strip.title);
+    expect(strip.title).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
+    const figures = Array.from(el.querySelectorAll('.record dl.facts > div'));
+    expect(figures.map(it => [said(it.querySelector('dt')), said(it.querySelector('dd'))])).toEqual(strip.figures.map(it => [it.label, it.value]));
+    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+    expect(figures.map(it => it.classList.contains('risk'))).withContext('the loss is one of the figures, and marked as the risk').toEqual([false, false, false, false, false, true]);
+  });
+
+  // At a 1,100 window five figures stood on the first line and the risk alone on the second: the six stand on one
+  // line where they fit, and as two rows of three where they do not (as "Dip candidates" sets the same strip).
+  for (const [width, rows] of [[1400, [6]], [1000, [3, 3]], [720, [3, 3]]] as const) {
+    it(`sets the six figures as ${rows.join(' and ')} in a box of ${width}px`, () => {
+      const el = shown();
+      el.style.display = 'block';
+      el.style.width = `${width}px`;
+      const tops = Array.from(el.querySelectorAll('.record dl.facts > div')).map(it => Math.round(it.getBoundingClientRect().top));
+      const counts = [...new Set(tops)].map(top => tops.filter(it => it === top).length);
+      expect(counts).toEqual([...rows]);
+    });
+  }
+
+  it('sets the figures against the market in the colour of their sign, as the Watchlist\'s strip does', () => {
+    const el = shown();
+    const figures = Array.from(el.querySelectorAll<HTMLElement>('.record dl.facts > div'));
+    const colour = (div: HTMLElement) => getComputedStyle(div.querySelector('dd')!).color;
+    const black = colour(figures.find(div => !div.className.match(/gain|loss|risk/))!);
+    testedStrip().figures.forEach((figure, i) => {
+      if (figure.tone) {
+        expect(figures[i].classList).withContext(figure.label).toContain(figure.tone);
+        expect(colour(figures[i])).withContext(figure.label).not.toBe(black);
+      }
+    });
+  });
+
+  it('says what each figure is at the pointer, as the Watchlist\'s strip does, with no stop for the Tab key', () => {
+    const el = shown();
+    const figures = Array.from(el.querySelectorAll<HTMLElement>('.record dl.facts > div'));
+    expect(figures.every(it => it.classList.contains('mat-mdc-tooltip-trigger'))).toBeTrue();
+    expect(figures.every(it => it.tabIndex < 0)).toBeTrue();
+    expect(testedStrip().figures.every(it => !!it.tip)).withContext('every figure has its words').toBeTrue();
+  });
+
+  it('says under the figures what they are limited to and that this is no advice, and leads to the tests', () => {
+    const el = shown();
+    expect(said(el.querySelector('.record .tested-limits .words'))).toBe(`${testedStrip().limits} Not advice; no guarantee.`);
+    const way = el.querySelector<HTMLButtonElement>('.record button.more')!;
+    expect(said(way)).toBe('How it was tested');
+    expect(el.textContent).withContext('the sentence the strip replaced is gone from the box').not.toContain('In tests on new stocks:');
   });
 });
 
@@ -124,6 +190,31 @@ describe('PlanCardComponent, as shown', () => {
     expect(Array.from(lead.querySelectorAll('.lead-verb')).map(it => [it.textContent, Array.from(it.classList).filter(c => c !== 'lead-verb').join(' ')]))
       .toEqual([['trim', 'trim'], ['buy', 'buy']]);
     expect(shown([step('timing')]).querySelector('.count .lead-verb')).withContext('"Nothing to do today." has no verb').toBeNull();
+  });
+
+  // Found by a measurement of the page: on every key press the box built the verbs of its lead anew (they are
+  // worked out on each look, and the loop over them had no way to know them again). Nothing that is rebuilt
+  // between a press and its release can be clicked, and the same fault had made a table of the Watchlist dead.
+  it('builds nothing anew when the page is looked at again: the lead, the lines and their stocks stay the same nodes', () => {
+    const fixture = TestBed.createComponent(PlanCardComponent);
+    const sentence = '2 stocks could be added: see "Could add" for the size of each.';
+    Object.assign(fixture.componentInstance, {
+      steps: [{...step('trim'), items: [{symbol: 'ACME', label: 'keep $590'}]}, step('timing'), {...step('buy'), text: sentence}],
+    });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const nodes = () => Array.from(el.querySelectorAll('.count .lead-verb, .step, .step .item, .step .text, .step .jump'));
+    const before = nodes();
+    expect(before.length).withContext('two verbs, three lines with their sentences, one stock, one jump').toBe(10);
+    let changed = 0;
+    const watch = new MutationObserver(records => changed += records.reduce((sum, it) => sum + it.addedNodes.length + it.removedNodes.length, 0));
+    watch.observe(el, {childList: true, subtree: true});
+    fixture.detectChanges();
+    fixture.detectChanges();
+    changed += watch.takeRecords().reduce((sum, it) => sum + it.addedNodes.length + it.removedNodes.length, 0);
+    watch.disconnect();
+    expect(changed).withContext('nodes added or taken away by two more looks').toBe(0);
+    nodes().forEach((node, at) => expect(node).withContext(`node ${at}`).toBe(before[at]));
   });
 
   // The lead can read the same for weeks ("To do today: BUY."). The line that differs from one day to the next is

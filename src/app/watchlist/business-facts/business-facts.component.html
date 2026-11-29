@@ -1,0 +1,18 @@
+<!-- The business, as the data source already sends it: figures with their names in sight, a row a fact (the page's
+     `dl.fact-rows`). No tick, no sign and no colour: nothing here was tested, so no figure is called good or bad.
+     The sentences open with the details' one control ("Read these details in sentences"), like every other. -->
+<!-- Nothing for a fund, or for a company the data source says nothing about: not a heading over nothing. -->
+<section *ngIf="shown">
+  <h4>The business<span class="note"> · {{ note }}</span></h4>
+  <dl class="fact-rows">
+    <div *ngFor="let row of business.rows; trackBy: trackByLabel">
+      <dt><span [matTooltip]="row.tip" matTooltipClass="multiline-tooltip">{{ row.label }}</span></dt>
+      <dd><app-fig-text [text]="row.value"></app-fig-text><span class="industry" *ngIf="row.industry"> · {{ row.industry }}</span></dd>
+    </div>
+  </dl>
+  <!-- The companies the data source lists beside this one are not a row: its list is loose (a phone company beside
+       a search company), and the owner chose to have them in what the control opens, by name, not in sight. -->
+  <p *ngIf="business.does" appMoreRest="details.words">{{ business.does }}</p>
+  <p *ngIf="similarLine" appMoreRest="details.words">{{ similarLine }}</p>
+  <p class="same" appMoreRest="details.words">{{ howToRead }}</p>
+</section>

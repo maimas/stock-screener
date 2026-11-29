@@ -1,0 +1,156 @@
+import {buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate} from './buy-plan';
+
+// The Buy Plan engine: which candidates, how much of each, how much to keep, and a why for every number.
+// Made-up symbols and amounts. Scores worked out by hand (fit 50 for all: each moved with the owned fund at 0.5;
+// context 50 for all): AAA 60.85, BBB 54.41, CCC = DDD 51.96, EEE 43.21, GGG 45.66.
+describe('buildBuyPlan', () => {
+  const calm = {bad: 23, typical: 4.3, good: 41};
+  const middle = {bad: 31, typical: -0.1, good: 56};
+  const volatile = {bad: 41, typical: 2.4, good: 85};
+  const candidates: PlanCandidate[] = [
+    {symbol: 'AAA', cases: calm, volatility: 30, context: {}},
+    {symbol: 'BBB', cases: middle, volatility: 40, context: {}},
+    {symbol: 'CCC', cases: volatile, volatility: 50, tied: 'A', context: {}},
+    {symbol: 'DDD', cases: volatile, volatility: 80, tied: 'A', context: {}},
+    {symbol: 'EEE', cases: volatile, volatility: 110, tied: 'A', beyondTests: true, context: {}},
+  ];
+  const correlation = (a: string, b: string): number | undefined => {
+    if (a === 'FND' || b === 'FND') {
+      return 0.5;
+    }
+    const inA = (s: string) => ['CCC', 'DDD', 'EEE'].includes(s);
+    return inA(a) && inA(b) ? 0.7 : 0.3;
+  };
+  const input = (over: Partial<BuyPlanInput> = {}): BuyPlanInput => ({
+    portfolioValue: 62_000, cashToUse: 12_000, lossBudget: 3_100, limitPercent: 100,
+    candidates, holdings: [{symbol: 'FND', value: 50_000}], correlation, owned: () => 0,
+    ...over,
+  });
+
+  describe('which stocks', () => {
+    it('picks the best-scored candidates, at most the most positions allowed', () => {
+      const plan = buildBuyPlan(input({config: {maxPositions: 3}}));
+      expect(plan.picks.map(p => p.symbol)).toEqual(['AAA', 'BBB', 'CCC']);
+      expect(plan.leftOut.map(l => l.symbol).sort()).toEqual(['DDD', 'EEE']);
+    });
+
+    it('counts against a stock each pick already in its tied group, and says so when it is left out', () => {
+      const withG = [...candidates, {symbol: 'GGG', cases: middle, volatility: 40, beyondTests: true, context: {}}];
+      const plan = buildBuyPlan(input({candidates: withG, config: {maxPositions: 4}}));
+      expect(plan.picks.map(p => p.symbol)).toEqual(['AAA', 'BBB', 'CCC', 'GGG']);
+      expect(plan.leftOut.find(l => l.symbol === 'DDD')!.why).toContain('group A');
+    });
+
+    it('leaves out what the owner left out, saying so', () => {
+      const plan = buildBuyPlan(input({leaveOut: ['AAA'], config: {maxPositions: 3}}));
+      expect(plan.picks.map(p => p.symbol)).not.toContain('AAA');
+      expect(plan.leftOut.find(l => l.symbol === 'AAA')!.why).toContain('You left it out');
+    });
+
+    it('drops a pick too small to matter while more than three remain', () => {
+      const plan = buildBuyPlan(input({config: {maxPositions: 5, minShare: 0.3}}));
+      expect(plan.picks.length).toBe(3);
+      expect(plan.leftOut.filter(l => l.why.includes('too small')).length).toBe(2);
+    });
+  });
+
+  describe('how much of each', () => {
+    it('sizes the picks so that each carries the same share of the mix\'s risk', () => {
+      const plan = buildBuyPlan(input({config: {maxPositions: 3}}));
+      plan.picks.forEach(p => expect(p.riskShare).toBeCloseTo(1 / 3, 2));
+      expect(plan.picks[0].amount).toBeGreaterThan(plan.picks[2].amount);
+    });
+
+    it('keeps a pick within the owner\'s limit for one stock, and says so', () => {
+      // 1% of 62,000 = 620 at stake per stock: at most 620 / 0.41 = 1,512 in a volatile one.
+      const plan = buildBuyPlan(input({limitPercent: 1, lossBudget: 1e9, config: {maxPositions: 3}}));
+      const ccc = plan.picks.find(p => p.symbol === 'CCC')!;
+      expect(ccc.amount).toBeLessThanOrEqual(1_513);
+      expect(ccc.capped).toBeTrue();
+      expect(ccc.amountWhy).toContain('limit');
+    });
+
+    it('counts what is already held of a stock against its limit', () => {
+      const held = candidates.map(c => c.symbol === 'AAA' ? {...c, held: 2_000} : c);
+      const plan = buildBuyPlan(input({candidates: held, limitPercent: 1, lossBudget: 1e9, config: {maxPositions: 3}}));
+      // 620 / 0.23 = 2,696 in all, 2,000 of it held already.
+      expect(plan.picks.find(p => p.symbol === 'AAA')!.amount).toBeLessThanOrEqual(697);
+    });
+  });
+
+  describe('how much to invest', () => {
+    it('invests so that the plan\'s bad case meets the loss budget when the cash is more than that needs', () => {
+      const plan = buildBuyPlan(input({lossBudget: 1_500, config: {maxPositions: 3}}));
+      expect(plan.invested).toBeLessThan(12_000);
+      expect(-plan.mix.bad.value).toBeCloseTo(1_500, -1);
+      expect(plan.kept.value).toBe(12_000 - plan.invested);
+      expect(plan.kept.why).toContain('budget');
+    });
+
+    it('invests all the cash when the budget allows more', () => {
+      const plan = buildBuyPlan(input({lossBudget: 1e9, config: {maxPositions: 3}}));
+      expect(plan.invested).toBeCloseTo(12_000, -1);
+      expect(plan.kept.value).toBeLessThan(10);
+      expect(plan.kept.why).toContain('All');
+    });
+
+    it('has nothing to plan without candidates or without cash, and says why', () => {
+      expect(buildBuyPlan(input({candidates: []})).empty).toContain('DIP BUY');
+      expect(buildBuyPlan(input({cashToUse: 0})).empty).toContain('cash');
+    });
+  });
+
+  describe('the why', () => {
+    it('gives every pick, amount, stock left out, the cash kept and each figure of the mix a reason', () => {
+      const plan = buildBuyPlan(input({config: {maxPositions: 4}}));
+      plan.picks.forEach(p => {
+        expect(p.why).toContain(p.symbol);
+        expect(p.amountWhy.length).toBeGreaterThan(20);
+      });
+      plan.leftOut.forEach(l => expect(l.why.length).toBeGreaterThan(10));
+      expect(plan.kept.why.length).toBeGreaterThan(20);
+      for (const figure of Object.values(plan.mix)) {
+        expect(figure!.why.length).toBeGreaterThan(20);
+      }
+      plan.alternatives.forEach(a => expect(a.rule.length).toBeGreaterThan(10));
+      expect(plan.assumptions.length).toBeGreaterThan(0);
+    });
+
+    it('tags each figure with what it rests on', () => {
+      const plan = buildBuyPlan(input({config: {maxPositions: 3}}));
+      expect(plan.mix.bad.tag).toBe('Estimate');
+      expect(plan.mix.typical.tag).toBe('Tested');
+      expect(plan.mix.plainBad.tag).toBe('Tested');
+      expect(plan.picks[0].tag).toBe('Tested');
+    });
+
+    it('names the tied group that carries the most risk', () => {
+      const plan = buildBuyPlan(input({config: {maxPositions: 5}}));
+      expect(plan.mix.topGroup!.why).toContain('group A');
+    });
+  });
+
+  it('lines up the same picks under other rules, each at the same total', () => {
+    const plan = buildBuyPlan(input({config: {maxPositions: 3}}));
+    expect(plan.alternatives.map(a => a.name)).toEqual(['App\'s split', 'Equal dollars', 'By own swings', 'One bet per group']);
+    plan.alternatives.forEach(a => {
+      const total = Object.values(a.amounts).reduce((x, y) => x + y, 0);
+      expect(total).toBeCloseTo(plan.invested, -1);
+      expect(a.bad).toBeLessThan(0);
+    });
+  });
+
+  it('gives the same plan every time', () => {
+    expect(buildBuyPlan(input())).toEqual(buildBuyPlan(input()));
+  });
+
+  describe('evaluateAmounts', () => {
+    it('works out the owner\'s own amounts with the same figures and reasons', () => {
+      const mix = evaluateAmounts(input(), {AAA: 3_000, CCC: 3_000});
+      expect(mix.plainBad.value).toBeCloseTo(-(690 + 1_230), 6);
+      expect(mix.bad.value).toBeGreaterThan(mix.plainBad.value);
+      expect(mix.typical.value).toBeCloseTo(129 + 72, 6);
+      expect(mix.bad.why.length).toBeGreaterThan(20);
+    });
+  });
+});

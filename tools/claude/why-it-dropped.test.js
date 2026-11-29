@@ -2,9 +2,37 @@
 // Run with: npm run test:tools
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {recipe, requestFrom, promptFor, readingFrom} = require('./why-it-dropped');
+const {recipe, requestFrom, promptFor, readingFrom, sentenceOf} = require('./why-it-dropped');
 
 const asked = {symbol: 'ABCD', name: 'Example Corp', day: '2026-11-03', percent: 12.04};
+
+// Three blind reviews in a row (2026-11-28) found the AI's reasons cut mid-thought ("…make a small purchase the
+// sensible…"), and what was cut was most often how much or until when. Within its cap a sentence is kept whole; over
+// it, the whole sentences that fit are kept, and only one sentence longer than the cap is cut, with "…".
+test('keeps a sentence within its cap whole, with a full stop', () => {
+  assert.equal(sentenceOf('  Results are due on  February 3, so wait  ', 8), 'Results are due on February 3, so wait.');
+  assert.equal(sentenceOf('Cheap for its profits!', 4), 'Cheap for its profits!');
+});
+
+test('over its cap, keeps the whole sentences that fit, not a part of the next', () => {
+  const said = 'Sales grow fast. Its price fell 40% from its high, so a small purchase is sensible until results are out.';
+  assert.equal(sentenceOf(said, 10), 'Sales grow fast.');
+  assert.equal(sentenceOf('Debt is high? It is falling. Its price fell 40% from its high, so wait for results.', 9),
+    'Debt is high? It is falling.');
+});
+
+test('cuts one sentence longer than its cap with "…", as before', () => {
+  assert.equal(sentenceOf('w1 w2 w3 w4 w5, w6 w7', 5), 'w1 w2 w3 w4 w5…');
+});
+
+test('takes no abbreviation or figure for the end of a sentence', () => {
+  for (const said of ['Its U.S. sales grew 20% while its costs rose and debt fell sharply.',
+    'Its sales grew approx. 20% while its costs rose and debt fell sharply.',
+    'Sales of Example Inc. grew 20% while its costs rose and debt fell sharply.',
+    'Sales grew 3.5 times while its costs rose and its debt fell sharply.']) {
+    assert.match(sentenceOf(said, 6), /…$/, said);
+  }
+});
 const NOW = new Date('2026-11-22T21:10:00.000Z');
 
 /** What a search returned, as Claude Code reports it. */
@@ -116,8 +144,15 @@ test('refuses an answer that is not one plain sentence about one of the four kin
     {what: '', about: 'company', sources: source},
     {what: 42, about: 'company', sources: source},
     {what: 'See https://example.net/chips for more.', about: 'company', sources: source},
-    {what: 'x'.repeat(300), about: 'company', sources: source},
+    {what: 'x'.repeat(700), about: 'company', sources: source},
   ]) {
     assert.deepEqual(readingFrom(bad, links, NOW), {ok: false, reason: 'no-answer'}, JSON.stringify(bad));
   }
+});
+
+test('keeps a long sentence whole: a sentence about a fall in a view is kept up to 80 words', () => {
+  const said = Array.from({length: 70}, (_, i) => `word${i + 1}`).join(' ');
+  const made = readingFrom({what: said, about: 'company', sources: [{title: 'x', url: links[0].url}]}, links, NOW);
+  assert.equal(made.ok, true, 'a sentence of 70 words, about 500 characters');
+  assert.equal(made.reading.what, `${said}.`);
 });

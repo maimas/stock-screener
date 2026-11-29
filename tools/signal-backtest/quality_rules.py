@@ -604,3 +604,97 @@ def reached(way, percent):
     if way == 'order':
         return lambda r: r['up26_order'] >= percent
     return lambda r: any(close >= percent for close in r['closes26'][:-1])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# PRE-REGISTERED #11 and #12 for backtest_splits.py (written 2026-11-28, BEFORE the script exists and before any of
+# the weekly price caches was looked at for this question; committed to git before the first run).
+#   Why: on the development page one stock's year of daily prices jumps x8.9 in one day (2026-11-23), so its swings
+#   read 637% "volatile" and its past year thousands of percent (a blind review, 2026-11-28). A share split that the
+#   prices or the quote's 52-week high do not adjust for makes a false drop from the high: after a 2-for-1 split an
+#   unadjusted high stands twice the price, a "drop" of 50%, and a growing company is then marked DIP BUY for
+#   nothing. Two questions follow, and neither adds a rule about returns:
+#
+#   #11 Do the TESTED weekly prices hold unadjusted splits?  (an audit of used data: it can only find a fault)
+#     Data:  the weekly price caches of the eight lists (tuning `backtest_cache.json`, holdout, validation, midcap,
+#            fresh, sixth, seventh, eighth), bars by `weekly_bars`. The failed companies' cache is reported apart
+#            and is not part of the verdict (its prices after a failure are meaningless prints).
+#     Rule:  a JUMP BAR is a week whose close over the week before, r, lies within SPLIT_WINDOW in log terms of a
+#            split ratio k in SPLIT_RATIOS (|ln r - ln k| <= 0.02). Its CONTROL is the same width just outside
+#            (0.04 < |ln r - ln k| <= 0.06, both sides): without splits the two counts are about equal, because
+#            real weekly moves are spread smoothly over those ratios.
+#     Verdict: FAULT if, over all eight lists and all ratios, the jump bars number at least SPLIT_MIN_BARS and at
+#            least SPLIT_SPIKE times the control bars. Otherwise CLEAN.
+#     Also counted, whatever the verdict: on the six lists of the quoted table (holdout, validation, midcap,
+#            fresh, sixth, seventh; `build_rows` as in backtest_summary.py), the DIP BUY rows whose 52 weeks up to
+#            the entry hold a jump bar, and the quoted table's DIP BUY mean and median without those stocks.
+#     What each outcome does, decided now:
+#       CLEAN:  the tested figures stand; the README says the tested prices show no sign of unadjusted splits,
+#               and the defect is treated as one of the live year of daily prices (#12).
+#       FAULT:  the README lists every jump bar by stock and week. If leaving out the stocks that have one moves
+#               the quoted DIP BUY mean or median by SPLIT_MOVE_POINTS or more, the figures the page quotes are
+#               recorded again without them (quoted.py, then `npm run evidence`) in a commit of its own; if not,
+#               the README says so and nothing on the page changes.
+#
+#   #12 What would a jump guard cost the tested DIP BUYs?  (how often it fires on prices that are sound)
+#     The guard, as the page would apply it to a stock's year of daily closes (MSN Charts type=1Y): a day whose
+#            close over the day before is within SPLIT_WINDOW of a ratio in SPLIT_RATIOS, or at most
+#            JUMP_DOWN, or at least JUMP_UP ("split-like or impossible").
+#     Data:  the six lists of the quoted table, weekly bars standing in for days (a weekly move holds the daily
+#            ones of its week, so on sound prices this counts the guard's false alarms generously).
+#     Measure: the share of the quoted table's DIP BUY rows with a guard move in the 52 weeks up to the entry.
+#     Verdict: WITHHOLD if that share is at most GUARD_MAX_SHARE; FLAG ONLY if it is more.
+#     What each outcome does, decided now:
+#       WITHHOLD:  a stock whose year of daily closes has a guard move gets no mark ("NO MARK" with the reason
+#               "price jump"), as the page already does for a company the tests could not have judged: the tested
+#               figures say almost nothing about such stocks, and the move may be a split that makes the drop.
+#       FLAG ONLY: the stock keeps its mark; its price-history figures ("Swings", the past year, the drop) are shown
+#               without colour, marked as resting on a price jump, and the details say to check for a share split.
+#     Either way the price-history figures of such a stock lose their colour: green and orange on a data error
+#            read as the strongest signals on the page (a fix of emphasis, which needs no test).
+#     Not part of either test, and not tested here: a quote whose 52-week high is far above every daily high of
+#            the year's prices (an unadjusted high over adjusted prices). The page may flag it; it is not withheld
+#            on this test.
+#
+#   F1 A FORWARD test of the mark, through the daily log (written now; not run now, and run once only):
+#     Data:  the daily log from 2026-11-26 on: for each stock, the first day it is logged DIP BUY ("v": "D"),
+#            bought at that day's logged price, and the first logged price at least 182 days later; SPY the same.
+#     When:  the first day on which at least F1_MIN_MARKS such first marks have matured (not before 2027-05-27).
+#     Measure: the share of them that lost F1_LOSS_PERCENT% or more (the strip's "1 in 10 DIP BUYs lost 31% or
+#            more"), and, as context only, their median result against SPY's over the same days.
+#     Verdict: CONTRADICTED if that share is at least F1_CONTRADICTED_SHARE (for 20 independent stocks with a true
+#            share of 1 in 10 this has a chance of about 1%); otherwise NOT CONTRADICTED.
+#     What each outcome does, decided now: CONTRADICTED puts the forward figure ("In your lists since Nov 26: N of
+#            M lost 31% or more") beside the strip's risk figure, and the sizes' bad case is looked at again.
+#            NOT CONTRADICTED changes nothing: the reader's own lists are a chosen few, not a test of an edge.
+#     Limits said now: the lists are the owner's choice (mostly technology), their stocks move together, and a
+#            mark of the owner's lists can be seen before it is logged; a forward look at the AI's words (kept by
+#            stock and day under the store's `claude-views`) stays a look, with no pass mark and no consequence.
+#
+#   RESULT (2026-11-28, backtest_splits.py; the first run was cut off after its 80th line of output by the terminal
+#   pipe it was read through, and the unchanged, deterministic script was run again to the end):
+#   #11 CLEAN: 132 jump bars against 120 control bars over the eight lists (1.10 times; FAULT needed 3 times), by
+#   ratio 1/2: 6, 2/3: 65, 3/2: 56, 2: 5; no list has a spike. The tested weekly prices show no sign of unadjusted
+#   splits; the jump bars are real weekly moves of a third or a half. Counted as written, whatever the verdict: 130
+#   of the quoted table's 4,603 DIP BUY rows (2.82%, 23 stocks) have such a bar in the 52 weeks up to the entry, and
+#   without those stocks the DIP BUY mean would be +11.9% (quoted +13.1%) and the median +4.3% (quoted +3.6%). Under
+#   CLEAN that changes nothing: those are real moves, and leaving them out would bend the figures.
+#   #12 FLAG ONLY: the guard fires on the same 130 rows (2.82% > 1%); no tested DIP BUY had a week at x0.4 or less
+#   or x2.5 or more in its year. Applied as written: a stock whose year of daily closes has a guard move keeps its
+#   mark; its price-history figures lose their colour and say they rest on a price jump. (Context, not part of the
+#   test: those 130 rows averaged +31.0%, median +13.2%.)
+#   Seen on the way, no figure rests on it: the sixth list's SNV has prices of 0.005 to 0.22 (another instrument
+#   under that id) and no earnings rows, so it gives no dip and no DIP BUY.
+# ---------------------------------------------------------------------------------------------------------------
+SPLIT_RATIOS = (1 / 10, 1 / 5, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 2, 2, 3, 4, 5, 10)
+SPLIT_WINDOW = 0.02
+SPLIT_CONTROL = (0.04, 0.06)
+SPLIT_MIN_BARS = 5
+SPLIT_SPIKE = 3
+SPLIT_MOVE_POINTS = 0.5
+JUMP_DOWN = 0.4
+JUMP_UP = 2.5
+GUARD_MAX_SHARE = 0.01
+F1_MIN_MARKS = 20
+F1_LOSS_PERCENT = 31
+F1_CONTRADICTED_SHARE = 0.30
