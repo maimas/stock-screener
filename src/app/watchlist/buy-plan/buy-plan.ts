@@ -616,7 +616,8 @@ function notPickedWhy(s: Scored, last: Scored | undefined, inGroup: Map<string, 
     parts.sort((a, b) => a[0] - b[0]);
     reason = parts[0][1].join(', ') || 'a lower score';
   }
-  return `Scored ${Math.round(s.adjusted)} against ${Math.round(last.adjusted)} for ${last.c.symbol}, the last pick ` +
+  const pts = (x: number) => Math.round(x) < 0 ? `−${-Math.round(x)}` : String(Math.round(x));
+  return `Scored ${pts(s.adjusted)} against ${pts(last.adjusted)} for ${last.c.symbol}, the last pick ` +
     `(the plan holds at most ${config.maxPositions}): ${reason}.`;
 }
 

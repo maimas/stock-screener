@@ -1237,9 +1237,23 @@ td.ai-cell.old .ai-word {
 // In the strip the title stands once something is ticked, at the start of the line of "With your cash" and its
 // buttons: two reviews found the strip's answer without a name, while the panel had one. (Before a tick the hint
 // says what to do, under the box's own heading.)
-.mix-title,
 .ticked-names {
   display: none;
+}
+
+// Before a tick the strip shows no "Your mix", but it stays a heading for a screen reader: hidden from the eye only.
+// With `display: none` the "Tested" under it followed the box's own heading two levels down (the detector,
+// 2026-11-29: a heading level skipped).
+.tick-answer:not(.answering) > .mix-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .tick-answer.answering > .mix-title {
@@ -1392,7 +1406,14 @@ td.ai-cell.old .ai-word {
     box-shadow: none;
   }
 
-  .mix-title {
+  .mix-title,
+  .tick-answer:not(.answering) > .mix-title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
     display: block;
     margin: 0;
     font-size: var(--text-body);

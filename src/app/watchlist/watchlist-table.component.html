@@ -16,11 +16,11 @@
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
                     (exportBook)="exportBook()" (importBook)="importBook($event)">
   <app-plan-card [steps]="plan" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
-                 (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()"></app-plan-card>
+                 (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()" (buyPlan)="showBuyPlan()"></app-plan-card>
 </app-positions-card>
 
 <!-- The Buy plan: which of the stocks marked DIP BUY to buy for this portfolio, how much of each, and why (buy-plan/). -->
-<app-buy-plan [recommendations]="recommendations" [sizing]="sizing" [cash]="portfolio.cash" [keep]="positions.reserve?.dollars"
+<app-buy-plan id="buy-plan" tabindex="-1" [recommendations]="recommendations" [sizing]="sizing" [cash]="portfolio.cash" [keep]="positions.reserve?.dollars"
               [stocks]="stocksBySymbol" [cases]="couldAddCases" [tied]="tied" [names]="couldAddNames" [loading]="working"
               [portfolioId]="shownId" [portfolio]="shownName" [positions]="portfolio.positions" [today]="today"
               [others]="buyPlanOthers" [countWith]="portfolio.countWith ?? []" [savedBudget]="portfolio.planBudgetPercent"

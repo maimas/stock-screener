@@ -181,6 +181,25 @@ describe('PlanCardComponent, as shown', () => {
     expect(asked).toBe(1);
   });
 
+  // A review (2026-11-29): the BUY line names both boxes, and only "Could add" led anywhere; at 1920 the Buy plan
+  // starts below the first screen.
+  it('makes "Buy plan" in the same sentence a jump to that box too', () => {
+    const fixture = TestBed.createComponent(PlanCardComponent);
+    const sentence = '2 stocks could be added: sizes in "Could add", your cash split in "Buy plan".';
+    Object.assign(fixture.componentInstance, {steps: [{...step('buy'), text: sentence}]});
+    const asked: string[] = [];
+    fixture.componentInstance.couldAdd.subscribe(() => asked.push('could add'));
+    fixture.componentInstance.buyPlan.subscribe(() => asked.push('buy plan'));
+    fixture.detectChanges();
+    const line: HTMLElement = fixture.nativeElement.querySelector('.step .text');
+    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
+    const jumps = Array.from(line.querySelectorAll('button.jump')) as HTMLButtonElement[];
+    expect(jumps.map(it => it.textContent?.trim())).toEqual(['"Could add"', '"Buy plan"']);
+    jumps[1].click();
+    jumps[0].click();
+    expect(asked).toEqual(['buy plan', 'could add']);
+  });
+
   // With no room for larger type, colour is what makes the lead the first thing seen: each verb in it wears the
   // colour of its own mark in the lines under it, so the two are read as the same thing.
   it('sets each verb of the lead apart, by the kind of its step, and leaves the sentence as it is', () => {
@@ -205,7 +224,7 @@ describe('PlanCardComponent, as shown', () => {
     const el: HTMLElement = fixture.nativeElement;
     const nodes = () => Array.from(el.querySelectorAll('.count .lead-verb, .step, .step .item, .step .text, .step .jump'));
     const before = nodes();
-    expect(before.length).withContext('two verbs, three lines with their sentences, one stock, one jump').toBe(10);
+    expect(before.length).withContext('two verbs, three lines with their sentences, one stock, two jumps').toBe(11);
     let changed = 0;
     const watch = new MutationObserver(records => changed += records.reduce((sum, it) => sum + it.addedNodes.length + it.removedNodes.length, 0));
     watch.observe(el, {childList: true, subtree: true});

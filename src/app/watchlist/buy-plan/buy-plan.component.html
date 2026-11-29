@@ -23,7 +23,7 @@
       <p class="empty" *ngIf="v.empty" role="status">{{ v.empty }}</p>
       <!-- With nothing the Watchlist's AI says buy some of, what it left out stays in sight, each with its way back. -->
       <ul class="left-out" *ngIf="v.empty && v.leftOut.length">
-        <li *ngFor="let l of v.leftOut">
+        <li *ngFor="let l of v.leftOut; trackBy: bySymbol">
           <button type="button" class="symbol" (click)="open.emit(l.symbol)" [matTooltip]="nameOf(l.symbol)" appTipOnFocus>{{ l.symbol }}</button>
           <span class="why-text">{{ l.why }}</span>
           <button type="button" class="link" *ngIf="l.putBack" (click)="putBack(l.symbol)" [attr.aria-label]="'Put ' + l.symbol + ' back into the plan'">Put back</button>
@@ -84,12 +84,12 @@
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head" (click)="sortBy('bad', $event)" matTooltip="Its own tested bad case at this amount: 1 in 10 half-years ended worse.">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')"><button type="button" class="sort-head" (click)="sortBy('typical', $event)" matTooltip="Its tested middle half-year at this amount.">Typical<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')"><button type="button" class="sort-head" (click)="sortBy('good', $event)" matTooltip="Its own tested good case at this amount: 1 in 10 half-years ended better.">Good case<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
-              <th scope="col" class="why-head">Why</th>
+              <th scope="col" class="why-head"><span tabindex="0" [matTooltip]="whyHead" matTooltipClass="multiline-tooltip" appTipOnFocus>Why</span></th>
               <th scope="col" class="act"><span class="visually-hidden">Leave out</span></th>
             </tr>
             </thead>
             <tbody>
-            <tr *ngFor="let row of rows">
+            <tr *ngFor="let row of rows; let i = index; trackBy: bySymbol">
               <th scope="row"><button type="button" class="symbol" (click)="open.emit(row.symbol)" [matTooltip]="nameOf(row.symbol)" appTipOnFocus>{{ row.symbol }}</button></th>
               <td *ngIf="hasGroups" class="group-cell" [matTooltip]="groupTipOf(row.symbol)" matTooltipClass="multiline-tooltip">
                 <span class="tied-tag" *ngIf="groupOf(row.symbol) as g; else noGroup" [attr.aria-label]="'Group ' + g.letter"><i [class]="'g' + g.index" aria-hidden="true"></i>{{ g.letter }}</span>
@@ -108,14 +108,14 @@
               <td class="num" [class.loss]="row.typicalTone === 'loss'" [class.gain]="row.typicalTone === 'gain'">{{ row.typical }}</td>
               <td class="num gain">{{ row.good }}</td>
               <td class="why"><app-more [key]="'buy-plan-why-' + row.symbol" [text]="row.more"></app-more></td>
-              <td class="act"><button type="button" class="leave" (click)="leave(row.symbol)" [attr.aria-label]="'Leave ' + row.symbol + ' out of the plan'" matTooltip="Leave it out of the plan">×</button></td>
+              <td class="act"><button type="button" class="leave" (click)="leave(row.symbol, i)" [attr.data-symbol]="row.symbol" [attr.aria-label]="'Leave ' + row.symbol + ' out of the plan'" matTooltip="Leave it out of the plan">×</button></td>
             </tr>
             </tbody>
           </table>
         </div>
         <!-- What the owner left out stays in sight with its way back (inside the closed "Not in the plan" it was missed). -->
         <p class="left-by-you" *ngFor="let s of leaveOut">You left out <span [matTooltip]="nameOf(s)">{{ s }}</span>.
-          <button type="button" class="link" (click)="putBack(s)">Put back</button></p>
+          <button type="button" class="link" (click)="putBack(s)" [attr.data-symbol]="s" [attr.aria-label]="'Put ' + s + ' back into the plan'">Put back</button></p>
         <p class="part-share" *ngIf="partShare">{{ partShare }}</p>
 
         <!-- Recording what was bought: the page's form for several purchases, filled in from the plan (or the amounts
@@ -189,7 +189,7 @@
         <details class="more-block" *ngIf="v.leftOut.length">
           <summary>Not in the plan ({{ v.leftOut.length }})</summary>
           <ul class="left-out">
-            <li *ngFor="let l of v.leftOut">
+            <li *ngFor="let l of v.leftOut; trackBy: bySymbol">
               <button type="button" class="symbol" (click)="open.emit(l.symbol)" [matTooltip]="nameOf(l.symbol)" appTipOnFocus>{{ l.symbol }}</button>
               <span class="why-text">{{ l.why }}</span>
               <button type="button" class="link" *ngIf="l.putBack" (click)="putBack(l.symbol)" [attr.aria-label]="'Put ' + l.symbol + ' back into the plan'">Put back</button>

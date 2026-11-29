@@ -13,8 +13,9 @@
           <span class="symbol">{{ item.symbol }}</span><span class="label" *ngIf="item.label">{{ item.label }}</span>
         </button>
       </span>
-      <!-- Where the sentence names the "Could add" box, the name is the way there: a jump, nothing opens. -->
-      <p class="text" *ngIf="boxNamedIn(step) as part; else plain">{{ part.before }}<button type="button" class="jump" (click)="couldAdd.emit()">{{ part.name }}</button>{{ part.after }}</p>
+      <!-- Where the sentence names a box ("Could add", "Buy plan"), the name is the way there: a jump, nothing opens. -->
+      <p class="text" *ngIf="boxesNamedIn(step) as parts; else plain"><ng-container *ngFor="let part of parts; trackBy: trackByPart"><button
+        type="button" class="jump" *ngIf="part.box as box; else words" (click)="goTo(box)">{{ part.text }}</button><ng-template #words>{{ part.text }}</ng-template></ng-container></p>
       <ng-template #plain><p class="text">{{ step.text }}</p></ng-template>
     </div>
   </li>

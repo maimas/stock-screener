@@ -106,8 +106,12 @@
   font-size: 18px;
 }
 
-// Secondary text on the blue bar is a tint of white, not a grey.
+// Secondary text on the blue bar is a tint of white, not a grey. Where the bar is short of room it is cut with "…"
+// (the whole stays at the pointer) rather than pushing the bar past the window.
 .as-of {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--brand-ink-2);
   white-space: nowrap;
 }
@@ -196,25 +200,48 @@
   outline-offset: 2px;
 }
 
-// A phone has room for the name, the two views and a round button: the time is left out, and the button keeps
-// its words for a screen reader only.
+// Below 1100px the four views, the time and the button did not fit beside the name: from 700 to about 1060px the
+// page scrolled sideways (measured 2026-11-29). The mark stays; its words are for a screen reader only.
+@media (max-width: 1099px) {
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+// A phone has room for the views and a round button: the time is left out, and the button keeps its words for a
+// screen reader only.
 @media (max-width: 699px) {
   .app-bar {
     gap: 8px;
     padding: 0 14px;
   }
 
+  // Four views and the button did not fit beside the name: the page scrolled 62 to 86px sideways at 414 and 390
+  // (a review, 2026-11-29). The name stays the page's heading for a screen reader; the tab of the view shown says
+  // where one is. On a narrower phone still, the tabs scroll inside the bar, never the page.
   .brand {
-    font-size: 15px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
-  .brand mat-icon,
   .as-of {
     display: none;
   }
 
   .views {
     gap: 0;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .views a {

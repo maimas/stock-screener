@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges} from "@angular/core";
+import {Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges} from "@angular/core";
 import {Subscription} from "rxjs";
 import {NgForOf, NgIf} from "@angular/common";
 import {MatCardModule} from "@angular/material/card";
@@ -121,10 +121,13 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   readonly tagHelp = TAG_HELP;
   readonly defaultBudget = DEFAULT_BUDGET_PERCENT;
   readonly vsCouldAdd = BUY_PLAN_VS_COULD_ADD;
-  readonly scoreHead = `0 to 100: fit 45, tested 35, context 20, less ${DEFAULT_CONFIG.sameGroupPenalty} for each pick ` +
-    'before it in its group. The weights were not tested.';
+  readonly scoreHead = 'How well it suits this portfolio, 0 to 100: how little it moved with what you own (weighed 45), ' +
+    `its tested cases (35) and facts no test used, such as analysts' views (20); ${DEFAULT_CONFIG.sameGroupPenalty} off ` +
+    'for each pick before it in its group, which can take it below 0. The weights were not tested.';
   readonly fromPlan = FROM_PLAN_INTRO;
   readonly watchHead = WATCH_HEAD;
+  readonly whyHead = 'The fact that set it apart most from the other picks. "more" gives every reason: the Watchlist AI\'s ' +
+    'word, the parts of its score and why this amount.';
   /** Which amounts buy less than one share at today's price; none when every one buys a share or more. */
   partShare?: string;
   /** The Watchlist's AI views, by symbol, as that column last had them: never asked from here. */
@@ -166,7 +169,7 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   private following?: Subscription;
 
   constructor(private readonly store: StoreService, private readonly reviews: BuyPlanReviewService,
-              private readonly views: ClaudeViewService) {
+              private readonly views: ClaudeViewService, private readonly host: ElementRef<HTMLElement>) {
   }
 
   /** Asks the AI to review the plan: the portfolio's id and the plan, never the portfolio's name. */
@@ -312,6 +315,12 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   readonly byKey = (_: number, line: HeadLine) => line.key;
+  /**
+   * The rows are known again by their stock: the box works its plan out anew on every amount typed, and without this
+   * every row was built anew, so the keyboard lost its place (a review, 2026-11-29: Tab after an amount went to the
+   * page itself).
+   */
+  readonly bySymbol = (_: number, row: { symbol: string }) => row.symbol;
 
   get rows(): PickRow[] {
     const rows = this.view?.rows ?? [];
@@ -395,8 +404,11 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     this.work();
   }
 
-  /** A pick's ×: one the owner put back goes back out with the Watchlist AI's reason; any other is left out by them. */
-  leave(symbol: string): void {
+  /**
+   * A pick's ×: one the owner put back goes back out with the Watchlist AI's reason; any other is left out by them.
+   * The keyboard goes on to the × now in that place (the next pick), or the last one, or the way back.
+   */
+  leave(symbol: string, at = 0): void {
     this.adding = false;
     if (this.putBackList.includes(symbol)) {
       this.putBackList = this.putBackList.filter(it => it !== symbol);
@@ -405,9 +417,17 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     }
     this.own = undefined;
     this.work();
+    this.focusOnceShown(box => {
+      const leaves = Array.from(box.querySelectorAll<HTMLElement>('table.picks tbody button.leave'));
+      return leaves[Math.min(at, leaves.length - 1)] ?? box.querySelector<HTMLElement>(`.left-by-you button[data-symbol="${symbol}"]`)
+        ?? box.querySelector<HTMLElement>('.left-out summary, details.more-block summary');
+    });
   }
 
-  /** "Put back": a stock the owner left out, or one the Watchlist's AI did not say buy some of, back among the candidates. */
+  /**
+   * "Put back": a stock the owner left out, or one the Watchlist's AI did not say buy some of, back among the
+   * candidates. The keyboard goes to its × in the plan, where it can be left out again, or to the list it came from.
+   */
   putBack(symbol: string): void {
     if (this.leaveOut.includes(symbol)) {
       this.leaveOut = this.leaveOut.filter(it => it !== symbol);
@@ -416,6 +436,13 @@ export class BuyPlanComponent implements OnChanges, OnInit, OnDestroy {
     }
     this.own = undefined;
     this.work();
+    this.focusOnceShown(box => box.querySelector<HTMLElement>(`table.picks tbody button.leave[data-symbol="${symbol}"]`)
+      ?? box.querySelector<HTMLElement>('.left-out button.link, details.more-block summary'));
+  }
+
+  /** Puts the keyboard on what `find` picks once the page has drawn the change, never on a control that went away. */
+  private focusOnceShown(find: (box: HTMLElement) => HTMLElement | null): void {
+    setTimeout(() => find(this.host.nativeElement)?.focus());
   }
 
   isLeftByOwner(symbol: string): boolean {

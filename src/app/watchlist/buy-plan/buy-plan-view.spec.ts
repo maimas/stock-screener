@@ -27,24 +27,26 @@ describe('viewOf', () => {
 
   // The plan's headline is three lines: what to buy and how much, the main risk against the budget, and where the AI
   // differs (that line comes from the AI's review, aiLineOf). Each with its tag and its reason.
-  it('heads the box with what to buy and how much, largest first, and the bad case against the loss budget', () => {
+  // In the table's order (a review, 2026-11-29: the line listed the picks by amount and the table by score).
+  it('heads the box with what to buy and how much, in the table\'s order, and the bad case against the loss budget', () => {
     const view = viewOf(plan);
     const [from, buy, risk] = view.lines;
-    const largest = [...plan.picks].sort((a, b) => b.amount - a.amount).map(p => `${p.symbol} ${money(p.amount)}`).join(', ');
+    const largest = plan.picks.map(p => `${p.symbol} ${money(p.amount)}`).join(', ');
     expect(view.lines.length).toBe(3);
     // The Watchlist's AI was not asked about these lately: the plan picks from every stock marked DIP BUY, and says so.
     expect(from).toEqual(jasmine.objectContaining({key: 'from', text: "From all 4 marked DIP BUY: the Watchlist's AI was not asked about them in the past week", tag: 'Context'}));
     expect(buy).toEqual({key: 'buy', text: `Buy ${largest}: ${money(plan.invested)} of your $14,500`, tag: plan.kept.tag, tip: plan.kept.why});
     expect(risk.key).toBe('risk');
-    expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your loss budget for this purchase, −$3,100`);
+    expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your loss budget for this purchase, $3,100`);
     expect(risk.tag).toBe('Estimate');
     expect(risk.tip).toContain(plan.mix.bad.why);
     expect(risk.tip).toContain(plan.mix.budget.why);
     // A review found the budget checked against the model's bad case only, with the tested sum 1.65 times over it in
-    // the same row: the line says both, each with its own tag.
-    expect(risk.also).toEqual({text: `All at their bad case ${signedMoney(plan.mix.plainBad.value)}, over the budget`, tag: 'Tested', tip: plan.mix.plainBad.why});
-    const roomy = viewOf(buildBuyPlan({...input, lossBudget: 1e6})).lines[2];
-    expect(roomy.also!.text).not.toContain('over');
+    // the same row: the line says both, each with its own tag. A later one (2026-11-29) read "within" and "over the
+    // budget" as two verdicts on one line: the verdict is the plan's, the tested sum a figure with its reason.
+    expect(risk.also).toEqual({text: `All at their bad case ${signedMoney(plan.mix.plainBad.value)}`, tag: 'Tested', tip: plan.mix.plainBad.why});
+    expect(-plan.mix.plainBad.value).withContext('the case of a tested sum over the budget').toBeGreaterThan(3_100);
+    expect(view.lines.map(l => `${l.text} ${l.also?.text ?? ''}`).join(' ')).not.toContain('over');
   });
 
   // The owner, 2026-11-29: "show the watchlist best picks and then reason on the selections".
@@ -108,7 +110,7 @@ describe('viewOf', () => {
     const [, buy, risk] = viewOf(plan, {amounts, mix}).lines;
     expect(buy.text).toBe('Buy CCC $10,000, DDD $4,500 (your amounts): $14,500 of your $14,500');
     expect(buy.tag).toBe('Context');
-    expect(risk.text).toBe(`Bad case ${signedMoney(mix.bad.value)}, over your loss budget for this purchase, −$3,100`);
+    expect(risk.text).toBe(`Bad case ${signedMoney(mix.bad.value)}, over your loss budget for this purchase, $3,100`);
   });
 
   // A review typed 99,999 for one stock and read "$102,091 of your $6,000", "Keep as cash $0" and nothing more.
@@ -117,15 +119,19 @@ describe('viewOf', () => {
     expect(viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)}).flags)
       .toEqual(['Your amounts add up to $21,000, $6,500 more than the $14,500 of cash to use.']);
     expect(viewOf(plan).flags).toEqual([]);
+    // ... and "Keep as cash" says what is missing rather than "$0".
+    const kept = viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)}).figures.find(f => f.key === 'kept')!;
+    expect([kept.value, kept.tone]).toEqual(['−$6,500', 'loss']);
+    expect(kept.tip).toBe('Your amounts spend $6,500 more than the cash to use.');
   });
 
   it('names each figure once, with its tag, and its reason under the pointer', () => {
     const view = viewOf(plan);
-    // "Invest" and "All at their bad case" are said by the headline's lines: a review found the strip repeating them.
-    expect(view.figures.map(f => f.label)).toEqual(['Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget for this purchase', 'Most risk in']);
-    expect(view.figures.find(f => f.key === 'bad')!.tag).toBe('Estimate');
+    // "Invest", the bad case and "All at their bad case" are said by the headline's lines: reviews found the strip
+    // repeating them (the bad case last, 2026-11-29).
+    expect(view.figures.map(f => f.label)).toEqual(['Keep as cash', 'Typical', 'Good case', 'Loss budget for this purchase', 'Most risk in']);
     expect(view.figures.find(f => f.key === 'typical')!.tag).toBe('Tested');
-    expect(view.figures.find(f => f.key === 'bad')!.tone).toBe('loss');
+    expect(view.figures.find(f => f.key === 'good')!.tone).toBe('gain');
     view.figures.forEach(f => {
       expect(f.value).not.toBe('');
       expect(f.tip.length).toBeGreaterThan(20);
@@ -140,13 +146,15 @@ describe('viewOf', () => {
     expect(first.amountText).toBe(`$${pick.amount.toLocaleString('en-US')}`);
     expect(first.riskShare).toBe(`${Math.round(pick.riskShare * 100)}%`);
     expect(first.score).toBe(String(Math.round(pick.adjusted)));
+    // A group's deduction can take a score below 0: it has a minus sign, as every other figure.
+    expect(viewOf({...plan, picks: [{...pick, adjusted: -2.4}]}).rows[0].score).toBe('−2');
     expect(first.bad).toMatch(/^−\$/);
     expect(first.why).toBe(pick.why);
     expect(first.amountWhy).toBe(pick.amountWhy);
     expect(first.scoreTip).toContain('Fit');
-    // The row's short reason: the part it scored best on, with its first fact. The rest follows behind "more".
-    // The row says its strongest fact in plain words: a review read "Best on context 81" as jargon.
-    expect(first.brief).toBe('Swings 30% a year');
+    // The row's short reason: the fact of the part that set it apart most from the other picks, weighed as the score
+    // weighs it, in plain words (a review read "Best on context 81" as jargon). The rest follows behind "more".
+    expect(first.brief).toBe('Tested bad case −23%');
     expect(first.more.startsWith(first.brief + '. ')).toBeTrue();
     expect(first.more).toContain(pick.amountWhy);
     expect(view.rows.find(r => r.symbol === 'CCC')?.group ?? 'A').toBe('A');
@@ -224,7 +232,7 @@ describe('viewOf', () => {
     const mine = view.alternatives.find(a => a.mine)!;
     expect(mine.name).toBe('Your amounts');
     expect(mine.plainBad).toBe('−$2,390');
-    expect(view.figures.find(f => f.key === 'bad')!.tip).toContain('your amounts');
+    expect(view.lines.find(l => l.key === 'risk')!.tip).toContain('your amounts');
   });
 
   it('sets a typical result below zero as a loss', () => {

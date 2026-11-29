@@ -43,7 +43,9 @@ test('every figure of the plan has its name, what it rests on and a reason under
   const count = await facts.count();
   // Keep as cash, the three cases and the loss budget, and "Most risk in" when a group or a stock carries the most
   // ("Invest" and "All at their bad case" are the headline's).
-  expect(count).toBeGreaterThanOrEqual(5);
+  // Keep as cash, Typical, Good case, the loss budget (the bad case and Invest are the headline's), and "Most risk in"
+  // when the picks fall in groups.
+  expect(count).toBeGreaterThanOrEqual(4);
   for (let i = 0; i < count; i++) {
     const fact = facts.nth(i);
     await expect(fact.locator('dt')).not.toBeEmpty();
@@ -118,6 +120,31 @@ test('the plan picks from the Watchlist AI\'s "buy some", and a stock it would w
   await expect(box.locator('.left-out li', {hasText: waitOn})).toContainText('says wait');
 });
 
+// A review (2026-11-29) found the keyboard thrown back to the page itself after an amount typed and after a ×: the box
+// worked its plan out anew and built every row anew. Real keys and a real pointer.
+test('the keyboard keeps its place: Tab after an amount, a ×, and "Put back"', async ({page}) => {
+  const box = await planOrSkip(page);
+  const symbols = (await box.locator('table.picks tbody tr th .symbol').allInnerTexts()).map(s => s.trim());
+  test.skip(symbols.length < 3, 'too few picks today');
+  const first = box.locator('td.amount input').first();
+  await first.click();
+  await first.fill('700');
+  await page.keyboard.press('Tab');
+  await expect(box.locator('p.own')).toContainText('Figures of your amounts');
+  // Tab from the amount goes on to the row's next stop, the share of the risk, not to the page.
+  await expect(box.locator('table.picks tbody tr').first().locator('td.risk .figure')).toBeFocused();
+  await box.getByRole('button', {name: 'Back to the plan'}).click();
+
+  const second = (await box.locator('table.picks tbody tr th .symbol').nth(1).innerText()).trim();
+  const third = (await box.locator('table.picks tbody tr th .symbol').nth(2).innerText()).trim();
+  await box.getByRole('button', {name: `Leave ${second} out of the plan`}).focus();
+  await page.keyboard.press('Enter');
+  // The next pick now stands where it was: the keyboard is on its ×.
+  await expect(box.getByRole('button', {name: `Leave ${third} out of the plan`})).toBeFocused();
+  await box.getByRole('button', {name: `Put ${second} back into the plan`}).click();
+  await expect(box.getByRole('button', {name: `Leave ${second} out of the plan`})).toBeFocused();
+});
+
 test('typed amounts get their own figures, and "Back to the plan" undoes them', async ({page}) => {
   const box = await planOrSkip(page);
   const input = box.locator('td.amount input').first();
@@ -168,7 +195,7 @@ test('a stock left out stays in sight under the table, and "Put back" brings it 
   await first.locator('button.leave').click();
   const line = box.locator('p.left-by-you');
   await expect(line).toContainText(`You left out ${symbol}.`);
-  await line.getByRole('button', {name: 'Put back'}).click();
+  await line.getByRole('button', {name: `Put ${symbol} back into the plan`}).click();
   await expect(line).toHaveCount(0);
   await expect(box.locator('table.picks tbody th .symbol', {hasText: new RegExp(`^${symbol.replace('.', '\\.')}$`)})).toHaveCount(1);
 });
@@ -188,7 +215,7 @@ test('the keyboard reaches the headings and orders the rows', async ({page}) => 
 
 // The page is read in a window that fills a desktop monitor first; the box never makes it scroll sideways, at any
 // width, with a real scroll bar (W - 15) or without. From 1024 up none of its tables scrolls sideways either, with
-// every part of it opened (found at 1350 to 1440, where the right column is narrow); below, they scroll inside it.
+// every part of it opened (found at 1350 to 1440, where the right column was narrow); below, they scroll inside it.
 for (const width of [2560, 1920, 1600, 1440, 1366, 1280, 1024, 768, 390].flatMap(w => [w, w - 15])) {
   test(`the box adds no sideways scroll at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 1000});
@@ -271,7 +298,7 @@ test('the headline says what to buy, the bad case against the budget and where t
   await expect(all.nth(0).locator('.line')).toHaveText(/^From all \d+ marked DIP BUY: the Watchlist's AI was not asked about them in the past week$/);
   const lines = box.locator('ul.headline li:not([data-key="from"])');
   await expect(lines.nth(0).locator('.line')).toHaveText(/^Buy [A-Z.]+ \$[\d,]+.*: \$[\d,]+ of your \$[\d,]+$/);
-  await expect(lines.nth(1).locator('.line').first()).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget for this purchase, −\$[\d,]+$/);
+  await expect(lines.nth(1).locator('.line').first()).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget for this purchase, \$[\d,]+$/);
   await expect(lines.nth(1).locator('.also .line')).toHaveText(/^All at their bad case −\$[\d,]+(, over the budget)?$/);
   await expect(lines.nth(1).locator('.also .tag')).toHaveText('Tested');
   await expect(lines.nth(2).locator('.line')).toHaveText(/^Where the AI differs: [A-Z.]+ less −20%$/);
@@ -314,7 +341,7 @@ test('the bars of the risk shares appear once an amount typed over makes the sha
   expect(Math.max(...after.slice(1))).toBeLessThan(23);
 });
 
-for (const width of [1920, 1366, 1351, 1340, 1280]) {
+for (const width of [1920, 1440, 1425, 1366, 1351, 1340, 1280]) {
   test(`the AI's review fits beside or under the picks at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 1000});
     await answerReview(page);
@@ -324,10 +351,14 @@ for (const width of [1920, 1366, 1351, 1340, 1280]) {
     const edge = await box.evaluate(b => ({right: b.getBoundingClientRect().right, wider: b.scrollWidth - b.clientWidth}));
     expect(edge.right).toBeLessThanOrEqual(width);
     expect(edge.wider).toBeLessThanOrEqual(0);
-    // Two columns from 1350px: the review stands beside the picks, its top level with theirs.
+    // No table of the box scrolls sideways inside it either (a review, 2026-11-29: the picks did by 39px at 1351,
+    // while the box as a whole fitted).
+    const inside = await box.locator('.table-scroll').evaluateAll(els => els.map(e => e.scrollWidth - e.clientWidth));
+    inside.forEach((over, i) => expect(over, `table ${i + 1} of the box`).toBeLessThanOrEqual(0));
+    // Two columns from 1440px: the review stands beside the picks, its top level with theirs.
     const picks = await box.locator('table.picks').boundingBox();
     const review = await box.locator('.ai-review').boundingBox();
-    if (width >= 1350) {
+    if (width >= 1440) {
       expect(review!.x).toBeGreaterThan(picks!.x + picks!.width);
     } else {
       expect(review!.y).toBeGreaterThan(picks!.y + picks!.height);

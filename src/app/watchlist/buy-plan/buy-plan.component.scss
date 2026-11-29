@@ -401,12 +401,20 @@ th[aria-sort="descending"] .sort-head::after {
   list-style: none;
 }
 
+// The reason beside the stock and its way back under the reason, so that every "Put back" starts at one edge (a
+// review, 2026-11-29: each ended a reason of its own length, at ragged places).
 .left-out li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 10px;
   padding: 4px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.left-out li > .link {
+  grid-column: 2;
+  justify-self: start;
 }
 
 .why-text {
@@ -518,14 +526,16 @@ th[aria-sort="descending"] .sort-head::after {
   cursor: pointer;
 }
 
-// One column, and two where the window is wide enough for the picks' table beside the AI's review.
+// One column, and two where the window is wide enough for the picks' table beside the AI's review. The table needs
+// 914px with the Watchlist AI's column: from 1350px it scrolled inside its column up to about 1390px, and a real
+// window loses 15px more to its scroll bar (measured 2026-11-29). From 1440px it fits with the side at 374px or more.
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0 40px;
 }
 
-@media (min-width: 1350px) {
+@media (min-width: 1440px) {
   .columns {
     grid-template-columns: minmax(0, auto) minmax(340px, 1fr);
     align-items: start;
@@ -536,7 +546,7 @@ th[aria-sort="descending"] .sort-head::after {
     padding-left: 24px;
   }
 
-  // The right column is 340 to 415px wide from 1350 to 1440, and "Other ways to split" needed 427px there: in this
+  // The right column is about 375 to 450px wide from 1440 to 1500, and "Other ways to split" needed 427px: in this
   // column a table's headings and row names wrap where space is short (figures never do), so no table scrolls
   // sideways. A wider column took the room from the picks, whose rows then broke in two at 1366.
   .side thead th,

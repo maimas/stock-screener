@@ -1691,6 +1691,11 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.bringIntoView(document.getElementById('could-add'));
   }
 
+  /** Brings the "Buy plan" box into view: the plan's BUY line names it beside "Could add". */
+  showBuyPlan(): void {
+    this.bringIntoView(document.getElementById('buy-plan'));
+  }
+
   /** Scrolls a box of the page to the top of the window (without the motion, for who asked for none) and puts the keyboard there. */
   private bringIntoView(box: HTMLElement | null): void {
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

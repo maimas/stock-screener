@@ -51,7 +51,7 @@ describe('BuyPlanComponent', () => {
     expect(text()).toContain('Buy plan');
     expect(BUY_PLAN).withContext('the component hands on the name of the pure module').toBe(VIEW_NAME);
     const labels = all('.fact dt').map(it => it.textContent?.trim());
-    expect(labels).toEqual(jasmine.arrayContaining(['Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget for this purchase']));
+    expect(labels).toEqual(jasmine.arrayContaining(['Keep as cash', 'Typical', 'Good case', 'Loss budget for this purchase']));
     expect(all('.fact .tag').map(it => it.textContent?.trim())).toContain('Tested');
   });
 
@@ -166,7 +166,7 @@ describe('BuyPlanComponent', () => {
     expect(lines.length).toBe(3);
     expect(lines[0].textContent).toContain('From all 4 marked DIP BUY');
     expect(lines[1].textContent).toMatch(/^\s*Buy [A-Z]{3} \$[\d,]+, /);
-    expect(lines[2].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget for this purchase, −\$3,000/);
+    expect(lines[2].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget for this purchase, \$3,000/);
     lines.forEach(line => {
       expect(line.querySelector('.tag')).withContext(line.textContent ?? '').not.toBeNull();
       expect(line.querySelector('[tabindex="0"]')).withContext(line.textContent ?? '').not.toBeNull();

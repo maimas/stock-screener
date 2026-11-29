@@ -5,7 +5,7 @@
  */
 import type {Tag} from './mix-model';
 import {BuyPlan, LeftOut, money, Pick, PlanFigure, PlanMix, signedMoney, watchInWhy, WatchWord} from './buy-plan';
-import type {Score} from './scorecard';
+import {Score, WEIGHTS} from './scorecard';
 import {afterPurchase, LookThrough} from './look-through';
 
 /** The box's name. Kept here, with no Angular, so a pure module (the plan card's steps) can name the box. */
@@ -34,7 +34,7 @@ export type PickRow = {
   good: string
   why: string
   amountWhy: string
-  /** The row's short reason: the part of the score it did best on, with its first fact. */
+  /** The row's short reason: the fact of the part of the score that set it apart most from the other picks. */
   brief: string
   /** The short reason, then why this stock and why this amount: what "more" opens. */
   more: string
@@ -111,11 +111,15 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
   }
   const mix = own?.mix ?? plan.mix;
   const invested = own ? Object.values(own.amounts).reduce((a, b) => a + Math.max(0, b), 0) : plan.invested;
-  // "Invest" and "All at their bad case" are the headline's: a review found the strip repeating them.
+  // "Invest", the bad case and "All at their bad case" are the headline's: reviews found the strip repeating them
+  // (the bad case last, 2026-11-29: "Bad case -$594" stood twice, one line apart).
+  // Amounts typed over that spend more than the cash leave less than none: said as such, not as "$0".
+  const left = plan.invested + plan.kept.value - invested;
+  const over = left < -0.5;
   const figures: FigureView[] = [
-    {key: 'kept', label: FIGURE_LABELS.kept, value: money(Math.max(0, plan.invested + plan.kept.value - invested)), tag: 'Context',
-      tip: own ? 'The cash to use that your amounts leave.' : plan.kept.why},
-    figure('bad', FIGURE_LABELS.bad, mix.bad, 'loss'),
+    {key: 'kept', label: FIGURE_LABELS.kept, value: over ? signedMoney(left) : money(Math.max(0, left)), tag: 'Context',
+      ...(over ? {tone: 'loss' as const} : {}),
+      tip: !own ? plan.kept.why : over ? `Your amounts spend ${money(-left)} more than the cash to use.` : 'The cash to use that your amounts leave.'},
     figure('typical', FIGURE_LABELS.typical, mix.typical, toneOf(mix.typical.value)),
     figure('good', FIGURE_LABELS.good, mix.good, 'gain'),
     {key: 'budget', label: FIGURE_LABELS.budget, value: money(-mix.budget.value), tag: mix.budget.tag, tip: mix.budget.why},
@@ -132,6 +136,7 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     return {p, amount, scale, risk: own ? own.mix.riskShares[p.symbol] ?? 0 : p.riskShare};
   });
   const largestRisk = Math.max(0, ...shown.map(s => s.risk));
+  const mean = meanParts(plan.picks.map(p => p.score));
   const rows: PickRow[] = shown.map(({p, amount, scale, risk}) => ({
     symbol: p.symbol,
     amount: p.amount,
@@ -143,7 +148,7 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
       ? `${Math.round(risk * 100)}% of a bad half-year rests on it at your amounts; the plan gives it ` +
         `${Math.round(p.riskShare * 100)}% at ${money(p.amount)}, the same share as every pick.`
       : p.amountWhy,
-    score: String(Math.round(p.adjusted)),
+    score: points(p.adjusted),
     scoreTip: `Fit ${Math.round(p.score.fit)} · Tested ${Math.round(p.score.tested)} · Context ${Math.round(p.score.context)}, ` +
       'weighed 45, 35 and 20 (not tested)' + deductionOf(p) + '.\n' + p.why,
     bad: signedMoney(p.bad * scale),
@@ -152,15 +157,18 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     good: signedMoney(p.good * scale),
     why: p.why,
     amountWhy: p.amountWhy,
-    brief: briefOf(p.score),
-    more: `${briefOf(p.score)}. ${p.why} ${p.amountWhy}`,
+    brief: briefOf(p.score, mean),
+    more: `${briefOf(p.score, mean)}. ${p.why} ${p.amountWhy}`,
     ...(p.tied ? {group: p.tied} : {}),
     ...(plan.shortlist ? {watch: watchCell(p)} : {}),
     n: {symbol: 0, amount, risk, score: p.adjusted, bad: p.bad * scale, typical: p.typical * scale, good: p.good * scale, watch: watchRank(p)},
   }));
+  // In the table's own order, the plan's (a review, 2026-11-29: the line listed the picks by amount and the table by
+  // score, so the eye matched the two by hand).
+  const place = new Map(plan.picks.map((p, i) => [p.symbol, i]));
   const bought = (own ? Object.entries(own.amounts) : plan.picks.map(p => [p.symbol, p.amount] as [string, number]))
     .filter(([, a]) => a > 0)
-    .sort(([s1, a1], [s2, a2]) => a2 - a1 || (s1 < s2 ? -1 : 1));
+    .sort(([s1], [s2]) => (place.get(s1) ?? place.size) - (place.get(s2) ?? place.size) || (s1 < s2 ? -1 : 1));
   const within = -mix.bad.value <= -mix.budget.value + 1;
   const lines: HeadLine[] = [
     fromLine(plan),
@@ -173,11 +181,13 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     },
     {
       key: 'risk',
-      text: `Bad case ${signedMoney(mix.bad.value)}, ${within ? 'within' : 'over'} your loss budget for this purchase, ${signedMoney(mix.budget.value)}`,
+      // One verdict on the budget, the plan's own (a review, 2026-11-29: "within" and "over the budget" stood on one
+      // line). The plain sum beside it is a figure, its reason at the pointer; the budget an amount, as in the strip.
+      text: `Bad case ${signedMoney(mix.bad.value)}, ${within ? 'within' : 'over'} your loss budget for this purchase, ${money(-mix.budget.value)}`,
       tag: mix.bad.tag,
       tip: `${mix.bad.why} ${mix.budget.why}`,
       also: {
-        text: `All at their bad case ${signedMoney(mix.plainBad.value)}${-mix.plainBad.value > -mix.budget.value + 1 ? ', over the budget' : ''}`,
+        text: `All at their bad case ${signedMoney(mix.plainBad.value)}`,
         tag: mix.plainBad.tag,
         tip: mix.plainBad.why,
       },
@@ -253,13 +263,38 @@ function fromLine(plan: BuyPlan): HeadLine {
   };
 }
 
-/** The row's short reason: the first fact of the part it scored best on, in plain words (a review read "Best on
- * context 81" as jargon; the parts and their points are in the score's tip). */
-function briefOf(score: Score): string {
-  const parts: ['fit' | 'tested' | 'context', number][] = [['fit', score.fit], ['tested', score.tested], ['context', score.context]];
-  const [name] = parts.reduce((best, part) => part[1] > best[1] ? part : best);
-  const fact = score.notes[name][0] ?? 'scored best of the stocks marked DIP BUY';
-  return fact.charAt(0).toUpperCase() + fact.slice(1);
+type Part = 'fit' | 'tested' | 'context';
+const PARTS: Part[] = ['fit', 'tested', 'context'];
+
+/** The average of each part of the score over the picks. */
+function meanParts(scores: Score[]): Record<Part, number> {
+  const n = Math.max(1, scores.length);
+  return Object.fromEntries(PARTS.map(part => [part, scores.reduce((sum, s) => sum + s[part], 0) / n])) as Record<Part, number>;
+}
+
+/**
+ * The row's short reason, in plain words: the fact of the part that set the stock apart most from the other picks,
+ * weighed as the score weighs it (a review read "Best on context 81" as jargon; the parts and their points are in the
+ * score's tip). The part it scored highest on was mostly the analysts' target, the lightest part and a view no test
+ * used, while what decided the pick stood behind "more" (a review, 2026-11-29). A view no test used says so.
+ */
+function briefOf(score: Score, mean: Record<Part, number>): string {
+  const ahead = PARTS.map(part => ({part, by: WEIGHTS[part] * (score[part] - mean[part])}))
+    .reduce((best, it) => it.by > best.by ? it : best);
+  const part = ahead.by > 0.5 ? ahead.part
+    : PARTS.map(it => ({part: it, by: WEIGHTS[it] * score[it]})).reduce((best, it) => it.by > best.by ? it : best).part;
+  const notes = score.notes[part];
+  const fact = part === 'tested' ? notes.find(it => it.startsWith('tested bad case')) ?? notes[0]
+    : part === 'context' && notes[0] ? `${notes[0]} (not tested)`
+      : notes[0];
+  const said = fact ?? 'scored best of the stocks marked DIP BUY';
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
+/** A score in whole points, with a minus sign below 0 (a group's deduction can take it there). */
+function points(x: number): string {
+  const whole = Math.round(x);
+  return whole < 0 ? `−${-whole}` : String(whole);
 }
 
 /** What the group took off a pick's score, for the score's tip: "71 −15 = 56". */
