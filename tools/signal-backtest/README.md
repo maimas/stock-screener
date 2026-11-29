@@ -20,6 +20,10 @@ python backtest_validation6.py # pre-registered #9: does taking a profit make a 
 python backtest_validation6.py --as-run # the same on the bars as downloaded: prints the first run (2026-11-25) again, records nothing
 python backtest_summary.py     # pooled out-of-sample numbers quoted in the app
 python backtest_plan.py        # the plan as a whole, replayed step by step in monthly batches (descriptive)
+node backtest_investors.mjs     # pre-registered #10: do the investor checklists (page /investors) pay when 4 or 5 agree?
+node backtest_investors_fresh.mjs # pre-registered #11 and #12: quality inside dips, Lynch's "avoid", on a ninth, fresh list
+node backtest_clone13f.mjs      # pre-registered #13: copying Berkshire's and Pershing Square's new buys (SEC 13F)
+node investors_evidence.mjs     # writes the figures of #10-#13 into src/app/investors/investor-evidence.generated.ts
 python backtest_several.py     # pre-registered #8: how many to hold, on 30 years of monthly prices of three lists
 python explore_least_tied.py   # the free look behind #8: "the one least tied to what you own" (needs numpy and pandas; not shipped)
 python explore_gain_loss.py    # a free look: which ten of the marked stocks to keep, by potential gain or loss (needs numpy; not shipped)
@@ -894,3 +898,54 @@ the page looks it up, so one may resolve to another listing than the test's save
   were kept back: **no unused stocks are left**. A new question about weekly prices has only the future to be
   tested on (the daily log). Long-history (monthly, 1994+) questions have been looked at on seven lists (#8 used
   the fresh, sixth and seventh); the eighth has no monthly history downloaded.
+
+## Pre-registered #10: the investor checklists (`backtest_investors.mjs`, run 2026-11-29)
+
+The page /investors runs five checklists in the style of Graham, Buffett, Munger, Lynch and Ackman and says
+"They agree" when 4 or 5 are on one side. The test and its pass marks were written into the script before any
+history was downloaded, and the script refuses to run if `src/app/investors/evaluators.ts` is not the file it was
+registered with (SHA-256 in the script). It imports that file itself, so the rules tested are the page's rules.
+Each month, each stock is rebuilt from the yearly statements filed by then (`sourceDate`) and that month's price.
+Not rebuilt: current ratio, gross margin, dividends, ownership, inventory (those checks say "can't check").
+
+| 493 stocks (tuning, holdout, validation, mid caps), 140,764 stock-months, 1995–2025, 12-month price return | Gap vs all stocks that month | P(wrong side) | 1995–2009 | 2010–2025 | Result |
+|---|---|---|---|---|---|
+| H1: 4–5 agree to buy (4,138 stock-months) | −2.6 pts | 88% | −2.3 | −2.9 | **FAIL** |
+| H2: 4–5 agree to stay away (20,977 stock-months) | +10.0 pts | 100% | +5.6 | +14.2 | **FAIL** |
+
+Consequence, as fixed in advance: the page says that it was tested and that agreement did not beat the other
+stocks, either way. Nothing else changes.
+
+For context only: each checklist alone, its "likes" trailed the other stocks (Graham −3.1, Buffett −3.5, Munger
+−2.5, Ackman −4.0) and only Lynch's did not (+0.1); Lynch is also the only one whose "avoids" did worse (−5.1).
+"Stay away" doing so much better is at least partly the survivors in today's lists: a small, indebted,
+loss-making company of 1998 is on these lists only because it later did very well. That bias works against
+every "quality" checklist here, so the test cannot say they are useless on all stocks; it does say that, on the
+stocks this app looks at, agreement among them picked nothing better. A changed checklist needs a new
+pre-registered test on other data.
+
+## Pre-registered #11, #12, #13: what the investors' ideas might still do (run 2026-11-29)
+
+After #10 a free look (`explore_investors.py`, same stocks, cannot ship) suggested two things, and the research
+(`docs/investor-research.md`) a third. Each was written into its script before its data was downloaded.
+
+**#11 and #12 ran on a ninth list never used before**: S&P 500, 400 and 600 members (Wikipedia, 2026-11-29) that
+are in none of the earlier lists, 495 symbols frozen in `backtest_investors_fresh.mjs`, mostly small companies.
+474 had a view; 105,508 stock-months, 1995–2025. Shared code: `investors_common.mjs` (its `--check` rebuilds #10's
+140,764 stock-months exactly).
+
+| Test | Result | Figures |
+|---|---|---|
+| #11: among dips (≥15% below the 12-month high), those Buffett's or Munger's checklist likes fall 30%+ less often within a year | **PASS** | 20.5% against 28.5%; monthly difference −7.5 pts, P < 0.1%; 1995–2009 −9.7, 2010–2025 −5.5; 1-in-10 year −31.9% against −39.8%. Context: they also earned less, 17.0% against 23.7% a year on average |
+| #12: stocks Lynch's checklist avoids trail the other stocks | **PASS** | −6.7 pts a year, P < 0.1%; −7.3 and −6.1 in the halves; median +5.4% against +8.4% |
+| #13: copying the new buys in Berkshire's and Pershing Square's 13F filings (2013–2025, bought at the filing month's end, kept 12 months) beats the market | **FAIL** | 80 priced buys: mean −3.5 pts against SPY (P(≤ 0) = 87%), median −6.8, 32 of 80 beat it; 2013–2019 +1.7, 2020–2025 −7.2. Context: Berkshire's 60 buys −6.6 mean, Pershing's 20 +5.6 |
+
+Consequences, as fixed in advance: the page /investors says all four results (sentences in
+`src/app/investors/investor-evidence.ts`, figures generated). Nothing changes DIP BUY, the plan or the checklists;
+whether the plan uses #11 (for example in sizes) is the owner's decision and a change of its own.
+
+Limits to keep in mind: #11 is about risk, and its cost in return is large on these survivors (failed small companies
+are missing, which flatters the risky dips most). #12's avoided stocks are also the calmer ones (fewer 30% falls),
+so part of their lower return is lower risk. #13 could not price 45 of its 125 buys: OpenFIGI gave no ticker for many
+CUSIPs (Exxon, Chubb, Aon, among others) and the name check dropped a few spelled differently (DOMINOS / DOMINO'S).
+That is a flaw of the method as registered; fixing it on the same buys would not be a new test.

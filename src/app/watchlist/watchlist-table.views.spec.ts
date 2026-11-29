@@ -5,6 +5,7 @@ import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {MatSnackBar} from "@angular/material/snack-bar";
 import {of, Subject} from "rxjs";
 import {startsFolded, WatchlistTableComponent} from "./watchlist-table.component";
+import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {PageView} from "./page-view";
 import {CouldAddComponent} from "./could-add/could-add.component";
 import {BuyPlanComponent} from "./buy-plan/buy-plan.component";
@@ -620,17 +621,24 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   });
 
   describe('"Find a stock", at the top of the Watchlist', () => {
-    it('stands in the bar at the top, named for a screen reader, and offers the stocks of the lists while typing', () => {
+    it('stands in the bar at the top, named for a screen reader, and offers the stocks of the lists while typing', fakeAsync(() => {
       const fixture = create(), page = fixture.componentInstance;
-      page.findable = [{symbol: 'ACME', name: 'Acme Tools Inc'}, {symbol: 'ZED', name: 'Zed Energy Corp'}];
+      page.findable = [{symbol: 'ACME', name: 'Acme Tools Inc'}, {symbol: 'ZED', name: 'Zed Energy Corp'}, {symbol: 'ZAP', name: 'Acme Zap Co'}];
       fixture.detectChanges();
       const form = part(fixture, '.page-tools form.find')!;
       expect(form.getAttribute('role')).toBe('search');
       expect(say(form.querySelector('label'))).toBe('Find a stock in your lists, by its symbol or its company\'s name');
-      expect(form.querySelector('input')!.getAttribute('placeholder')).toContain('Find a stock');
-      expect(Array.from(form.querySelectorAll('datalist option')).map(option => [option.getAttribute('value'), say(option)]))
-        .toEqual([['ACME', 'Acme Tools Inc'], ['ZED', 'Zed Energy Corp']]);
-    });
+      const input = form.querySelector('input')!;
+      expect(input.getAttribute('placeholder')).toContain('Find a stock');
+      input.value = 'ac';
+      input.dispatchEvent(new Event('input'));
+      tick();
+      const suggest: SymbolSuggestComponent = fixture.debugElement.query(By.directive(SymbolSuggestComponent)).componentInstance;
+      expect(suggest.options.map(it => [it.symbol, it.name]))
+        .withContext('symbols that begin with it first, then names that begin with it')
+        .toEqual([['ACME', 'Acme Tools Inc'], ['ZAP', 'Acme Zap Co']]);
+      flush();
+    }));
 
     it('says so beside the field when nothing in the lists fits, keeps what was typed, and takes the sentence back once something fits', () => {
       const fixture = create(), page = fixture.componentInstance;

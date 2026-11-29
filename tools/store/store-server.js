@@ -32,13 +32,15 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const LOCAL_NAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 const METHODS = new Set(['GET', 'PUT', 'PATCH']);
 
-function isLocalHost(host) {
-  return LOCAL_NAMES.has(String(host || '').replace(/:\d+$/, ''));
+function isLocalHost(host, alsoAllow = []) {
+  const name = String(host || '').replace(/:\d+$/, '');
+  return LOCAL_NAMES.has(name) || alsoAllow.includes(name);
 }
 
-function isLocalOrigin(origin) {
+function isLocalOrigin(origin, alsoAllow = []) {
   try {
-    return LOCAL_NAMES.has(new URL(origin).hostname) || new URL(origin).hostname === '::1';
+    const name = new URL(origin).hostname;
+    return LOCAL_NAMES.has(name) || name === '::1' || alsoAllow.includes(name);
   } catch {
     return false;
   }
@@ -100,10 +102,14 @@ function receive(req, res, apply, extra = {}) {
   });
 }
 
-/** Whether the request comes from the app on this computer: the host name, the origin and the fetch site are all local. */
-function isLocalRequest(req) {
+/**
+ * Whether the request comes from the app on this computer: the host name, the origin and the fetch site are all local.
+ * @param alsoAllow host names to accept beside this computer's own (the dev server's DEV_LAN_HOST, for a phone)
+ */
+function isLocalRequest(req, alsoAllow = []) {
   const origin = req.headers.origin;
-  return isLocalHost(req.headers.host) && !(origin && !isLocalOrigin(origin)) && req.headers['sec-fetch-site'] !== 'cross-site';
+  return isLocalHost(req.headers.host, alsoAllow) && !(origin && !isLocalOrigin(origin, alsoAllow))
+    && req.headers['sec-fetch-site'] !== 'cross-site';
 }
 
 /**
@@ -159,10 +165,10 @@ function storeRoute({storage}) {
 }
 
 /** @param routes each is asked in turn with (req, res) and returns true when the request was its own and it answered */
-function createStoreServer({storage, routes = []}) {
+function createStoreServer({storage, routes = [], alsoAllow = []}) {
   const store = storeRoute({storage});
   return http.createServer((req, res) => {
-    if (!isLocalRequest(req)) {
+    if (!isLocalRequest(req, alsoAllow)) {
       return send(res, 403, {error: 'This store only answers the app on this computer.'});
     }
     if (routes.some(route => route(req, res)) || store(req, res)) {
@@ -176,8 +182,8 @@ function createStoreServer({storage, routes = []}) {
  * Starts the store on 127.0.0.1. If the port is taken (a second dev server), the one already running is used.
  * @param where words for the start-up line that say where things are kept
  */
-function startStore({storage, port, host = '127.0.0.1', routes, where = `a ${storage.kind} storage`}) {
-  const server = createStoreServer({storage, routes});
+function startStore({storage, port, host = '127.0.0.1', routes, alsoAllow, where = `a ${storage.kind} storage`}) {
+  const server = createStoreServer({storage, routes, alsoAllow});
   server.on('error', error => {
     if (error.code === 'EADDRINUSE') {
       console.warn(`[store] port ${port} is already in use: assuming the store is already running there.`);

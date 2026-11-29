@@ -1,0 +1,46 @@
+{
+  "test": "pre-registered #10",
+  "rules_sha256": "6841e1c71b1f6f9901a336d64c5e830f4c69a4f208b3f9b0a9d6e4ed3ea02dad",
+  "data_downloaded": "2026-11-29T05:09:49.553Z",
+  "stocks": 493,
+  "stock_months": 140764,
+  "window": [
+    "1995-01",
+    "2025-10"
+  ],
+  "horizon_months": 12,
+  "H1": {
+    "name": "H1 agreement to buy beats the rest",
+    "months": 297,
+    "stockMonths": 4138,
+    "meanGap": -0.025783700288985335,
+    "p": 0.8831,
+    "firstHalf": -0.022507972207984416,
+    "secondHalf": -0.02858854245834236,
+    "groupMedian": 0.15205360658940903,
+    "restMedian": 0.12168176008267373,
+    "tests": [
+      false,
+      true,
+      false
+    ],
+    "pass": false
+  },
+  "H2": {
+    "name": "H2 agreement to stay away does worse",
+    "months": 370,
+    "stockMonths": 20977,
+    "meanGap": 0.10019042665121292,
+    "p": 1,
+    "firstHalf": 0.05592305134451979,
+    "secondHalf": 0.14212794009965884,
+    "groupMedian": 0.14223230196014924,
+    "restMedian": 0.11968485691113417,
+    "tests": [
+      false,
+      false,
+      false
+    ],
+    "pass": false
+  }
+}

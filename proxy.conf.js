@@ -13,7 +13,8 @@
  * installed on this computer, if there is one, and the page's messages about it name `docker compose`, which is the
  * app's way.
  *
- * STORE_PORT can move the store.
+ * STORE_PORT can move the store. DEV_LAN_HOST (this computer's address on the Wi-Fi, e.g. 192.168.4.35) lets a phone
+ * on the same network use the store too; start with `npm run start:lan`, which sets it.
  */
 const routes = require('./proxy.conf.json');
 const {createMemoryStorage} = require('./tools/store/storage-memory');
@@ -31,6 +32,7 @@ const {buyPlanReviewRecipe} = require('./tools/claude/buy-plan-review');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
+const alsoAllow = process.env.DEV_LAN_HOST ? [process.env.DEV_LAN_HOST] : [];
 // Claude Code runs one thing at a time here too: a view of a stock waits while a fall is being read, and the other way round.
 const inTurn = oneAtATime();
 const routesOfClaude = [
@@ -45,7 +47,7 @@ const routesOfClaude = [
   buyPlanRoutes({storage, review: inTurn(question => runRecipe(buyPlanReviewRecipe, question))}),
   readerRoutes({storage, run: inTurn(question => runRecipe(readingRecipe, question))}),
 ];
-startStore({storage, port, routes: routesOfClaude, where: 'memory only: nothing survives when this server stops'});
+startStore({storage, port, alsoAllow, routes: routesOfClaude, where: 'memory only: nothing survives when this server stops'});
 
 const local = {target: `http://127.0.0.1:${port}`, secure: false, logLevel: 'warn'};
 module.exports = {
