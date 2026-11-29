@@ -54,7 +54,38 @@ export function withActive(book: PortfolioBook, portfolio: Portfolio): Portfolio
   if (portfolio.countWith?.length) {
     updated.countWith = portfolio.countWith;
   }
+  if (portfolio.wholeShares) {
+    updated.wholeShares = true;
+  }
   return {...book, portfolios: book.portfolios.map(it => it.id === current.id ? updated : it)};
+}
+
+/**
+ * The buy move's settings of one portfolio, shown or not: "whole shares only" and the loss budget for this purchase.
+ * `false` takes "whole shares only" away; a portfolio the book does not have changes nothing.
+ */
+export function withSettings(book: PortfolioBook, id: string, settings: { wholeShares?: boolean, planBudgetPercent?: number }): PortfolioBook {
+  if (!book.portfolios.some(it => it.id === id)) {
+    return book;
+  }
+  return {
+    ...book,
+    portfolios: book.portfolios.map(it => {
+      if (it.id !== id) {
+        return it;
+      }
+      const updated: NamedPortfolio = {...it};
+      if (settings.wholeShares === true) {
+        updated.wholeShares = true;
+      } else if (settings.wholeShares === false) {
+        delete updated.wholeShares;
+      }
+      if (settings.planBudgetPercent !== undefined) {
+        updated.planBudgetPercent = settings.planBudgetPercent;
+      }
+      return updated;
+    }),
+  };
 }
 
 export function selectPortfolio(book: PortfolioBook, id: string): PortfolioBook {
@@ -195,7 +226,7 @@ function isEmpty(book: PortfolioBook): boolean {
   return book.portfolios.every(it =>
     Object.keys(it.positions).length === 0 && it.cash === undefined && it.lossBudgetPercent === undefined
     && it.reservePercent === undefined && it.takeProfitPercent === undefined
-    && it.planBudgetPercent === undefined && !it.countWith?.length);
+    && it.planBudgetPercent === undefined && !it.countWith?.length && !it.wholeShares);
 }
 
 /** When the copy was saved, as a number; 0 for a copy without a save time. */

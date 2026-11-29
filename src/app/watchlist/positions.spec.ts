@@ -178,6 +178,13 @@ describe('parsePortfolio (reading an exported or stored file)', () => {
     expect(parsePortfolio(JSON.stringify({...good, countWith: ['p2', 7, '', 'p2', 'p3']}))!.countWith).toEqual(['p2', 'p3']);
   });
 
+  // "Whole shares only", for a broker that cannot sell parts of a share: kept per portfolio, absent until set.
+  it('reads "whole shares only", and drops anything but true without refusing the file', () => {
+    expect(parsePortfolio(JSON.stringify({...good, wholeShares: true}))).toEqual({...good, wholeShares: true} as Portfolio);
+    [false, 'yes', 1, null].forEach(wholeShares =>
+      expect(parsePortfolio(JSON.stringify({...good, wholeShares}))).withContext(String(wholeShares)).toEqual(good as Portfolio));
+  });
+
   it('rejects a level for taking a profit that is not a number above 0', () => {
     [-5, 'fifteen'].forEach(takeProfitPercent =>
       expect(parsePortfolio(JSON.stringify({v: 1, takeProfitPercent, positions: {}}))).withContext(String(takeProfitPercent)).toBeUndefined());

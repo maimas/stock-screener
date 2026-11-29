@@ -1,0 +1,193 @@
+import {buildMove, checkMove, MoveAccount, MoveInput} from './move';
+import {buildBuyPlan, PlanCandidate} from '../buy-plan/buy-plan';
+
+// The buy move: one purchase across the owner's portfolios. Made-up portfolios, symbols, prices and amounts.
+describe('buildMove', () => {
+  const calm = {bad: 23, typical: 4.3, good: 41};
+  const middle = {bad: 31, typical: -0.1, good: 56};
+  const volatile = {bad: 41, typical: 2.4, good: 85};
+  const candidates: PlanCandidate[] = [
+    {symbol: 'AAA', cases: calm, volatility: 30, context: {}},
+    {symbol: 'BBB', cases: middle, volatility: 40, context: {}},
+    {symbol: 'CCC', cases: volatile, volatility: 50, tied: 'A', context: {}},
+    {symbol: 'DDD', cases: volatile, volatility: 80, tied: 'A', context: {}},
+  ];
+  const correlation = (a: string, b: string): number | undefined => {
+    if (a === 'FND' || b === 'FND') {
+      return 0.5;
+    }
+    const inA = (s: string) => ['CCC', 'DDD'].includes(s);
+    return inA(a) && inA(b) ? 0.7 : 0.3;
+  };
+  const prices = {AAA: 50, BBB: 120, CCC: 735, DDD: 20};
+  const one: MoveAccount = {id: 'p1', name: 'First', value: 60_000, cashToUse: 14_000, budgetPercent: 5, limitPercent: 100, held: {}};
+  const two: MoveAccount = {id: 'p2', name: 'Second', value: 30_000, cashToUse: 9_000, budgetPercent: 5, limitPercent: 100, held: {}};
+  const input = (over: Partial<MoveInput> = {}): MoveInput => ({
+    accounts: [one, two], candidates, holdings: [{symbol: 'FND', value: 60_000}], correlation, owned: () => 0, prices,
+    ...over,
+  });
+  const linesOf = (move: ReturnType<typeof buildMove>) => move.accounts.flatMap(a => a.lines.map(l => ({account: a.id, ...l})));
+
+  it('with one portfolio, buys what the Buy plan buys for it', () => {
+    const move = buildMove(input({accounts: [one]}));
+    const plan = buildBuyPlan({
+      portfolioValue: one.value, cashToUse: one.cashToUse, lossBudget: one.value * 0.05, limitPercent: 100,
+      candidates, holdings: [{symbol: 'FND', value: 60_000}], correlation, owned: () => 0,
+    });
+    expect(move.accounts[0].lines.map(l => [l.symbol, l.amount])).toEqual(plan.picks.map(p => [p.symbol, p.amount]));
+    expect(move.accounts[0].lines.every(l => l.placeWhy === '')).toBe(true);
+    expect(move.nothing).toBeUndefined();
+  });
+
+  it('buys each stock in one portfolio only, while each has room', () => {
+    const move = buildMove(input());
+    const symbols = linesOf(move).map(l => l.symbol);
+    expect(symbols.length).toBeGreaterThan(1);
+    expect(new Set(symbols).size).toBe(symbols.length);
+    expect(move.accounts.every(a => a.lines.length > 0)).toBe(true);
+    linesOf(move).forEach(l => expect(l.placeWhy).toMatch(/^In (First|Second): its cash and loss budget have room for \d of the \d picks/));
+    expect(checkMove(input(), linesOf(move).map(l => ({account: l.account, symbol: l.symbol, amount: l.amount})))).toEqual([]);
+  });
+
+  it('shares the picks out by room: the portfolio with more cash and loss budget buys more of them', () => {
+    const move = buildMove(input());
+    expect(move.accounts[0].lines.length).toBeGreaterThan(move.accounts[1].lines.length);
+    // The best pick goes where there is the most room.
+    expect(move.accounts[0].lines[0].symbol).toBe(move.plan.picks[0].symbol);
+  });
+
+  it('never buys a stock in two portfolios: one left without a pick keeps its cash and says why', () => {
+    const move = buildMove(input({config: {maxPositions: 1, minPositions: 1}}));
+    expect(linesOf(move).map(l => [l.account, l.symbol])).toEqual([['p1', 'AAA']]);
+    expect(move.accounts[1].none).toBe('The picks went to First, which had more room; buying one of them in Second too would put more on one stock.');
+    expect(move.accounts[1].kept).toBe(two.cashToUse);
+  });
+
+  it('passes over a portfolio that already holds as much of a stock as its limit allows', () => {
+    const full: MoveAccount = {...one, limitPercent: 1, held: {AAA: 5_000}};
+    const move = buildMove(input({accounts: [full, two], config: {maxPositions: 1, minPositions: 1}}));
+    expect(linesOf(move).map(l => [l.account, l.symbol])).toEqual([['p2', 'AAA']]);
+  });
+
+  it('keeps every portfolio within its own cash, limit and loss budget', () => {
+    const tight: MoveAccount = {...two, limitPercent: 3, held: {AAA: 1_000}};
+    const move = buildMove(input({accounts: [one, tight]}));
+    expect(checkMove(input({accounts: [one, tight]}), linesOf(move).map(l => ({account: l.account, symbol: l.symbol, amount: l.amount})))
+      .filter(f => f.rule !== 'twice')).toEqual([]);
+    move.accounts.forEach(a => {
+      expect(a.invested).toBeLessThanOrEqual(a.cashToUse + 0.01);
+      expect(-a.bad).toBeLessThanOrEqual(a.budget + 1);
+      expect(a.invested + a.kept).toBeCloseTo(a.cashToUse, 1);
+    });
+  });
+
+  it('gives a portfolio with no cash nothing, and says why', () => {
+    const move = buildMove(input({accounts: [one, {...two, cashToUse: 0}]}));
+    expect(move.accounts[1].lines).toEqual([]);
+    expect(move.accounts[1].none).toBe('No cash to use.');
+    expect(move.accounts[1].kept).toBe(0);
+  });
+
+  it('holds a portfolio down to its own loss budget, keeping the rest as cash, and says so', () => {
+    const careful: MoveAccount = {...two, budgetPercent: 0.5};
+    const move = buildMove(input({accounts: [one, careful]}));
+    const second = move.accounts[1];
+    expect(-second.bad).toBeLessThanOrEqual(second.budget + 1);
+    expect(second.kept).toBeGreaterThan(0);
+  });
+
+  describe('whole shares only', () => {
+    const whole = (a: MoveAccount): MoveAccount => ({...a, wholeShares: true});
+
+    it('rounds each amount down to whole shares and keeps the rest as cash', () => {
+      const move = buildMove(input({accounts: [whole(one)]}));
+      move.accounts[0].lines.forEach(l => {
+        expect(Number.isInteger(l.shares)).toBe(true);
+        expect(l.shares).toBeGreaterThanOrEqual(1);
+        expect(l.amount).toBeCloseTo(l.shares * prices[l.symbol as keyof typeof prices], 2);
+      });
+    });
+
+    it('does not buy a stock under one share there, and says so', () => {
+      // A small portfolio: CCC at $735 a share gets less than one share.
+      const smallWhole: MoveAccount = {id: 'p3', name: 'Small', value: 4_000, cashToUse: 2_000, budgetPercent: 5, limitPercent: 100, held: {}, wholeShares: true};
+      const move = buildMove(input({accounts: [smallWhole]}));
+      const account = move.accounts[0];
+      expect(account.lines.map(l => l.symbol)).not.toContain('CCC');
+      expect(account.notBought.map(n => n.symbol)).toContain('CCC');
+      expect(account.notBought.find(n => n.symbol === 'CCC')!.why).toContain('less than one share ($735)');
+    });
+
+    it('marks an amount under one share where parts of a share can be bought', () => {
+      const smallParts: MoveAccount = {id: 'p3', name: 'Small', value: 4_000, cashToUse: 2_000, budgetPercent: 5, limitPercent: 100, held: {}};
+      const move = buildMove(input({accounts: [smallParts]}));
+      const ccc = move.accounts[0].lines.find(l => l.symbol === 'CCC')!;
+      expect(ccc.partShare).toBe(true);
+      expect(ccc.shares).toBeLessThan(1);
+    });
+  });
+
+  describe('buy nothing', () => {
+    it('says why when the Watchlist\'s AI says buy some of none', () => {
+      const watched = candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: 'too early', day: '2026-11-27'}}));
+      const move = buildMove(input({candidates: watched}));
+      expect(move.nothing).toContain('The Watchlist\'s AI says buy some of none');
+      expect(move.invested).toBe(0);
+      expect(move.accounts.every(a => a.lines.length === 0)).toBe(true);
+      expect(move.kept).toBe(one.cashToUse + two.cashToUse);
+    });
+
+    it('says why when no portfolio has cash to use', () => {
+      const move = buildMove(input({accounts: [{...one, cashToUse: 0}, {...two, cashToUse: 0, keep: 500}]}));
+      expect(move.nothing).toContain('No cash to use in any portfolio counted');
+      expect(move.invested).toBe(0);
+    });
+
+    it('says why when every pick is under one share in a portfolio that buys whole shares', () => {
+      const tiny: MoveAccount = {id: 'p3', name: 'Tiny', value: 300, cashToUse: 200, budgetPercent: 50, limitPercent: 100, held: {}, wholeShares: true};
+      const pricey = {AAA: 900, BBB: 900, CCC: 900, DDD: 900};
+      const move = buildMove(input({accounts: [tiny], prices: pricey}));
+      expect(move.invested).toBe(0);
+      expect(move.nothing).toContain('less than one share');
+    });
+  });
+
+  it('counts what every portfolio holds when it scores a stock', () => {
+    const owned = (s: string) => s === 'AAA' ? 20_000 : 0;
+    const move = buildMove(input({owned}));
+    const scoreOfAAA = [...move.plan.picks, ...move.plan.leftOut].find(x => x.symbol === 'AAA')!.score!;
+    expect(scoreOfAAA.notes.fit.join(' ')).toContain('of the 2 portfolios counted already in it');
+  });
+});
+
+describe('checkMove', () => {
+  const cases = {bad: 30, typical: 3, good: 60};
+  const candidates: PlanCandidate[] = [{symbol: 'AAA', cases, context: {}}, {symbol: 'BBB', cases, context: {}}];
+  const account: MoveAccount = {id: 'p1', name: 'First', value: 10_000, cashToUse: 2_000, budgetPercent: 5, limitPercent: 10,
+    held: {BBB: 2_000}, wholeShares: true};
+  const input: MoveInput = {
+    accounts: [account, {...account, id: 'p2', name: 'Second', wholeShares: false}], candidates, holdings: [],
+    correlation: () => 0.3, owned: () => 0, prices: {AAA: 500, BBB: 20},
+  };
+
+  it('flags cash, limit, loss budget, one share, a stock not marked and a stock bought twice, and changes nothing', () => {
+    const amounts = [
+      {account: 'p1', symbol: 'AAA', amount: 400},
+      {account: 'p1', symbol: 'BBB', amount: 2_500},
+      {account: 'p1', symbol: 'ZZZ', amount: 100},
+      {account: 'p2', symbol: 'AAA', amount: 300},
+    ];
+    const copy = JSON.parse(JSON.stringify(amounts));
+    const flags = checkMove(input, amounts);
+    expect(amounts).toEqual(copy);
+    const rules = flags.map(f => `${f.account}:${f.symbol ?? ''}:${f.rule}`).sort();
+    expect(rules).toEqual([':AAA:twice', 'p1::budget', 'p1::cash', 'p1:AAA:share', 'p1:BBB:limit', 'p1:ZZZ:unknown']);
+    expect(flags.find(f => f.rule === 'cash')!.text).toBe('First: $3,000 is $1,000 more than its $2,000 of cash to use.');
+    expect(flags.find(f => f.rule === 'limit')!.text).toContain('with the $2,000 it holds');
+    expect(flags.find(f => f.rule === 'share')!.text).toContain('less than one share ($500)');
+  });
+
+  it('finds nothing to flag in amounts within every rule', () => {
+    expect(checkMove(input, [{account: 'p2', symbol: 'AAA', amount: 1_000}])).toEqual([]);
+  });
+});
