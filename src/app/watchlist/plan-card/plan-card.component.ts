@@ -1,5 +1,6 @@
 import {Component, EventEmitter, Input, Output} from "@angular/core";
 import {NgForOf, NgIf} from "@angular/common";
+import {MatTooltipModule} from "@angular/material/tooltip";
 import {asks, PlanItem, PlanStep, saidInRows, StepKind, toDoVerbs} from "../plan";
 import {testedStrip} from "../tested-strip";
 import {COULD_ADD} from "../recommendations";
@@ -25,7 +26,7 @@ const BOX_NAME = `"${COULD_ADD}"`;
 @Component({
   selector: "app-plan-card",
   standalone: true,
-  imports: [NgIf, NgForOf],
+  imports: [NgIf, NgForOf, MatTooltipModule],
   templateUrl: "./plan-card.component.html",
   styleUrls: ["./plan-card.component.scss"]
 })

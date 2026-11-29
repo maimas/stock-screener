@@ -37,7 +37,7 @@ describe('PositionPanelComponent: how long the position has been held', () => {
   // The plan keeps a stock that is marked DIP BUY today whenever it was bought, so it must not read as overdue.
   it('says that the 6 months count from today when an older position is marked DIP BUY again', () => {
     expect(panel({shares: 10, day: '2025-10-01'}).timeText).toBe(
-      'Held 59 weeks. It is marked DIP BUY today, so the plan counts its 6 months from today.');
+      'Held 59 weeks. It is a DIP BUY now, so the plan keeps it as if bought today.');
   });
 
   it('asks for the purchase date when there is none', () => {
@@ -71,12 +71,25 @@ describe('PositionPanelComponent, in everyday words', () => {
       ['Value', '$5,400 · −$600 (−10.0%)', false],
       ['Held', 'no purchase date recorded', false],
       ['% of total', '13.5% of your portfolio', false],
-      ['Bad case', '−$2,214 (−41%) · 5.5% of your portfolio · over your limit of $800', true],
-      ['Typical', '+$130 (+2.4%)', false],
-      ['Good case', '+$4,590 (+85%)', false],
+      ['Swings', 'volatile · the cases below are those of volatile DIP BUYs in tests', false],
+      ['Bad case · volatile', '−$2,214 (−41%) · 5.5% of your portfolio · over your limit of $800', true],
+      ['Typical · volatile', '+$130 (+2.4%)', false],
+      ['Good case · volatile', '+$4,590 (+85%)', false],
     ]);
     expect(panel({shares: 10, marked: false}).ownFacts.map(it => it.label)).withContext('no tested cases for a stock without the mark').toEqual(
       ['Holding', 'Value', 'Held', '% of total']);
+  });
+
+  // A review read "Held: week 25 of the 26" above a small typical loss and could not tell from what and over how long
+  // the three cases ran. Each says it where the pointer rests, in the words of "What you own".
+  it('says of each case where the pointer rests that it is the tests\' 6 months on what the holding is worth today', () => {
+    const tips = panel({shares: 60}).ownFacts.filter(it => it.tip).map(it => [it.label, it.tip]);
+    const on = 'Here that is on what it is worth today ($5,400), from today\'s price, not the price paid.';
+    expect(tips).toEqual([
+      ['Bad case · volatile', `In tests, 1 in 10 stocks like this lost 41% or more after 6 months. ${on}`],
+      ['Typical · volatile', `In tests, the typical stock like this ended at +2.4% after 6 months: half did better, half worse. ${on}`],
+      ['Good case · volatile', `In tests, 1 in 10 stocks like this gained 85% or more after 6 months. ${on}`],
+    ]);
   });
 
   it('gives the typical and the good half-year beside it', () => {
@@ -280,7 +293,7 @@ describe('PositionPanelComponent, as shown: what can be done with a holding', ()
   afterEach(() => TestBed.resetTestingModule());
 
   it('offers, for a stock that is held: a purchase, a sale, a correction and taking it out, in that order', () => {
-    expect(shown({shares: 10}).buttons()).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove']);
+    expect(shown({shares: 10}).buttons()).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove this holding']);
   });
 
   it('asks for this purchase only, in fields that say so, and says what the page will do with it', () => {
@@ -309,7 +322,7 @@ describe('PositionPanelComponent, as shown: what can be done with a holding', ()
     expect(Array.from(el.querySelectorAll('label > span')).map(it => it.textContent?.trim())).toEqual(['Shares', 'Price paid', 'Bought on (optional)']);
     expect(buttons()).toEqual(['Save', 'Cancel']);
     press('Cancel');
-    expect(buttons()).withContext('Cancel puts the four back').toEqual(['Bought more', 'Sold some', 'Edit', 'Remove']);
+    expect(buttons()).withContext('Cancel puts the four back').toEqual(['Bought more', 'Sold some', 'Edit', 'Remove this holding']);
   });
 
   // Under every stock that is not held stood this heading over "Not in this portfolio." and a button "Enter what you
@@ -460,7 +473,7 @@ describe('PositionPanelComponent: a slip in a purchase is pointed out here too',
     p.startRecording('bought');
     Object.assign(p, {boughtShares: 3, boughtPrice: 900, boughtDay: TODAY});
     expect(p.purchaseResult).toMatch(/^That is \$2,700\. You would then hold 13 shares /);
-    expect(p.slipNote).toBe("The price paid is 900% above today's price of 90.00. Check the numbers before you record it.");
+    expect(p.slipNote).toBe("The price paid is 900% above today's price of $90.00. Check the numbers before you record it.");
     expect(p.purchaseProblem).toBeUndefined();
     p.boughtPrice = 91;
     expect(p.slipNote).toBe('');

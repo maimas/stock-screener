@@ -18,6 +18,7 @@ const {startDaily} = require('../recorder/daily');
 const {readerRoutes} = require('../claude/reader-routes');
 const {readerClient, askAtMostEvery} = require('../claude/reader-client');
 const {viewRoutes} = require('../claude/view-routes');
+const {portfolioRoutes} = require('../claude/portfolio-routes');
 const {createAppServer, connectWithRetry, putBackThenListen} = require('./server');
 
 async function main() {
@@ -44,8 +45,17 @@ async function main() {
       compare: readerClient({socketPath: READER_SOCKET, recipe: 'claude-compare'}).run, available: askAtMostEvery(asker.available, 60_000),
     }
     : {storage, available: () => false, run: async () => ({ok: false, reason: 'not-installed'}), compare: async () => ({ok: false, reason: 'not-installed'})});
+  // The Portfolio view's own AI, told the portfolio it judges against: the same reader, with its two recipes. A
+  // reading of a portfolio is given the time its recipe has (five minutes), a mix three, and a little more for the way.
+  const portfolio = portfolioRoutes(asker
+    ? {
+      storage, stands: readerClient({socketPath: READER_SOCKET, recipe: 'portfolio-stands', timeoutMs: 330_000}).run,
+      mix: readerClient({socketPath: READER_SOCKET, recipe: 'portfolio-mix', timeoutMs: 210_000}).run,
+      available: askAtMostEvery(asker.available, 60_000),
+    }
+    : {storage, available: () => false, stands: async () => ({ok: false, reason: 'not-installed'}), mix: async () => ({ok: false, reason: 'not-installed'})});
   const server = createAppServer({
-    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [views, reader],
+    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [views, portfolio, reader],
   });
   try {
     await putBackThenListen({storage, backupDir: BACKUP_DIR || undefined, server, port: Number(PORT), host: HOST, log: console.log});

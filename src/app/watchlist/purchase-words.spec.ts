@@ -128,8 +128,8 @@ describe('keptShareCaution (a purchase that takes the cash under what is kept ou
 // (and with it the split in "Could add") followed it.
 describe('saleCaution (a sale price that looks like a slip of a finger)', () => {
   it('asks about a price a fifth or more from today\'s, above or below', () => {
-    expect(saleCaution(500, 50)).toBe('The price sold at is 900% above today\'s price of 50.00. Check the numbers before you record it.');
-    expect(saleCaution(5, 50)).toBe('The price sold at is 90% below today\'s price of 50.00. Check the numbers before you record it.');
+    expect(saleCaution(500, 50)).toBe('The price sold at is 900% above today\'s price of $50.00. Check the numbers before you record it.');
+    expect(saleCaution(5, 50)).toBe('The price sold at is 90% below today\'s price of $50.00. Check the numbers before you record it.');
   });
 
   it('says nothing of a price near today\'s, and nothing while either price is missing', () => {
@@ -148,8 +148,8 @@ describe('purchaseCaution (what looks like a slip of a finger)', () => {
   });
 
   it('points out a price far from today\'s, above or below', () => {
-    expect(purchaseCaution({shares: 4, price: 500, day: '2026-11-21'}, o)).toBe("The price paid is 900% above today's price of 50.00.");
-    expect(purchaseCaution({shares: 40, price: 5}, o)).toBe("The price paid is 90% below today's price of 50.00.");
+    expect(purchaseCaution({shares: 4, price: 500, day: '2026-11-21'}, o)).toBe("The price paid is 900% above today's price of $50.00.");
+    expect(purchaseCaution({shares: 40, price: 5}, o)).toBe("The price paid is 90% below today's price of $50.00.");
   });
 
   it('does not compare the price of a purchase made on an earlier day with today\'s', () => {
@@ -163,7 +163,7 @@ describe('purchaseCaution (what looks like a slip of a finger)', () => {
 
   it('says both when both stand out, and nothing of an amount where the row has none', () => {
     expect(purchaseCaution({shares: 40, price: 500}, o)).toBe(
-      "The price paid is 900% above today's price of 50.00. That is $20,000, 10 times the amount in its row ($2,000).");
+      "The price paid is 900% above today's price of $50.00. That is $20,000, 10 times the amount in its row ($2,000).");
     expect(purchaseCaution({shares: 400, price: 50}, {todayPrice: 50, today: '2026-11-21'})).toBe('');
   });
 });

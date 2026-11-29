@@ -1,4 +1,6 @@
-import {Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges} from "@angular/core";
+import {AfterViewChecked, ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges} from "@angular/core";
+import {map, Observable, Subscription} from "rxjs";
+import {Stock} from "../../api/microsoft-money.service";
 import {NgForOf, NgIf, NgTemplateOutlet} from "@angular/common";
 import {MatCardModule} from "@angular/material/card";
 import {MatIconModule} from "@angular/material/icon";
@@ -11,7 +13,7 @@ import {Position} from "../positions";
 import {ADD_TIP, PurchaseDraft, PurchaseFormComponent} from "../purchase-form/purchase-form.component";
 import {PurchaseLine, PurchasesFormComponent} from "../purchases-form/purchases-form.component";
 import {
-  Addition, afterSelling, badCaseTip, badHalfYearLine, COLUMN_HELP, COLUMNS, COULD_ADD, couldAddHeadline, couldAddLead, COUNT_SOLD, Fact, FIT_NOTE, fitBrief,
+  Addition, afterSelling, badCaseTip, badHalfYearLine, COLUMN_HELP, COLUMNS, COULD_ADD, couldAddHeadline, couldAddLead, COUNT_SOLD, Fact, FIT_NOTE, fitBrief, movesWith,
   goodCaseTip, NO_SIZE_NOTE, nothingToAdd, ORDER_NOTE, ownedFit, OWNED_ROWS, readingTitleOf, Recommendation, RowReading, sellFact, sellNote, shareText,
   SIZE_RULES, sizeTip, SizingInput, splitCell, splitFacts, splitLines, tickHint, tiedFact, toSell, ToSell, typicalCaseTip, CENT
 } from "../recommendations";
@@ -25,6 +27,15 @@ import {FACT_COLUMNS, FACT_HELP, FACTS_NOTE, StockFacts} from "../stock-facts";
 import {CASES_LIMIT} from "../evidence";
 import {againstCell, CASE_COLUMNS, CASE_HELP, COMPARE_NOTE, Comparison, sideBySide, StockCase} from "../case-against";
 import {CompareTickedComponent} from "../compare-ticked/compare-ticked.component";
+import {AiStep, PortfolioAiService} from "../portfolio-ai.service";
+import {
+  AI_COLUMN, AI_COLUMN_HELP, AiCell, aiCellOf, aiFailureText, aiWaiting, AiWord, ASK_MIX, ASK_MIX_TIP, ASKING_MIX, candidateAsked, CandidateAsked,
+  LEAST_TICKED, mixFor, MixReading, MixRequest, MOST_CANDIDATES, MOST_TICKED, newestReading, NO_AI_STATE, NOT_TESTED,
+  oldReadingNote, portfolioAsked, PortfolioAiState, PortfolioAsked, Reading, STANDS_TITLE, StandsRequest,
+} from "../portfolio-ai";
+import {FactsContext} from "../claude-view";
+import {mixFacts} from "../mix-facts";
+import {oneBetOf, Weighted} from "../concentration";
 
 /** One row, as it is shown: every cell worked out once, when what the box is given changes. */
 type Row = {
@@ -50,11 +61,13 @@ type Row = {
   goodTip: string
   /**
    * What the portfolio holds that is like it, as two short cells: its sector with how many are owned in it, and
-   * "closely" when its price moves with theirs. The figures behind "closely" show where the pointer rests.
+   * the held stocks its price moved closely with ("AAA +1", "none"). The figures show where the pointer rests.
    */
   sector: string
   moves: string
   movesTip: string
+  /** How many held stocks it moved closely with: what "Moves with yours" sorts by. */
+  movesCount: number
   /** For a stock that is owned: what is held of it, said across those two cells. */
   ownedNote: string
   /** What the page knows of the stock itself (how far it dropped, how it grows, two pieces of context). */
@@ -72,6 +85,15 @@ type Row = {
  * a stock that gets nothing, and what the amount is measured against where the pointer rests.
  */
 type CashCell = { amount: string, note: string, tip: string };
+
+/** Why the cases of a stock beyond the tests fit it less well, when the stock's own sentence is not at hand. */
+const BEYOND_SAID = 'Beyond what the tests saw: the averages say less about this stock.';
+
+/** Before the AI's words at the pointer on its cell: whose they are. Review P read them as the tested columns' help. */
+const AI_TIP_HEAD = 'AI · not tested. ';
+
+/** Beside the title in place of "not ranked", while the rows follow the AI's word. */
+export const IN_AI_ORDER = ' · in the AI\'s order, not tested';
 
 /**
  * The three cases a row shows, each with what it says at the pointer: for the row's size, or (`forCash`) in a ticked
@@ -117,10 +139,27 @@ type ShownCases = { bad: string, badTip: string, typical: string, typicalTip: st
  * were thinking of buying, so they are the ones bought together.
  */
 /** The columns of the table that its rows can be ordered by. */
-export type AddColumn = 'symbol' | 'group' | 'dropped' | 'growing' | 'swings' | 'size' | 'bad' | 'typical' | 'good' | 'cash' | 'target' | 'holders'
+export type AddColumn = 'symbol' | 'group' | 'ai' | 'dropped' | 'growing' | 'swings' | 'size' | 'bad' | 'typical' | 'good' | 'cash' | 'target' | 'holders'
   | 'against' | 'sector' | 'moves';
 /** The columns that read from the top on the first click (A first, group A first). */
-const FROM_THE_TOP = new Set<AddColumn>(['symbol', 'group', 'sector', 'moves']);
+// "Moves with yours" is a count now (the held stocks a stock moved closely with): the most first, as the figures.
+const FROM_THE_TOP = new Set<AddColumn>(['symbol', 'group', 'ai', 'sector']);
+/** The AI's words in the order a click on its heading gives: Add first, then Wait, then Skip. */
+const AI_ORDER: Record<AiWord, number> = {ADD: 0, WAIT: 1, SKIP: 2};
+
+/** The answer to a tick, by kind: what was tested, and facts about the mix. */
+type FactGroup = { title: string, facts: (Fact & { parts: string[] })[] };
+const TESTED_KIND = 'Tested';
+const MIX_KIND = 'Facts about the mix';
+/** The figures of the answer that are facts about the mix, not tested: how many stocks, how they moved, where the money is. */
+// The cash and what of it stays are the user's own figures, split by a rule no test compared with others: with the
+// facts, not under "Tested" (a review found "Cash to split" there while the help says the split was not tested).
+const MIX_LABELS = new Set(['Cash to split', 'Cash and sale money to split', 'Sale money to split', 'Stays cash', 'Would be left as cash',
+  'Stocks you own', 'Moved like', 'Most money in', 'Moved together']);
+
+// The button at the top reads "Reload prices", or "Try again" once a reload failed: named by what it does.
+const RELOAD_ONE = 'Reload it with the button at the top of the page.';
+const RELOAD_MANY = 'Reload them with the button at the top of the page.';
 
 @Component({
   selector: "app-could-add",
@@ -130,7 +169,7 @@ const FROM_THE_TOP = new Set<AddColumn>(['symbol', 'group', 'sector', 'moves']);
   templateUrl: "./could-add.component.html",
   styleUrls: ["./could-add.component.scss"]
 })
-export class CouldAddComponent implements OnChanges {
+export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterViewChecked {
   /** The stocks marked DIP BUY that the portfolio does not hold, sized for it. */
   @Input() recommendations: Recommendation[] = [];
   /** The name of the portfolio being shown. */
@@ -166,6 +205,8 @@ export class CouldAddComponent implements OnChanges {
   @Input() names: Record<string, string> = {};
   /** What the page knows of each stock itself, by symbol: the row's four cells about the stock. */
   @Input() facts: Record<string, StockFacts> = {};
+  /** The page's stocks by symbol: what the Portfolio view's own AI is told about each row and each holding. */
+  @Input() stocks: ReadonlyMap<string, Stock> = new Map();
   /**
    * The case against each stock, by symbol (case-against.ts): how much its price swings, which the tests could use,
    * and what speaks against it among the facts they could not. The owner asked for a stock's risk to stand in this
@@ -294,6 +335,11 @@ export class CouldAddComponent implements OnChanges {
     switch (column) {
       case 'symbol':
         return row.symbol;
+      // The AI's word: Add first, then Wait, then Skip; a row it did not answer has nothing in this column.
+      case 'ai': {
+        const said = this.aiReading?.rows[row.symbol];
+        return said ? AI_ORDER[said.word] : undefined;
+      }
       case 'dropped':
         return size(numberIn(row.facts?.dropped));
       case 'growing':
@@ -321,7 +367,7 @@ export class CouldAddComponent implements OnChanges {
       case 'sector':
         return row.sector || row.ownedNote || undefined;
       case 'moves':
-        return row.moves || undefined;
+        return row.moves ? row.movesCount : undefined;
       default:
         return undefined;
     }
@@ -337,6 +383,41 @@ export class CouldAddComponent implements OnChanges {
 
   /** What is said in place of "working" when no price arrived at all. Empty otherwise. */
   @Input() instead = '';
+
+  /**
+   * Above the table while a holding has no price: it adds nothing to the worth the sizes and the facts about the mix
+   * are worked out from (a review saw a failed quote shrink every size, with "Most money in Industrials 100% today").
+   */
+  /**
+   * The stocks marked DIP BUY when last checked that this portfolio does not hold and that could not be checked
+   * today (portfolio-plan.ts): they are not in the table, and the note above it says so.
+   */
+  @Input() unchecked: string[] = [];
+
+  get uncheckedSays(): string {
+    const n = this.unchecked.length;
+    if (n === 0) {
+      return '';
+    }
+    // Six names at most: the list under "What's new" names each of them.
+    const names = n < 2 ? this.unchecked.join('') : n > 6 ? `${this.unchecked.slice(0, 5).join(', ')} and ${n - 5} more`
+      : `${this.unchecked.slice(0, -1).join(', ')} and ${this.unchecked[n - 1]}`;
+    const why = n === 1 ? `Its figures did not load today, so it cannot be sized. ${RELOAD_ONE}`
+      : `Their figures did not load today, so they cannot be sized. ${RELOAD_MANY}`;
+    // Without a table (none of the stocks could be sized) there is no "this table" to be missing from.
+    return this.rows.length === 0
+      ? `Nothing can be shown here: ${names} ${n === 1 ? 'was' : 'were'} marked DIP BUY when last checked. ${why}`
+      : `Not in this table: ${names}, marked DIP BUY when last checked. ${why}`;
+  }
+
+  get unpricedSays(): string {
+    const n = this.unpriced;
+    if (!(n > 0)) {
+      return '';
+    }
+    return `${n === 1 ? 'One of your stocks has' : `${n} of your stocks have`} no price, so the sizes wait: each is a share of what ` +
+      `the portfolio is worth. ${n === 1 ? RELOAD_ONE : RELOAD_MANY}`;
+  }
   /** Open a stock's details. */
   @Output() open = new EventEmitter<string>();
   /** A purchase recorded in a row: the holding that results and what it does to the cash. */
@@ -383,6 +464,14 @@ export class CouldAddComponent implements OnChanges {
   lead = '';
   /** Beside the title: the same in a count and a few words. */
   headline = '';
+
+  /**
+   * The headline as shown. While the rows follow the AI's word, they are in an order of the AI's, which no test stands
+   * behind: a review sorted by its column and read "not ranked" over rows in the AI's order.
+   */
+  get headlineShown(): string {
+    return this.orders.some(order => order.column === 'ai') ? this.headline.replace(/ · not ranked$/, IN_AI_ORDER) : this.headline;
+  }
   /** The one sentence in sight: that ticking is the way to a split of the cash. Nothing while there are no sizes to split by. */
   hint = '';
   /** Under the example: what holds for every row, or how to get sizes while there are none. */
@@ -405,7 +494,296 @@ export class CouldAddComponent implements OnChanges {
   /** The form for the ticked stocks is open, at the foot of the table. Not together with a row's own form. */
   batching = false;
 
-  constructor(private readonly host: ElementRef<HTMLElement>) {
+  constructor(private readonly host: ElementRef<HTMLElement>, private readonly ai: PortfolioAiService,
+              private readonly changes: ChangeDetectorRef) {
+  }
+
+  // ---- The Portfolio view's own AI (portfolio-ai.ts): told what this portfolio holds; not tested ----
+
+  readonly aiColumn = AI_COLUMN;
+  /** Its heading, "not tested" kept on one line: the table gives it about 55px, and it took four lines there. */
+  readonly aiHeading = AI_COLUMN.replace('not tested', 'not\u00a0tested');
+  readonly aiName = STANDS_TITLE;
+  readonly aiColumnHelp = AI_COLUMN_HELP;
+  readonly notTested = NOT_TESTED;
+  readonly askMixTip = ASK_MIX_TIP;
+  readonly askingMix = ASKING_MIX;
+  private aiState: PortfolioAiState = NO_AI_STATE;
+  private aiWatch?: Subscription;
+  /** What the AI said of this portfolio last, and of exactly the stocks ticked now; none until it is asked. */
+  aiReading?: Reading;
+  mixNow?: MixReading;
+  /** Why the last question about the ticked stocks got no answer, in words; empty when it did. */
+  mixNote = '';
+  private offered?: { portfolio: string, build: () => Observable<StandsRequest | undefined> };
+  private aiCells = new Map<string, AiCell | undefined>();
+  private answerWatch?: ResizeObserver;
+  private watchedAnswer?: HTMLElement;
+
+  /** The answer to the ticks comes and goes with the sizes: its height is watched wherever it stands now. */
+  ngAfterViewChecked(): void {
+    const answer = this.host.nativeElement.querySelector<HTMLElement>('.tick-answer') ?? undefined;
+    if (answer === this.watchedAnswer) {
+      return;
+    }
+    this.answerWatch?.disconnect();
+    this.watchedAnswer = answer;
+    if (answer && typeof ResizeObserver !== 'undefined') {
+      this.answerWatch = new ResizeObserver(() => this.markAnswerStuck());
+      this.answerWatch.observe(answer);
+    }
+    this.markAnswerStuck();
+  }
+
+  /**
+   * How far the answer to the ticks reaches down the window where it sticks over the table: the column names stick
+   * under it (`--answer-stuck`). Nothing where it does not stick, before a tick or in a narrow box. (Beside the table,
+   * in a wide box, the stylesheet sets the names under the page's bar alone.)
+   */
+  private markAnswerStuck(): void {
+    const answer = this.watchedAnswer;
+    // Over the table it stays in sight only while it takes a fifth of the window or less: two reviews found it
+    // covering a quarter to two fifths of a short window (1100 by 800, 1280 by 800, 1707 by 860), with the rows they
+    // had ticked under it. Taller, it stays above the table. (The panel at the right is held to the window instead.)
+    answer?.classList.toggle('too-tall', answer.offsetHeight > window.innerHeight / 5);
+    const sticks = !!answer && answer.classList.contains('answering') && getComputedStyle(answer).position === 'sticky';
+    this.host.nativeElement.style.setProperty('--answer-stuck', `${sticks ? answer!.offsetHeight : 0}px`);
+  }
+
+  ngOnInit(): void {
+    this.ai.start();
+    this.aiWatch = this.ai.state$.subscribe(state => {
+      this.aiState = state;
+      this.aiUpdate();
+    });
+  }
+
+  /** A window made shorter or taller changes how much of it the answer would cover. */
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.markAnswerStuck();
+  }
+
+  ngOnDestroy(): void {
+    this.answerWatch?.disconnect();
+    this.aiWatch?.unsubscribe();
+    if (this.offered) {
+      this.ai.withdraw(this.offered.portfolio, this.offered.build);
+    }
+  }
+
+  /** The column is there once the AI has said something of this portfolio: until then it would be a dash in every row. */
+  get hasAi(): boolean {
+    return !!this.aiReading;
+  }
+
+  /** The AI is reading the ticked stocks of this portfolio now. */
+  get mixAsking(): boolean {
+    return this.aiState.asking?.portfolio === this.portfolioId && this.aiState.asking.kind === 'mix';
+  }
+
+  /** The AI is busy with a question (one at a time; a run takes up to five minutes). */
+  get aiBusy(): boolean {
+    return !!this.aiState.asking;
+  }
+
+  /** While the AI answers another question: what the button of "Your mix" waits for (it is grey then). */
+  get mixWaiting(): string {
+    return aiWaiting(this.aiState.asking, this.portfolioId, 'mix');
+  }
+
+  get tickedSymbols(): string[] {
+    return this.rows.map(row => row.symbol).filter(symbol => this.ticked.has(symbol));
+  }
+
+  /**
+   * The ticked stocks by name in the panel, each with what it gets of the cash and, when that is a part, of what: its
+   * size bought with the others ("ACME $1,333 of $2,632 · ZED at its size"), the amounts of the rows' "With your cash".
+   * Two reviews found the size of each bought together nowhere, and the amount to buy only in the rows' column.
+   * Without money to split, the names alone.
+   */
+  get tickedNames(): string[] {
+    const symbols = this.tickedSymbols;
+    const parts = new Map((this.split?.parts ?? []).map(part => [part.symbol, part] as const));
+    const cells = symbols.map(symbol => this.cells.get(symbol));
+    if (!cells.some(cell => cell && cell.amount !== '—')) {
+      return symbols;
+    }
+    return symbols.map((symbol, i) => {
+      const cell = cells[i], part = parts.get(symbol);
+      if (!cell) {
+        return symbol;
+      }
+      if (cell.amount === '—') {
+        return `${symbol} ${cell.note}`;
+      }
+      const of = part && part.bound === 'cash' && money(part.gap) !== cell.amount ? ` of ${money(part.gap)}` : '';
+      return `${symbol} ${cell.amount}${of}`;
+    });
+  }
+
+  /** Two to ten ticked, and the page has handed in what it knows of the stocks (the question would be empty without). */
+  get canAskMix(): boolean {
+    const count = this.tickedSymbols.length;
+    return count >= LEAST_TICKED && count <= MOST_TICKED && this.stocks.size > 0;
+  }
+
+  get askMixLabel(): string {
+    return this.mixNow ? 'Ask again' : ASK_MIX(this.tickedSymbols.length);
+  }
+
+  /** A row's word from the AI, with a star on the ticked stock it would add first. */
+  aiCell(symbol: string): AiCell | undefined {
+    return this.aiCells.get(symbol);
+  }
+
+  /**
+   * At the pointer on a row's AI cell: its few words, which the cell does not draw (cut short at 1707 and the loudest
+   * text of a row at 2560, two reviews found), and its sentence; first, when the reading was asked of other holdings.
+   */
+  aiTip(symbol: string): string {
+    const said = this.aiCells.get(symbol);
+    return !said ? '' : `${AI_TIP_HEAD}${this.aiOld ? `${this.aiOldSaid} ` : ''}${said.said}. ${said.tip}`;
+  }
+
+  /**
+   * "asked when it held other stocks", or "asked without AMZN": the reading the rows' words come from was asked of
+   * other holdings than the portfolio has now; else nothing. A review removed a holding and every row still said
+   * "AI: fits" with no mark (the plan box had the note, in grey, under the answer).
+   */
+  get aiOld(): string {
+    const reading = this.aiReading;
+    if (!reading) {
+      return '';
+    }
+    if (this.oldMemo?.reading !== reading || this.oldMemo.positions !== this.positions) {
+      this.oldMemo = {reading, positions: this.positions, note: oldReadingNote(reading, Object.keys(this.positions))};
+    }
+    return this.oldMemo.note;
+  }
+
+  /** The same as a sentence that says what to do: "Asked when it held other stocks: ask again in the plan box." */
+  get aiOldSaid(): string {
+    const note = this.aiOld;
+    return note ? `${note[0].toUpperCase()}${note.slice(1)}: ask again in the plan box.` : '';
+  }
+
+  private oldMemo?: { reading: Reading, positions: Record<string, Position>, note: string };
+
+  /**
+   * Of what the AI's pick is the first: "First of the 3 ticked". It is said in "Your mix" alone, not by a star in a
+   * row: three reviews read "★ AI: skip" as one answer saying two things, and the Watchlist's AI stars the first of
+   * a group in a stock's details.
+   */
+  firstOf(said: MixReading): string {
+    return `First of the ${said.symbols.length} ticked`;
+  }
+
+  private aiUpdate(): void {
+    this.aiReading = newestReading(this.aiState, this.portfolioId);
+    this.mixNow = mixFor(this.aiState, this.portfolioId, this.tickedSymbols);
+    const failed = this.aiState.failed[this.portfolioId];
+    if (failed?.kind === 'mix' && !this.mixAsking && !this.mixNow && !this.mixNote) {
+      this.mixNote = aiFailureText(failed.reason);
+    }
+    this.aiCells = new Map(this.rows.map(row => [row.symbol, aiCellOf(this.aiReading, row.symbol)] as const));
+  }
+
+  /**
+   * Offers the plan's box the question about this portfolio, for the portfolio shown now: once there are stocks to
+   * ask about and the page has handed in what it knows of them (before that the question would be empty).
+   */
+  private offerQuestion(): void {
+    const can = !!this.portfolioId && this.stocks.size > 0 && this.rows.length > 0;
+    if (can && this.offered?.portfolio === this.portfolioId) {
+      return;
+    }
+    if (this.offered) {
+      this.ai.withdraw(this.offered.portfolio, this.offered.build);
+      this.offered = undefined;
+    }
+    if (!can) {
+      return;
+    }
+    const build = () => this.standsRequest();
+    this.offered = {portfolio: this.portfolioId, build};
+    this.ai.offer(this.portfolioId, build);
+  }
+
+  /** The stocks this portfolio holds that are in a stock's group: "Moves with yours" names them as the letter does. */
+  private heldInGroup(symbol: string): string[] {
+    const group = this.groupOf.get(symbol);
+    return (group?.all ?? group?.symbols ?? []).filter(other => other !== symbol && !!this.positions[other]);
+  }
+
+  /** The holdings with what each is worth today, from the figures the sizes are worked out from. */
+  private heldWeighted(): Weighted[] {
+    return (this.sizing?.holdings ?? []).flatMap(it => {
+      const stock = this.stocks.get(it.symbol);
+      return stock && it.value > 0 ? [{stock, value: it.value}] : [];
+    });
+  }
+
+  /** What the AI is told about this portfolio: shares of it, gains in %, the cash as a share, the limit. Never dollars. */
+  private portfolioPart(now: Date, context: FactsContext): PortfolioAsked {
+    return portfolioAsked({
+      portfolio: this.portfolioId,
+      held: (this.sizing?.holdings ?? []).map(it => {
+        const position = this.positions[it.symbol];
+        const paid = position ? position.shares * position.price : 0;
+        return {symbol: it.symbol, value: it.value, gainPercent: paid > 0 ? (it.value / paid - 1) * 100 : undefined};
+      }),
+      worth: this.sizing?.portfolioValue, cash: this.cash, limitPercent: this.sizing?.limitPercent,
+      bets: oneBetOf(this.heldWeighted()).bets, stocks: this.stocks, tied: this.groups, now, context,
+    });
+  }
+
+  private candidates(symbols: string[], now: Date, context: FactsContext): CandidateAsked[] {
+    const held = this.heldWeighted().map(it => it.stock);
+    return symbols.flatMap(symbol => {
+      const asked = candidateAsked(symbol, {stocks: this.stocks, held, tied: this.groups, now, context});
+      return asked ? [asked] : [];
+    });
+  }
+
+  /** The question about this portfolio: its holdings, and the rows of the table (the new stocks first). */
+  private standsRequest(): Observable<StandsRequest | undefined> {
+    const symbols = [...this.newRows, ...this.ownedRows].map(row => row.symbol).slice(0, MOST_CANDIDATES);
+    return this.ai.context().pipe(map(context => {
+      const now = new Date();
+      const candidates = this.candidates(symbols, now, context);
+      return candidates.length ? {...this.portfolioPart(now, context), candidates} : undefined;
+    }));
+  }
+
+  /** Asks the AI which of the ticked stocks it would add first to this portfolio. */
+  /** "3 ticked stocks, side by side ↓" in the answer to the ticks: the comparison under the table, in view. */
+  toCompare(): void {
+    const heading = this.host.nativeElement.querySelector<HTMLElement>('.compare-block .compare-title');
+    heading?.scrollIntoView({block: 'center'});
+    heading?.focus({preventScroll: true});
+  }
+
+  askAboutTicked(): void {
+    if (!this.canAskMix || this.aiBusy) {
+      return;
+    }
+    this.mixNote = '';
+    // The button says "asking" now and is gone: the keyboard stays in this part, on its heading.
+    this.host.nativeElement.querySelector<HTMLElement>('.ai-mix .ai-mix-title')?.focus();
+    const symbols = this.tickedSymbols;
+    this.ai.context().subscribe(context => {
+      const now = new Date();
+      const ticked = this.candidates(symbols, now, context);
+      if (ticked.length < LEAST_TICKED) {
+        this.mixNote = aiFailureText('failed');
+        return;
+      }
+      const asked: MixRequest = {...this.portfolioPart(now, context), ticked};
+      this.ai.askMix(asked).subscribe((step: AiStep) => {
+        this.mixNote = step === 'asking' ? '' : aiFailureText(step);
+      });
+    });
   }
   /**
    * A new stock's row says something in those two columns, so the note about them is shown. Not when they only say
@@ -428,10 +806,32 @@ export class CouldAddComponent implements OnChanges {
    * $1,000" beside a bad and a good case still worked out for its whole size (a review; the owner's word).
    */
   private cashCases = new Map<string, ShownCases>();
+  /** With two or more ticked: each ticked row's size bought together with the others, as its "Size" shows it. */
+  togetherSizes = new Map<string, { share: string, dollars: string, capped: boolean }>();
+
+  /** A row's size at the pointer; in a ticked row whose size is bought together, its size alone too. */
+  sizeTipOf(row: Row): string {
+    const together = this.togetherSizes.get(row.symbol);
+    if (!together) {
+      return row.sizeTip;
+    }
+    const said = (share: string, dollars: string) => [share, dollars].filter(it => !!it).join(', ');
+    return `Bought together with the others ticked: ${said(together.share, together.dollars)}. Alone: ${said(row.share, row.dollars)}.\n${row.sizeTip}`;
+  }
 
   /** The three cases a row shows: for its size, or, once it is ticked and gets an amount, for that amount. */
   casesOf(row: Row): ShownCases {
     return this.cashCases.get(row.symbol) ?? this.sizeCases(row);
+  }
+
+  /** A row's cases are beyond what the tests saw: the key to their amber stands beside the title. */
+  get hasBeyond(): boolean {
+    return this.rows.some(row => !!row.stockCase?.beyondTests);
+  }
+
+  /** Before a case's sentence at the pointer, for a stock beyond what the tests saw: why its cases fit it less well. */
+  beyondSaid(row: Row): string {
+    return row.stockCase?.beyondTests ? `${row.stockCase.beyondSays ?? BEYOND_SAID}\n` : '';
   }
 
   private sizeCasesKept = new WeakMap<Row, ShownCases>();
@@ -459,7 +859,7 @@ export class CouldAddComponent implements OnChanges {
 
   /** Those figures and, with two or more ticked, which of the ticked stocks moved together over the past year. */
   get answerFacts(): Fact[] {
-    const tied = tiedFact(this.rows.map(row => row.symbol).filter(symbol => this.isTicked(symbol)), this.groups);
+    const tied = tiedFact(this.rows.map(row => row.symbol).filter(symbol => this.isTicked(symbol)), this.groups, Object.keys(this.positions));
     if (!tied) {
       return this.splitFigures;
     }
@@ -472,6 +872,30 @@ export class CouldAddComponent implements OnChanges {
   }
 
   private answerKept?: { figures: Fact[], tied: Fact, facts: Fact[] };
+
+  /**
+   * Those figures in two kinds, each under its name: what the tested sizes and cases say, and facts about the mix
+   * (a review found them run together, against the page's rule that the kinds of guidance stay apart). Each figure
+   * in its parts ("−$2,032 today", "−$3,672 after"), which do not break inside.
+   */
+  get answerGroups(): FactGroup[] {
+    const facts = this.answerFacts;
+    if (this.groupsKept?.from !== facts) {
+      const shown = (list: Fact[]) => list.map(fact => ({...fact, parts: fact.value.split(', ')}));
+      const groups = [
+        {title: TESTED_KIND, facts: shown(facts.filter(fact => !MIX_LABELS.has(fact.label)))},
+        {title: MIX_KIND, facts: shown(facts.filter(fact => MIX_LABELS.has(fact.label)))},
+      ].filter(group => group.facts.length > 0);
+      this.groupsKept = {from: facts, groups};
+    }
+    return this.groupsKept.groups;
+  }
+
+  private groupsKept?: { from: Fact[], groups: FactGroup[] };
+
+  trackByTitle(_: number, group: FactGroup): string {
+    return group.title;
+  }
 
   trackByLabel(_: number, fact: Fact): string {
     return fact.label;
@@ -498,6 +922,7 @@ export class CouldAddComponent implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     // By which portfolio it is, not by its name: two may have one name, and a portfolio may be given another.
     if (changes['portfolioId'] && !changes['portfolioId'].firstChange) {
+      this.mixNote = '';
       this.ticked.clear();   // they were ticked among another portfolio's rows
       this.countSold = false;
       this.buying = undefined;   // a purchase being entered was for the other portfolio
@@ -508,15 +933,20 @@ export class CouldAddComponent implements OnChanges {
       symbol: it.symbol, isNew: this.fresh.has(it.symbol), owned: false, cases: it.cases, facts: this.facts[it.symbol],
       stockCase: this.cases[it.symbol], against: againstSaid(this.cases[it.symbol]), againstCount: againstCounted(this.cases[it.symbol]),
       share: it.size ? shareText(it.size.sharePercent) : '', dollars: it.size ? money(it.size.dollars) : '', alone: it.size?.dollars,
-      capped: !!it.size?.capped, sizeTip: it.size ? sizeTip(it.size) : '',
+      capped: !!it.size?.capped, sizeTip: it.size ? sizeTip(it.size, !!it.cases.losingMoney) : '',
       bad: it.size ? signedWholeMoney(-it.size.loss) : '', badTip: it.size ? badCaseTip(it.cases) : '',
       typical: it.size ? signedWholeMoney(it.size.dollars * it.cases.typicalPercent / 100) : '', typicalTip: it.size ? typicalCaseTip(it.cases) : '',
       good: it.size ? signedWholeMoney(it.size.gain) : '', goodTip: it.size ? goodCaseTip(it.cases) : '',
-      sector: fitBrief(it.fit).sector, moves: fitBrief(it.fit).moves, movesTip: fitBrief(it.fit).tip, ownedNote: '',
+      sector: fitBrief(it.fit).sector, moves: fitBrief(it.fit, this.heldInGroup(it.symbol)).moves,
+      movesTip: fitBrief(it.fit, this.heldInGroup(it.symbol)).tip, movesCount: movesWith(it.fit, this.heldInGroup(it.symbol)).length, ownedNote: '',
     }));
+    // While a holding has no price there are no sizes (nor ticks, nor a sale): each is a share of what the portfolio
+    // is worth, which lacks it. A review saw a failed quote grow every size and offer "SELL SOME would free $317"
+    // while the plan asked to sell nothing. The note above the table says why, and how to reload.
+    const sizesWait = this.unpriced > 0;
     // The stocks that are owned and could be added to. Each is among the holdings the sizes were worked out from,
     // which is where its tested cases and what is held of it are read.
-    const more = this.additions.flatMap((it): Row[] => {
+    const more = sizesWait ? [] : this.additions.flatMap((it): Row[] => {
       const held = this.sizing?.holdings.find(holding => holding.symbol === it.symbol);
       return !held?.cases ? [] : [{
         symbol: it.symbol, isNew: this.fresh.has(it.symbol), owned: true, cases: held.cases, facts: this.facts[it.symbol],
@@ -524,22 +954,24 @@ export class CouldAddComponent implements OnChanges {
         share: `add ${shareText(it.sharePercent)}`, dollars: money(it.dollars), alone: it.dollars, capped: it.capped, sizeTip: ADD_TEXT,
         bad: signedWholeMoney(-it.loss), badTip: badCaseTip(held.cases), good: signedWholeMoney(it.gain), goodTip: goodCaseTip(held.cases),
         typical: signedWholeMoney(it.dollars * held.cases.typicalPercent / 100), typicalTip: typicalCaseTip(held.cases),
-        sector: '', moves: '', movesTip: '', ownedNote: ownedFit(held.value),
+        sector: '', moves: '', movesTip: '', movesCount: 0, ownedNote: ownedFit(held.value),
       }];
     });
     this.rows = [...fresh, ...more];
     this.newRows = fresh;
     this.ownedRows = more;
-    this.hasSizes = !!this.sizing && this.rows.some(row => row.dollars !== '');
+    this.hasSizes = !!this.sizing && !sizesWait && this.rows.some(row => row.dollars !== '');
     this.hasFit = this.rows.some(row => row.sector !== '' || row.moves !== '' || row.ownedNote !== '');
     this.showFitNote = fresh.some(row => row.sector !== '' || row.moves !== '');
     this.hasFacts = this.rows.some(row => !!row.facts);
     this.hasStockCases = this.rows.some(row => !!row.stockCase);
     this.canRecord = this.rows.some(row => this.prices[row.symbol] > 0);
-    this.sizeNote = this.hasSizes ? SIZE_RULES : NO_SIZE_NOTE;
+    this.sizeNote = this.hasSizes ? SIZE_RULES : sizesWait ? '' : NO_SIZE_NOTE;
     this.lead = couldAddLead(fresh.length, this.portfolio, more.length);
     this.headline = couldAddHeadline(fresh.length, this.portfolio, more.length);
-    this.emptyText = nothingToAdd(this.marked);
+    // "Already holds every stock marked DIP BUY" was said while none could be checked: the note says why instead.
+    this.emptyText = this.unchecked.length > 0 ? '' : nothingToAdd(this.marked);
+    this.offerQuestion();
 
     // The sell side, from the same figures as the sizes. Once the plan asks to sell nothing there is no freed
     // money left to count, and when it names other stocks than the box was ticked for, the tick was not for them:
@@ -563,7 +995,7 @@ export class CouldAddComponent implements OnChanges {
   /** How many columns the table has now: the heading over the owned rows spans them all. */
   get columnCount(): number {
     // With sizes: the tick box, "Size", and the bad, the typical and the good case.
-    return 1 + (this.hasGroups ? 1 : 0) + (this.hasFacts ? 4 : 0) + (this.hasStockCases ? 2 : 0) + (this.hasSizes ? 5 : 0) + (this.cashColumn ? 1 : 0)
+    return 1 + (this.hasGroups ? 1 : 0) + (this.hasAi ? 1 : 0) + (this.hasFacts ? 4 : 0) + (this.hasStockCases ? 2 : 0) + (this.hasSizes ? 5 : 0) + (this.cashColumn ? 1 : 0)
       + (this.hasFit ? 2 : 0) + (this.canRecord ? 1 : 0);
   }
 
@@ -589,12 +1021,27 @@ export class CouldAddComponent implements OnChanges {
     return this.ticked.has(symbol);
   }
 
-  /** A click on a row's tick box: the stock is counted in the split of the cash, or taken out of it again. */
+  /**
+   * A click on a row's tick box: the stock is counted in the split of the cash, or taken out of it again. The answer
+   * above the table grows or shrinks with it, and a review saw the table move 28 to 120px under the pointer: the
+   * window scrolls by as much, so that the row stays where it was clicked, and so does the next box to tick.
+   */
   toggle(symbol: string): void {
+    const row = () => this.host.nativeElement.querySelector<HTMLElement>(`tr[data-row="${CSS.escape(symbol)}"]`);
+    const before = row()?.getBoundingClientRect().top;
     if (!this.ticked.delete(symbol)) {
       this.ticked.add(symbol);
     }
     this.splitTheCash();
+    if (before === undefined) {
+      return;
+    }
+    this.changes.detectChanges();
+    this.markAnswerStuck();
+    const after = row()?.getBoundingClientRect().top;
+    if (after !== undefined && Math.abs(after - before) >= 1) {
+      window.scrollBy({top: after - before, left: 0, behavior: 'auto'});
+    }
   }
 
   /** "Untick all", beside the answer to the ticks: every tick off at once, and the keyboard stays in the box. */
@@ -664,6 +1111,9 @@ export class CouldAddComponent implements OnChanges {
       ...said(this.factColumns.holders, row.facts?.holdersTip),
       ...said(this.caseColumns.against, oneLine(row.stockCase?.againstTip)),
       ...said(this.columns.moves, row.movesTip),
+      // The AI's reason was at the pointer only, and a review found it out of reach of the keyboard. Last, after the
+      // tested lines: a review read it, right under the company's name, before any of them.
+      ...said(this.aiColumn, this.aiTip(row.symbol)),
     ].join('\n');
   }
 
@@ -773,6 +1223,7 @@ export class CouldAddComponent implements OnChanges {
       this.split = undefined;
       this.cells = new Map();
       this.cashCases = new Map();
+      this.togetherSizes = new Map();
       this.splitSays = [];
       this.badCaseSays = '';
       this.splitFigures = [];
@@ -780,6 +1231,7 @@ export class CouldAddComponent implements OnChanges {
       this.batchLines = [];
       this.batching = false;
       this.compare();
+      this.aiUpdate();
       return;
     }
     // Under half a cent above what is kept is nothing to split, here as in the hint.
@@ -795,6 +1247,11 @@ export class CouldAddComponent implements OnChanges {
       stocksAfter: split.stocksAfter + this.unpriced,
     };
     this.cells = new Map(this.split.parts.map(part => [part.symbol, splitCell(part)] as const));
+    this.togetherSizes = new Map(this.split.parts.length < 2 ? [] : this.split.parts.flatMap(part => part.sharePercent === undefined ? [] : [[part.symbol, {
+      share: part.gap === 0 ? 'at its size' : `${part.owned ? 'add ' : ''}${shareText(part.sharePercent)}`,
+      dollars: part.gap === 0 ? '' : money(part.gap),
+      capped: part.gap > 0 && !!part.capped,
+    }] as const]));
     // A ticked row that gets an amount shows its three cases for that amount (under half a cent it gets nothing).
     this.cashCases = new Map(this.split.parts.flatMap(part => {
       const row = ticked.find(it => it.symbol === part.symbol);
@@ -820,9 +1277,15 @@ export class CouldAddComponent implements OnChanges {
     this.splitSays = splitLines(this.split, {freed, offered, alone, keep, cash, keepUnknown});
     this.badCaseSays = badHalfYearLine(this.split, {freed, keep, keepUnknown});
     const answer = splitFacts(this.split, {freed, offered, alone, keep, cash, keepUnknown});
-    this.splitFigures = answer.facts;
+    // How many separate bets, and where most of the money is, today and after the ticked stocks get what the money gives them.
+    const added = this.split.parts.flatMap(part => {
+      const stock = this.stocks.get(part.symbol);
+      return stock && part.dollars >= CENT ? [{stock, value: part.dollars}] : [];
+    });
+    this.splitFigures = [...answer.facts, ...mixFacts(this.heldWeighted(), added)];
     this.splitInstead = answer.instead;
     this.compare();
+    this.aiUpdate();
   }
 
   /**
@@ -845,9 +1308,16 @@ function againstSaid(found: StockCase | undefined): string {
   return tags.join(' · ') + (more > 0 ? ` +${more}` : '');
 }
 
-/** How many things speak against the stock, as a narrow box shows it in place of the tags; a dash for none. */
+/**
+ * What a narrow box shows in place of the tags: the first one, and how many more ("no profit +2"); a dash for none.
+ * It showed how many there were, and a review found a bare red "1" said that something was wrong but not what.
+ */
 function againstCounted(found: StockCase | undefined): string {
-  return found && found.against.length > 0 ? String(found.against.length) : '—';
+  if (!found || found.against.length === 0) {
+    return '—';
+  }
+  const {tags, more} = againstCell(found.against, 1);
+  return tags[0] + (more > 0 ? ` +${more}` : '');
 }
 
 /** A tip of several lines as one line, for the list the keyboard hears on a stock's name (a line a column there). */

@@ -176,6 +176,38 @@
   }
 }
 
+// From 1680px, under a stock that is held: four columns of 380px or more, "What you own of it" in one of its own
+// between the stock and why it dropped (the owner, 2026-11-27, of a held stock's details at about 2,000px, the stake
+// over why it dropped: "move the what you own in its column"). A stock that is not held keeps the three columns
+// above: no column stands empty for a stake it does not have. Narrower, four columns would be a few words a line
+// and the stake's buttons would wrap, so it stays over why it dropped there.
+@container (min-width: 1680px) {
+  .sections:has(> .your-stake:not(:empty)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto;
+
+    .about-stock {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .your-stake {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .dropped {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .ai-view {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+}
+
 section {
   break-inside: avoid;
   padding-top: 16px;
@@ -306,6 +338,28 @@ ul {
 li {
   margin: 3px 0;
   max-width: 70ch;
+}
+
+// The lines of the context by name, by whether they speak for the stock, against it, or neither, under the heading.
+// The lines themselves at the pointer: the names underlined with dots, as every name that explains itself is.
+.context-names {
+  margin: 2px 0 4px;
+  cursor: help;
+}
+
+.context-names dt {
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
+}
+
+// A risk figure that says what it is at the pointer: its name underlined with dots, as the market's figures are.
+.mark-facts .has-tip {
+  cursor: help;
+}
+
+.mark-facts .has-tip > dt {
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
 }
 
 // Untested context keeps its +/- reading from the old tooltip, as a marker rather than a colour wash.

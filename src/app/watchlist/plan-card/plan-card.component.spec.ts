@@ -73,14 +73,48 @@ describe('PlanCardComponent: what the plan did in its test, as figures', () => {
   }
   const said = (el?: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('shows the same strip as the Watchlist: of what, then four figures with their names, the risk among them', () => {
+  it('shows the same strip as the Watchlist: of what, then six figures with their names, the risk among them', () => {
     const el = shown(), strip = testedStrip();
     expect(said(el.querySelector('.record .tested-title'))).toBe(strip.title);
     expect(strip.title).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
     const figures = Array.from(el.querySelectorAll('.record dl.facts > div'));
     expect(figures.map(it => [said(it.querySelector('dt')), said(it.querySelector('dd'))])).toEqual(strip.figures.map(it => [it.label, it.value]));
-    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', '1 in 10 DIP BUYs lost']);
-    expect(figures.map(it => it.classList.contains('risk'))).withContext('the loss is one of the figures, and marked as the risk').toEqual([false, false, false, true]);
+    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+    expect(figures.map(it => it.classList.contains('risk'))).withContext('the loss is one of the figures, and marked as the risk').toEqual([false, false, false, false, false, true]);
+  });
+
+  // At a 1,100 window five figures stood on the first line and the risk alone on the second: the six stand on one
+  // line where they fit, and as two rows of three where they do not (as "Dip candidates" sets the same strip).
+  for (const [width, rows] of [[1400, [6]], [1000, [3, 3]], [720, [3, 3]]] as const) {
+    it(`sets the six figures as ${rows.join(' and ')} in a box of ${width}px`, () => {
+      const el = shown();
+      el.style.display = 'block';
+      el.style.width = `${width}px`;
+      const tops = Array.from(el.querySelectorAll('.record dl.facts > div')).map(it => Math.round(it.getBoundingClientRect().top));
+      const counts = [...new Set(tops)].map(top => tops.filter(it => it === top).length);
+      expect(counts).toEqual([...rows]);
+    });
+  }
+
+  it('sets the figures against the market in the colour of their sign, as the Watchlist\'s strip does', () => {
+    const el = shown();
+    const figures = Array.from(el.querySelectorAll<HTMLElement>('.record dl.facts > div'));
+    const colour = (div: HTMLElement) => getComputedStyle(div.querySelector('dd')!).color;
+    const black = colour(figures.find(div => !div.className.match(/gain|loss|risk/))!);
+    testedStrip().figures.forEach((figure, i) => {
+      if (figure.tone) {
+        expect(figures[i].classList).withContext(figure.label).toContain(figure.tone);
+        expect(colour(figures[i])).withContext(figure.label).not.toBe(black);
+      }
+    });
+  });
+
+  it('says what each figure is at the pointer, as the Watchlist\'s strip does, with no stop for the Tab key', () => {
+    const el = shown();
+    const figures = Array.from(el.querySelectorAll<HTMLElement>('.record dl.facts > div'));
+    expect(figures.every(it => it.classList.contains('mat-mdc-tooltip-trigger'))).toBeTrue();
+    expect(figures.every(it => it.tabIndex < 0)).toBeTrue();
+    expect(testedStrip().figures.every(it => !!it.tip)).withContext('every figure has its words').toBeTrue();
   });
 
   it('says under the figures what they are limited to and that this is no advice, and leads to the tests', () => {

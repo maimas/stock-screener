@@ -15,7 +15,8 @@
     <!-- A reload that failed is said here, in place of the quiet time: the prices on the page are the old ones. The
          line is in the page from the start, so that a screen reader reads out what appears in it. -->
     <span class="failed" role="status"><ng-container *ngIf="failed"><mat-icon aria-hidden="true">warning</mat-icon>{{ failedText }}</ng-container></span>
-    <span class="as-of" *ngIf="!failed && asOf as time"
+    <!-- Kept beside a failure of some lists only: the prices of the others are fresh, and their time still holds. -->
+    <span class="as-of" *ngIf="(!failed || status.partly) && asOf as time"
           matTooltip="The time of the newest price on the page, and when the page last loaded the prices. Outside market hours a reload brings the same prices. Prices from this source can be delayed.">Prices as of {{ time }}<span class="checked" *ngIf="checked"> · checked {{ checked }}</span></span>
     <button type="button" class="reload" [class.loading]="loading" [disabled]="loading" (click)="status.reload()">
       <mat-icon aria-hidden="true">refresh</mat-icon>

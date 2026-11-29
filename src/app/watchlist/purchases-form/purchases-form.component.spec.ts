@@ -144,7 +144,7 @@ describe('PurchasesFormComponent (the ticked stocks of "Could add", recorded in 
     fixture.componentInstance.rows[0].paid = 5;
     fixture.detectChanges();
     expect(say(el(fixture).querySelector('.caution'))).toBe(
-      "ACME: The price paid is 90% below today's price of 50.00. Check the numbers before you record it.");
+      "ACME: The price paid is 90% below today's price of $50.00. Check the numbers before you record it.");
     expect(submitted(fixture).length).toBe(1);
   });
 

@@ -189,12 +189,44 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     expect(facts.beyond).toBeUndefined();
   });
 
+  // "The business" of a stock's details (the owner's ask), carried into the block: its two figures beside its industry's.
+  it("says the business's two figures beside its industry's, as a stock's details do, and nothing where the source has none", () => {
+    const stock = marked() as any;
+    stock.equity.analysis.companyMetrics = {...stock.equity.analysis.companyMetrics, averageGrossMargin5Year: 62.4, returnOnCapital5YearAverage: 18.6};
+    stock.equity.analysis.industryMetrics = {averageGrossMargin5Year: 48.1};
+    const facts = caseAt(stock).facts;
+    expect(facts.keeps?.value).toBe('62% · its industry 48%');
+    expect(facts.earns?.value).withContext("no figure of the industry: the company's alone").toBe('19%');
+    expect(caseAt(marked()).facts.keeps).withContext('nothing from the source').toBeUndefined();
+    const parts = sideBySide([{symbol: 'AAA', case: caseAt(stock)}, {symbol: 'BBB', case: caseAt(marked())}])!.parts;
+    const business = parts.find(part => part.title === 'The business')!;
+    expect(business.note).toBe('context, not part of the mark');
+    expect(business.rows.map(row => [row.label, row.cells.map(cell => cell.value)])).toEqual([
+      ['Keeps of its sales', ['62% · its industry 48%', '—']], ['Earns on money invested', ['19%', '—']],
+    ]);
+    expect(business.rows.flatMap(row => row.cells).some(cell => cell.best)).withContext('no best: no colour here').toBeFalse();
+    expect(parts.map(part => part.title)).toEqual(['Tested', 'Context', 'The business', 'Why it dropped']);
+  });
+
   it('has no "fell further" figure for a stock between calm and volatile: the tests have none', () => {
     const facts = caseAt(marked({swings: SWINGS_40})).facts;
     expect(facts.swings?.value).toBe('40% a year · between');
     expect(facts.fell).toBeUndefined();
     expect(facts.bad?.value).toBe(signedWholePercent(-EVIDENCE.cases.middle.bad));
     expect(caseAt(marked()).facts.fell?.value).withContext('a calm one').toBe(inTen(EVIDENCE.fresh.fellPercent.calm));
+  });
+
+  // Review L: a stock beyond the tests showed its bad case like any other, the caveat three rows below.
+  it('says by the cases of a stock beyond what the tests saw that they fit it less well, and why at the pointer', () => {
+    const deep = marked({below: TESTED_DEPTH_P95 + 3});
+    const rare = computeSignal(deep, NOW)!.rareInTests;
+    expect(caseAt(deep).beyondSays).toBe(rare);
+    for (const key of ['bad', 'typical', 'good'] as const) {
+      expect(caseAt(deep).facts[key]?.value).withContext(key).toMatch(/ · beyond the tests$/);
+      expect(caseAt(deep).facts[key]?.tip).withContext(key).toBe(rare);
+      expect(caseAt(marked()).facts[key]?.value).withContext(`${key}, within the tests`).not.toContain('beyond the tests');
+    }
+    expect(caseAt(marked()).beyondSays).toBeUndefined();
   });
 
   it('says in what a stock is beyond what the tests saw', () => {

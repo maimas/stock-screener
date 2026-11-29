@@ -74,14 +74,16 @@ describe("WatchlistTableComponent: Claude's view of the stocks of a list", () =>
   });
 
   // The owner: "Move "Claude · not tested" as a column next to Mark · dropped". It stood last, after the tested columns.
-  it('shows the column in the short view of the table, right after the mark, with the word alone', () => {
+  it('shows the column in the short view of the table, right after the mark, one way in every table', () => {
     page().setView('decision');
     fixture.detectChanges();
     const shown = headings(listOf(page().watchLists[0].title));
     expect(shown[shown.indexOf('Mark · dropped') + 1]).withContext('the column after "Mark · dropped"').toBe(VIEW_HEADING);
     const cells = fixture.debugElement.queryAll(By.directive(ClaudeViewCellComponent)).map(it => it.componentInstance as ClaudeViewCellComponent);
     expect(cells.length).toBe(3);
-    expect(cells.every(it => it.compact)).toBeTrue();
+    // A review (2026-11-28): the column read one way in the top table and another in the lists. The cell holds its
+    // place and its few words of why in both, and shows the why where the box is wide (its own styles).
+    expect(cells.some(it => it.compact)).toBeFalse();
     expect(cells.map(it => it.symbol).sort()).toEqual(['ABCD', 'EFGH', 'HELD']);
     expect(cells.every(it => it.today === page().today)).toBeTrue();
   });

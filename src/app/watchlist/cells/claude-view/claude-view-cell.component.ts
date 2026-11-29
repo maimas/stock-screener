@@ -45,7 +45,8 @@ import {ClaudeViewService} from "../../claude-view.service";
     .view { display: inline-flex; align-items: baseline; gap: 2px; white-space: pre; }
     /* Quiet, in small letters: capitals, weight and size are the tested mark's, and this is not one. */
     .view { color: var(--ink-2); }
-    .word { font-size: var(--text-meta); font-weight: 500; }
+    /* Regular weight (it was 500): a review (2026-11-28) read it as heavy as the tested mark beside it. */
+    .word { font-size: var(--text-meta); font-weight: 400; }
     .place { font-size: var(--text-meta); }
     .short, .from { font-size: var(--text-meta); color: var(--ink-3); }
     .view.stale .word, .view.failed .word { font-weight: 400; color: var(--ink-3); }
@@ -61,6 +62,12 @@ import {ClaudeViewService} from "../../claude-view.service";
     :host(.when-wide) .short { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     @container (max-width: 1779px) {
       :host(.when-wide) .short, :host(.when-wide) .from { display: none; }
+    }
+    /* Where the reason follows the word, the word has a slot as wide as "Buy some", so the reasons start in one line
+       down the column and the words can be read down it (a review, 2026-11-28). The slot holds the word and its place
+       together: review 22 found "Wait", a gap, then "· 1st of C" at the start of the reason, its middot hanging. */
+    @container (min-width: 1780px) {
+      :host(.when-wide) .said { min-width: 4.6em; }
     }
   `]
 })

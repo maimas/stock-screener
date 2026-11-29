@@ -37,7 +37,7 @@ export type ViewRecord = {
 
 const dayNumber = (day: string): number => Date.parse(`${day}T12:00:00Z`) / 86_400_000;
 const daysBetween = (from: string, to: string): number => Math.round(dayNumber(to) - dayNumber(from));
-const dayAfter = (day: string, days: number): string => new Date((dayNumber(day) + days) * 86_400_000).toISOString().slice(0, 10);
+export const dayAfter = (day: string, days: number): string => new Date((dayNumber(day) + days) * 86_400_000).toISOString().slice(0, 10);
 
 function middle(values: number[]): number | undefined {
   if (!values.length) {

@@ -57,9 +57,11 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     fixture.detectChanges();
   };
 
-  it('is headed "AI view", and says beside the title that it is not tested', () => {
+  // "on this stock alone": a review (2026-11-28) found the Portfolio's AI (told the portfolio) and this one side by
+  // side, with nothing to say which knew it.
+  it('is headed "AI view", and says beside the title that it is not tested and on this stock alone', () => {
     create();
-    expect(say('h4')).toBe('AI view · not tested');
+    expect(say('h4')).toBe('AI view · not tested · on this stock alone');
     expect(views.started).toBe(1);
   });
 
@@ -212,7 +214,7 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     press(ASK_ONE);
     views.steps.next({refused: 'failed'});
     fixture.detectChanges();
-    expect(say('.failed')).toBe('The AI could not be asked. Try again.');
+    expect(say('.failed')).toBe('The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".');
     expect(el().querySelector('.failed')!.getAttribute('role')).toBe('alert');
   });
 

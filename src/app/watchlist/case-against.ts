@@ -9,6 +9,7 @@ import {earningsWhen, resultsSoonLine} from "./results-soon";
 import {casesFor, VolatilityGroup, volatilityGroup} from "./sizing";
 import {SnapshotLog, valueBefore} from "./snapshot-log";
 import {FACT_COLUMNS, FACT_HELP, factsOf} from "./stock-facts";
+import {BUSINESS_FIGURES, BUSINESS_NOTE, businessOf} from "./business-facts/business";
 
 /**
  * The case against a stock, where the reader chooses what to buy.
@@ -35,7 +36,7 @@ export type Against = { tag: string, text: string };
 /** The facts a stock is compared by, a row each in the block that sets the ticked stocks side by side. */
 export type FactKey = 'dropped' | 'growing' | 'swings' | 'fell' | 'bad' | 'typical' | 'good' | 'beyond'
   | 'profit' | 'debt' | 'pe' | 'target' | 'rating' | 'targetChange' | 'owners' | 'trend' | 'results'
-  | 'bigDay';
+  | 'keeps' | 'earns' | 'bigDay';
 
 /**
  * What one stock says for one fact: a figure or a word or two, and the sentence behind it where there is one.
@@ -61,6 +62,8 @@ export type StockCase = {
   beyondTests: boolean
   /** Under the pointer: what the tests found for stocks that swing like it and, on a line of its own, why it is beyond them. */
   swingsTip: string
+  /** Why it is beyond the tests, for the three cases' pointer: a review read its bad case as certain as any other. */
+  beyondSays?: string
   /** The swing as a number, for an order by the column. */
   volatility?: number
   /** What speaks against it: the company first, then the analysts, then the calendar. Empty for most stocks. */
@@ -125,6 +128,7 @@ export function caseOf(stock: Stock | undefined, o: CaseOptions = {}): StockCase
     group,
     beyondTests: !!signal.rareInTests,
     swingsTip: said && signal.rareInTests ? `${said}\n${signal.rareInTests}` : said,
+    beyondSays: signal.rareInTests,
     volatility,
     against,
     againstTip: against.map(it => it.text).join('\n'),
@@ -214,9 +218,12 @@ function factsFor(stock: Stock, signal: SignalResult, group: VolatilityGroup | u
   put('fell', fellPercent === undefined ? undefined : inTen(fellPercent), undefined, fellPercent === undefined ? undefined : Math.round(fellPercent / 10));
   const cases = casesFor(signal);
   if (cases) {
-    put('bad', signedWholePercent(-cases.lossPercent), undefined, Math.round(cases.lossPercent));
-    put('typical', signedPercent(cases.typicalPercent), undefined, Number(cases.typicalPercent.toFixed(1)));
-    put('good', signedWholePercent(cases.gainPercent), undefined, Math.round(cases.gainPercent));
+    // Beyond the tests, the cases say so where they stand: a review read ARM's "−41%" beside AMD's as just as sure,
+    // with "Beyond the tests" three rows below. Not "fits less well": "fits" is the AI's word (review N).
+    const less = signal.rareInTests ? ' · beyond the tests' : '';
+    put('bad', signedWholePercent(-cases.lossPercent) + less, signal.rareInTests, Math.round(cases.lossPercent));
+    put('typical', signedPercent(cases.typicalPercent) + less, signal.rareInTests, Number(cases.typicalPercent.toFixed(1)));
+    put('good', signedWholePercent(cases.gainPercent) + less, signal.rareInTests, Math.round(cases.gainPercent));
   }
   if (signal.rareInTests) {
     const beyond = [
@@ -250,6 +257,12 @@ function factsFor(stock: Stock, signal: SignalResult, group: VolatilityGroup | u
   const days = daysUntilEarnings(stock, now);
   put('results', days === undefined ? undefined : earningsWhen(days),
     signal.earningsInDays === undefined ? undefined : resultsSoonLine(signal.earningsInDays));
+
+  // The business: the two figures of the stock's details, each beside its industry's.
+  const business = businessOf(stock).rows;
+  const [keeps, earns] = BUSINESS_FIGURES.map(figure => business.find(row => row.label === figure.label));
+  put('keeps', keeps && [keeps.value, keeps.industry].filter(it => !!it).join(' · '));
+  put('earns', earns && [earns.value, earns.industry].filter(it => !!it).join(' · '));
 
   // Why it dropped: what the chart shows. The headlines of that week are in the stock's details.
   if (stock.chart?.prices?.length) {
@@ -305,14 +318,16 @@ const ROWS: Record<FactKey, { label: string, help: string }> = {
       'It made no difference in tests.',
   },
   target: {label: FACT_COLUMNS.target, help: FACT_HELP.target},
-  rating: {label: 'Analyst rating', help: 'Analysts\' average rating, where 1 is the strongest "buy" and 5 the strongest "sell". It cannot be tested: there is no history of ratings.'},
+  rating: {label: 'Analyst rating, 1 = buy', help: 'Analysts\' average rating, where 1 is the strongest "buy" and 5 the strongest "sell". It cannot be tested: there is no history of ratings.'},
   targetChange: {label: 'Target, last 3 weeks', help: 'How analysts\' middle price target moved since this page\'s reading of three weeks ago or more. It cannot be tested yet.'},
   owners: {label: FACT_COLUMNS.holders, help: FACT_HELP.holders},
   trend: {
-    label: 'Against its 200-day average',
+    label: 'Price vs its 200-day average',
     help: 'How far the price is from its average of the past 200 days, and which way that average is going. In tests on stocks it was not found on, this did not help.',
   },
   results: {label: 'Next results', help: 'When the company reports its results next: the price may swing, and the report will change the growth numbers the mark rests on.'},
+  keeps: {label: BUSINESS_FIGURES[0].label, help: `${BUSINESS_FIGURES[0].tip} Beside it, its industry's. Context, not part of the mark.`},
+  earns: {label: BUSINESS_FIGURES[1].label, help: `${BUSINESS_FIGURES[1].tip} Beside it, its industry's. Context, not part of the mark.`},
   bigDay: {
     label: 'Biggest one-day fall',
     help: 'The largest fall in one day since the stock\'s highest price of the past year; "none" when no day fell 4% or more, a gradual ' +
@@ -324,6 +339,9 @@ const ROWS: Record<FactKey, { label: string, help: string }> = {
 const PARTS: { title: string, note: string, rows: FactKey[] }[] = [
   {title: 'Tested', note: 'what the mark rests on, and what stocks that swing like it did in tests', rows: ['dropped', 'growing', 'swings', 'fell', 'bad', 'typical', 'good', 'beyond']},
   {title: 'Context', note: 'not part of the mark: no test could use it, or it made no difference', rows: ['profit', 'debt', 'pe', 'target', 'rating', 'targetChange', 'owners', 'trend', 'results']},
+  // "The business" of a stock's details, the owner's ask, beside the other ticked stocks: two figures beside the
+  // industry's, no colour and no best (the limits the owner approved it with).
+  {title: 'The business', note: BUSINESS_NOTE, rows: ['keeps', 'earns']},
   {title: 'Why it dropped', note: '', rows: ['bigDay']},
 ];
 

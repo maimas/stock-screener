@@ -36,7 +36,11 @@
 <div class="record">
   <p class="tested-title">{{ tested.title }}</p>
   <dl class="facts">
-    <div *ngFor="let figure of tested.figures; trackBy: trackByLabel" [class.risk]="figure.risk">
+    <!-- What each figure is, at the pointer, as on the Watchlist's strip ("Against the market" is in percentage
+         points). No Tab stop: the figure and its name are read out in order. -->
+    <div *ngFor="let figure of tested.figures; trackBy: trackByLabel" [class.risk]="figure.risk"
+         [class.gain]="figure.tone === 'gain'" [class.loss]="figure.tone === 'loss'"
+         [matTooltip]="figure.tip || ''" matTooltipClass="multiline-tooltip">
       <dt>{{ figure.label }}</dt>
       <dd>{{ figure.value }}</dd>
     </div>

@@ -180,6 +180,19 @@ describe("Claude's view of a stock", () => {
       expect(saying('WAIT', 'Waiting on the results')).withContext('a word that only begins the same').toBe('Waiting on the results');
       expect(saying('BUY SOME', 'Buy the dip in a strong business')).withContext('not the whole word').toBe('Buy the dip in a strong business');
     });
+
+    // A review (2026-11-27): "Wait  for the wild swings to" stood in a row as if it were whole. The server keeps the
+    // AI's first 6 words and the AI at times wrote more; what was cut ends on a word no phrase ends on, and read as
+    // the opposite of what was meant. The sentence under the pointer is whole.
+    it('marks few words that were cut short with "…", and leaves whole ones as they are', () => {
+      const saying = (short: string) => cellOf({...kept, view: 'WAIT', short}, '2026-11-20', false).short;
+      expect(saying('Wait for the wild swings to')).toBe('for the wild swings to…');
+      expect(saying('Strong business, but debt is the')).toBe('Strong business, but debt is the…');
+      expect(saying('Results due in five days and')).toBe('Results due in five days and…');
+      expect(saying('Results due next week')).withContext('whole').toBe('Results due next week');
+      expect(saying('Fear already priced in')).withContext('"in" can end a phrase').toBe('Fear already priced in');
+      expect(saying('Wait until results are out')).withContext('whole').toBe('until results are out');
+    });
   });
 
   it('names the column and the button in plain words', () => {

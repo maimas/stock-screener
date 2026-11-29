@@ -24,12 +24,13 @@ const FALL_ABOUT = ['company', 'industry', 'market', 'unclear'];
 const MAX_STOCKS = 10;
 const MAX_SHORT_WORDS = 6;
 /**
- * The cut of the sentence and of the one about the fall: far above the 25 words the recipe asks for, a cap only for an
- * answer gone wrong. At 25 three blind reviews in a row (2026-11-28) found reasons cut mid-thought ("…make a small
- * purchase the sensible…"), and the part cut was how much or until when. Over the cap the whole sentences that fit are
- * kept (`sentenceOf`).
+ * The cut of the sentence: far above the 25 words the recipe asks for, a cap only for an answer gone wrong. At 25, then
+ * 32, three blind reviews in a row (2026-11-28) found reasons cut mid-thought ("…make a small purchase the sensible…"),
+ * and the part cut was how much or until when. Over the cap the whole sentences that fit are kept (`sentenceOf`).
  */
 const MAX_WHY_WORDS = 80;
+/** The cut of the sentence about what a fall was about: the same, for the same reason (it was found cut short too). */
+const MAX_FALL_WORDS = 80;
 /** A symbol as a list of the page can hold it (src/app/watchlist/watchlists.ts): one that starts with a digit too. */
 const SYMBOL = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
 
@@ -311,7 +312,15 @@ function promptFor({symbol, name, facts}, headline) {
   ].join('\n');
 }
 
-const firstWords = (text, most) => text.split(' ').slice(0, most).join(' ');
+/**
+ * The first so many words; ones that had to be cut end with "…", as a cut sentence does (see `sentenceOf`): "Wait
+ * for the wild swings to" stood in a row as if it were whole, and read as the opposite of what was meant.
+ */
+const firstWords = (text, most) => {
+  const words = text.split(' ').filter(Boolean);
+  const kept = words.slice(0, most).join(' ');
+  return words.length > most ? `${kept.replace(/[.,;:!?]+$/, '')}…` : kept;
+};
 
 /**
  * The view the page shows, made from Claude's answer and from the pages its searches returned. `no-answer`: the
@@ -349,10 +358,10 @@ function fallFrom(said, links) {
   if (said.about === 'unclear') {
     return {what: '', about: 'unclear', sources: []};
   }
-  const what = typeof said.what === 'string' ? sentenceOf(said.what, MAX_WHY_WORDS) : '';
+  const what = typeof said.what === 'string' ? sentenceOf(said.what, MAX_FALL_WORDS) : '';
   // The pages about that day, as the search returned them: not the pages the view rests on, which may be about
   // something that happened months later.
   return what && !/https?:\/\//i.test(what) ? {what, about: said.about, sources: returnedSources(said.sources, links)} : undefined;
 }
 
-module.exports = {recipe, VIEWS, FACT_FIELDS, MAX_STOCKS, listFrom, stocksFrom, testedHeadline, testedSummary, promptFor, viewFrom};
+module.exports = {recipe, VIEWS, FACT_FIELDS, MAX_STOCKS, SYMBOL, factsFrom, listFrom, stocksFrom, testedHeadline, testedSummary, promptFor, viewFrom};

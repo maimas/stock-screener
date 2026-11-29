@@ -79,7 +79,7 @@ test('says whether Claude Code is there, and runs the one recipe it knows', asyn
 });
 
 test('refuses a recipe it does not know, a missing prompt and one that is too long', async () => {
-  for (const body of [{recipe: 'other', prompt: 'x'}, {recipe: 'constructor', prompt: 'x'}, {recipe: 'why-it-dropped'}, {recipe: 'why-it-dropped', prompt: 'x'.repeat(8001)}]) {
+  for (const body of [{recipe: 'other', prompt: 'x'}, {recipe: 'constructor', prompt: 'x'}, {recipe: 'why-it-dropped'}, {recipe: 'why-it-dropped', prompt: 'x'.repeat(12001)}]) {
     const answer = await post('/run', body);
     assert.equal(answer.status, 400);
     assert.equal(answer.body.ok, false);
@@ -176,7 +176,7 @@ test('does not remove an ordinary file or a folder that happens to be at the pat
   assert.ok(fs.existsSync(folder));
 });
 
-test('as it is started, it runs the three jobs the app asks for: why a stock fell, a view of a stock, a comparison of a group', async () => {
+test('as it is started, it runs the five jobs the app asks for: why a stock fell, a view of a stock, a comparison of a group, a portfolio and a mix', async () => {
   const place = socketPath + (process.platform === 'win32' ? '-both' : '.both');
   const ran = [];
   const both = createReaderService({available: () => true, run: async recipe => (ran.push(recipe), {ok: true, output: {}})});
@@ -187,14 +187,16 @@ test('as it is started, it runs the three jobs the app asks for: why a stock fel
     assert.equal((await post('/run', {recipe: 'why-it-dropped', prompt: 'a'})).status, 200);
     assert.equal((await post('/run', {recipe: 'claude-view', prompt: 'b'})).status, 200);
     assert.equal((await post('/run', {recipe: 'claude-compare', prompt: 'c'})).status, 200);
-    assert.deepEqual(ran.map(recipe => recipe.name), ['why-it-dropped', 'claude-view', 'claude-compare']);
-    assert.deepEqual(ran.map(recipe => recipe.tools), [['WebSearch'], ['WebSearch'], ['WebSearch']], 'each with its own, and only, tool');
+    assert.equal((await post('/run', {recipe: 'portfolio-stands', prompt: 'd'})).status, 200);
+    assert.equal((await post('/run', {recipe: 'portfolio-mix', prompt: 'e'})).status, 200);
+    assert.deepEqual(ran.map(recipe => recipe.name), ['why-it-dropped', 'claude-view', 'claude-compare', 'portfolio-stands', 'portfolio-mix']);
+    assert.deepEqual(ran.map(recipe => recipe.tools), [['WebSearch'], ['WebSearch'], ['WebSearch'], ['WebSearch'], ['WebSearch']], 'each with its own, and only, tool');
   } finally {
     socketPath = usual;
     await stop(both);
   }
 });
 
-test('takes a question as long as one with every indicator of a stock is', async () => {
-  assert.equal((await post('/run', {recipe: 'why-it-dropped', prompt: 'x'.repeat(8000)})).status, 200);
+test('takes a question as long as one about a whole portfolio and the stocks it could add is', async () => {
+  assert.equal((await post('/run', {recipe: 'why-it-dropped', prompt: 'x'.repeat(12000)})).status, 200);
 });

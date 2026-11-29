@@ -7,7 +7,7 @@
        portfolio, and the three half-years of the tests side by side (the bad one first, never a gain without it).
        A review found five sentences and a paragraph here, 134 words; the sentences are behind "more" at the heading. -->
   <dl class="fact-rows own-facts">
-    <div *ngFor="let fact of ownFacts; trackBy: trackByLabel" [class.over]="fact.over">
+    <div *ngFor="let fact of ownFacts; trackBy: trackByLabel" [class.over]="fact.over" [matTooltip]="fact.tip || ''" matTooltipClass="multiline-tooltip">
       <dt>{{ fact.label }}</dt>
       <dd><app-says [text]="fact.value"></app-says></dd>
     </div>
@@ -27,7 +27,9 @@
     <button mat-stroked-button type="button" data-opens="bought" (click)="startRecording('bought')">Bought more</button>
     <button mat-stroked-button type="button" data-opens="sold" (click)="startRecording('sold')">Sold some</button>
     <button mat-button type="button" data-opens="edit" (click)="startEdit()">Edit</button>
-    <button mat-button type="button" class="remove" (click)="remove.emit(symbol)">Remove</button>
+    <!-- "this holding": on the Watchlist, "Remove" beside "Edit" read as "remove from this list" (a review,
+         2026-11-28); it deletes what is recorded as owned, with an Undo after. -->
+    <button mat-button type="button" class="remove" (click)="remove.emit(symbol)">Remove this holding</button>
   </div>
 </ng-container>
 

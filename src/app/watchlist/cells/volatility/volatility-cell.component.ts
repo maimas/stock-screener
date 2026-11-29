@@ -4,8 +4,9 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {VOLATILITY_GROUPS_NOTE, volatilityNote} from "../../evidence";
 
 /**
- * How widely the price swings (annualised, from the last year's weekly returns). For a DIP BUY the two tested
- * groups are labelled, because they differed in how often the price fell another 20%: "volatile" and "calm".
+ * How widely the price swings (annualised, from the last year's weekly returns), with the word of its group,
+ * "volatile" or "calm", by the figure alone on every row (`swingTier`). The two groups differed in the tests in how
+ * often a stock marked DIP BUY fell another 20%; the hover says that.
  */
 @Component({
   selector: "app-volatility-cell",
@@ -29,7 +30,7 @@ import {VOLATILITY_GROUPS_NOTE, volatilityNote} from "../../evidence";
 })
 export class VolatilityCellComponent {
   @Input() volatility?: number | null;
-  /** Set for DIP BUYs in one of the two tested groups. */
+  /** The group of its figure, when it is in one of the two. */
   @Input() tier?: 'high' | 'low';
 
   get hasValue(): boolean {

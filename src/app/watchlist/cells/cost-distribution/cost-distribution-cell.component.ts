@@ -77,7 +77,7 @@ export class CostDistributionCellComponent {
       `Average holder cost: ${d.averageCost.toFixed(2)} (${vs > 0 ? '+' : ''}${vs.toFixed(1)}% from here).`,
       '',
       'Teal = bought below today\'s price (in profit), orange = bought above it. Solid line = price, dashed = average cost.',
-      'Context only: in a 2022–2026 backtest this did not predict dip outcomes on its own, so the Signal does not score it.',
+      'Context only: in the tests it did not tell which of the stocks that dropped did well, so the mark does not use it.',
     ].join('\n');
   }
 

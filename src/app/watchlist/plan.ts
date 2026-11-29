@@ -148,16 +148,24 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
   // be wrong: it is set aside, first, because the portfolio's worth and so every amount below is short of it.
   const unpriced = everyHolding.filter(it => it.row.view.value === undefined);
   const holdings = everyHolding.filter(it => it.row.view.value !== undefined);
+  // The stocks that could lose more than the limit. While a holding has no price the limit is a share of a worth
+  // that lacks it, too low, and a stock that fits was asked to be sold down (a review saw a failed quote turn the
+  // plan into "NO PRICE, SELL SOME, BUY"): the plan asks to sell none until the prices load, and NO PRICE says so.
+  const overLimit = !limit ? [] : holdings.filter(it => it.row.risk?.overBudget && it.row.cases);
+  const over = unpriced.length > 0 ? [] : overLimit;
   if (unpriced.length > 0) {
     const one = unpriced.length === 1;
     steps.push({
       kind: 'missing', verb: 'NO PRICE', items: plain(unpriced),
       // A step that asks for something says what: here, to reload. The button is in the bar across the top of the
       // page, named by the words on it, so the sentence holds wherever on the page it is read.
-      text: `${one ? 'The price of this stock' : 'The prices of these stocks'} did not load. Use "Reload prices" at the top.`,
-      why: `The plan leaves ${one ? 'it out until its price loads' : 'them out until their prices load'}: reload the prices to try again ` +
-        '("Reload prices", at the top of the page). Until then the amounts in the plan are worked out ' +
-        `without ${one ? 'it' : 'them'}, so they may be too low.`,
+      // The button reads "Reload prices", or "Try again" once a reload failed (a review found the sentence naming the
+      // one while the other showed): it is named by what it does.
+      text: `${one ? 'This stock\'s price' : 'These stocks\' prices'} did not load. Reload ${one ? 'it' : 'them'} with the button at the top.`,
+      why: `The plan leaves ${one ? 'it out until its price loads' : 'them out until their prices load'}. Until then the amounts in the plan ` +
+        `are worked out without ${one ? 'it' : 'them'}, so they may be too low.` +
+        (input.candidates.length > 0 ? ' Until then it names no size to buy: each is a share of what the portfolio is worth.' : '') +
+        (overLimit.length > 0 ? ' Until then it asks to sell none: whether a stock is over your limit depends on what the portfolio is worth.' : ''),
     });
   }
 
@@ -182,7 +190,6 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
     });
   }
 
-  const over = !limit ? [] : holdings.filter(it => it.row.risk?.overBudget && it.row.cases);
   if (over.length > 0 && limit) {
     const losses = over.map(it => it.row.cases!.lossPercent);
     const least = Math.min(...losses), most = Math.max(...losses);
@@ -215,12 +222,14 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
       kind: 'review', verb: 'YOUR CALL', items: plain(past),
       // Both results are in the line (the owner's yes, 2026-11-26): "After that the tests disagree." left the one
       // decision that is the reader's with the least to go on. In the words of the note about keeping a stock.
-      text: 'Held for over 6 months. In tests, stocks kept 6 months more beat the market on one list ' +
-        `(${pct(first.stay)} against ${pct(first.sp500)}) and not clearly on the next (${pct(second.stay)} against ${pct(second.sp500)}).`,
+      text: 'Keep or sell: your call. In tests, stocks kept 6 months more beat the market in one test ' +
+        `(${pct(first.stay)} against ${pct(first.sp500)}) and not clearly in the next (${pct(second.stay)} against ${pct(second.sp500)}).`,
+      // "Keep or sell: your call.": two reviews found that the line never named the decision that is the reader's, and
+      // read "YOUR CALL" in the to-do list as an order. (That it is held past 6 months is in its row's "Held" cell.)
       // A reason begins with what its test found: "How the plan was tested" shows its first sentence.
       // (No colon before the figures: the box cuts a long first sentence at its colon, and showed none of them.)
-      why: `Kept for 6 months more, the stocks beat the market on one test list (${pct(first.stay)} against ${pct(first.sp500)}) ` +
-        `and not clearly on the next (${pct(second.stay)} against ${pct(second.sp500)}). ` +
+      why: `Kept for 6 months more, the stocks beat the market in one test (${pct(first.stay)} against ${pct(first.sp500)}) ` +
+        `and not clearly in the next (${pct(second.stay)} against ${pct(second.sp500)}). ` +
         'Only these two tests went on after the 6 months, so the plan has no rule for it. ' +
         `${one ? 'This one is' : 'These are'} not marked DIP BUY now.` +
         // The line with the order's price went when the 6 months were over: an order placed earlier may still stand.
@@ -301,7 +310,9 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
   // listed on the line: the first are in the "Could add" box of the page, each with its size for this portfolio
   // (recommendations.ts); the second are said in each stock's own row. The line says how many, and where to look.
   // Nothing here depends on the cash: what to buy and how big is said whether the money is there or not.
-  const fresh = input.candidates.length, more = roomToAdd(holdings, rest, limit, f);
+  // While a holding has no price, no size: each is a share of what the portfolio is worth, which lacks it (a review
+  // saw the sizes grow when a quote failed). The stocks are still named; their sizes wait for the prices.
+  const fresh = input.candidates.length, more = unpriced.length > 0 ? [] : roomToAdd(holdings, rest, limit, f);
   if (fresh + more.length > 0) {
     const tried = f.sixth.buyFirst;
     const stocks = (count: number) => `${count} ${count === 1 ? 'stock' : 'stocks'}`;
@@ -319,12 +330,14 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
       kind: 'buy', verb: 'BUY', items: [],
       inRows: more.map(it => ({symbol: it.symbol, label: addLabel(it)})),
       text: fresh > 0
-        ? `${stocks(fresh)} could be added: see "${COULD_ADD}"` + (!limit ? '.' : ` for ${fresh === 1 ? 'its size' : 'the size of each'}.`)
+        ? `${stocks(fresh)} could be added: see "${COULD_ADD}"` + (!limit ? '.'
+          : unpriced.length > 0 ? `. ${fresh === 1 ? 'Its size waits' : 'Their sizes wait'} for the prices.`
+            : ` for ${fresh === 1 ? 'its size' : 'the size of each'}.`)
         : `You could add to ${stocks(more.length)} you own: see "add" in ${more.length === 1 ? 'its row' : 'their rows'}.`,
       why: tested + (!limit ? 'Enter your cash to see the size of each.'
         : 'The size of each is a share of this portfolio, worked out so that a bad half-year would cost about the same for every ' +
           'stock in it: one whose price swings more gets less. No size is more than fits your limit, and none depends on the cash ' +
-          'you have. How to split money between stocks was not tested.'),
+          'you have. The sizes follow from the tested cases; this way of splitting money between stocks was not tested against others.'),
     });
     // How many, beside what to buy, while the plan covers fewer stocks of this portfolio than the tested number
     // (one that is too big counts: it is still one the plan covers). With nothing to buy there is nothing to add.
@@ -368,9 +381,9 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
       // The figures stand in the first sentence, with no colon before them: the box "How the plan was tested" shows
       // a reason's first sentence and cuts a long one at its colon.
       why: `In tests, selling as soon as a stock was up ${t.percent}% gave ${pct(t.withTakeProfit)} on average against ` +
-        `${pct(t.holding)} for keeping it 6 months, and ${pct(s.withTakeProfit)} against ${pct(s.holding)} on a second list, ` +
+        `${pct(t.holding)} for keeping it 6 months, and ${pct(s.withTakeProfit)} against ${pct(s.holding)} in a second test, ` +
         `where ${s.soldEarlyPercent}% of the stocks reached it at some point. ` +
-        `Both lists were of stocks never used before (${f.sixth.stocks} and ${f.seventh.stocks}). ` +
+        `Both tests were on stocks never used before (${f.sixth.stocks} and ${f.seventh.stocks}). ` +
         `Selling after a ${f.fresh.stopPercent}% drop lowered the result too (${pct(s.withStop)} against ${pct(s.holding)}). ` +
         'A stock with no week number counts from today.',
     });

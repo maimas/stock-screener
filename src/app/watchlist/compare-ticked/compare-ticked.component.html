@@ -1,6 +1,6 @@
 <!-- The ticked stocks side by side. Figures and names only: the sentences are where the pointer rests. -->
 <section class="compare" *ngIf="comparison as shown" [attr.aria-label]="shown.title" [style.--stocks]="shown.symbols.length">
-  <h3 class="compare-title">{{ shown.title }}</h3>
+  <h3 class="compare-title" tabindex="-1">{{ shown.title }}</h3>
   <!-- With many stocks ticked a part is wider than the box: it scrolls inside this block, the names of the rows
        staying in place, and the page does not. -->
   <div class="compare-scroll">

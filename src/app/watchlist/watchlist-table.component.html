@@ -10,7 +10,7 @@
 <app-positions-card [book]="book" [portfolio]="portfolio" [view]="positions" [together]="positionsTogether" [bet]="positionsBet"
                     [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
                     [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
-                    [names]="companyNames" [tied]="tied" [allColumns]="view === 'all'" (allColumnsChange)="setView($event ? 'all' : 'decision')"
+                    [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied" [allColumns]="view === 'all'" (allColumnsChange)="setView($event ? 'all' : 'decision')"
                     (settings)="saveSettings($event)" (open)="showStock($event)" (remove)="removePosition($event)"
                     (undo)="undoChange()" (selectPortfolio)="selectPortfolio($event)" (addPortfolio)="addPortfolio($event)"
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
@@ -23,9 +23,9 @@
      The plan's BUY line jumps here: the box can be named and can take the keyboard without being a tab stop. -->
 <app-could-add id="could-add" tabindex="-1" [recommendations]="recommendations" [reading]="reading" [portfolio]="shownName" [marked]="marks.dipBuy"
                [fresh]="newlyMarked" [loading]="working" [instead]="noPrices ? noPricesShort : ''" (open)="showStock($event)"
-               [additions]="additions" [sizing]="sizing" [cash]="portfolio.cash" [names]="couldAddNames" [facts]="couldAddFacts" [cases]="couldAddCases"
+               [additions]="additions" [sizing]="sizing" [cash]="portfolio.cash" [names]="couldAddNames" [facts]="couldAddFacts" [stocks]="stocksBySymbol" [cases]="couldAddCases"
                [prices]="couldAddPrices" [positions]="portfolio.positions" [today]="today" (trade)="recordTrade($event, true)" (trades)="recordTrades($event)"
-               [portfolioId]="shownId" [tied]="tied" [unpriced]="unpricedHeld" [keep]="positions.reserve?.dollars"></app-could-add>
+               [portfolioId]="shownId" [tied]="tied" [unpriced]="unpricedHeld" [unchecked]="couldAddUnchecked" [keep]="positions.reserve?.dollars"></app-could-add>
 
 <!-- Not shown while the first prices arrive: the boxes over it are still growing then, and it stood in the first
      screen for a few seconds and dropped hundreds of pixels when they were done. -->
@@ -33,7 +33,7 @@
 </div>
 
 <!-- The watchlist's view: what is marked, and your lists with each stock's details. -->
-<div class="view-watchlist" [hidden]="shows !== 'watchlist'" [class.key-columns]="view === 'decision'">
+<div class="view-watchlist" [hidden]="shows !== 'watchlist'">
 
 <!-- "Dip candidates": a box across the top of the Watchlist. Its three lines say how many stocks carry each mark,
      where the market stands and what the mark was worth in the tests; under them is the table of the stocks marked
@@ -41,9 +41,9 @@
      the columns and details of a list, one more column that says which list a stock is in, and an order of its own
      (A to Z until a heading is clicked; the lists are ordered together, without it). The table can be put away,
      which leaves the three lines. -->
-<app-dip-candidates [marks]="marks" [fresh]="freshToday" [loaded]="loaded" [indexLine]="indexLine" [fear]="fear"
-                    [oneBet]="oneBet" [tied]="tiedCandidates" [trackText]="trackText" [recorderText]="recorderText" [evidenceText]="evidenceText"
-                    [folded]="paneFolded" (foldedChange)="foldPane($event)" [instead]="noPrices ? noPricesShort : ''" (retry)="loadAll()"
+<app-dip-candidates [marks]="marks" [fresh]="freshToday" [loaded]="loaded" [indexLine]="indexLine" [fear]="fear" [aiTally]="aiTally"
+                    [oneBet]="oneBet" [together]="together" [stillLoading]="firstLoadText" [tied]="tiedCandidates" [trackText]="trackText" [recorderText]="recorderText" [evidenceText]="evidenceText"
+                    [folded]="paneFolded" (foldedChange)="foldPane($event)" [instead]="noPrices ? noPricesShort : ''" [missing]="missingLists" (retry)="loadAll()"
                     (exportLog)="exportLog()" (skipToLists)="toLists()">
   <!-- The AI is asked about the marked stocks of the reader's own lists: one that is on the page only because it is
        held (outside every list) is in the table and not in the question. -->
@@ -72,7 +72,7 @@
     <label class="visually-hidden" for="find-stock">Find a stock in your lists, by its symbol or its company's name</label>
     <input id="find-stock" type="search" name="find" autocomplete="off" spellcheck="false" maxlength="40"
            placeholder="Find a stock   /" list="find-stock-options" aria-describedby="find-stock-problem"
-           [(ngModel)]="findText" (input)="findProblem = ''; findNote = ''">
+           [(ngModel)]="findText" (input)="onFindInput($any($event.target).value)">
     <datalist id="find-stock-options">
       <option *ngFor="let it of findable; trackBy: trackBySymbolOf" [value]="it.symbol">{{ it.name }}</option>
     </datalist>
@@ -83,8 +83,8 @@
        them all. They could only be closed one by one, each at its own foot. -->
   <button type="button" class="link-button close-all" *ngIf="openDetails > 1" (click)="closeAllDetails()">Close all {{ openDetails }} open details</button>
   <!-- A click on a heading in one list orders every list: said here once it has happened, with the way back to
-       how they start. -->
-  <span class="order-says" *ngIf="orderSays" role="status">{{ orderSays }} · <button type="button" class="link-button" (click)="orderByMark()">back to by mark</button></span>
+       how they start ("back to by mark" read awkwardly, a review, 2026-11-28). -->
+  <span class="order-says" *ngIf="orderSays" role="status">{{ orderSays }} · <button type="button" class="link-button" (click)="orderByMark()">back to the mark order</button></span>
   <!-- At the top, beside the title of the lists: a new list is added first, right under it. -->
   <div class="new-list">
     <button mat-stroked-button type="button" *ngIf="newListTitle === undefined; else newListForm" (click)="newListTitle = ''">New list</button>
@@ -99,33 +99,29 @@
   </div>
 </div>
 
-<!-- The lists, one after the other. Where the window has room for two tables side by side (a wide window, key
-     columns), they stand in two columns: each list directly under the one above it in its column, whatever the
-     length of the list beside it, so no hole is left under a short list. -->
-<!-- Not one price arrived: said once for all the lists, with one "Try again". It used to be said in every list,
-     six alerts with six buttons on a day the data source was down. -->
+<!-- The lists, one under the other at every width, each as wide as the window (the owner asked for them stacked). -->
+<!-- Not one price arrived: said in the bar and at the top of "Dip candidates", each with its "Try again". It was
+     said in every list (six alerts with six buttons), then once above the lists as well, a third time in sight (a
+     review, 2026-11-28). -->
 <div class="lists">
-<!-- In the lists' own column, across it: placed before the lists it landed in the pane's column, at its foot. -->
-<div class="lists-failed" *ngIf="noPrices" role="alert">
-  <p>{{ noPricesShort }}</p>
-  <button mat-stroked-button type="button" (click)="loadAll()">Try again</button>
-</div>
-<section class="list" *ngFor="let watchList of shownLists; trackBy: trackByList; let i = index" [ngSwitch]="watchList.state ?? 'loading'"
-         appFillsColumn [style.grid-column]="columnOfList(i)">
+<section class="list" *ngFor="let watchList of shownLists; trackBy: trackByList; let i = index" [ngSwitch]="watchList.state ?? 'loading'">
   <div class="placeholder" *ngSwitchCase="'loading'" aria-busy="true">
     <h3 class="placeholder-title">{{ watchList.title }}</h3>
     <div class="skeleton-row" *ngFor="let _ of watchList.symbols"></div>
   </div>
 
-  <!-- One list failed while others loaded: said in that list, with its own "Try again". When none loaded, the
-       line above the lists says it once and the list keeps only its name. -->
+  <!-- One list failed while others loaded: said in that list, with its own "Try again". When none loaded, the bar
+       and "Dip candidates" say it, and the list keeps its name and its stocks. -->
   <div class="placeholder" *ngSwitchCase="'error'" [attr.role]="noPrices ? null : 'alert'">
     <h3 class="placeholder-title">{{ watchList.title }}</h3>
     <ng-container *ngIf="!noPrices">
       <p>These prices could not be loaded: the data source did not answer.</p>
       <button mat-stroked-button type="button" (click)="loadList(watchList)">Try again</button>
     </ng-container>
-    <button mat-button type="button" *ngIf="watchList !== heldOutside" (click)="toggleListEditor(watchList.id)">Edit list</button>
+    <!-- Which stocks the list follows needs no price (a review: with none, the reader lost even the names). -->
+    <p class="symbols-only" *ngIf="watchList.symbols.length">In this list: {{ watchList.symbols.join(', ') }}</p>
+    <!-- The same link as over every list's table: it was a button of another look here (a review, 2026-11-28). -->
+    <button type="button" class="link-button edit-list" *ngIf="watchList !== heldOutside" (click)="toggleListEditor(watchList.id)">Edit list</button>
   </div>
 
   <div class="placeholder" *ngSwitchCase="'empty'">
@@ -160,6 +156,11 @@
     </app-list-editor>
   </ng-container>
 
+  <!-- Its prices did not load again while other lists' did: the rows below are the ones it had. Said over them, with
+       their time and a "Try again" of its own (a review, 2026-11-28: nothing marked them, and the bar named no list). -->
+  <p class="stale" role="status" *ngIf="isStale(watchList)">These prices are from {{ staleTime(watchList) }}: they could
+    not be loaded again.<button type="button" class="link-button" (click)="loadList(watchList)">Try again</button></p>
+
   <!-- A way past a list for the Tab key (each row is a stop): out of sight until it has the keyboard. -->
   <a class="skip-over" href="" *ngIf="watchList.state === 'ready' && i < shownLists.length - 1" (click)="skipList($event, i)">Skip the list {{ watchList.title }}</a>
   <app-smart-table *ngIf="watchList.state === 'ready'"
@@ -170,7 +171,8 @@
                    [rowKey]="symbolOf"
                    [rowLabel]="symbolOf" [rowTip]="rowTipOf" [label]="watchList.title" (rowToggled)="rowToggled($event)"
                    [defaultSortColumn]="listSort.active"
-                   [defaultSortDirection]="listSort.direction" [alsoSortedBy]="listSortAlso" (sorted)="sortLists($event)">
+                   [defaultSortDirection]="listSort.direction" [alsoSortedBy]="listSortAlso" (sorted)="sortLists($event)"
+                   sidewaysGroup="lists">
   </app-smart-table>
 </section>
 </div>
@@ -187,20 +189,26 @@
          it fits", the stock's size as a share of each portfolio, altogether: "remove the where it fits from the app
          - it should not be in the watchlist". So a stock that is not held has no third column, and nothing but the
          two parts below may stand here (the details tell an empty stake by `:empty`). -->
-    <!-- Which portfolio the forms under it are about is chosen here, where they stand: the Watchlist used to follow
-         whichever portfolio the other view showed (the owner: "mapping to a random portfolio is odd"). Only under a
-         stock that some portfolio holds; where the one being shown holds none of it, the row says which does. -->
+    <!-- Which portfolio's holding the details show, and the forms under it record in, is chosen here for this stock
+         only: at first the portfolio being shown if it holds the stock, else the first that does. The app goes on
+         showing the portfolio it showed: a review (2026-11-28) found the details of a stock held in another portfolio
+         showing none of it, beside a button that switched the whole app, the Portfolio view too, without a word. The
+         Watchlist used to follow whichever portfolio the other view showed (the owner: "mapping to a random portfolio
+         is odd"). Only under a stock that some portfolio holds; where the one chosen holds none of it, the row says
+         which does. -->
     <div class="record-in" *ngIf="book.portfolios.length > 1 && isHeld(row)" role="group"
-         [attr.aria-label]="positionOf(row) ? 'Portfolio that what you record goes into' : 'Portfolio whose holding is shown'">
-      <span class="record-in-label">{{ positionOf(row) ? 'Record in' : heldWhere(row) }}</span>
+         [attr.aria-label]="stakeOf(row) ? 'Portfolio that what you record goes into' : 'Portfolio whose holding is shown'">
+      <!-- Where it is held first: "Record in" and two buttons read as "held in both" (a review, 2026-11-28). -->
+      <span class="record-in-label">{{ stakeOf(row) ? heldWhere(row) + ' Record in' : heldWhere(row) }}</span>
       <button type="button" class="name" *ngFor="let p of book.portfolios; trackBy: trackByPortfolio"
-              [class.shown]="p.id === book.active" [attr.aria-pressed]="p.id === book.active"
-              (click)="selectPortfolio(p.id)">{{ p.name }}</button>
+              [class.shown]="p.id === stakeIdOf(row)" [attr.aria-pressed]="p.id === stakeIdOf(row)"
+              (click)="showStakeIn(row, p.id)">{{ p.name }}</button>
     </div>
-    <app-position-panel *ngIf="positionOf(row) as held" [stock]="row" [row]="held" [cases]="casesOf(row)" [budget]="positions.budget"
-                        [today]="today" [portfolio]="book.portfolios.length > 1 ? shownName : ''" [cash]="portfolio.cash"
-                        [keep]="positions.reserve?.dollars"
-                        (save)="savePosition($event)" (remove)="removePosition($event)" (trade)="recordTrade($event)">
+    <app-position-panel *ngIf="stakeOf(row) as stake" [stock]="row" [row]="stake.row" [cases]="casesOf(row)" [budget]="stake.budget"
+                        [today]="today" [portfolio]="book.portfolios.length > 1 ? stake.name : ''" [cash]="stake.cash"
+                        [keep]="stake.keep"
+                        (save)="savePosition($event, stake.id)" (remove)="removePosition($event, stake.id)"
+                        (trade)="recordTrade($event, false, stake.id)">
     </app-position-panel>
   </app-signal-detail>
 </ng-template>
@@ -231,12 +239,11 @@
   <app-volatility-cell [volatility]="templateData.volatility" [tier]="templateData.tier"></app-volatility-cell>
 </ng-template>
 
-<!-- Claude's own view of the stock, not a tested mark: the word alone in the short view, so its rows stay one line. -->
+<!-- Claude's own view of the stock, not a tested mark. Under "Key columns" the cell holds its word, its place in its
+     group and its few words of why, and shows the why where the table's box is wide (the cell's own styles:
+     "when-wide"), in the top table and in the lists alike: the column read three ways (a review, 2026-11-28). -->
 <ng-template #claudeViewCellTemplate let-templateData="templateData">
-  <!-- "roomy" is the table at the top, in "Dip candidates": under "Key columns" its cell holds the few words of
-       why too and shows them where the table's box is wide (the cell's own styles: "when-wide"). -->
-  <app-claude-view-cell [symbol]="templateData.symbol" [today]="today" [compact]="view === 'decision' && !templateData.roomy"
-                        [class.when-wide]="view === 'decision' && !!templateData.roomy"></app-claude-view-cell>
+  <app-claude-view-cell [symbol]="templateData.symbol" [today]="today" [class.when-wide]="view === 'decision'"></app-claude-view-cell>
 </ng-template>
 
 <ng-template #neutralPercentCellTemplate let-templateData="templateData">
@@ -299,7 +306,7 @@
 </ng-template>
 
 <ng-template #signalCellTemplate let-templateData="templateData">
-  <app-signal-cell [signal]="templateData.signal" [noVerdict]="templateData.noVerdict"></app-signal-cell>
+  <app-signal-cell [signal]="templateData.signal" [noVerdict]="templateData.noVerdict" [losing]="templateData.losing"></app-signal-cell>
 </ng-template>
 
 <ng-template #earningsDateCellTemplate let-templateData="templateData">

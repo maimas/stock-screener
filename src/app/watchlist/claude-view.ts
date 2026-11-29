@@ -662,6 +662,20 @@ function withoutWord(short: string, word: string): string {
   return lead.toLowerCase() === word.toLowerCase() && !/^[\p{L}\p{N}]/u.test(rest) ? rest.replace(/^[\s:;,.\-–—]+/, '') : short;
 }
 
+/** Words no phrase of a few words ends on: few words that end on one were cut short by the server's cap. */
+const NO_PHRASE_ENDS_ON = new Set(['a', 'an', 'the', 'to', 'of', 'for', 'and', 'or', 'but', 'with', 'at', 'by', 'from', 'as',
+  'than', 'into', 'its', 'their', 'our', 'your', 'is', 'are', 'was', 'were', 'be', 'until', 'while', 'if']);
+
+/**
+ * The few words of why, with "…" when they were cut short. The server keeps the AI's first 6 words, and the AI at
+ * times wrote more: "Wait for the wild swings to" stood in a row as if it were whole, and read as the opposite of
+ * what was meant (a review, 2026-11-27). The sentence under the pointer is whole; a cut one there ends with "…" too.
+ */
+function markedIfCut(short: string): string {
+  const last = short.trim().split(/\s+/).pop()?.toLowerCase() ?? '';
+  return NO_PHRASE_ENDS_ON.has(last) ? `${short.trim()}…` : short;
+}
+
 /**
  * Under the pointer of a stock the AI was not asked about yet (a review, 2026-11-28: the dash said nothing, even in a
  * list asked on a day). "Ask AI" asks about up to 10 stocks a time (tools/claude/claude-view.js, MAX_STOCKS).
@@ -685,7 +699,7 @@ export function cellOf(view: View | undefined, today: string, _held: boolean, fa
     ...(pick ? [pickSentence(pick)] : []),
   ].join(' ');
   return {
-    word: view.view, short: withoutWord(view.short, view.view), tip, stale, from: stale ? `from ${shortDay(view.day)}` : '',
+    word: view.view, short: markedIfCut(withoutWord(view.short, view.view)), tip, stale, from: stale ? `from ${shortDay(view.day)}` : '',
     ...(pick?.place ? {place: {at: PLACES[pick.place - 1], of: pick.letterNow ? `of ${pick.letterNow}` : 'of its group'}} : {}),
   };
 }

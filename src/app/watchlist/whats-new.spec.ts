@@ -1,4 +1,4 @@
-import {changesSince, whatsNew} from "./whats-new";
+import {changesSince, uncheckedSentence, whatsNew} from "./whats-new";
 import {PositionRow} from "./portfolio-view";
 import {viewOf} from "./positions";
 import {DayLog, emptyLog, SnapshotLog} from "./snapshot-log";
@@ -61,6 +61,30 @@ describe('whatsNew (what changed since the last day in the log, for the top of t
     expect(step.text).toBe('Since yesterday.');
   });
 
+  // A review saw a failed batch of quotes reported as "no longer to buy": the stocks' marks could not be worked out.
+  it('says a stock marked DIP BUY that could not be checked today could not be checked, not that it left', () => {
+    const log = logOf({
+      [YESTERDAY]: reading({BE: 'D', CEG: 'D', CRWD: 'D', KO: 'W'}),
+      [TODAY]: reading({BE: '-', CEG: 'W', CRWD: 'W', KO: '-'}),
+    });
+    const step = whatsNew(log, TODAY, [], ['CEG', 'GOOGL'])!;
+    // Named in one sentence, not a chip each: a review saw sixteen chips of a failed load among the news.
+    expect(step.items).toEqual([{symbol: 'CRWD', label: 'no longer to buy'}]);
+    expect(step.text).toBe('Since yesterday. BE and CEG could not be checked today.');
+    expect(step.why).toContain('A stock whose figures did not load today could not be checked, and is not counted as no longer to buy');
+    expect(whatsNew(log, TODAY, [])!.why).withContext('the page could check them all').toContain('could not be checked');
+    expect(whatsNew(logOf({[YESTERDAY]: reading({CRWD: 'D'}), [TODAY]: reading({CRWD: 'W'})}), TODAY, [])!.why).not.toContain('could not be checked');
+  });
+
+  it('names up to four stocks that could not be checked, and how many more past that', () => {
+    expect(uncheckedSentence([])).toBe('');
+    expect(uncheckedSentence(['BE'])).toBe('BE could not be checked today.');
+    expect(uncheckedSentence(['CEG', 'BE', 'AMD', 'ARM'])).toBe('AMD, ARM, BE and CEG could not be checked today.');
+    expect(uncheckedSentence(['CEG', 'BE', 'AMD', 'ARM', 'MU', 'VST'])).toBe('AMD, ARM, BE and 3 more could not be checked today.');
+    const log = logOf({[YESTERDAY]: reading({BE: 'D'}), [TODAY]: reading({BE: '-'})});
+    expect(whatsNew(log, TODAY, [])!.text).withContext('not a bare "Nothing changed"').toBe('Nothing changed since yesterday among the stocks checked. BE could not be checked today.');
+  });
+
   it('does not count a stock that was not on the page that day, or one that has left it since', () => {
     const log = logOf({[YESTERDAY]: reading({NVDA: 'D', GONE: 'D'}), [TODAY]: reading({NVDA: 'D', ADDED: 'D'})});
     expect(whatsNew(log, TODAY, [])!.items).toEqual([]);
@@ -120,13 +144,13 @@ describe('changesSince (the facts behind "what\'s new": the page says them in a 
     const log = logOf({'2026-11-18': reading({MRVL: 'P', AMD: 'W', CRWD: 'D', NVDA: 'D'}, 22), [TODAY]: reading({MRVL: 'D', AMD: 'D', CRWD: 'W', NVDA: 'D'}, 31)});
     const rows = [holding('GEV', '2026-05-21'), holding('AVGO', '2026-05-23'), holding('NEW', '2026-11-02')];
     expect(changesSince(log, TODAY, rows)).toEqual({
-      earlier: '2026-11-18', daysBetween: 3, joined: ['AMD', 'MRVL'], left: ['CRWD'], passed: ['GEV', 'AVGO'], market: 'fearful',
+      earlier: '2026-11-18', daysBetween: 3, joined: ['AMD', 'MRVL'], left: ['CRWD'], unchecked: [], passed: ['GEV', 'AVGO'], market: 'fearful',
     });
   });
 
   it('is empty, with no word on the market, when nothing changed', () => {
     const log = logOf({[YESTERDAY]: reading(SAME, 30), [TODAY]: reading(SAME, 31)});
-    expect(changesSince(log, TODAY, [holding('NEW', '2026-11-02')])).toEqual({earlier: YESTERDAY, daysBetween: 1, joined: [], left: [], passed: []});
+    expect(changesSince(log, TODAY, [holding('NEW', '2026-11-02')])).toEqual({earlier: YESTERDAY, daysBetween: 1, joined: [], left: [], unchecked: [], passed: []});
     const calmer = logOf({[YESTERDAY]: reading(SAME, 30), [TODAY]: reading(SAME, 20)});
     expect(changesSince(calmer, TODAY, [])!.market).toBe('calm');
   });
@@ -141,7 +165,7 @@ describe('changesSince (the facts behind "what\'s new": the page says them in a 
 describe('changesSince, on marks that are not to buy', () => {
   it('does not count a stock that moved between two marks neither of which is to buy', () => {
     const log = logOf({[YESTERDAY]: reading({AMD: 'W', MU: 'P', SMH: '-'}), [TODAY]: reading({AMD: 'P', MU: '-', SMH: 'W'})});
-    expect(changesSince(log, TODAY, [])).toEqual({earlier: YESTERDAY, daysBetween: 1, joined: [], left: [], passed: []});
+    expect(changesSince(log, TODAY, [])).toEqual({earlier: YESTERDAY, daysBetween: 1, joined: [], left: [], unchecked: [], passed: []});
     expect(whatsNew(log, TODAY, [])!.text).toBe('Nothing changed since yesterday.');
   });
 });

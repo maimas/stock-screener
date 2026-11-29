@@ -10,29 +10,44 @@
       <!-- Each mark as it looks in the lists. What a mark means is said on the mark itself, where the pointer rests
            or the Tab key lands, and stays in the page for a screen reader. The owner: "too much text and not much
            signal": a sentence beside each mark was read once and then stood in the way of the counts. -->
-      <dl class="legend" *ngIf="loaded">
+      <!-- What the counts are of, close before them: the table holds the DIP BUYs alone, and the marks beside them
+           read as filters of it (a review, 2026-11-27). -->
+      <div class="legend-line" *ngIf="loaded">
+      <span class="legend-scope">In your lists</span>
+      <!-- The marks with their counts. No Tab stops: they looked like filter chips and lengthened the way to the
+           table by four (a review, 2026-11-28); a screen reader reads each meaning beside it, the pointer gets it on
+           hover, and "How to read this" says all four. -->
+      <dl class="legend">
         <div class="mark">
-          <dt [matTooltip]="meanings.dipBuy" matTooltipClass="multiline-tooltip" tabindex="0"><span class="verdict-pill dip">DIP BUY</span><span class="mark-count">{{ marks.dipBuy }}</span></dt>
+          <dt [matTooltip]="meanings.dipBuy" matTooltipClass="multiline-tooltip"><span class="verdict-pill dip">DIP BUY</span><span class="mark-count">{{ marks.dipBuy }}</span></dt>
           <dd class="visually-hidden">{{ meanings.dipBuy }}</dd>
         </div>
         <div class="mark">
-          <dt [matTooltip]="meanings.watch" matTooltipClass="multiline-tooltip" tabindex="0"><span class="verdict-pill watch">WATCH</span><span class="mark-count">{{ marks.watch }}</span></dt>
+          <dt [matTooltip]="meanings.watch" matTooltipClass="multiline-tooltip"><span class="verdict-pill watch">WATCH</span><span class="mark-count">{{ marks.watch }}</span></dt>
           <dd class="visually-hidden">{{ meanings.watch }}</dd>
         </div>
         <div class="mark">
-          <dt [matTooltip]="meanings.pass" matTooltipClass="multiline-tooltip" tabindex="0"><span class="verdict-pill pass">PASS</span><span class="mark-count">{{ marks.pass }}</span></dt>
+          <dt [matTooltip]="meanings.pass" matTooltipClass="multiline-tooltip"><span class="verdict-pill pass">PASS</span><span class="mark-count">{{ marks.pass }}</span></dt>
           <dd class="visually-hidden">{{ meanings.pass }}</dd>
         </div>
         <!-- The stocks without a mark, counted in the same line: outlined, so it does not read as a fourth mark. -->
         <div class="no-mark" *ngIf="marks.none > 0">
-          <dt [matTooltip]="unmarkedText" matTooltipClass="multiline-tooltip" tabindex="0"><span class="verdict-pill none">no mark</span><span class="mark-count">{{ marks.none }}</span></dt>
+          <dt [matTooltip]="unmarkedText" matTooltipClass="multiline-tooltip"><span class="verdict-pill none">NO MARK</span><span class="mark-count">{{ marks.none }}</span></dt>
           <dd class="unmarked visually-hidden">{{ unmarkedText }}</dd>
         </div>
       </dl>
+      </div>
       <!-- The stocks that became a DIP BUY today, by name: the lists' table has no tag for it. -->
       <span class="new-today" *ngIf="loaded && fresh.length > 0"
             matTooltip="Marked DIP BUY today, on a stock the daily log already knew.">New today: <b>{{ fresh.join(', ') }}</b></span>
       <span class="controls" *ngIf="loaded">
+        <!-- What the AI said of the table's stocks, as counts beside the button that asks it: quiet, as its words are
+             in the rows, and no Tab stop. The spaces between the parts are kept (&ngsp;), so that the words are read
+             apart, not as "tested:Buy some 6Wait 12". -->
+        <span class="ai-tally" *ngIf="aiTally.length" [matTooltip]="aiTallyTip" matTooltipClass="multiline-tooltip">
+          <span class="ai-name">AI · not tested:&ngsp;</span>
+          <span *ngFor="let it of aiTally">{{ it.word }} <b>{{ it.count }}</b>&ngsp;</span>
+        </span>
         <!-- The page's button that asks the AI about these stocks: with the table, and put away with it. -->
         <span class="ask" [hidden]="folded || marks.dipBuy === 0"><ng-content select="app-claude-ask"></ng-content></span>
         <button type="button" class="link-button fold" *ngIf="marks.dipBuy > 0" [attr.aria-expanded]="!folded" (click)="foldedChange.emit(!folded)"
@@ -40,16 +55,14 @@
       </span>
     </div>
 
-    <!-- The second line: where the market stands, and how fearful it is. -->
-    <div class="market-line" *ngIf="indexLine || fear">
-      <p class="market index" *ngIf="indexLine">{{ indexLine }}.</p>
-      <p class="market" *ngIf="fear">
-        <span class="fear-label" [class.high]="fear.high" tabindex="0"
-              [matTooltip]="fear.text" matTooltipClass="multiline-tooltip">{{ fear.label }}</span><span *ngIf="fear.high">: {{ fearHighShort }}.</span>
-      </p>
-    </div>
+    <!-- A list whose prices did not load has no stock in the table: said here, where the table is read, with "Try
+         again" (a review, 2026-11-28: its DIP BUYs dropped out without a word, and the count beside the title with
+         them; the one sentence about it stood in that list, a screen further down). -->
+    <p class="still-loading" role="status" *ngIf="loaded && stillLoading">{{ stillLoading }}</p>
+    <p class="missing" role="status" *ngIf="loaded && missing.length > 0">{{ missingText }}
+      <button type="button" class="link-button" (click)="retry.emit()">Try again</button></p>
 
-    <!-- The third line: what the mark was worth in the tests, as numbers a reader can compare at a glance (the
+    <!-- The second line: what the mark was worth in the tests, as numbers a reader can compare at a glance (the
          average and the typical stock with the mark, the market, the risk), and the controls that open what is said
          about them and about the table. The account in sentences, with its limits and how far the marked stocks are
          one bet, is behind "How to read this"; which stocks move together is behind "Groups". Opened, each stands
@@ -58,7 +71,8 @@
       <div class="tested-figures">
         <h3 class="tested-title">{{ tested.title }}</h3>
         <dl class="facts">
-          <div *ngFor="let it of tested.figures" [class.risk]="it.risk">
+          <div *ngFor="let it of tested.figures" [class.risk]="it.risk" [class.gain]="it.tone === 'gain'" [class.loss]="it.tone === 'loss'"
+               [class.has-tip]="!!it.tip" [matTooltip]="it.tip || ''" matTooltipClass="multiline-tooltip">
             <dt>{{ it.label }}</dt>
             <dd>{{ it.value }}</dd>
           </div>
@@ -67,11 +81,17 @@
         <p class="tested-limits">{{ tested.limits }}</p>
       </div>
       <app-about key="dip.about" label="How to read this">
-        <!-- What the marks mean comes first: it is on each mark too, but only for a pointer or the Tab key. -->
+        <!-- What the marks mean comes first: it is on each mark too, but only for a pointer. -->
         <dl class="meanings">
           <div><dt><span class="verdict-pill dip">DIP BUY</span></dt><dd>{{ meanings.dipBuy }}</dd></div>
           <div><dt><span class="verdict-pill watch">WATCH</span></dt><dd>{{ meanings.watch }}</dd></div>
           <div><dt><span class="verdict-pill pass">PASS</span></dt><dd>{{ meanings.pass }}</dd></div>
+          <div><dt><span class="verdict-pill none">NO MARK</span></dt><dd>{{ noMarkMeaning }}</dd></div>
+        </dl>
+        <!-- What each figure of the strip is: on hover only, a keyboard or a touch screen got the figures without their
+             meaning (a review, 2026-11-28). -->
+        <dl class="figure-meanings">
+          <div *ngFor="let it of tested.figures"><dt>{{ it.label }}</dt><dd>{{ it.tip }}</dd></div>
         </dl>
         <!-- The figures in sight are the newest test's; the account of all the tested lists follows its lead-in. -->
         <p class="note bridge">{{ tested.bridge }}</p>
@@ -100,6 +120,27 @@
           </li>
         </ul>
       </div>
+    </div>
+
+    <!-- The third line, the context: where the market stands, how fearful it is, and how far the marked stocks are
+         one bet. After what the tests found (a review, 2026-11-28: with the market first, the strip that says how far
+         to trust the mark had no place of its own among some twenty items). -->
+    <!-- Figures with names under a name of their own, as the tested figures above: the market's sentence was the
+         largest text in the box's head, which a review (2026-11-28) found some twenty items in mixed sizes. -->
+    <div class="market-line" *ngIf="indexLine || fear || together.length">
+      <h3 class="tested-title">The market now</h3>
+      <dl class="facts market-facts" *ngIf="indexLine || fear">
+        <div *ngIf="indexLine" [class.has-tip]="!!indexTip" [matTooltip]="indexTip" matTooltipClass="multiline-tooltip"><dt>S&amp;P 500</dt><dd>{{ indexLine }}</dd></div>
+        <!-- A fearful market is said with what it has meant and that fear can get worse first: never the green alone. -->
+        <div class="fear has-tip" *ngIf="fear" [class.high]="fear.high" tabindex="0" [matTooltip]="fear.text" matTooltipClass="multiline-tooltip">
+          <dt>Market fear</dt><dd>{{ fear.high ? 'high' : 'calm' }} (VIX {{ fear.vix.toFixed(1) }})<span class="fear-short" *ngIf="fear.high">: {{ fearHighShort }}.</span></dd>
+        </div>
+      </dl>
+      <!-- Figures with names, the sentence on hover and in "How to read this": a review (2026-11-28) found that risk
+           behind "How to read this" only, where a reader who knows the definitions does not look again. -->
+      <dl class="facts together" *ngIf="together.length" [class.has-tip]="!!oneBet" [matTooltip]="oneBet" matTooltipClass="multiline-tooltip">
+        <div *ngFor="let it of together"><dt>{{ it.label }}</dt><dd>{{ it.value }}</dd></div>
+      </dl>
     </div>
 
     <!-- No price arrived at all: said here too, as in the lists, with the way on. The grey bars used to stay for good. -->

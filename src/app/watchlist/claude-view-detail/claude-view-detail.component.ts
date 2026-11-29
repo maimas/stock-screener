@@ -20,7 +20,7 @@ import {TipOnFocusDirective} from "../tip-on-focus.directive";
 const REFUSED: Record<ViewRefusal['refused'], string> = {
   'busy': ASK_BUSY,
   'not-installed': viewFailureText('not-installed'),
-  'failed': 'The AI could not be asked. Try again.',
+  'failed': 'The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".',
 };
 
 /**
@@ -43,7 +43,10 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
   imports: [NgIf, NgForOf, MatButtonModule, MatTooltipModule, TipOnFocusDirective, MoreRestDirective],
   template: `
     <section *ngIf="shown">
-      <h4>{{ title }}<span class="note"> · not tested</span></h4>
+      <!-- "on this stock alone": the Portfolio view has an AI that is told the portfolio ("AI on this portfolio"), and
+           a review (2026-11-28) found three AI answers side by side with nothing to say which one knew it. Said
+           without a word about holdings, which this block never names. -->
+      <h4>{{ title }}<span class="note"> · not tested · on this stock alone</span></h4>
       <ng-container *ngIf="view as said">
         <!-- In sight, a named row each, as the details' other facts: the verdict, why, and the order the AI would
              buy the stocks of its group in, with its reasons. The owner, 2026-11-26: "I want the AI details to be added in to

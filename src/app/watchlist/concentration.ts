@@ -78,14 +78,45 @@ export function movingTogetherText(stocks: Stock[], whose: 'these' | 'your', min
   if (year === undefined) {
     return sector;
   }
-  const recent = month === undefined ? '' : ` and ${month.toFixed(2)} over the last month`;
-  const figures = `${year.toFixed(2)} over the past year${recent} (0 = not at all, 1 = exactly together).`;
+  // The figure the word rests on comes first, with the line that makes it "closely": a review (2026-11-28) read
+  // "closely" against a year's 0.37 printed first, when the last month's 0.62 was the close one.
+  const lately = month !== undefined && month >= LINKED_CORRELATION && year < LINKED_CORRELATION;
+  const spans = [`${year.toFixed(2)} over the past year`, ...(month === undefined ? [] : [`${month.toFixed(2)} over the last month`])];
+  const figures = `${(lately ? [...spans].reverse() : spans).join(' and ')} (0 = not at all, 1 = exactly together; closely is ` +
+    `${LINKED_CORRELATION} or more).`;
   // When they move closely, what that means is said first, in words; the figures it rests on follow, for who
   // wants them. When they do not, there is nothing to conclude and the figures are all there is to say.
   const linked = Math.max(year, month ?? 0) >= LINKED_CORRELATION;
-  return (sector ? sector + ' ' : '') + (linked
-    ? `Their prices move closely together: owning all ${count} is nearer to one big bet than to ${count} separate ones. How closely: ${figures}`
-    : `How closely their prices move together: ${figures}`);
+  const oneBet = `owning all ${count} is nearer to one big bet than to ${count} separate ones. How closely: ${figures}`;
+  return (sector ? sector + ' ' : '') + (!linked ? `How closely their prices move together: ${figures}`
+    : lately ? `Over the last month their prices moved closely together: ${oneBet}` : `Their prices move closely together: ${oneBet}`);
+}
+
+/** A figure of `movingTogetherFigures`: its name and what it comes to. */
+export type TogetherFigure = { label: string, value: string };
+
+/**
+ * The same as `movingTogetherText`, as up to two short figures with names for the head of a box: how closely the
+ * prices moved together, and how many of the stocks share one sector. Each only when it is a risk (closely, or half
+ * or more in one sector); nothing otherwise. A review (2026-11-28) found the sentence only behind "How to read
+ * this", where a reader who knows the definitions does not look again.
+ */
+export function movingTogetherFigures(stocks: Stock[], minCount: number): TogetherFigure[] {
+  if (stocks.length < minCount) {
+    return [];
+  }
+  const {count, topSector, averageCorrelation: year} = concentrationOf(stocks);
+  const month = concentrationOf(stocks, RECENT_DAYS).averageCorrelation;
+  const figures: TogetherFigure[] = [];
+  if ((year ?? -1) >= LINKED_CORRELATION) {
+    figures.push({label: 'Moved together', value: 'closely'});
+  } else if ((month ?? -1) >= LINKED_CORRELATION) {
+    figures.push({label: 'Moved together', value: 'closely last month'});
+  }
+  if (topSector && topSector.count >= 2 && topSector.count / count >= 0.5) {
+    figures.push({label: `In ${topSector.name}`, value: `${topSector.count} of ${count}`});
+  }
+  return figures;
 }
 
 /**

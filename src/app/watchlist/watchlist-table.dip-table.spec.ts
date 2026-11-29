@@ -75,6 +75,28 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     expect(box().querySelector('table')!.getAttribute('aria-label')).toBe('Dip candidates');
   });
 
+  // Reviews (2026-11-28): a column of solid green marks read as "buy" over the tested figures above it, and the mark
+  // drawn two ways (tinted in the top table, filled in the lists) read as two marks. One look, tinted, everywhere.
+  it('draws the DIP BUY mark the same in the top table and in the lists: green words on a light wash', () => {
+    load();
+    const pill = (within: Element) => getComputedStyle(within.querySelector<HTMLElement>('tr.main-row .verdict-pill.dip')!);
+    const top = pill(box()), list = pill(el().querySelector('.lists')!);
+    expect(list.backgroundColor).toBe(top.backgroundColor);
+    expect(list.color).toBe(top.color);
+    expect(top.color).withContext('not white on a filled green').not.toBe('rgb(255, 255, 255)');
+  });
+
+  // A review (2026-11-28): the AI said "Wait" on most of the rows marked DIP BUY, and nothing said so as a figure.
+  it('counts what the AI said of the stocks in the table, beside the button that asks it', () => {
+    load();
+    const said = (view: 'BUY SOME' | 'WAIT') => ({view, short: 'Made up', why: 'Made up.', sources: [], asked: '2026-11-21', day: '2026-11-21'});
+    const views = TestBed.inject(ClaudeViewService) as unknown as FakeClaudeViews;
+    views.state$.next({views: {ABCD: said('WAIT'), EFGH: said('BUY SOME'), MNOP: said('WAIT')}, history: {}, failed: {}});
+    fixture.detectChanges();
+    const tally = box().querySelector('.ai-tally')!;
+    expect(tally.textContent!.replace(/\s+/g, ' ').trim()).withContext('the stock held outside every list has none').toBe('AI · not tested: Buy some 1 Wait 2 No view 1');
+  });
+
   it('is built like the lists\' tables: their columns in their order, and one more that says the list', () => {
     load();
     const list = el().querySelector('.lists > section.list')!;
@@ -166,6 +188,64 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     expect(document.activeElement).toBe(toggle());
   }));
 
+  // A review (2026-11-27): details opened with a click (on the symbol, or on a cell) leave the keyboard nowhere in
+  // particular, and Esc did nothing; it closed them only while the keyboard was inside them.
+  it('closes the details last opened on Esc while the keyboard is nowhere in particular, and not while a field has it', fakeAsync(() => {
+    load();
+    const lists = () => el().querySelector<HTMLElement>('.lists')!;
+    const toggle = () => lists().querySelector<HTMLButtonElement>('button.toggle[aria-label$="details for ABCD"]')!;
+    toggle().click();
+    fixture.detectChanges();
+    const find = el().querySelector<HTMLInputElement>('#find-stock')!;
+    find.focus();
+    find.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    fixture.detectChanges();
+    flush();
+    expect(lists().querySelector('tr.detail-row.open')).withContext('a field has the key').not.toBeNull();
+    find.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    fixture.detectChanges();
+    flush();
+    expect(el().querySelector('tr.detail-row.open')).toBeNull();
+    expect(document.activeElement).withContext('the keyboard on the row it closed').toBe(toggle());
+  }));
+
+  // A review (2026-11-28): put back after an Esc as if a key had reached it, the row's button opened its tooltip (the
+  // company's name) over the table, and it stayed there while the pointer moved on.
+  it('puts the keyboard back on the row as the page\'s own move, so the row\'s name does not open over the table', fakeAsync(() => {
+    load();
+    const toggle = () => el().querySelector<HTMLElement>('.lists')!.querySelector<HTMLButtonElement>('button.toggle[aria-label$="details for ABCD"]')!;
+    toggle().click();
+    fixture.detectChanges();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    fixture.detectChanges();
+    flush();
+    expect(document.activeElement).toBe(toggle());
+    expect(toggle().classList).toContain('cdk-program-focused');
+    expect(toggle().classList).not.toContain('cdk-keyboard-focused');
+  }));
+
+  // On the page a click puts the keyboard on the page's landmark (its <main>, which takes it for "Skip to the
+  // content"), not on the page itself: seen with a real click and a real Esc on 4201.
+  it('closes them on Esc while the keyboard is on a landmark that is no control', fakeAsync(() => {
+    load();
+    const lists = () => el().querySelector<HTMLElement>('.lists')!;
+    lists().querySelector<HTMLButtonElement>('button.toggle[aria-label$="details for ABCD"]')!.click();
+    fixture.detectChanges();
+    const landmark = document.createElement('main');
+    landmark.tabIndex = -1;
+    document.body.appendChild(landmark);
+    try {
+      landmark.focus();
+      landmark.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+      fixture.detectChanges();
+      flush();
+      expect(el().querySelector('tr.detail-row.open')).toBeNull();
+    } finally {
+      landmark.remove();
+    }
+  }));
+
   // The lists are ordered together (a click on a heading in one orders them all). The top table is not one of
   // them: it starts A to Z, as the box always showed its stocks, and an order given to it is its own.
   it('keeps an order of its own: the lists\' order leaves it A to Z, and its order leaves the lists as they are', () => {
@@ -196,20 +276,20 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     expect(say(box().querySelector('.head app-claude-ask button'))).toBe('Ask AI about these 3');
   });
 
-  // The owner, told that the top table has room on a wide screen for the AI's short reason: "I want it". Under
-  // "Key columns" a list's cell is the word alone; the top table's cell holds the reason too and shows it where the
-  // table's box is wide (the cell's own style sheet decides by the box).
-  it('gives the AI\'s cells of the top table their few words of why, to show where the box is wide; a list keeps the word alone', () => {
+  // The owner, told that the top table has room on a wide screen for the AI's short reason: "I want it". The cell
+  // holds the reason and shows it where the table's box is wide (the cell's own style sheet decides by the box). A
+  // review (2026-11-28) found the column one way in the top table and another in the lists: it is one way in both.
+  it('gives the AI\'s cells their few words of why in the top table and in the lists alike, to show where the box is wide', () => {
     load();
     const cellsIn = (within: Element) => Array.from(within.querySelectorAll<HTMLElement>('app-claude-view-cell'));
     const top = cellsIn(box()), listed = cellsIn(el().querySelector('.lists')!);
     expect(top.length).toBe(4);
-    expect(top.every(it => it.classList.contains('when-wide'))).toBeTrue();
-    expect(listed.some(it => it.classList.contains('when-wide'))).toBeFalse();
+    expect(listed.length).toBeGreaterThan(0);
+    expect([...top, ...listed].every(it => it.classList.contains('when-wide'))).toBeTrue();
     const compact = (within: Element) => fixture.debugElement.queryAll(By.directive(ClaudeViewCellComponent))
       .filter(it => within.contains(it.nativeElement)).map(it => (it.componentInstance as ClaudeViewCellComponent).compact);
     expect(compact(box())).toEqual([false, false, false, false]);
-    expect(compact(el().querySelector('.lists')!).every(it => it)).toBeTrue();
+    expect(compact(el().querySelector('.lists')!).some(it => it)).withContext('no cell is the word alone').toBeFalse();
 
     page().setView('all');
     fixture.detectChanges();

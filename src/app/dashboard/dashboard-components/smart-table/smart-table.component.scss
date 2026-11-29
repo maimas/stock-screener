@@ -5,7 +5,9 @@
   overflow-x: auto;
   background: var(--surface);
   border-radius: 0 0 4px 4px;
-  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.05);
+  // Below the box only: spread upward, it laid a grey band over the headings, broken where the pinned columns stand
+  // (a review, 2026-11-28).
+  box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.08);
 }
 
 // A row is one line tall (every cell of the key columns is one line), so the rows are low: Material's own are
@@ -42,6 +44,16 @@
   .smart-table.short .mat-mdc-header-cell:not(.toggle-cell) {
     padding-left: 6px;
     padding-right: 6px;
+  }
+}
+
+// In a box under 900px (a window of about 950px) the key columns still need about 18px more than the box at 6px
+// each side, and the table scrolled sideways inside its block: 4px each side gives them that room.
+@container (max-width: 899px) {
+  .smart-table.short .mat-mdc-cell:not(.toggle-cell):not(.detail-cell),
+  .smart-table.short .mat-mdc-header-cell:not(.toggle-cell) {
+    padding-left: 4px;
+    padding-right: 4px;
   }
 }
 
@@ -92,12 +104,40 @@ th.mat-mdc-header-cell {
 
 // A pinned column casts a shadow only while columns are out of sight on its side: the shadow is the sign that the
 // table goes on there. (It used to be there always, faintly, and said nothing.)
+// With a line at its edge: the cut cells that scroll under it read as part of the pinned cell beside them ("−36%
+// +45%") with the shadow alone (a review, 2026-11-28).
 .cut-left .mat-mdc-table-sticky-border-elem-left {
-  box-shadow: 8px 0 8px -6px rgba(0, 0, 0, 0.3);
+  box-shadow: inset -1px 0 0 var(--line-strong), 8px 0 8px -6px rgba(0, 0, 0, 0.3);
 }
 
 .cut-right .mat-mdc-table-sticky-border-elem-right {
-  box-shadow: -8px 0 8px -6px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 1px 0 0 var(--line-strong), -8px 0 8px -6px rgba(0, 0, 0, 0.3);
+}
+
+// "14 more columns →" (or "← First columns") over the table's right corner, in a line of its own that is there
+// while the table is wider than its box (so it does not come and go as the table scrolls).
+.sideways-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8px 6px;
+  background: var(--surface);
+}
+
+.sideways {
+  padding: 3px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--link);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sideways:hover {
+  border-color: var(--link);
 }
 
 .main-row.clickable {
@@ -107,9 +147,32 @@ th.mat-mdc-header-cell {
 // A row jumped to from elsewhere on the page stops clear of the bar across the top: the page itself sees to that
 // for everything (`scroll-padding-top` in styles.scss), so a row needs no margin of its own for it.
 
+// The row the keyboard is on stands out across its width as the row under the pointer does: its one Tab stop is
+// the button at the far end, and its ring alone stood up to 1,800px from the symbol on a wide window (a review,
+// 2026-11-27).
 .main-row:hover .mat-mdc-cell,
+.main-row:focus-within .mat-mdc-cell,
 .main-row.expanded .mat-mdc-cell {
   background: var(--surface-2);
+}
+
+// Under the pointer or the keyboard, a deeper shade with a line above and below and a mark at its left end, so that
+// the eye can follow it from the symbol to the far columns on a wide window (a review, 2026-11-28, found the shade
+// alone too faint at 2560px). Lines drawn inside the cells: the row keeps its height. The pinned columns' edge keeps
+// its own shadow.
+.main-row:hover .mat-mdc-cell,
+.main-row:focus-within .mat-mdc-cell {
+  background: var(--row-hover);
+}
+
+.main-row:hover .mat-mdc-cell:not(.mat-mdc-table-sticky-border-elem-left):not(.mat-mdc-table-sticky-border-elem-right),
+.main-row:focus-within .mat-mdc-cell:not(.mat-mdc-table-sticky-border-elem-left):not(.mat-mdc-table-sticky-border-elem-right) {
+  box-shadow: inset 0 1px 0 var(--line-strong), inset 0 -1px 0 var(--line-strong);
+}
+
+.main-row:hover .mat-mdc-cell:first-child:not(.mat-mdc-table-sticky-border-elem-left),
+.main-row:focus-within .mat-mdc-cell:first-child:not(.mat-mdc-table-sticky-border-elem-left) {
+  box-shadow: inset 3px 0 0 var(--link), inset 0 1px 0 var(--line-strong), inset 0 -1px 0 var(--line-strong);
 }
 
 .main-row.expanded .mat-mdc-cell {
@@ -145,6 +208,10 @@ th.mat-mdc-header-cell {
 .detail-row .detail-cell {
   padding: 0;
   border-bottom-width: 0;
+  // Material's cells hide what stands outside them, and that made the cell itself the box the details stay in place
+  // against: with "All columns", one sideways scroll took the open details 748px out of the window, cut mid-word
+  // (a review, 2026-11-28).
+  overflow: visible;
 }
 
 .detail-row.open .detail-cell {
@@ -154,11 +221,14 @@ th.mat-mdc-header-cell {
 
 // Keep the details in view while the wide table scrolls sideways. As wide as the table's box, their own padding
 // counted in: the text starts where it did while the cell around them had a padding too (12px and these 16px).
+// No wider than 1,880px: three columns of about 575px, where a paragraph's own limit (70 characters) is about the
+// column. At 1,320px a review found them in columns of 389px in a row of 2,497px (the top table at 2560), wrapping
+// line after line beside a blank right half (2026-11-27).
 .detail {
   position: sticky;
   left: 0;
   box-sizing: border-box;
-  width: min(1320px, 100cqw);
+  width: min(1880px, 100cqw);
   padding: 0 28px 20px;
 }
 

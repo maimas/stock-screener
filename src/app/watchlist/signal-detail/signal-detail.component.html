@@ -11,8 +11,9 @@
        this one and the two that open something else (the untested context; the rule). -->
   <button type="button" class="words" [attr.aria-expanded]="wordsOpen" (click)="toggleWords()">{{ wordsOpen ? 'Hide the sentences' : 'Read these details in sentences' }}</button>
 </div>
-<!-- Four groups, by what they are about. Side by side where there is room: what the mark rests on and what is
-     risky about this stock; why its price dropped; the reader's stake in it. Under them, across the width and closed
+<!-- Four groups, by what they are about, in the order they are read (and reached with the Tab key). Side by side
+     where there is room: what the mark rests on and what is risky about this stock; the reader's stake in it; why
+     its price dropped; the AI's view. Under them, across the width and closed
      until asked for, the rule: it reads the same under every stock with this mark.
      The owner, of these details: "too much text and not much signal". They opened with a sentence, two bullets that
      said the sentence again with its numbers, and three columns of paragraphs. The mark's two facts are rows now
@@ -41,7 +42,8 @@
       <!-- How much the price swings, and how often such stocks fell further in the tests: the two figures, in
            sight. A review found the tested figure behind "more" while the line in sight repeated the row above. -->
       <dl class="fact-rows mark-facts plain" *ngIf="riskFacts.length">
-        <div *ngFor="let fact of riskFacts; trackBy: trackByLabel">
+        <!-- What each figure is, at the pointer: "Bad case −NN%" read as a forecast (a review, 2026-11-28). -->
+        <div *ngFor="let fact of riskFacts; trackBy: trackByLabel" [class.has-tip]="!!fact.tip" [matTooltip]="fact.tip ?? ''" matTooltipClass="multiline-tooltip">
           <dt>{{ fact.label }}</dt>
           <dd><app-fig-text [text]="fact.value"></app-fig-text><span class="needs" *ngIf="fact.needs"> · {{ fact.needs }}</span></dd>
         </div>
@@ -63,6 +65,12 @@
 
     <section *ngIf="context.length">
       <h4>Context, not part of the mark<app-more key="details.context" what="the context that is not part of the mark"></app-more></h4>
+      <!-- In sight while its lines are folded: the lines by name, by whether they speak for the stock, against it, or
+           neither ("For it: Analyst target"); the lines themselves at the pointer. The heading stood alone over its
+           "more", and then over three bare counts that read like a vote (reviews, 2026-11-28). -->
+      <dl class="facts context-names" [matTooltip]="contextTip" matTooltipClass="multiline-tooltip">
+        <div *ngFor="let it of contextNames"><dt>{{ it.label }}</dt><dd>{{ it.names }}</dd></div>
+      </dl>
       <!-- The markers in front of the lines are drawn, not written: said once in words, for the eye and for a
            screen reader. -->
       <p class="context-key" appMoreRest="details.context">A line marked + speaks for the stock, one marked − against it; the others do neither.</p>
@@ -71,6 +79,14 @@
       </ul>
     </section>
   </div>
+
+  <!-- How much of it fits each portfolio and "What you own of it", supplied by the page: each only when it has
+       something to say (a stock with the mark; a stock that is held). With neither, the group is empty and takes
+       no room (the stylesheet tells by `:empty`, so nothing but what the page hands in may stand in this element).
+       It comes before why the price dropped because it stands before it on the screen at every width: above it in
+       two and three columns, left of it in four. A review (2026-11-28) found the Tab key going to the lower part of
+       the middle column first, then up, when the order here was the other way round. -->
+  <div class="group your-stake"><ng-content></ng-content></div>
 
   <!-- The company itself: why its price dropped, then what the data source says of its business. The group is
        there also while the news is still being looked up, for the business alone. -->
@@ -94,11 +110,6 @@
       </app-drop-reading>
     </section>
   </div>
-
-  <!-- How much of it fits each portfolio and "What you own of it", supplied by the page: each only when it has
-       something to say (a stock with the mark; a stock that is held). With neither, the group is empty and takes
-       no room (the stylesheet tells by `:empty`, so nothing but what the page hands in may stand in this element). -->
-  <div class="group your-stake"><ng-content></ng-content></div>
 
   <!-- The AI's own view of this stock, asked for by the owner of the page ("add the claude response details in
        the expanded section"): its verdict, why, which stock of its group it would take first, its sources, and one

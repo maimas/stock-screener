@@ -105,7 +105,7 @@ describe('ClaudeViewCellComponent (Claude\'s view of a stock, in its row)', () =
     expect(word.textContent).withContext('capitals are the tested mark\'s').toBe('Buy some');
     expect(look.textTransform).toBe('none');
     expect(look.fontSize).toBe('12px');
-    expect(Number(look.fontWeight)).toBeLessThanOrEqual(500);
+    expect(Number(look.fontWeight)).withContext('regular weight').toBeLessThanOrEqual(400);
     expect(look.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(look.color).toBe(getComputedStyle(el().querySelector<HTMLElement>('.view')!).color);
     document.documentElement.style.removeProperty('--text-meta');

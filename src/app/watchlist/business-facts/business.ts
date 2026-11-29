@@ -23,7 +23,7 @@ const LONGEST_DOES = 320;
  * ties to an advantage that lasts (what is kept of sales, what is earned on the money in the business), both as
  * averages of five years so that one good or bad year does not decide them.
  */
-const FIGURES: { field: keyof Metrics, label: string, tip: string }[] = [
+export const BUSINESS_FIGURES: readonly { field: keyof Metrics, label: string, tip: string }[] = [
   {
     field: 'averageGrossMargin5Year',
     label: 'Keeps of its sales',
@@ -46,7 +46,7 @@ type Related = { symbol?: string, displayName?: string, shortName?: string };
  */
 export function businessOf(stock: Stock | undefined): Business {
   const analysis = stock?.equity?.analysis;
-  const rows = FIGURES
+  const rows = BUSINESS_FIGURES
     .map(({field, label, tip}) => ({label, tip, own: analysis?.companyMetrics?.[field], industry: analysis?.industryMetrics?.[field]}))
     .filter(it => isFigure(it.own))
     .map(it => ({label: it.label, tip: it.tip, value: wholePercent(it.own as number), industry: isFigure(it.industry) ? `its industry ${wholePercent(it.industry)}` : ''}));

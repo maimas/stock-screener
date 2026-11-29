@@ -1,6 +1,6 @@
 import {AnnualStatements, Stock} from "../api/microsoft-money.service";
 import {FIGURES} from "./evidence.generated";
-import {LOSS_RISK_RATIO, losingMoney, losingMoneyFact} from "./loss-risk";
+import {LOSING_TIP, LOSS_RISK_RATIO, losingMoney, losingMoneyFact} from "./loss-risk";
 import {computeSignal} from "./signal";
 import {flatCloses, makeStock, NOW, reportedQuarters, weeklyPattern} from "./testing/fixtures";
 import {FIGURES_2026_11_21} from "./testing/figures";
@@ -100,7 +100,11 @@ describe('losingMoneyFact (the line under "Risk of this stock")', () => {
 
   it('names the bad case it is counted at beside its group\'s', () => {
     expect(losingMoneyFact({group: 'volatile', lossPercent: 47, typicalPercent: 2.4, gainPercent: 85, losingMoney: true}, cases))
-      .toEqual({label: 'Losing money', value: 'Bad case −47% (its group: −41%)', needs: 'a net loss in its latest yearly report'});
+      .toEqual({label: 'Losing money', value: 'Bad case −47% (volatile DIP BUYs: −41%)', needs: 'a net loss in its latest yearly report', tip: LOSING_TIP});
+    // A review (2026-11-28): "Bad case −NN%" read as a forecast, with nothing to say what it is.
+    expect(LOSING_TIP).toMatch(/^Bad case: in the tests, 1 in 10 DIP BUYs .+ in the 6 months after the mark\. .+ not a forecast for this one\.$/);
+    expect(losingMoneyFact({group: 'middle', lossPercent: 40, typicalPercent: 2, gainPercent: 60, losingMoney: true}, cases)?.value)
+      .toMatch(/^Bad case −40% \(DIP BUYs between calm and volatile: −\d+%\)$/);
   });
 
   it('is not there for a stock whose bad case is its group\'s', () => {

@@ -4,7 +4,9 @@
          not yet, and that the page ranks none of them. (It was the first sentence of a paragraph.) -->
     <div class="head">
       <h2 class="title">{{ title }}</h2>
-      <span class="headline" *ngIf="!loading && rows.length > 0 && headline">{{ headline }}</span>
+      <span class="headline" *ngIf="!loading && rows.length > 0 && headline">{{ headlineShown }}</span>
+      <!-- The key to the cases in amber, while a row has them: the sign by a swing is three columns away. -->
+      <span class="beyond-key" *ngIf="!loading && hasBeyond">Cases <span class="amber">in amber</span>: beyond what the tests saw</span>
     </div>
 
     <p class="empty waiting" *ngIf="loading && !instead" aria-busy="true">Working it out from today's prices.</p>
@@ -23,6 +25,9 @@
              is here, with the hint: what that would free as a figure with its name, and the box that has it split
              together with the cash. Which stocks, in a sentence, is where the pointer rests on the figure and with
              the explanations; "that money" in the box's name is the money of that sentence, which describes it. -->
+        <!-- A holding whose price did not load adds nothing to the worth the sizes and the mix are worked out from. -->
+        <p class="unpriced" *ngIf="unpricedSays" role="status">{{ unpricedSays }}</p>
+        <p class="unpriced unchecked" *ngIf="uncheckedSays" role="status">{{ uncheckedSays }}</p>
         <div class="sale" *ngIf="saleFact as sale">
           <span class="fact" [matTooltip]="sale.tip || ''" matTooltipClass="multiline-tooltip"><span class="fact-label">{{ sale.label }}</span>&ngsp;<strong>{{ sale.value }}</strong></span>
           <label class="count-sold">
@@ -43,11 +48,18 @@
              It is a child of the box itself, not of the short block above the table: while something is ticked it
              stays in sight under the page's bar as a long table is scrolled, and a block that ends above the
              table would take it away with it. -->
-        <div class="tick-answer" [class.answering]="!!split">
+        <!-- "Your mix" and the table: one beside the other in a box of 1700px or more, the answer to a tick then a
+             panel at the right that stays in sight while the table scrolls (the owner's choice of 2026-11-27); in a
+             narrower box the answer is the strip above the table, as before. -->
+        <!-- Without sizes (a holding has no price, or the portfolio is worth nothing yet) there is nothing to tick:
+             no "Your mix", which stood as an empty panel beside the table. -->
+        <div class="mix-layout">
+        <div class="tick-answer" *ngIf="hasSizes" [class.answering]="!!split">
           <!-- While nothing is ticked the instruction stands here, in the room kept for the answer, and the answer
                takes its place: that room was an empty band of 80 to 110px above the table. The hint says how much
                there is to split, and that changes when the box of the sell side is ticked: a screen reader reads
                the new sentence out. -->
+          <h3 class="mix-title">Your mix</h3>
           <p class="hint" *ngIf="hint && !split" aria-live="polite">{{ hint }}</p>
           <div class="tick-head" *ngIf="split">
             <h3 class="split-title">{{ cashTitle }}</h3>
@@ -55,18 +67,49 @@
                     [attr.aria-expanded]="batching"
                     [attr.aria-label]="'Add the ' + batchLines.length + ' ticked: record purchases you made'">Add the {{ batchLines.length }} ticked</button>
             <button type="button" class="untick" (click)="untickAll()">Untick all</button>
+            <!-- The side by side stands under the table, far below the ticks at a full-width window: a review found
+                 nothing pointing to it. This brings it into view, with the keyboard on its heading. -->
+            <button type="button" class="untick to-compare" *ngIf="comparison" (click)="toCompare()">{{ comparison.title }}<span aria-hidden="true"> ↓</span></button>
           </div>
+          <!-- In the panel, under "With your cash": what each ticked stock gets, the amount to buy. A review found the
+               panel open on what the ticked could take, and the amounts only in the rows' column. -->
+          <div class="ticked-names" *ngIf="split"><ng-container *ngFor="let name of tickedNames; let last = last"><span class="name">{{ name }}</span><ng-container *ngIf="!last"> · </ng-container></ng-container></div>
           <div class="answer" role="status">
             <ng-container *ngIf="split">
-              <dl class="facts" *ngIf="answerFacts.length > 0">
-                <div *ngFor="let fact of answerFacts; trackBy: trackByLabel" [matTooltip]="fact.tip || ''" matTooltipClass="multiline-tooltip">
-                  <dt>{{ fact.label }}</dt>
-                  <dd>{{ fact.value }}</dd>
-                </div>
-              </dl>
+              <!-- Two kinds, each under its name: what the tested sizes and cases say, and facts about the mix. A
+                   figure keeps its word ("−$3,672 after"): a line broke between "−" and "$3,672" and read as a gain. -->
+              <div class="fact-group" *ngFor="let group of answerGroups; trackBy: trackByTitle">
+                <h4 class="facts-kind">{{ group.title }}</h4>
+                <dl class="facts">
+                  <div *ngFor="let fact of group.facts; trackBy: trackByLabel" [matTooltip]="fact.tip || ''" matTooltipClass="multiline-tooltip">
+                    <dt>{{ fact.label }}</dt>
+                    <dd><ng-container *ngFor="let part of fact.parts; let last = last"><span class="pair" [class.words]="!part.includes('$')">{{ part }}{{ last ? '' : ',' }}</span><ng-container *ngIf="!last">&ngsp;</ng-container></ng-container></dd>
+                  </div>
+                </dl>
+              </div>
               <!-- Nothing is split, or nothing is short: the one sentence that says why is the answer. -->
               <p class="instead" *ngIf="splitInstead"><app-says [text]="splitInstead"></app-says></p>
             </ng-container>
+          </div>
+          <!-- The AI's reading of the ticked stocks together, against this portfolio: which it would add first. Asked
+               by its button only (a run takes up to three minutes); not tested, and it changes no amount. -->
+          <div class="ai-mix" *ngIf="split && canAskMix">
+            <h4 class="ai-mix-title" tabindex="-1">{{ aiName }} <span class="quiet">· {{ notTested }}</span></h4>
+            <!-- What the ticked stocks would do together, then the one it would add first with its sentence: the
+                 few words are about the set, not a reason for the first one (a live run read "AVGO first: piles even
+                 more into chip stocks you own"). -->
+            <ng-container *ngIf="mixNow as said">
+              <dl class="facts ai-facts">
+                <div><dt>Together</dt><dd>{{ said.short }}</dd></div>
+                <div class="ai-first"><dt>{{ firstOf(said) }}</dt><dd>{{ said.first }}</dd></div>
+              </dl>
+              <p class="ai-why">{{ said.why }}</p>
+            </ng-container>
+            <p class="ai-asking" *ngIf="mixAsking" aria-busy="true">{{ askingMix }}</p>
+            <p class="ai-note" *ngIf="mixNote" role="status">{{ mixNote }}</p>
+            <button type="button" class="link-button ai-ask" *ngIf="!mixAsking" [disabled]="aiBusy" (click)="askAboutTicked()"
+                    [matTooltip]="askMixTip" matTooltipClass="multiline-tooltip">{{ askMixLabel }}</button>
+            <p class="ai-waiting" *ngIf="!mixAsking && mixWaiting" role="status">{{ mixWaiting }}</p>
           </div>
         </div>
 
@@ -79,7 +122,7 @@
         <div class="table-scroll">
           <!-- A way past the table for the Tab key (a tick, a name and "Add" in every row): out of sight until it
                has the keyboard. Inside the table's own block: that block and the notes are the two halves of a wide box. -->
-          <a class="skip-over" href="" (click)="skipTable($event)">Skip the table of {{ rows.length }} stocks</a>
+          <a class="skip-over" href="" (click)="skipTable($event)">Skip the table of {{ rows.length }} rows</a>
           <table>
             <caption class="visually-hidden">Stocks that could be added to {{ portfolio }}, each with its size</caption>
             <thead>
@@ -106,20 +149,25 @@
                    with what the mark rests on. A stock's risk used to stand only in its details on the Watchlist. -->
               <th scope="col" class="num" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('swings')" [attr.data-order]="wayOf('swings')"><button type="button" class="sort-head has-help" (click)="sortBy('swings', $event)" [matTooltip]="caseHelp.swings" matTooltipClass="multiline-tooltip">{{ caseColumns.swings }}<app-order-place [orders]="orders" column="swings"></app-order-place></button></th>
               <th scope="col" class="num starts" *ngIf="hasSizes" [attr.aria-sort]="sortedAs('size')" [attr.data-order]="wayOf('size')"><button type="button" class="sort-head has-help" (click)="sortBy('size', $event)" [matTooltip]="columnHelp.size" matTooltipClass="multiline-tooltip">{{ columns.size }}<app-order-place [orders]="orders" column="size"></app-order-place></button></th>
+              <th scope="col" class="num two-lines" *ngIf="cashColumn" [attr.aria-sort]="sortedAs('cash')" [attr.data-order]="wayOf('cash')"><button type="button" class="sort-head has-help" (click)="sortBy('cash', $event)" [matTooltip]="columnHelp.cash" matTooltipClass="multiline-tooltip">{{ cashTitle }}<app-order-place [orders]="orders" column="cash"></app-order-place></button></th>
               <th scope="col" class="num" *ngIf="hasSizes" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head has-help" (click)="sortBy('bad', $event)" [matTooltip]="columnHelp.bad" matTooltipClass="multiline-tooltip">{{ columns.bad }}<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
               <th scope="col" class="num" *ngIf="hasSizes" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')"><button type="button" class="sort-head has-help" (click)="sortBy('typical', $event)" [matTooltip]="columnHelp.typical" matTooltipClass="multiline-tooltip">{{ columns.typical }}<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
               <th scope="col" class="num" *ngIf="hasSizes" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')"><button type="button" class="sort-head has-help" (click)="sortBy('good', $event)" [matTooltip]="columnHelp.good" matTooltipClass="multiline-tooltip">{{ columns.good }}<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
-              <th scope="col" class="num two-lines" *ngIf="cashColumn" [attr.aria-sort]="sortedAs('cash')" [attr.data-order]="wayOf('cash')"><button type="button" class="sort-head has-help" (click)="sortBy('cash', $event)" [matTooltip]="columnHelp.cash" matTooltipClass="multiline-tooltip">{{ cashTitle }}<app-order-place [orders]="orders" column="cash"></app-order-place></button></th>
               <ng-container *ngIf="hasFacts">
                 <th scope="col" class="num context two-lines starts" [attr.aria-sort]="sortedAs('target')" [attr.data-order]="wayOf('target')"><button type="button" class="sort-head has-help" (click)="sortBy('target', $event)" [matTooltip]="factHelp.target" matTooltipClass="multiline-tooltip">{{ factColumns.target }}<app-order-place [orders]="orders" column="target"></app-order-place></button></th>
                 <th scope="col" class="num context two-lines" [attr.aria-sort]="sortedAs('holders')" [attr.data-order]="wayOf('holders')"><button type="button" class="sort-head has-help" (click)="sortBy('holders', $event)" [matTooltip]="factHelp.holders" matTooltipClass="multiline-tooltip">{{ factColumns.holders }}<app-order-place [orders]="orders" column="holders"></app-order-place></button></th>
               </ng-container>
               <!-- What speaks against the stock among the facts no test could use: context, so with the context. -->
-              <th scope="col" class="context" [class.starts]="!hasFacts" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')"><button type="button" class="sort-head has-help" (click)="sortBy('against', $event)" [matTooltip]="caseHelp.against" matTooltipClass="multiline-tooltip">{{ caseColumns.against }}<app-order-place [orders]="orders" column="against"></app-order-place></button></th>
+              <th scope="col" class="context against-head" [class.starts]="!hasFacts" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')"><button type="button" class="sort-head has-help" (click)="sortBy('against', $event)" [matTooltip]="caseHelp.against" matTooltipClass="multiline-tooltip">{{ caseColumns.against }}<app-order-place [orders]="orders" column="against"></app-order-place></button></th>
               <ng-container *ngIf="hasFit">
                 <th scope="col" class="starts sector-head" [attr.aria-sort]="sortedAs('sector')" [attr.data-order]="wayOf('sector')"><button type="button" class="sort-head up has-help" (click)="sortBy('sector', $event)" [matTooltip]="columnHelp.sector" matTooltipClass="multiline-tooltip">{{ columns.sector }}<app-order-place [orders]="orders" column="sector"></app-order-place></button></th>
                 <th scope="col" class="two-lines" [attr.aria-sort]="sortedAs('moves')" [attr.data-order]="wayOf('moves')"><button type="button" class="sort-head up has-help" (click)="sortBy('moves', $event)" [matTooltip]="columnHelp.moves" matTooltipClass="multiline-tooltip">{{ columns.moves }}<app-order-place [orders]="orders" column="moves"></app-order-place></button></th>
               </ng-container>
+              <!-- The Portfolio view's own AI, told what this portfolio holds: its word on adding each stock. There once
+                   it has said something of this portfolio ("Ask AI about ..." in the plan's box); not tested, and set
+                   quieter than the tested figures. Last, after them and the facts: beside the stock, its word was the
+                   first judgement a review met in each row, before the size and the cases. -->
+              <th scope="col" class="ai-head two-lines starts" *ngIf="hasAi" [attr.aria-sort]="sortedAs('ai')" [attr.data-order]="wayOf('ai')"><button type="button" class="sort-head up has-help" (click)="sortBy('ai', $event)" [matTooltip]="aiColumnHelp" matTooltipClass="multiline-tooltip">{{ aiHeading }}<app-order-place [orders]="orders" column="ai"></app-order-place></button></th>
               <th scope="col" class="act" *ngIf="canRecord"><span class="visually-hidden">Record a purchase</span></th>
             </tr>
             </thead>
@@ -206,27 +254,34 @@
                 </ng-container>
                 <ng-template #noSwings>—</ng-template>
               </td>
-              <td class="num size starts" *ngIf="hasSizes" [matTooltip]="row.sizeTip" matTooltipClass="multiline-tooltip">
-                <span class="share">{{ row.share }}</span>
-                <span class="sub" *ngIf="row.dollars"> {{ row.dollars }}</span>
-                <span class="sub capped" *ngIf="row.capped">&ngsp;<span class="at">at your </span>limit</span>
+              <td class="num size starts" *ngIf="hasSizes" [class.together]="togetherSizes.has(row.symbol)" [matTooltip]="sizeTipOf(row)" matTooltipClass="multiline-tooltip">
+                <!-- The spaces stand between the parts, not inside them: a part never breaks, and a space inside one
+                     kept the size on one line in a narrow box whatever the rule there allowed. With two or more
+                     ticked, a ticked row's size is bought together with the others: what "Your mix" adds up and
+                     splits the cash over. Seven reviews met $3,514 here, $2,632 in the panel and $1,333 to buy. -->
+                <ng-container *ngIf="togetherSizes.get(row.symbol) as size; else aloneSize"><span class="share">{{ size.share }}</span><ng-container *ngIf="size.dollars">&ngsp;<span class="sub">{{ size.dollars }}</span></ng-container><ng-container *ngIf="size.capped">&ngsp;<span class="sub capped"><span class="at">at your </span>limit</span></ng-container><span class="visually-hidden">, bought together with the others ticked</span><span class="alone-room" aria-hidden="true"><span class="share" [attr.data-text]="row.share"></span><ng-container *ngIf="row.dollars">&ngsp;<span class="sub" [attr.data-text]="row.dollars"></span></ng-container><ng-container *ngIf="row.capped">&ngsp;<span class="sub capped"><span class="at" data-text="at your "></span><span data-text="limit"></span></span></ng-container></span></ng-container>
+                <ng-template #aloneSize><span class="share">{{ row.share }}</span><ng-container *ngIf="row.dollars">&ngsp;<span class="sub">{{ row.dollars }}</span></ng-container><ng-container *ngIf="row.capped">&ngsp;<span class="sub capped"><span class="at">at your </span>limit</span></ng-container></ng-template>
               </td>
-              <!-- The three cases: for the row's size, or, in a ticked row that gets an amount, for that amount. -->
-              <ng-container *ngIf="hasSizes">
-                <ng-container *ngIf="casesOf(row) as shown">
-                  <td class="num" [class.for-cash]="shown.forCash" [matTooltip]="shown.badTip" matTooltipClass="multiline-tooltip">{{ shown.bad }}</td>
-                  <td class="num typical" [class.for-cash]="shown.forCash" [matTooltip]="shown.typicalTip" matTooltipClass="multiline-tooltip">{{ shown.typical }}</td>
-                  <td class="num" [class.for-cash]="shown.forCash" [matTooltip]="shown.goodTip" matTooltipClass="multiline-tooltip">{{ shown.good }}</td>
-                </ng-container>
-              </ng-container>
               <!-- A ticked row's one figure to act on: what the money would buy of the stock. Nothing stands beside
-                   it but the two words of a stock that gets nothing. -->
+                   it but the two words of a stock that gets nothing. Right after the size and before the three cases,
+                   which a ticked row works out on this amount: four columns away, a reviewer read "$3,514 · −$547" as
+                   a bad case of 16% (it is 41% of the $1,333 here). -->
               <td class="num cash" *ngIf="cashColumn" [matTooltip]="cashOf(row.symbol)?.tip || ''" matTooltipClass="multiline-tooltip">
                 <ng-container *ngIf="cashOf(row.symbol) as cell">
                   <span class="share">{{ cell.amount }}</span>
                   <span class="sub" *ngIf="cell.note"> {{ cell.note }}</span>
                 </ng-container>
               </td>
+              <!-- The three cases: for the row's size, or, in a ticked row that gets an amount, for that amount. -->
+              <!-- A stock beyond what the tests saw: its three cases carry the warning's colour as a dotted line, and say why
+                   first at the pointer and to a screen reader (a review read ARM's bad case as sure as GEV's). -->
+              <ng-container *ngIf="hasSizes">
+                <ng-container *ngIf="casesOf(row) as shown">
+                  <td class="num" [class.for-cash]="shown.forCash" [class.beyond-tests]="!!row.stockCase?.beyondTests" [matTooltip]="beyondSaid(row) + shown.badTip" matTooltipClass="multiline-tooltip">{{ shown.bad }}<span class="visually-hidden" *ngIf="row.stockCase?.beyondTests"> beyond what the tests saw</span></td>
+                  <td class="num typical" [class.for-cash]="shown.forCash" [class.beyond-tests]="!!row.stockCase?.beyondTests" [matTooltip]="beyondSaid(row) + shown.typicalTip" matTooltipClass="multiline-tooltip">{{ shown.typical }}</td>
+                  <td class="num" [class.for-cash]="shown.forCash" [class.beyond-tests]="!!row.stockCase?.beyondTests" [matTooltip]="beyondSaid(row) + shown.goodTip" matTooltipClass="multiline-tooltip">{{ shown.good }}</td>
+                </ng-container>
+              </ng-container>
               <!-- Context: with its sign, in the quiet grey, without green or red. It is no score. -->
               <ng-container *ngIf="hasFacts">
                 <td class="num context starts" [matTooltip]="row.facts?.targetTip || ''" matTooltipClass="multiline-tooltip">{{ row.facts?.target || '—' }}</td>
@@ -234,7 +289,7 @@
               </ng-container>
               <!-- Context too: short tags for what speaks against the stock, in the same quiet look. No score. -->
               <td class="context against" [class.speaks]="row.stockCase?.against?.length" [class.starts]="!hasFacts" *ngIf="hasStockCases" [matTooltip]="row.stockCase?.againstTip || ''" matTooltipClass="multiline-tooltip"><span class="tags">{{ row.against }}</span><span class="count">{{ row.againstCount }}</span></td>
-              <!-- Two short cells a row, so that the sectors can be read down the table and so can "closely". A stock
+              <!-- Two short cells a row, so that the sectors can be read down the table and so can the stocks held. A stock
                    that is owned says in their place what is held of it. -->
               <ng-container *ngIf="hasFit">
                 <td class="fit starts" colspan="2" *ngIf="row.ownedNote; else fitCells">{{ row.ownedNote }}</td>
@@ -243,6 +298,10 @@
                   <td class="fit moves" [matTooltip]="row.movesTip" matTooltipClass="multiline-tooltip">{{ row.moves }}</td>
                 </ng-template>
               </ng-container>
+              <td class="ai-cell starts" *ngIf="hasAi" [class.old]="!!aiOld" [matTooltip]="aiTip(row.symbol)" matTooltipClass="multiline-tooltip">
+                <ng-container *ngIf="aiCell(row.symbol) as said; else noAi"><span class="visually-hidden" *ngIf="aiOld">{{ aiOldSaid }} </span><span class="ai-word">{{ said.word }}</span>&ngsp;<span class="ai-short">{{ said.short }}</span><span class="visually-hidden">. {{ said.tip }}</span></ng-container>
+                <ng-template #noAi><span class="ai-none" aria-label="No word from the AI">—</span></ng-template>
+              </td>
               <!-- The cell takes the click, so that one beside the button does not open the stock instead. -->
               <td class="act" *ngIf="canRecord" (click)="$event.stopPropagation()">
                 <button type="button" class="add" *ngIf="prices[row.symbol] > 0" (click)="startBuying(row.symbol)" [matTooltip]="addTip"
@@ -290,7 +349,7 @@
               </dl>
             </div>
 
-            <p class="note">{{ sizeNote }}</p>
+            <p class="note" *ngIf="sizeNote">{{ sizeNote }}</p>
             <p class="note" *ngIf="hasFacts">{{ factsNote }}</p>
             <p class="note" *ngIf="hasStockCases">{{ stockCasesNote }}</p>
             <p class="note" *ngIf="hasStockCases">{{ compareNote }}</p>
@@ -301,9 +360,11 @@
           </app-about>
         </div>
         </div>
+        </div>
       </ng-container>
       <ng-template #nothing>
-        <p class="empty">{{ emptyText }}</p>
+        <p class="empty" *ngIf="emptyText">{{ emptyText }}</p>
+        <p class="unpriced unchecked" *ngIf="uncheckedSays" role="status">{{ uncheckedSays }}</p>
       </ng-template>
     </ng-container>
   </mat-card-content>

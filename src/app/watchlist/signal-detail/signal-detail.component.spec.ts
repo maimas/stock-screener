@@ -4,13 +4,14 @@ import {Component} from "@angular/core";
 import {NgIf} from "@angular/common";
 import {TestBed} from "@angular/core/testing";
 import {By} from "@angular/platform-browser";
-import {dropFacts, headlinesLine, resultsSoonLine, SignalDetailComponent, verdictFacts, verdictInputs} from "./signal-detail.component";
-import {computeSignal} from "../signal";
+import {contextName, dropFacts, FELL_BETWEEN_TIP, FELL_TIP, headlinesLine, resultsSoonLine, SignalDetailComponent, swingFacts, SWINGS_TIP, verdictFacts, verdictInputs} from "./signal-detail.component";
+import {computeSignal, OWNERS_CONTEXT, TARGET_CONTEXT} from "../signal";
 import {DropNews} from "../drop-news";
 import {Reading} from "../reading";
 import {ReadingService} from "../reading.service";
 import {FakeReadings} from "../testing/fake-readings";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "../testing/fixtures";
+import {MORE_STORAGE_KEY, MoreService} from "../more/more.service";
 
 /** Sales +20% on a year ago, profit per share flat; `below` % under its highest price of the past year. */
 function signalOf(below: number, high52: number | undefined = 100) {
@@ -57,6 +58,14 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
   describe('the sentences', () => {
     it('state the biggest one-day fall since the high', () => {
       expect(dropFacts(news)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3.');
+    });
+
+    // A review (2026-11-27): a stock more than a third below its high showed a fall of eight months before, with
+    // cheerful headlines from that week, under "Why it dropped". The day is told against the whole drop.
+    it('say how much of the drop that day is, and that the rest came on other days where it is not most of it', () => {
+      expect(dropFacts(news, 20)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3, most of the 20% drop.');
+      expect(dropFacts(news, 30)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3, less than half of the 30% drop: the rest came on other days.');
+      expect(dropFacts(news, 60.4)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3, a small part of the 60% drop: most of it came on other days.');
     });
 
     it('say so when no single day stands out', () => {
@@ -109,7 +118,7 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
     it('lists the headlines of that week and offers to have the news read', () => {
       expect(whyItDropped()).toEqual({
         lines: [
-          'Biggest one-day fall since the high: -12.0% on Nov 3.',
+          'Biggest one-day fall since the high: -12.0% on Nov 3, most of the 20% drop.',
           'Headlines from that week:',
           'Example Corp cuts its forecast Example News, Nov 3',
           'A one-off scare and a change in the business look the same on a chart. The headlines are there to tell them apart.',
@@ -132,7 +141,7 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
       readings.kept['ABCD'] = {state: 'done', reading};
       expect(whyItDropped()).toEqual({
         lines: [
-          'Biggest one-day fall since the high: -12.0% on Nov 3.',
+          'Biggest one-day fall since the high: -12.0% on Nov 3, most of the 20% drop.',
           'The company lowered its sales forecast for next quarter. This is about the company itself, not the whole market.',
           'Example Corp lowers its sales forecast news.example.com',
           'Read by the AI on Nov 22 · not tested · 1 source Read again',
@@ -249,6 +258,17 @@ class DetailsWithTheStake {
 }
 
 describe('SignalDetailComponent: what is about this stock, what is about you, and what holds for every such stock', () => {
+  // What "more" opened is remembered in this browser, and another test that opened "Read these details in
+  // sentences" left it open for these: one failed now and then, by the random order of the tests.
+  beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+  // It still failed now and then in a whole run (2026-11-28): a write of another test can land between the clearing
+  // above and the moment the service reads the browser's store. Made from an empty store when the details are made.
+  const nothingOpened = {provide: MoreService, useFactory: () => {
+    localStorage.removeItem(MORE_STORAGE_KEY);
+    return new MoreService();
+  }};
+
   // About two thirds of the words under a DIP BUY are the same for every DIP BUY. They used to stand between the
   // few sentences that are about this company and the reader could not tell the two apart.
   it('groups the sections in that order, the rule last', () => {
@@ -260,13 +280,16 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
       [group.className.replace('group', '').trim(), Array.from(group.querySelectorAll('h4')).map(it => it.textContent?.trim())]);
     // What is risky about this one stock (how much its price swings, results due soon) stood among the sentences
     // that are the same under every stock, set quiet with them. It is about this stock, so it stands with it.
+    // In the order they stand on the screen, so that the Tab key goes through them as they are read: the stake
+    // stands above why it dropped in two and three columns and left of it in four (a review, 2026-11-28, found the
+    // Tab key going to why it dropped first, then up to the stake).
     expect(groups).toEqual([
       ['about-stock', ['Why DIP BUY', 'Risk of this stock', 'Context, not part of the mark']],
-      ['dropped', ['Why it dropped']],
       ['your-stake', ['Where it fits', 'What you own of it']],
+      ['dropped', ['Why it dropped']],
       // The AI's own view (not tested, and headed so) in a column of its own: the owner, 2026-11-26, "AI view needs
       // to be in a new column so that it's cleaner UX".
-      ['ai-view', ['AI view · not tested']],
+      ['ai-view', ['AI view · not tested · on this stock alone']],
       ['the-rule', ['What the tests say', 'After you buy']],
     ]);
     const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent === 'Risk of this stock')!;
@@ -279,7 +302,7 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
   // The owner, of these details: "too much text and not much signal". They opened with a sentence and two bullets
   // that said the sentence again with its numbers.
   it('shows what the mark rests on as rows, a name and a figure each, and keeps the sentence behind "more"', () => {
-    TestBed.configureTestingModule({imports: [DetailsWithTheStake], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
+    TestBed.configureTestingModule({imports: [DetailsWithTheStake], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}, nothingOpened]});
     const fixture = TestBed.createComponent(DetailsWithTheStake);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -297,6 +320,17 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     expect(words.textContent?.trim()).toBe('Read these details in sentences');
     expect(words.getAttribute('aria-expanded')).toBe('false');
     expect(el.querySelectorAll('.about-stock h4 app-more').length).withContext('only the untested context keeps a "more" of its own').toBe(1);
+    // Reviews (2026-11-28): that heading stood alone over its "more", and then over three bare counts that read like
+    // a vote. Its lines are named in sight, by whether they speak for the stock, against it or neither.
+    const details = fixture.debugElement.query(By.directive(SignalDetailComponent)).componentInstance as SignalDetailComponent;
+    const named = Array.from(el.querySelectorAll('.about-stock dl.context-names > div')).map(row => [clean(row.querySelector('dt')), clean(row.querySelector('dd'))]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.map(it => it[0])).toEqual(['For it', 'Against it', 'Neither'].filter(label => named.some(it => it[0] === label)));
+    expect(named.some(it => /^\d+$/.test(it[1]))).withContext('names, not counts').toBeFalse();
+    expect(named.map(it => it[1].split(', ').length).reduce((sum, it) => sum + it, 0)).withContext('every line named once').toBe(details.context.length);
+    // The lines themselves, each with its marker, are at the pointer.
+    expect(details.contextTip.split('\n').length).toBe(details.context.length);
+    expect(details.contextTip.split('\n').every(line => /^[+−·] \S/.test(line))).toBeTrue();
     words.click();
     fixture.detectChanges();
     expect([lead.hidden, words.textContent?.trim(), words.getAttribute('aria-expanded')]).toEqual([false, 'Hide the sentences', 'true']);
@@ -472,5 +506,36 @@ describe('SignalDetailComponent: details that say nothing about the reader\'s st
     expect(Math.abs(withStake.box('dropped').left - dropped.left)).toBeLessThan(1);
     expect(Math.abs(withStake.box('dropped').width - dropped.width)).toBeLessThan(1);
     expect(dropped.left).toBeGreaterThan(stock.right);
+  });
+});
+
+describe('contextName: the short name of a line of the untested context', () => {
+  it('names each kind of line as the page names the same fact elsewhere, and an unknown one by its first words', () => {
+    expect(contextName(`${TARGET_CONTEXT}295.00 (+81.0% from here; cannot be tested: no history of targets)`)).toBe('Analyst target');
+    expect(contextName('Analysts rate it 2.10 on average, where 1 is the strongest "buy" (24 analysts; cannot be tested)')).toBe('Analyst rating');
+    expect(contextName('The price is 21.3 times the yearly profit per share (P/E): within its range of the past 5 years, 15.0–30.0 (made no difference in tests)')).toBe('P/E');
+    expect(contextName('Not profitable: profit per share over the past year -1.20 (made no difference in tests)')).toBe('Losing money');
+    expect(contextName('High debt: it owes 2.50 times what belongs to its owners (debt/equity; made no difference in tests)')).toBe('Debt');
+    expect(contextName('The price is +5.2% from its average of the past 200 days (100.00), and that average is rising; context only')).toBe('vs 200D');
+    expect(contextName(`11.0${OWNERS_CONTEXT}; the average owner paid 120.00 (+9.1% from here)`)).toBe('Holders in profit');
+    expect(contextName('Reported 3 days ago (beat by 4.0%)')).toBe('Last results');
+    expect(contextName('Median analyst target raised to 120.00 from 110.00 on Nov 7 (+9.1%)')).toBe('Analyst target raised');
+    expect(contextName("Analysts' EPS estimate cut to 1.10 from 1.20 on Nov 7 (−8.3%)")).toBe('Profit estimate cut');
+    expect(contextName("Analysts' revenue estimate for the next fiscal year raised to 1,200 from 1,100 on Nov 7 (+9.1%)")).toBe('Sales estimate raised');
+    expect(contextName('Something new happened: a line of a kind not known here')).toBe('Something new happened');
+  });
+});
+
+describe('swingFacts: a stock between calm and volatile', () => {
+  // A review (2026-11-28): the row led with the calm stocks' figure for a stock that is neither.
+  it('gives the range of the two tested groups, then each of them', () => {
+    const [swings, fell] = swingFacts(undefined, 38);
+    expect(swings).toEqual({label: 'Swings', value: '38% a year', needs: 'between calm and volatile', tip: SWINGS_TIP});
+    expect(fell.tip).toBe(FELL_BETWEEN_TIP);
+    expect(swingFacts('high', 60)[1].tip).withContext('a stock of a tested group: its own figure').toBe(FELL_TIP);
+    expect(fell.label).toBe('Fell a further 20%');
+    expect(fell.value).toMatch(/^(\d to \d in 10|\d in 10|.+ to .+) stocks like it, within 13 weeks of the mark$/);
+    expect(fell.value).not.toMatch(/^.+ calm stocks/);
+    expect(fell.needs).toMatch(/^calm ones .+, volatile ones .+$/);
   });
 });

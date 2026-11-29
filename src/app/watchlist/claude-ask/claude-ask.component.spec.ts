@@ -143,7 +143,8 @@ describe('ClaudeAskComponent (the button that asks Claude about a list)', () => 
     expect(say('.ask-note')).withContext('a new press clears the old words').toBe('');
     views.steps.next({refused: 'failed'});
     fixture.detectChanges();
-    expect(say('.ask-note')).toBe('The AI could not be asked. Try again.');
+    expect(say('.ask-note')).toBe('The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".');
+    expect(el().querySelector('.ask-note')!.classList).withContext('set apart from the date beside it').toContain('failed');
   });
 
   // Found by a review: a second click before the first answer cancelled the first request and sent the list again;
@@ -184,7 +185,10 @@ describe('ClaudeAskComponent (the button that asks Claude about a list)', () => 
     create(symbols.map(stock));
     views.knows({views: {AAAA: {'2026-11-20': keptView('WAIT')}, BBBB: {'2026-11-10': keptView('WAIT')}, CCCC: {'2026-11-15': keptView('WAIT')}}});
     fixture.detectChanges();
-    expect(button().textContent!.trim()).toBe('Ask AI about 10 of these 12');
+    expect(button().textContent!.trim()).toBe('Ask AI about the next 10 (of 12)');
+    // A review (2026-11-27): "10 of these 18" did not say why ten, or which.
+    const tip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
+    expect(tip.message).toBe(`${ASK_TIP} Ten at a time: those never asked about first, then those asked longest ago.`);
     button().click();
     expect(views.asked[0].map(it => it.symbol)).toEqual(['DDDD', 'EEEE', 'FFFF', 'GGGG', 'HHHH', 'IIII', 'JJJJ', 'KKKK', 'LLLL', 'BBBB']);
   });

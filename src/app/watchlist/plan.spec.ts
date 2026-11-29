@@ -75,17 +75,19 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   });
 
   it('keeps every line short and in everyday words: the numbers and the terms belong to the evidence', () => {
+    // (A stock without a price is in a portfolio of its own: while one has no price the plan asks to sell none.)
     const everything = steps({
       limit: STARTING, fear: {vix: 35.9, high: true},
       holdings: [
-        holding('GONE', {noPrice: true}),
         holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'}),
         holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}),
         holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}),
       ],
       candidates: [candidate('COHR'), candidate('KO', {cases: CALM})],
     });
-    expect(kinds(everything)).toEqual(['missing', 'setup', 'trim', 'review', 'timing', 'buy', 'spread', 'hold', 'outside']);
+    expect(kinds(everything)).toEqual(['setup', 'trim', 'review', 'timing', 'buy', 'spread', 'hold', 'outside']);
+    const noPrice = steps({holdings: [holding('GONE', {noPrice: true}), holding('NVDA', {verdict: 'DIP BUY', shares: 60})]});
+    expect(kinds(noPrice)[0]).toBe('missing');
     const unknownWorth = [...steps({limit: undefined, candidates: [candidate('COHR')]}), ...steps({candidates: [candidate('COHR')]})];
     const toBuy = [
       ...steps({candidates: [candidate('COHR')]}),
@@ -99,7 +101,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     // where it said "the tests disagree". Every other line is within 80 characters, and none uses a trade's word.
     const withFigures = ['timing', 'review'];
     expect([...everything].filter(it => withFigures.includes(it.kind)).length).withContext('both are among the lines checked').toBe(2);
-    [...everything, ...unknownWorth, ...toBuy].forEach(it => {
+    [...everything, ...noPrice, ...unknownWorth, ...toBuy].forEach(it => {
       expect(it.text.length).withContext(it.text).toBeLessThanOrEqual(withFigures.includes(it.kind) ? 170 : 80);
       expect(it.text.replace(/\(VIX [\d.]+\)/, '')).withContext(it.text)
         .not.toMatch(/DIP BUY|budget|stop-loss|volatil|VIX|bad case|tenth|S&P|index|position|backtest/i);
@@ -113,14 +115,13 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     expect(kinds(list)).toEqual(['missing', 'hold']);
     expect(list[0].verb).toBe('NO PRICE');
     expect(list[0].items).toEqual([{symbol: 'GEV'}]);
-    expect(list[0].text).toBe('The price of this stock did not load. Use "Reload prices" at the top.');
+    expect(list[0].text).toBe('This stock\'s price did not load. Reload it with the button at the top.');
     expect(list[0].why).toBe(
-      'The plan leaves it out until its price loads: reload the prices to try again ("Reload prices", at the top of the page). ' +
-      'Until then the amounts in the plan are worked out without it, so they may be too low.');
+      'The plan leaves it out until its price loads. Until then the amounts in the plan are worked out without it, so they may be too low.');
     const two = steps({holdings: [holding('GEV', {noPrice: true}), holding('VRT', {noPrice: true, day: '2026-10-01'})]});
     expect(kinds(two)).toEqual(['missing']);
-    expect(two[0].text).toBe('The prices of these stocks did not load. Use "Reload prices" at the top.');
-    expect(two[0].why).toContain('The plan leaves them out until their prices load: reload the prices');
+    expect(two[0].text).toBe('These stocks\' prices did not load. Reload them with the button at the top.');
+    expect(two[0].why).toContain('The plan leaves them out until their prices load.');
     expect(two[0].why).toContain('worked out without them');
   });
 
@@ -176,8 +177,8 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     ]);
     expect(list[0].why).toBe(
       'In tests, selling as soon as a stock was up 25% gave +7.4% on average against +20.2% for keeping it 6 months, and ' +
-      '+5.5% against +9.3% on a second list, where 45% of the stocks reached it at some point. ' +
-      'Both lists were of stocks never used before (184 and 202). ' +
+      '+5.5% against +9.3% in a second test, where 45% of the stocks reached it at some point. ' +
+      'Both tests were on stocks never used before (184 and 202). ' +
       'Selling after a 20% drop lowered the result too (+6.5% against +9.3%). A stock with no week number counts from today.');
   });
 
@@ -185,6 +186,22 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const list = steps({limit: undefined, holdings: [holding('GEV', {verdict: 'DIP BUY'})]});
     expect(step(list, 'hold').items).toEqual([{symbol: 'GEV'}]);
     expect(step(list, 'hold').text).toBe('Keep this one for 6 months. In tests, selling early, up or down, paid less.');
+  });
+
+  // A review saw a failed quote turn the plan into "NO PRICE, SELL SOME, BUY": the stock without a price adds
+  // nothing to the worth, the limit is a share of that worth, so it shrank by a third, and a holding that fits was
+  // to be sold down. While a holding has no price the plan asks to sell none, and NO PRICE says so.
+  it('asks to sell none while a holding has no price: the limit is a share of a worth that lacks it', () => {
+    const list = steps({holdings: [
+      holding('GEV', {noPrice: true}), holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY', shares: 24}),
+    ]});
+    expect(kinds(list)).not.toContain('trim');
+    expect(kinds(list)[0]).toBe('missing');
+    expect(list[0].why).toContain('Until then it asks to sell none: whether a stock is over your limit depends on what the portfolio is worth.');
+    expect(list.flatMap(it => it.items.map(item => item.symbol)).filter(symbol => symbol === 'NVDA').length)
+      .withContext('NVDA is still named, once').toBe(1);
+    const nothingOver = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY', shares: 24})]});
+    expect(nothingOver[0].why).withContext('nothing to sell: nothing said of it').not.toContain('sell none');
   });
 
   it('asks to sell part of a holding that could lose more than the limit, down to the amount that fits', () => {
@@ -235,11 +252,11 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     expect(list[0].verb).toBe('YOUR CALL');
     // The one decision left to the reader had the least to go on ("After that the tests disagree."): both results
     // are in the line, in the words of the note about keeping a stock (evidence.ts).
-    expect(list[0].text).toBe('Held for over 6 months. In tests, stocks kept 6 months more beat the market on one list ' +
-      '(+16.1% against +7.4%) and not clearly on the next (+9.4% against +7.7%).');
+    expect(list[0].text).toBe('Keep or sell: your call. In tests, stocks kept 6 months more beat the market in one test ' +
+      '(+16.1% against +7.4%) and not clearly in the next (+9.4% against +7.7%).');
     expect(symbols(list[0])).toEqual(['NVDA']);
     expect(list[0].why).toBe(
-      'Kept for 6 months more, the stocks beat the market on one test list (+16.1% against +7.4%) and not clearly on the next ' +
+      'Kept for 6 months more, the stocks beat the market in one test (+16.1% against +7.4%) and not clearly in the next ' +
       '(+9.4% against +7.7%). Only these two tests went on after the 6 months, so the plan has no rule for it. ' +
       'This one is not marked DIP BUY now.');
   });
@@ -282,7 +299,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       'How such stocks did in the tests is under THE PLAN. ' +
       'The size of each is a share of this portfolio, worked out so that a bad half-year would cost about the same for every ' +
       'stock in it: one whose price swings more gets less. No size is more than fits your limit, and none depends on the cash ' +
-      'you have. How to split money between stocks was not tested.');
+      'you have. The sizes follow from the tested cases; this way of splitting money between stocks was not tested against others.');
   });
 
   it('says "1 stock" and "its size" for a single stock to buy', () => {
@@ -302,6 +319,19 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const two = steps({holdings: [holding('AMD', {verdict: 'DIP BUY'}), holding('ARM', {verdict: 'DIP BUY'})]});
     expect(step(two, 'buy').text).toBe('You could add to 2 stocks you own: see "add" in their rows.');
     expect(step(two, 'buy').why).toContain('These are stocks you own that are marked DIP BUY on the Watchlist: the price dropped');
+  });
+
+  // A review saw a failed quote grow every size: each is a share of what the portfolio is worth, which then lacks
+  // the holding. Until the prices load the plan names what could be bought, and no size.
+  it('names no size to buy while a holding has no price: the sizes wait for the prices', () => {
+    const list = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
+    expect(step(list, 'buy').text).toBe('1 stock could be added: see "Could add". Its size waits for the prices.');
+    expect(list[0].why).toContain('Until then it names no size to buy: each is a share of what the portfolio is worth.');
+    expect(step(list, 'buy').inRows).withContext('no "add" in the rows of what you own').toEqual([]);
+    const two = steps({holdings: [holding('GEV', {noPrice: true})], candidates: [candidate('MU'), candidate('KO', {cases: CALM})]});
+    expect(step(two, 'buy').text).toBe('2 stocks could be added: see "Could add". Their sizes wait for the prices.');
+    expect(steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY'})]}).map(it => it.kind))
+      .withContext('nothing to buy but more of a stock you own: no line, until the prices load').not.toContain('buy');
   });
 
   it('asks to look at what to buy, and says in the row of a stock that is owned what could be added to it', () => {
@@ -399,7 +429,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const list = steps({fear: {vix: 35.9, high: true}, holdings: [old], candidates: [candidate('MU')]});
     expect(kinds(list)).toEqual(['review', 'timing', 'buy', 'spread']);
     expect(list.map(it => shown(it.why))).toEqual([
-      'Kept for 6 months more, the stocks beat the market on one test list (+16.1% against +7.4%) and not clearly on the next ' +
+      'Kept for 6 months more, the stocks beat the market in one test (+16.1% against +7.4%) and not clearly in the next ' +
       '(+9.4% against +7.7%).',
       'In tests, stocks bought after a drop in fearful months gained +20.4% on average over the next 6 months, against +7.3% ' +
       'in calm months, and about 7 in 10 were up.',
@@ -616,22 +646,22 @@ describe('holdingPlans (what the plan says about each stock you own)', () => {
 
   it('gives every holding the verb and the sentence of the step that names it, with the amount when the step has one', () => {
     const plans = holdingPlans(steps({holdings: [
-      holding('GONE', {noPrice: true}),
       holding('NVDA', {verdict: 'DIP BUY', shares: 60}),     // could lose more than the limit
       holding('FULL', {verdict: 'DIP BUY', shares: 23}),     // about as much as fits
       holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}),
       holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}),
     ]}));
-    expect([...plans.keys()].sort()).toEqual(['AMZN', 'FULL', 'GONE', 'NVDA', 'OLD']);
-    expect(plans.get('GONE')).toEqual(
-      {kind: 'missing', verb: 'NO PRICE', text: 'The price of this stock did not load. Use "Reload prices" at the top.'});
+    expect([...plans.keys()].sort()).toEqual(['AMZN', 'FULL', 'NVDA', 'OLD']);
+    // (In a portfolio of its own: while a stock has no price the plan asks to sell none.)
+    expect(holdingPlans(steps({holdings: [holding('GONE', {noPrice: true})]})).get('GONE')).toEqual(
+      {kind: 'missing', verb: 'NO PRICE', text: 'This stock\'s price did not load. Reload it with the button at the top.'});
     expect(plans.get('NVDA')).toEqual({
       kind: 'trim', verb: 'SELL SOME', text: 'This stock could lose more than your $1,000 limit. Keep only the amount shown.', amount: 'keep $2,439',
     });
     expect(plans.get('FULL')).toEqual({kind: 'hold', verb: 'KEEP', text: KEEP_ONE});
     expect(plans.get('OLD')).toEqual({
-      kind: 'review', verb: 'YOUR CALL', text: 'Held for over 6 months. In tests, stocks kept 6 months more beat the market on one list ' +
-      '(+16.1% against +7.4%) and not clearly on the next (+9.4% against +7.7%).',
+      kind: 'review', verb: 'YOUR CALL', text: 'Keep or sell: your call. In tests, stocks kept 6 months more beat the market in one test ' +
+      '(+16.1% against +7.4%) and not clearly in the next (+9.4% against +7.7%).',
     });
     expect(plans.get('AMZN')).toEqual({kind: 'outside', verb: 'NO OPINION', text: 'The plan does not cover this stock.'});
   });

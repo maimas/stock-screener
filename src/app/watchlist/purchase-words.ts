@@ -78,7 +78,7 @@ export function purchaseCaution(typed: Typed, o: { todayPrice?: number, rowDolla
   if (boughtToday && isPositive(typed.price) && isPositive(o.todayPrice)) {
     const off = (typed.price / o.todayPrice - 1) * 100;
     if (Math.abs(off) >= PRICE_OFF_PERCENT) {
-      lines.push(`The price paid is ${Math.abs(off).toFixed(0)}% ${off > 0 ? 'above' : 'below'} today's price of ${o.todayPrice.toFixed(2)}.`);
+      lines.push(`The price paid is ${Math.abs(off).toFixed(0)}% ${off > 0 ? 'above' : 'below'} today's price of $${o.todayPrice.toFixed(2)}.`);
     }
   }
   const cost = (typed.shares ?? 0) * (typed.price ?? 0);
@@ -99,7 +99,7 @@ export function saleCaution(price: number | undefined, todayPrice: number | unde
   }
   const off = (price / todayPrice - 1) * 100;
   return Math.abs(off) < PRICE_OFF_PERCENT ? ''
-    : `The price sold at is ${Math.abs(off).toFixed(0)}% ${off > 0 ? 'above' : 'below'} today's price of ${todayPrice.toFixed(2)}. ${CHECK_FIRST}`;
+    : `The price sold at is ${Math.abs(off).toFixed(0)}% ${off > 0 ? 'above' : 'below'} today's price of $${todayPrice.toFixed(2)}. ${CHECK_FIRST}`;
 }
 
 /**

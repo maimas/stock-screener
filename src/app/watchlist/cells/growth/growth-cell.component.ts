@@ -4,10 +4,17 @@ import {MatIconModule} from "@angular/material/icon";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT, GrowthOutlook, MIN_REPORTED_QUARTERS} from "../../signal";
 
+/** "Growing" as the cell shows it: the two figures, and whether the company is losing money. */
+export type GrowthCell = GrowthOutlook & { losing?: boolean };
+
+/** Said in the hover of a company losing money (a net loss in its latest yearly report). */
+const LOSS_LINE = 'Losing money: a net loss in its latest yearly report. In a test, DIP BUYs losing money had a worse bad case; ' +
+  'their details count it so.';
+
 /**
  * The two numbers the Signal's "growing" test uses. The one that passes its threshold gets a tick,
  * so the verdict can be read without hovering. For a company too young for the tested rule the numbers
- * are shown plain: they are context, not a verdict input.
+ * are shown plain: they are context, not a verdict input. A company losing money says so after the two, in red.
  */
 @Component({
   selector: "app-growth-cell",
@@ -22,6 +29,7 @@ import {GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT, GrowthOutlook, MIN_REPORTED_
         <div class="line" [class.pass]="revPass">
           <span class="key">Sales</span>{{ show(growth.revenueGrowth, salesBar) }}<mat-icon *ngIf="revPass" class="check" aria-hidden="false" aria-label="passes">check</mat-icon>
         </div>
+        <span class="losing" *ngIf="losing">losing money</span>
       </ng-container>
       <ng-template #noData><span class="no-data">—</span></ng-template>
     </div>`,
@@ -34,10 +42,19 @@ import {GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT, GrowthOutlook, MIN_REPORTED_
     .check { width: 14px; height: 14px; margin-left: 3px; font-size: 14px; }
     .untested { color: var(--ink-3); }
     .no-data { color: var(--ink-3); }
+    /* A company losing money, in the words of its details and in the colour of a loss: after the two figures, as a
+       fact of its own. Reviews (2026-11-28) found "+NN%" with a tick on loss-makers and nothing else, then
+       "Profit +NN% loss" read as a riddle. */
+    .losing { color: var(--loss); font-weight: 500; }
   `]
 })
 export class GrowthCellComponent {
-  @Input() growth?: GrowthOutlook;
+  @Input() growth?: GrowthCell;
+
+  /** A net loss in its latest yearly report: "losing money" after the two figures. */
+  get losing(): boolean {
+    return !!this.growth?.losing;
+  }
 
   get epsPass(): boolean {
     return !!this.growth?.tested && (this.growth.epsOutlook ?? -Infinity) >= GROWTH_EPS_PERCENT;
@@ -80,6 +97,7 @@ export class GrowthCellComponent {
       this.growth.growing
         ? 'Growing: at least one passes, which is what DIP BUY and WATCH need.'
         : 'Not growing: neither passes, so the mark is PASS.',
+      ...(this.growth.losing ? ['', LOSS_LINE] : []),
     ].join('\n');
   }
 }

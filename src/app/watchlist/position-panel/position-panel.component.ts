@@ -2,20 +2,39 @@ import {Component, ElementRef, EventEmitter, Input, OnChanges, Optional, Output}
 import {NgForOf, NgIf} from "@angular/common";
 import {FormsModule} from "@angular/forms";
 import {MatButtonModule} from "@angular/material/button";
+import {MatTooltipModule} from "@angular/material/tooltip";
 import {Stock} from "../../api/microsoft-money.service";
 import {afterSale, Position, positionProblem, purchaseProblem, saleProblem, withPurchase} from "../positions";
 import {PositionRow} from "../portfolio-view";
-import {OWN_TABLE, sizeForBudget, TestedCases} from "../sizing";
+import {OWN_TABLE, sizeForBudget, TestedCases, VolatilityGroup} from "../sizing";
 import {casesNote} from "../evidence";
 import {SaysComponent} from "../says/says.component";
 import {FocusWhenShownDirective} from "../focus-when-shown.directive";
 import {PriceDirective} from "../price.directive";
 import {MoreRestDirective} from "../more/more-rest.directive";
 import {money, shareCount, signedMoney, signedPercent, signedWholePercent} from "../format";
+import {LOSING_MONEY_TIP} from "../recommendations";
 import {CHECK_FIRST, coveredByCash, keptShareCaution, leftAsItIs, purchaseCaution, saleCaution} from "../purchase-words";
 
 /** One figure of a holding with its name; `over` when it is the bad half-year and that is over the reader's limit. */
-export type OwnFact = { label: string, value: string, over?: boolean };
+export type OwnFact = { label: string, value: string, over?: boolean, tip?: string };
+
+/**
+ * Before the three cases of a held stock: whose cases they are. A review set "Typical −0.1%" (a calm stock's group)
+ * against the tested strip's +3.6% (every DIP BUY) and read a contradiction.
+ */
+const SWINGS_SAID: Record<VolatilityGroup, string> = {
+  volatile: 'volatile · the cases below are those of volatile DIP BUYs in tests',
+  middle: 'between calm and volatile · the cases below are those of such DIP BUYs in tests',
+  calm: 'calm · the cases below are those of calm DIP BUYs in tests',
+};
+
+/**
+ * The group in each case's name: "Typical · in between". With the Swings row above them, review 20 still set
+ * "Typical −0.1%" against the strip's "the typical one +3.6%" (every DIP BUY) and could not tell which was its stock's.
+ * The words are the groups' names under "Swings" (calm, in between, volatile).
+ */
+const CASE_GROUP: Record<VolatilityGroup, string> = {volatile: 'volatile', middle: 'in between', calm: 'calm'};
 
 /**
  * A purchase or a sale as it is handed to the page: the holding that results, what it does to the portfolio's
@@ -46,7 +65,7 @@ export type Trade = {
 @Component({
   selector: "app-position-panel",
   standalone: true,
-  imports: [NgIf, NgForOf, FormsModule, MatButtonModule, SaysComponent, FocusWhenShownDirective, PriceDirective, MoreRestDirective],
+  imports: [NgIf, NgForOf, FormsModule, MatButtonModule, MatTooltipModule, SaysComponent, FocusWhenShownDirective, PriceDirective, MoreRestDirective],
   templateUrl: "./position-panel.component.html",
   styleUrls: ["./position-panel.component.scss"]
 })
@@ -209,7 +228,7 @@ export class PositionPanelComponent implements OnChanges {
     // The plan keeps a stock that is marked DIP BUY today whenever it was bought: it must not read as overdue here
     // while the table of what you own says KEEP.
     return this.row!.verdict === 'DIP BUY'
-      ? `Held ${weeks} weeks. It is marked DIP BUY today, so the plan counts its 6 months from today.`
+      ? `Held ${weeks} weeks. It is a DIP BUY now, so the plan keeps it as if bought today.`
       : `Held ${weeks} weeks: longer than the 6 months the tests followed, and after that they disagree.`;
   }
 
@@ -239,7 +258,7 @@ export class PositionPanelComponent implements OnChanges {
         value: v.daysHeld === undefined ? 'no purchase date recorded'
           : !v.beyondTested ? `week ${v.week} of the 26 the tests followed`
             : `${Math.floor(v.daysHeld / 7)} weeks · ` + (this.row!.verdict === 'DIP BUY'
-              ? 'marked DIP BUY today, so its 6 months count from today' : 'longer than the 6 months the tests followed'),
+              ? 'a DIP BUY now, so the plan keeps it as if bought today' : 'longer than the 6 months the tests followed'),
       },
     ];
     if (v.weightPercent !== undefined) {
@@ -248,10 +267,18 @@ export class PositionPanelComponent implements OnChanges {
     if (risk && cases) {
       const share = risk.ofPortfolioPercent === undefined ? '' : ` · ${risk.ofPortfolioPercent.toFixed(1)}% of your portfolio`;
       const limit = risk.overBudget === undefined ? '' : ` · ${risk.overBudget ? 'over' : 'within'} your limit of ${money(this.budget)}`;
+      // From what?, over how long?: a review read "Held: week 25 of the 26" above a small typical loss and could not
+      // tell whether the cases ran to week 26 or from the price paid. They are the tests' 6 months on today's worth.
+      const on = `Here that is on what it is worth today (${money(v.value!)}), from today's price, not the price paid.`;
+      const group = ` · ${CASE_GROUP[cases.group]}`;
       facts.push(
-        {label: 'Bad case', value: `${signedMoney(-risk.loss)} (${signedWholePercent(-cases.lossPercent)})${share}${limit}`, over: !!risk.overBudget},
-        {label: 'Typical', value: `${signedMoney(risk.typical)} (${signedPercent(cases.typicalPercent)})`},
-        {label: 'Good case', value: `${signedMoney(risk.gain)} (${signedWholePercent(cases.gainPercent)})`},
+        {label: 'Swings', value: SWINGS_SAID[cases.group]},
+        {label: `Bad case${group}`, value: `${signedMoney(-risk.loss)} (${signedWholePercent(-cases.lossPercent)})${share}${limit}`, over: !!risk.overBudget,
+          tip: `In tests, 1 in 10 stocks like this lost ${cases.lossPercent}% or more after 6 months. ${cases.losingMoney ? `${LOSING_MONEY_TIP} ` : ''}${on}`},
+        {label: `Typical${group}`, value: `${signedMoney(risk.typical)} (${signedPercent(cases.typicalPercent)})`,
+          tip: `In tests, the typical stock like this ended at ${signedPercent(cases.typicalPercent)} after 6 months: half did better, half worse. ${on}`},
+        {label: `Good case${group}`, value: `${signedMoney(risk.gain)} (${signedWholePercent(cases.gainPercent)})`,
+          tip: `In tests, 1 in 10 stocks like this gained ${cases.gainPercent}% or more after 6 months. ${on}`},
       );
     }
     return facts;

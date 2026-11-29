@@ -1,6 +1,6 @@
 import {
-  dayChange, dipBuySince, emptyLog, loadLog, mergeLogs, missingIn, parseLog, record, saveLog, SnapshotLog, snapshotOf, trackRecord,
-  trimChange, valueBefore
+  dayChange, dipBuySince, emptyLog, keepingMarks, loadLog, mergeLogs, missingIn, parseLog, record, saveLog, SnapshotLog, snapshotOf,
+  trackRecord, trimChange, valueBefore
 } from "./snapshot-log";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "./testing/fixtures";
 
@@ -28,6 +28,27 @@ describe('record', () => {
     let log = emptyLog();
     ['2026-11-19', '2026-11-20', '2026-11-21'].forEach(day => log = record(log, day, {s: {NVDA: {p: 1, v: 'D'}}}, 2));
     expect(Object.keys(log.days).sort()).toEqual(['2026-11-20', '2026-11-21']);
+  });
+});
+
+// Found 2026-11-28: a batch of forecasts that failed gave its stocks no mark, and that reading went over the same
+// day's DIP BUY, in this browser and in the database; "What's new" then said the stock was no longer one.
+describe('keepingMarks (a reading with no mark does not go over the same day\'s mark)', () => {
+  it('leaves out a reading with no mark where the day has one with a mark, and keeps the rest of the entry', () => {
+    const log = record(emptyLog(), '2026-11-21', {s: {ABCD: {p: 80, v: 'D'}, EFGH: {p: 20, v: '-'}}});
+    const kept = keepingMarks(log, '2026-11-21', {spy: 690, s: {ABCD: {p: 79, v: '-'}, EFGH: {p: 21, v: '-'}, IJKL: {p: 5, v: '-'}, MNOP: {p: 9, v: 'W'}}});
+    expect(Object.keys(kept.s).sort()).toEqual(['EFGH', 'IJKL', 'MNOP']);
+    expect(kept.spy).toBe(690);
+  });
+
+  it('lets a reading with a mark replace one, whatever the mark', () => {
+    const log = record(emptyLog(), '2026-11-21', {s: {ABCD: {p: 80, v: 'D'}}});
+    expect(keepingMarks(log, '2026-11-21', {s: {ABCD: {p: 79, v: 'W'}}}).s['ABCD'].v).toBe('W');
+  });
+
+  it('looks at the same day only', () => {
+    const log = record(emptyLog(), '2026-11-20', {s: {ABCD: {p: 80, v: 'D'}}});
+    expect(keepingMarks(log, '2026-11-21', {s: {ABCD: {p: 79, v: '-'}}}).s['ABCD']).toEqual({p: 79, v: '-'});
   });
 });
 

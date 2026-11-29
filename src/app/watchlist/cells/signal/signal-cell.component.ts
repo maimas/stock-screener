@@ -1,6 +1,5 @@
 import {Component, Input} from "@angular/core";
 import {NgIf} from "@angular/common";
-import {MatIconModule} from "@angular/material/icon";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Signal, SignalVerdict} from "../../signal";
 
@@ -33,13 +32,15 @@ const NO_VERDICT: Record<NoVerdict, { label: string, text: string }> = {
 @Component({
   selector: "app-signal-cell",
   standalone: true,
-  imports: [NgIf, MatIconModule, MatTooltipModule],
+  imports: [NgIf, MatTooltipModule],
   templateUrl: "./signal-cell.component.html",
   styleUrls: ["./signal-cell.component.scss"]
 })
 export class SignalCellComponent {
   @Input() signal: Signal = null;
   @Input() noVerdict: NoVerdict = 'no-data';
+  /** For a DIP BUY that is losing money, its own bad case as its details count it; empty otherwise. */
+  @Input() losing = '';
 
   get verdictClass(): string {
     return this.signal ? VERDICT_CLASS[this.signal.verdict] : 'none';
@@ -63,6 +64,7 @@ export class SignalCellComponent {
     }
     return [
       `${this.signal.verdict}: ${this.signal.headline}`,
+      this.losing,
       this.signal.earningsSoon ? 'The company reports its results within 2 weeks: the price may swing and the growth numbers will change.' : '',
       'Open the row for the evidence, the risks and the context.',
     ].filter(it => !!it).join('\n\n');

@@ -60,15 +60,30 @@ export function losingMoney(stock: Stock | undefined, now: Date = new Date()): b
  * @param counted what `casesFor` gives for the stock
  * @param cases the tested results by group; the app's own figures unless a test fixes them
  */
-export function losingMoneyFact(counted: TestedCases | undefined, cases: Figures['cases'] = EVIDENCE.cases): { label: string, value: string, needs: string } | undefined {
+/** The DIP BUYs of the tests a group's figures are of, in the words of "Swings". */
+const TESTED_SET: Record<TestedCases['group'], string> = {
+  calm: 'calm DIP BUYs',
+  middle: 'DIP BUYs between calm and volatile',
+  volatile: 'volatile DIP BUYs',
+};
+
+/** What "Bad case" is on the line of a company losing money, at the pointer (a review, 2026-11-28: it read as a forecast). */
+export const LOSING_TIP = 'Bad case: in the tests, 1 in 10 DIP BUYs that swing as this one does lost this much or more ' +
+  `in the 6 months after the mark. A company losing money counts ${LOSS_RISK_RATIO.toFixed(2)} times its group's, as a ` +
+  'test made for it found: among stocks that had dropped, those losing money did worse in their bad half-year. A ' +
+  'tested figure for stocks like it, not a forecast for this one.';
+
+export function losingMoneyFact(counted: TestedCases | undefined, cases: Figures['cases'] = EVIDENCE.cases): { label: string, value: string, needs: string, tip: string } | undefined {
   if (!counted?.losingMoney) {
     return undefined;
   }
   return {
     label: 'Losing money',
-    // "its group": the Swings row above names it. The group's bad case includes loss-makers, so not "if it made money".
-    value: `Bad case ${signedWholePercent(-counted.lossPercent)} (its group: ${signedWholePercent(-cases[counted.group].bad)})`,
+    // The stocks the second figure is of, named: "its group" read as the lettered groups that move together, and
+    // stood unexplained in a hover (a review, 2026-11-28). It includes loss-makers, so not "if it made money".
+    value: `Bad case ${signedWholePercent(-counted.lossPercent)} (${TESTED_SET[counted.group]}: ${signedWholePercent(-cases[counted.group].bad)})`,
     needs: 'a net loss in its latest yearly report',
+    tip: LOSING_TIP,
   };
 }
 

@@ -18,6 +18,11 @@
   color: var(--ink);
 }
 
+// The link in the answer to the ticks puts the keyboard here: a ring for the keyboard only.
+.compare-title:focus:not(:focus-visible) {
+  outline: none;
+}
+
 // A part is as wide as its columns. With many stocks ticked that is more than the box: it scrolls in here.
 .compare-scroll {
   position: relative;

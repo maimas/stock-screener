@@ -104,6 +104,16 @@ export const GROWTH_REVENUE_PERCENT = 15;
  */
 export const VOL_HIGH = 45;
 export const VOL_LOW = 35;
+
+/**
+ * The group a price's swings put a stock in, by the figure alone: 'high' (volatile, 45% or more a year), 'low'
+ * (calm, under 35%), or neither. A fact about the price, said on every row; how often such stocks fell a further
+ * 20% was tested on stocks marked DIP BUY.
+ */
+export function swingTier(volatility?: number | null): 'high' | 'low' | undefined {
+  return typeof volatility !== 'number' || !Number.isFinite(volatility) ? undefined
+    : volatility >= VOL_HIGH ? 'high' : volatility < VOL_LOW ? 'low' : undefined;
+}
 /** 95th percentiles among the tested DIP BUYs: measured by the backtests, so taken from their figures. */
 export const TESTED_DEPTH_P95 = EVIDENCE.reach.depthP95;
 export const TESTED_VOL_P95 = EVIDENCE.reach.volatilityP95;
@@ -135,7 +145,8 @@ export function marketFear(vix?: number): MarketFear | undefined {
   const high = vix >= VIX_HIGH;
   return {
     vix, high,
-    label: `Market fear ${high ? 'high' : 'normal'} (VIX ${vix.toFixed(1)})`,
+    // "calm", the word of its hover ("under 25 counts as calm"); it said "normal" (a review, 2026-11-28).
+    label: `${high ? 'Market fear high' : 'Market calm'} (VIX ${vix.toFixed(1)})`,
     text: fearText(high),
   };
 }
@@ -249,7 +260,7 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
   let rareInTests: string | undefined;
   if (verdict === 'DIP BUY') {
     if (volatility !== undefined) {
-      volatilityTier = volatility >= VOL_HIGH ? 'high' : volatility < VOL_LOW ? 'low' : undefined;
+      volatilityTier = swingTier(volatility);
     }
     const rare = [
       (belowHigh ?? 0) >= TESTED_DEPTH_P95 ? `this far below its high (${TESTED_DEPTH_P95}%+)` : undefined,

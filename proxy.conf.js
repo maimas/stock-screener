@@ -24,6 +24,8 @@ const {runRecipe} = require('./tools/claude/claude-cli');
 const {recipe: readingRecipe} = require('./tools/claude/why-it-dropped');
 const {recipe: viewRecipe} = require('./tools/claude/claude-view');
 const {recipe: compareRecipe} = require('./tools/claude/claude-compare');
+const {portfolioRoutes} = require('./tools/claude/portfolio-routes');
+const {standsRecipe, mixRecipe} = require('./tools/claude/portfolio-ai');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
@@ -32,6 +34,10 @@ const inTurn = oneAtATime();
 const routesOfClaude = [
   viewRoutes({
     storage, run: inTurn(question => runRecipe(viewRecipe, question)), compare: inTurn(question => runRecipe(compareRecipe, question)),
+  }),
+  // The Portfolio view's own AI, told the portfolio it judges against (the views' AI above never is).
+  portfolioRoutes({
+    storage, stands: inTurn(question => runRecipe(standsRecipe, question)), mix: inTurn(question => runRecipe(mixRecipe, question)),
   }),
   readerRoutes({storage, run: inTurn(question => runRecipe(readingRecipe, question))}),
 ];

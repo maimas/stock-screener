@@ -1,3 +1,4 @@
+import {TogetherFigure} from "../concentration";
 import {ORDER_NOTE} from "../recommendations";
 import {groupBrief, NO_GROUPS, TIED_NOTE, TIED_TITLE, TiedGroup, TiedGroups} from "../tied-groups";
 import {AboutComponent} from "../more/about.component";
@@ -10,6 +11,7 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {DIP_PERCENT, MarketFear} from "../signal";
 import {CARD_NOTE, FEAR_HIGH_SHORT} from "../evidence";
 import {testedStrip} from "../tested-strip";
+import {VIEW_WORDS} from "../claude-view";
 
 /** A stock marked DIP BUY, as the page describes it to its other parts (the plan, "Could add"). */
 export type DipCandidate = {
@@ -34,6 +36,21 @@ export type DipCandidate = {
 
 /** How many stocks on the page carry each mark, and how many have none (funds, companies too new to judge). */
 export type MarkCounts = { dipBuy: number, watch: number, pass: number, none: number };
+
+/** One of the AI's words with how many stocks of the table it was said of ("Wait", 12). */
+export type AiCount = { word: string, count: number };
+
+/**
+ * What the AI said of the stocks in a table, word by word in the order of its words, then how many have no view;
+ * nothing when it said nothing of any of them.
+ */
+export function aiTallyOf(words: (string | undefined)[]): AiCount[] {
+  const said = VIEW_WORDS
+    .map(word => ({word: word.charAt(0) + word.slice(1).toLowerCase(), count: words.filter(it => it === word).length}))
+    .filter(it => it.count > 0);
+  const none = words.filter(it => !VIEW_WORDS.some(word => word === it)).length;
+  return said.length === 0 ? [] : [...said, ...(none > 0 ? [{word: 'No view', count: none}] : [])];
+}
 
 /** What the reader's choice to see the groups is kept under, with the page's other opened explanations. */
 const GROUPS_KEY = 'dip.groups';
@@ -73,10 +90,44 @@ export class DipCandidatesComponent implements OnDestroy {
   @Input() instead = '';
   /** "Try again" under that sentence. */
   @Output() retry = new EventEmitter<void>();
+  /**
+   * The names of the lists whose prices did not load: their stocks are not in the table, and the box says so with
+   * "Try again" (the same `retry`). Empty when every list has its prices, or when none has (then `instead` says it).
+   */
+  @Input() missing: string[] = [];
+  /** How far the marked stocks are one bet, as figures with names, beside the market: only when it is a risk. */
+  @Input() together: TogetherFigure[] = [];
+  /** While the first prices come in: "Still loading: 2 of 6 lists so far." Empty otherwise. */
+  @Input() stillLoading = '';
+  /**
+   * What the AI said of the stocks in the table ("Buy some 6", "Wait 12"), beside the button that asks it: a review
+   * (2026-11-28) found its "Wait" on most rows marked DIP BUY said nowhere as a figure.
+   */
+  @Input() aiTally: AiCount[] = [];
+
+  /** What the counts beside the button are of. */
+  get aiTallyTip(): string {
+    const all = this.aiTally.reduce((sum, it) => sum + it.count, 0);
+    return `What the AI said of the ${all} stocks in the table, each when it was last asked: its own view, not tested as the mark was.`;
+  }
+
+  /** NO MARK in "How to read this", in the words of the Mark column's heading. */
+  readonly noMarkMeaning = 'A fund, or too little history to judge.';
+
+  /** "The prices of the list “ACME” did not load, so its stocks are not in this table." */
+  get missingText(): string {
+    const names = this.missing.map(it => `“${it}”`);
+    const one = names.length === 1;
+    const named = one ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    return `The prices of the list${one ? '' : 's'} ${named} did not load, so ${one ? 'its' : 'their'} stocks are not in this table.`;
+  }
   /** The first prices are in: until then the box only says that it is loading. */
   @Input() loaded = false;
   /** Where the market stands against its highest of the past year, as a sentence without its full stop. */
+  /** Where the S&P 500 stands: "6.8% below its high". Shown beside its name. */
   @Input() indexLine = '';
+  /** What that figure is: on hover. */
+  readonly indexTip = 'The S&P 500, the 500 largest US companies: how far it is below its highest of the past year.';
   /** How fearful the market is, from the VIX. */
   @Input() fear?: MarketFear;
   /** How much the candidates are one bet: shared sector and how closely they have moved together. Behind "How to read this". */

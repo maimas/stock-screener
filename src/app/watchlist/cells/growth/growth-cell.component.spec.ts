@@ -1,4 +1,5 @@
-import {GrowthCellComponent} from "./growth-cell.component";
+import {TestBed} from "@angular/core/testing";
+import {GrowthCell, GrowthCellComponent} from "./growth-cell.component";
 import {GrowthOutlook} from "../../signal";
 
 const cell = (growth?: GrowthOutlook) => Object.assign(new GrowthCellComponent(), {growth});
@@ -40,5 +41,33 @@ describe('GrowthCellComponent (the two numbers a mark rests on)', () => {
 
   it('says so when there is nothing to work the growth out from', () => {
     expect(cell().tooltip).toBe('No history of results to work the growth out from.');
+  });
+});
+
+describe('GrowthCellComponent: a company losing money', () => {
+  // Reviews (2026-11-28): "Profit —" read as "no data" on a loss-maker, two loss-makers showed "Profit +NN%" with
+  // nothing else, and then "Profit +NN% loss" read as a riddle. "losing money", the details' words, after the two.
+  beforeEach(() => TestBed.configureTestingModule({imports: [GrowthCellComponent]}));
+
+  const shownText = (growth: GrowthCell) => {
+    const fixture = TestBed.createComponent(GrowthCellComponent);
+    fixture.componentRef.setInput('growth', growth);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelectorAll('mat-icon').forEach(icon => icon.remove());
+    // The name and its figure are apart by a margin, not a space.
+    el.querySelectorAll('.key').forEach(key => key.insertAdjacentText('afterend', ' '));
+    return Array.from(el.querySelectorAll('.container > *')).map(it => it.textContent!.replace(/\s+/g, ' ').trim());
+  };
+
+  it('says "losing money" after the two figures, whether or not there is a profit figure, and why in the hover', () => {
+    expect(shownText({epsOutlook: 12, revenueGrowth: 20, growing: true, shrinking: false, tested: true, losing: true}))
+      .toEqual(['Profit +12%', 'Sales +20%', 'losing money']);
+    expect(shownText({revenueGrowth: 20, growing: true, shrinking: false, tested: true, losing: true}))
+      .toEqual(['Profit —', 'Sales +20%', 'losing money']);
+    expect(shownText({epsOutlook: 12, revenueGrowth: 20, growing: true, shrinking: false, tested: true}))
+      .toEqual(['Profit +12%', 'Sales +20%']);
+    const losing = Object.assign(new GrowthCellComponent(), {growth: {revenueGrowth: 20, growing: true, shrinking: false, tested: true, losing: true}});
+    expect(losing.tooltip).toContain('Losing money: a net loss in its latest yearly report.');
   });
 });

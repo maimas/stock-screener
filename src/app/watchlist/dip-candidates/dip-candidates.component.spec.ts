@@ -3,7 +3,7 @@ import {TestBed} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {By} from "@angular/platform-browser";
 import {MatTooltip} from "@angular/material/tooltip";
-import {DipCandidatesComponent} from "./dip-candidates.component";
+import {aiTallyOf, DipCandidatesComponent} from "./dip-candidates.component";
 import {MORE_STORAGE_KEY} from "../more/more.service";
 
 // The owner, with a picture of the Watchlist (the box "Dip candidates" as a pane beside the lists, with a small table
@@ -15,6 +15,8 @@ import {MORE_STORAGE_KEY} from "../more/more.service";
 // What the box said in sentences is behind "How to read this"; which stocks move together is behind "Groups".
 
 const text = (el?: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+/** A figure with its name ("S&P 500 8.1% below its high"): the page leaves no space between the two. */
+const namedFigure = (it: Element) => `${text(it.querySelector('dt'))} ${text(it.querySelector('dd'))}`;
 const SOME = {dipBuy: 18, watch: 2, pass: 4, none: 6};
 
 function shown(inputs: object = {}) {
@@ -75,11 +77,21 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       ['WATCH', '2', 'Growing, but no such drop yet.'],
       ['PASS', '4', 'Not growing enough.'],
     ]);
-    expect(text(el.querySelector('.legend .no-mark dt'))).withContext('the stocks without a mark are a count in the same line').toBe('no mark6');
+    expect(text(el.querySelector('.legend .no-mark dt'))).withContext('the stocks without a mark are a count in the same line').toBe('NO MARK6');
     expect(text(el.querySelector('.unmarked'))).toBe('6 more have no mark: funds, and companies with too little history to judge.');
   });
 
-  it('says what a mark means on the mark itself, where the pointer rests or the Tab key lands, and not beside it', () => {
+  // A review (2026-11-27): the counts read as the table's, and the marks beside them as filters; the table holds the
+  // DIP BUYs alone, and WATCH, PASS and NO MARK count stocks of the lists. "no mark" here was "NO MARK" in the rows.
+  it('says that it counts the stocks of the lists, before the marks', () => {
+    const {el} = shown();
+    const head = el.querySelector('.head')!;
+    const scope = head.querySelector('.legend-scope');
+    expect(text(scope)).toBe('In your lists');
+    expect(scope!.compareDocumentPosition(head.querySelector('.legend')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says what a mark means on the mark itself, where the pointer rests, and not beside it', () => {
     const {fixture, el} = shown();
     const marks = fixture.debugElement.queryAll(By.css('.legend dt'));
     expect(marks.map(it => it.injector.get(MatTooltip).message)).toEqual([
@@ -88,7 +100,9 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       'Not growing enough.',
       '6 more have no mark: funds, and companies with too little history to judge.',
     ]);
-    expect(marks.every(it => it.nativeElement.tabIndex === 0)).withContext('each can take the keyboard').toBeTrue();
+    // No Tab stops: they looked like filter chips and lengthened the way to the table (a review, 2026-11-28). The
+    // keyboard reader has the four meanings in "How to read this", a screen reader beside each mark.
+    expect(marks.every(it => !it.nativeElement.hasAttribute('tabindex'))).withContext('no Tab stop').toBeTrue();
     const beside = Array.from(el.querySelectorAll('.legend dd'));
     expect(beside.length).toBe(4);
     expect(beside.every(it => it.classList.contains('visually-hidden'))).withContext('for a screen reader, not for the eye').toBeTrue();
@@ -110,31 +124,46 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
     expect(shown({fresh: []}).el.querySelector('.new-today')).toBeNull();
   });
 
+  // Figures with names under a name of their own, as the tested figures above (a review, 2026-11-28: the market's
+  // sentence was the largest text in the box's head).
   it('says where the market stands, and what a fearful market has meant for stocks that dropped, in one line', () => {
     const {el} = shown({
-      indexLine: 'The market (S&P 500) is 8.1% below its highest of the past year',
+      indexLine: '8.1% below its high',
       fear: {vix: 26.4, high: true, label: 'Market fear high (VIX 26.4)', text: 'What the VIX is.'},
     });
-    const lines = Array.from(el.querySelectorAll('.market-line > .market')).map(text);
-    expect(lines[0]).toBe('The market (S&P 500) is 8.1% below its highest of the past year.');
-    expect(lines[1]).toMatch(/^Market fear high \(VIX 26\.4\): in the past a better time to buy stocks that dropped .+, but fear can get worse first\.$/);
+    expect(text(el.querySelector('.market-line .tested-title'))).toBe('The market now');
+    const facts = Array.from(el.querySelectorAll('.market-line dl.market-facts > div')).map(namedFigure);
+    expect(facts[0]).toBe('S&P 500 8.1% below its high');
+    expect(facts[1]).toMatch(/^Market fear high \(VIX 26\.4\): in the past a better time to buy stocks that dropped .+, but fear can get worse first\.$/);
+    // One sign for a figure that explains itself at the pointer, on its name (a review, 2026-11-28: the tested figures
+    // and "S&P 500" had a box and no sign, "Market fear" a dotted line under its value).
+    const rows = Array.from(el.querySelectorAll<HTMLElement>('.market-line dl.market-facts > div'));
+    expect(rows.every(row => row.classList.contains('has-tip'))).toBeTrue();
+    expect(rows.every(row => getComputedStyle(row.querySelector('dt')!).textDecorationStyle === 'dotted')).toBeTrue();
+    expect(getComputedStyle(rows[1].querySelector('dd')!).borderBottomStyle).withContext('not under the value').toBe('none');
+    const tested = Array.from(el.querySelectorAll<HTMLElement>('.tested-figures dl.facts > div'));
+    expect(tested.length).toBeGreaterThan(0);
+    expect(tested.every(row => row.classList.contains('has-tip') && getComputedStyle(row.querySelector('dt')!).textDecorationStyle === 'dotted')).toBeTrue();
   });
 
   it('only names the level of fear while the market is calm: there is nothing to act on', () => {
-    const {el} = shown({fear: {vix: 14.2, high: false, label: 'Market fear low (VIX 14.2)', text: 'What the VIX is.'}});
-    expect(Array.from(el.querySelectorAll('.market')).map(text)).toEqual(['Market fear low (VIX 14.2)']);
+    const {el} = shown({fear: {vix: 14.2, high: false, label: 'Market calm (VIX 14.2)', text: 'What the VIX is.'}});
+    expect(Array.from(el.querySelectorAll('.market-line dl.market-facts > div')).map(namedFigure)).toEqual(['Market fear calm (VIX 14.2)']);
   });
 
   describe('what the mark was worth in the tests', () => {
     // The owner chose the newest test for the strip (one strip on both views); all the lists together are behind
     // "How to read this", after a line that says which is which.
-    it('is a line of four figures, the typical stock beside the average, drawn as the page draws figures', () => {
+    it('is a line of five figures, the typical stock beside the average, drawn as the page draws figures', () => {
       const {el} = shown();
       const strip = el.querySelector('.tested-figures')!;
       expect(text(strip.querySelector('h3'))).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
       expect(strip.querySelector('dl')!.className).withContext('the look of the strip in the plan\'s box').toBe('facts');
       const figures = Array.from(strip.querySelectorAll('dl > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
-      expect(figures.map(it => it[0])).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', '1 in 10 DIP BUYs lost']);
+      expect(figures.map(it => it[0])).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market',
+        '1 in 10 DIP BUYs lost']);
+      expect(figures[3][1]).toMatch(/^[+−]?\d+\.\d points$/);
+      expect(figures[4][1]).toMatch(/^\d+ in 10 DIP BUYs$/);
       expect(figures.slice(0, 3).every(it => /^[+−]\d+\.\d%$/.test(it[1]))).withContext(JSON.stringify(figures)).toBeTrue();
     });
 
@@ -165,13 +194,14 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       expect(abouts[0].querySelector('app-more')).toBeNull();
     });
 
-    it('says what the three marks mean first, for a reader without a pointer', () => {
+    it('says what the marks mean first, NO MARK too, for a reader without a pointer', () => {
       const {el} = shown();
       const meanings = Array.from(el.querySelectorAll('app-about .about-body > dl.meanings > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
       expect(meanings).toEqual([
         ['DIP BUY', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
         ['WATCH', 'Growing, but no such drop yet.'],
         ['PASS', 'Not growing enough.'],
+        ['NO MARK', 'A fund, or too little history to judge.'],
       ]);
       expect(el.querySelector('app-about .about-body')!.firstElementChild!.className).withContext('before the other notes').toBe('meanings');
     });
@@ -239,9 +269,9 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
     });
 
     it('keeps the marks\' counts, the market and the tested figures with their risk: the strip that is left', () => {
-      const {el} = shown({folded: true, indexLine: 'The market (S&P 500) is at its highest of the past year'});
+      const {el} = shown({folded: true, indexLine: 'at its high'});
       expect(el.querySelector('.head .legend')).not.toBeNull();
-      expect(text(el.querySelector('.market'))).toBe('The market (S&P 500) is at its highest of the past year.');
+      expect(namedFigure(el.querySelector('.market-line dl.market-facts > div')!)).toBe('S&P 500 at its high');
       expect(text(el.querySelector('.tested-figures dl .risk dt'))).toBe('1 in 10 DIP BUYs lost');
       expect(el.querySelector('app-about')).withContext('and how to read them').not.toBeNull();
     });
@@ -398,5 +428,111 @@ describe('DipCandidatesComponent: which of the candidates move together', () => 
     expect(control(el)).toBeNull();
     expect(legend(el)).toBeNull();
     expect(el.querySelector('.tied-note')).toBeNull();
+  });
+});
+
+// A review (2026-11-28): when one list's prices failed, its DIP BUYs left the table without a word.
+describe('DipCandidatesComponent: a list whose prices did not load', () => {
+  it('names it under the title, says its stocks are not in the table, and offers to try again', () => {
+    const {fixture, card, el} = shown({missing: ['ACME LIST']});
+    const line = el.querySelector('.missing')!;
+    expect(line.textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('The prices of the list “ACME LIST” did not load, so its stocks are not in this table. Try again');
+    expect(line.getAttribute('role')).toBe('status');
+    spyOn(card.retry, 'emit');
+    line.querySelector('button')!.click();
+    expect(card.retry.emit).toHaveBeenCalled();
+    card.missing = ['ONE', 'TWO', 'THREE'];
+    fixture.detectChanges();
+    expect(el.querySelector('.missing')!.textContent).toContain('The prices of the lists “ONE”, “TWO” and “THREE” did not load, so their stocks');
+  });
+
+  it('says nothing when every list has its prices', () => {
+    expect(shown().el.querySelector('.missing')).toBeNull();
+  });
+});
+
+// A review (2026-11-28): how far the marked stocks are one bet was said behind "How to read this" only.
+describe('DipCandidatesComponent: how far the marked stocks are one bet, in the market line', () => {
+  it('shows the figures with their names, the sentence on hover', () => {
+    const {fixture, el} = shown({oneBet: 'All 3 of these stocks are in Technology.',
+      together: [{label: 'Moved together', value: 'closely'}, {label: 'In Technology', value: '3 of 3'}]});
+    const facts = el.querySelector('.market-line dl.together')!;
+    expect(Array.from(facts.querySelectorAll(':scope > div')).map(it => [it.querySelector('dt')!.textContent!.trim(), it.querySelector('dd')!.textContent!.trim()]))
+      .toEqual([['Moved together', 'closely'], ['In Technology', '3 of 3']]);
+    expect(fixture.debugElement.query(By.css('.market-line dl.together')).injector.get(MatTooltip).message).toBe('All 3 of these stocks are in Technology.');
+  });
+
+  it('shows nothing there when it is no risk', () => {
+    expect(shown().el.querySelector('dl.together')).toBeNull();
+  });
+});
+
+// A review (2026-11-28): while the lists came in, the counts grew with nothing to say so.
+describe('DipCandidatesComponent: while the first prices come in', () => {
+  it('says how many lists have answered, as a status', () => {
+    const line = shown({stillLoading: 'Still loading: 2 of 6 lists so far.'}).el.querySelector('.still-loading')!;
+    expect(line.textContent!.trim()).toBe('Still loading: 2 of 6 lists so far.');
+    expect(line.getAttribute('role')).toBe('status');
+  });
+
+  it('says nothing once every list has answered', () => {
+    expect(shown().el.querySelector('.still-loading')).toBeNull();
+  });
+});
+
+// A review (2026-11-28): the figures that say "no better than the market" were black beside green marks.
+describe('DipCandidatesComponent: the comparisons with the market in the colour of their sign', () => {
+  it('marks them, and leaves the gains without a colour', () => {
+    const {el} = shown();
+    const figures = Array.from(el.querySelectorAll('.tested-figures dl.facts > div'));
+    const at = (label: string) => figures.find(it => it.querySelector('dt')!.textContent!.trim() === label)!;
+    expect(at('Against the market').classList).toContain('loss');
+    expect(at('Beat the market').classList).toContain('loss');
+    expect(at('DIP BUY, on average').classList.contains('gain') || at('DIP BUY, on average').classList.contains('loss')).toBeFalse();
+  });
+});
+
+// A review (2026-11-28): the strip's figures explained themselves only to a mouse, and the AI's "Wait" on most rows
+// marked DIP BUY was said nowhere as a figure.
+describe('DipCandidatesComponent: the figures and the AI in words', () => {
+  it('says what each figure of the strip is in "How to read this", after the marks', () => {
+    const {el} = shown();
+    const rows = Array.from(el.querySelectorAll('app-about .about-body > dl.figure-meanings > div'));
+    expect(rows.map(it => text(it.querySelector('dt')))).toEqual(
+      ['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+    expect(text(rows[3].querySelector('dd'))).toContain('percentage points');
+    expect(el.querySelector('app-about .about-body')!.firstElementChild!.className).withContext('the marks still first').toBe('meanings');
+  });
+
+  it('counts what the AI said beside its button, in plain words and with no Tab stop', () => {
+    const {el} = shown({aiTally: [{word: 'Buy some', count: 6}, {word: 'Wait', count: 12}]});
+    const tally = el.querySelector<HTMLElement>('.controls .ai-tally')!;
+    expect(text(tally)).toBe('AI · not tested: Buy some 6 Wait 12');
+    expect(tally.querySelector('[tabindex], button, .verdict-pill')).toBeNull();
+  });
+
+  it('says nothing of the AI when it said nothing', () => {
+    const {el} = shown();
+    expect(el.querySelector('.ai-tally')).toBeNull();
+  });
+});
+
+describe('aiTallyOf', () => {
+  it('counts the three words in their order, then the stocks without a view', () => {
+    expect(aiTallyOf(['WAIT', 'BUY SOME', 'WAIT', undefined]))
+      .toEqual([{word: 'Buy some', count: 1}, {word: 'Wait', count: 2}, {word: 'No view', count: 1}]);
+    expect(aiTallyOf(['AVOID'])).toEqual([{word: 'Avoid', count: 1}]);
+    expect(aiTallyOf([undefined, undefined])).withContext('nothing said').toEqual([]);
+  });
+});
+
+describe('DipCandidatesComponent: the order of its lines', () => {
+  // A review (2026-11-28): with the market's line first, the strip that says how far to trust the mark had no place
+  // of its own among some twenty items above the table.
+  it('says what the tests found right under the counts, and the market after it, as context', () => {
+    const {el} = shown({indexLine: '3.0% below its high'});
+    const tested = el.querySelector('.tested-line')!, market = el.querySelector('.market-line')!;
+    expect(tested.compareDocumentPosition(market) & Node.DOCUMENT_POSITION_FOLLOWING).withContext('the market after the tests').toBeTruthy();
   });
 });

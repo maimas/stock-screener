@@ -38,7 +38,8 @@
       </div>
     </div>
 
-    <p class="notice" *ngIf="notice" role="status">
+    <!-- A removal asked about in the table says so where the stock was (see the rows); every other notice here. -->
+    <p class="notice" *ngIf="notice && !removedNotice" role="status">
       {{ notice.text }}
       <button type="button" class="link-button" *ngIf="notice.undo" (click)="undo.emit()">Undo</button>
     </p>
@@ -67,7 +68,7 @@
                  matTooltipClass="multiline-tooltip">
             <span>{{ limitLabel }}</span>
             <span class="field">
-              <input #budget type="number" name="limit" min="0" max="100" step="any" inputmode="decimal" autocomplete="off" [placeholder]="startingLimit"
+              <input #budget type="number" name="limit" min="0" max="100" step="any" inputmode="decimal" autocomplete="off" [placeholder]="limitPlaceholder"
                      [value]="portfolio.lossBudgetPercent ?? ''" (change)="setBudget(budget)" [disabled]="savedIn === 'checking'"
                      [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
           </label>
@@ -91,6 +92,8 @@
         </div>
         <!-- An entry that was not taken: what was there stays, and this line says why. -->
         <p class="problem" id="settings-problem" *ngIf="problem" role="alert">{{ problem }}</p>
+        <!-- A limit of a quarter or more: taken, and said in dollars beside the fields, with what to enter for dollars. -->
+        <p class="limit-warning" *ngIf="!problem && limitWarning" role="status">{{ limitWarning }}</p>
         <!-- What the entries come to, as figures with their names, in the order of the fields over them: what the
              portfolio is worth with its cash, the limit in dollars, the share kept in dollars, and both sides of the
              level picked for taking a profit in its test. Each has its sentence where the pointer rests; the
@@ -102,13 +105,37 @@
           </div>
         </dl>
       </div>
+
+      <!-- The Portfolio view's own AI on this portfolio as it stands: what it leans on and what it lacks, told what
+           the portfolio holds (shares and gains in %, never dollars or its name). Asked by its button only; not
+           tested, and it changes nothing in the plan. Its word on each stock to add is a column of "Could add". -->
+      <section class="ai-stands" *ngIf="canAskStands || standsReading" aria-labelledby="ai-stands-title">
+        <h3 class="ai-stands-title" id="ai-stands-title" tabindex="-1">{{ standsTitle }} <span class="quiet">· {{ notTested }}<ng-container *ngIf="standsAsked"> · asked {{ standsAsked }}</ng-container></span></h3>
+        <ng-container *ngIf="standsReading">
+          <!-- First, in the AI's colour: a review read the answer, and the rows' words in "Could add", before this
+               note, set in grey under them. -->
+          <p class="ai-old" *ngIf="standsOld">{{ standsOld }}: its words here and in "Could add" were for those. Ask again for today's.</p>
+          <dl class="fact-rows">
+            <div *ngFor="let fact of standsFigures; trackBy: trackByLabel">
+              <dt>{{ fact.label }}</dt>
+              <dd>{{ fact.value }}</dd>
+            </div>
+          </dl>
+          <p class="ai-why" *ngIf="standsWhy">{{ standsWhy }}</p>
+        </ng-container>
+        <p class="ai-asking" *ngIf="standsAsking" aria-busy="true">{{ askingStands }}</p>
+        <p class="ai-note" *ngIf="standsNote" role="status">{{ standsNote }}</p>
+        <button type="button" class="link-button ai-ask" *ngIf="canAskStands && !standsAsking" [disabled]="aiBusy"
+                (click)="askAboutPortfolio()" [matTooltip]="askStandsTip" matTooltipClass="multiline-tooltip">{{ askStandsLabel }}</button>
+        <p class="ai-waiting" *ngIf="canAskStands && !standsAsking && standsWaiting" role="status">{{ standsWaiting }}</p>
+      </section>
     </div>
 
     <!-- What the portfolio holds, a stock a row; the "Plan" column says what the plan says about each. The headline
          is one sentence, with its two figures (what it is all worth, and the result so far) set stronger. -->
     <div class="own">
       <h3 class="own-title">{{ ownTitle }}</h3>
-      <span class="headline" *ngIf="hasPositions">{{ summary.count }}<ng-container *ngIf="summary.worth && !loading"> · worth <strong>{{ summary.worth }}</strong> · <strong [class]="summary.tone">{{ summary.result }}</strong> since bought</ng-container></span>
+      <span class="headline" *ngIf="hasPositions">{{ summary.count }}<ng-container *ngIf="summary.worth && !loading"> · worth <strong>{{ summary.worth }}</strong>{{ worthLeavesOut }} · <strong [class]="summary.tone">{{ summary.result }}</strong> since bought</ng-container></span>
       <!-- What the same money would have made in the market, read with the headline: how far the stocks are from
            it, and that it is early while it is. Figures with their names; the sentences are with the explanations. -->
       <dl class="facts own-facts" *ngIf="hasPositions && !loading && ownFacts.length > 0">
@@ -134,7 +161,7 @@
     <div class="holdings-main">
     <div class="table-scroll">
       <a class="skip-over" href="" (click)="skipTable($event)">Skip the table of {{ view.rows.length }} {{ view.rows.length === 1 ? 'holding' : 'holdings' }}</a>
-      <table [class.every]="allColumns">
+      <table [class.every]="allColumns" [class.key]="!allColumns">
         <caption class="visually-hidden">What {{ activeName }} holds: a stock a row, with what the plan says about it</caption>
         <thead>
         <tr>
@@ -160,12 +187,17 @@
           <th scope="col" appTipOnFocus class="num" *ngIf="hasDates" [attr.aria-sort]="sortedAs('market')" [attr.data-order]="wayOf('market')"
               matTooltip="What the market (the S&amp;P 500, an index of 500 large US companies) did since you bought.">
             <button type="button" class="sort" (click)="sortBy('market', $event)">Market since<app-order-place [orders]="orders" column="market"></app-order-place></button></th>
+          <!-- How much the price swings and what speaks against the stock: the same two columns as in "Could add". -->
+          <th scope="col" class="num" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('swings')" [attr.data-order]="wayOf('swings')">
+            <button type="button" class="sort has-help" (click)="sortBy('swings', $event)" [matTooltip]="caseHelp.swings" matTooltipClass="multiline-tooltip">{{ caseColumns.swings }}<app-order-place [orders]="orders" column="swings"></app-order-place></button></th>
           <th scope="col" appTipOnFocus class="num group" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')" matTooltip="What a bad half-year could cost. Where an amount comes from shows when you point at it, and in the details of its stock.">
             <button type="button" class="sort" (click)="sortBy('bad', $event)">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
           <th scope="col" appTipOnFocus class="num" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')" [matTooltip]="typicalHelp">
             <button type="button" class="sort" (click)="sortBy('typical', $event)">Typical<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
           <th scope="col" appTipOnFocus class="num" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')" matTooltip="What a good half-year could add. Where an amount comes from shows when you point at it, and in the details of its stock.">
             <button type="button" class="sort" (click)="sortBy('good', $event)">Good case<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
+          <th scope="col" class="against-head" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')">
+            <button type="button" class="sort has-help" (click)="sortBy('against', $event)" [matTooltip]="caseHelp.against" matTooltipClass="multiline-tooltip">{{ caseColumns.against }}<app-order-place [orders]="orders" column="against"></app-order-place></button></th>
           <th scope="col" class="num group" *ngIf="allColumns" [attr.aria-sort]="sortedAs('shares')" [attr.data-order]="wayOf('shares')">
             <button type="button" class="sort" (click)="sortBy('shares', $event)">Shares<app-order-place [orders]="orders" column="shares"></app-order-place></button></th>
           <th scope="col" appTipOnFocus class="num" *ngIf="allColumns" [attr.aria-sort]="sortedAs('paid')" [attr.data-order]="wayOf('paid')" matTooltip="The average price you paid for one share.">
@@ -178,7 +210,20 @@
         </tr>
         </thead>
         <tbody>
-        <tr *ngFor="let row of rows; trackBy: trackBySymbol">
+        <!-- After a removal asked about here, its notice and Undo stand where the stock was, and the keyboard is on
+             Undo: a review's removal was said only at the top of the box, out of sight, and the focus fell to the
+             page. -->
+        <ng-template #removedRow>
+          <tr class="removed-row" *ngIf="removedNotice as said">
+            <td [attr.colspan]="columnCount">
+              <span class="in-sight"><span role="status">{{ said.text }}</span>&ngsp;
+                <button type="button" class="link-button" *ngIf="said.undo" appFocusWhenShown (click)="undo.emit()">Undo</button></span>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-container *ngFor="let row of rows; let i = index; trackBy: trackBySymbol">
+        <ng-container *ngIf="removedAt === i" [ngTemplateOutlet]="removedRow"></ng-container>
+        <tr>
           <th scope="row">
             <!-- The company's name shows when the symbol is pointed at. Reached with the keyboard, it also says what
                  the cells of its row say to a pointer (the plan's sentence, where the two cases come from): a cell
@@ -221,22 +266,41 @@
             {{ signedMoney(row.view.gain) }}<span class="sub percent" *ngIf="row.view.gainPercent !== undefined"> {{ signedPercent(row.view.gainPercent) }}</span>
           </td>
           <td class="num" *ngIf="hasDates">{{ signedPercent(row.view.indexPercent) }}</td>
-          <td class="num group" [class.over]="row.risk?.overBudget" [matTooltip]="badCaseTooltip(row)" matTooltipClass="multiline-tooltip">
-            {{ badCase(row) }}<span class="sub" *ngIf="row.risk?.overBudget"> over your limit</span>
+          <td class="num swings" *ngIf="hasStockCases" [matTooltip]="caseFor(row.symbol)?.swingsTip || ''" matTooltipClass="multiline-tooltip">
+            <ng-container *ngIf="caseFor(row.symbol)?.swings as swings; else noSwings">{{ swings }}<ng-container *ngIf="caseFor(row.symbol)?.beyondTests"><mat-icon class="beyond" aria-hidden="true">warning</mat-icon><span class="visually-hidden"> beyond what the tests saw</span></ng-container></ng-container>
+            <ng-template #noSwings>—</ng-template>
+          </td>
+          <td class="num group" [class.over]="row.risk?.overBudget && limitKnown" [matTooltip]="badCaseTooltip(row)" matTooltipClass="multiline-tooltip">
+            {{ badCase(row) }}<span class="sub" *ngIf="row.risk?.overBudget && limitKnown"> over your limit</span>
           </td>
           <td class="num typical" [matTooltip]="typicalCaseTooltip(row)" matTooltipClass="multiline-tooltip">{{ typicalCase(row) }}</td>
           <td class="num" [matTooltip]="goodCaseTooltip(row)" matTooltipClass="multiline-tooltip">{{ goodCase(row) }}</td>
+          <td class="against" *ngIf="hasStockCases" [class.speaks]="caseFor(row.symbol)?.against?.length" [matTooltip]="caseFor(row.symbol)?.againstTip || ''" matTooltipClass="multiline-tooltip"><span class="tags">{{ againstText(row.symbol) }}</span><span class="count">{{ againstCount(row.symbol) }}</span></td>
           <td class="num group" *ngIf="allColumns">{{ shareCount(row.view.position.shares) }}</td>
           <td class="num" *ngIf="allColumns">{{ row.view.position.price.toFixed(2) }}</td>
           <td class="num" *ngIf="allColumns">{{ row.view.price === undefined ? '—' : row.view.price.toFixed(2) }}</td>
           <td *ngIf="hasDates && allColumns">{{ day(row) }}</td>
           <td class="row-actions" *ngIf="allColumns">
-            <button mat-icon-button type="button" (click)="remove.emit(row.symbol)"
+            <button mat-icon-button type="button" (click)="askRemove(row.symbol)" [attr.data-remove]="row.symbol"
                     [attr.aria-label]="'Remove ' + row.symbol + ' from what you own'" matTooltip="Remove">
               <mat-icon>close</mat-icon>
             </button>
           </td>
         </tr>
+        <!-- Asked once, in a row of its own under the stock, as before a portfolio is deleted: a review's double click
+             removed two holdings, the next row's button having come under the pointer. Nothing moves under the
+             button now, and the keyboard starts on the answer that keeps it. -->
+        <tr class="ask-row" *ngIf="removing === row.symbol">
+          <td [attr.colspan]="columnCount">
+            <div class="ask in-sight" role="group" [attr.aria-label]="'Remove ' + row.symbol + '?'" (keydown.escape)="keepHolding()">
+              <span class="question">{{ removeQuestion(row) }}</span>
+              <button type="button" class="link-button" appFocusWhenShown (click)="keepHolding()">Keep it</button>
+              <button type="button" class="link-button danger" (click)="confirmRemove()">Remove it</button>
+            </div>
+          </td>
+        </tr>
+        </ng-container>
+        <ng-container *ngIf="removedAt === rows.length" [ngTemplateOutlet]="removedRow"></ng-container>
         </tbody>
         <!-- The two "case" columns added up for the marked stocks, as if their cases came true together: the sums
              of two columns, so a row at the table's foot (they were two sentences beside it). From two marked
@@ -247,7 +311,7 @@
           <td class="num group">{{ sum.bad }}</td>
           <td class="num">{{ sum.typical }}</td>
           <td class="num">{{ sum.good }}</td>
-          <td *ngIf="allColumns" [attr.colspan]="totalsRest"></td>
+          <td *ngIf="totalsRest > 0" [attr.colspan]="totalsRest"></td>
         </tr>
         </tfoot>
       </table>

@@ -8,7 +8,9 @@
 .app-bar {
   position: sticky;
   top: 0;
-  z-index: 3;
+  // Over every layer of the page under it: an open "How to read this" (3, over a table's pinned headings) tied with
+  // the bar and, coming later in the page, painted over it while scrolled (a review, 2026-11-28).
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 8px 24px;
@@ -178,7 +180,7 @@
   position: fixed;
   top: 6px;
   left: 8px;
-  z-index: 4;
+  z-index: 11;
   padding: 6px 12px;
   border-radius: 4px;
   background: var(--surface);

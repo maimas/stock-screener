@@ -141,6 +141,23 @@ describe('SmartTableComponent: rows ordered by several columns', () => {
     expect(place('Dropped')).toBe('2');
   });
 
+  // A review (2026-11-28) found Shift+Enter making the column the only one: its key came with a code and no name,
+  // and Material's heading goes by the code. Both are read now; Shift+Space too.
+  it('takes Shift with Space, and a key that comes with its code alone', () => {
+    const press = (key: string, code: number) => {
+      const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, shiftKey: true});
+      Object.defineProperty(event, 'keyCode', {get: () => code});
+      heading('Dropped').querySelector('.mat-sort-header-container')!.dispatchEvent(event);
+      fixture.detectChanges();
+    };
+    click('Group');
+    press(' ', 32);
+    expect(place('Dropped')).toBe('2');
+    click('Group');
+    press('Unidentified', 13);
+    expect(place('Dropped')).toBe('2');
+  });
+
   it('leaves a column the rows cannot be ordered by alone', () => {
     click('Group');
     click('Note', true);

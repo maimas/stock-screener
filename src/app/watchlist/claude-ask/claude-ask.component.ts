@@ -20,7 +20,7 @@ export const MOST_AT_ONCE = 10;
 const REFUSED: Record<ViewRefusal['refused'], string> = {
   'busy': ASK_BUSY,
   'not-installed': viewFailureText('not-installed'),
-  'failed': 'The AI could not be asked. Try again.',
+  'failed': 'The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".',
 };
 
 /**
@@ -47,7 +47,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
       <button type="button" class="link-button ask-claude" [disabled]="mine || sending" appTipOnFocus [matTooltip]="tip"
               matTooltipClass="multiline-tooltip" (click)="ask()">{{ label }}</button>
       <span class="asked" *ngIf="asked">{{ asked }}</span>
-      <span class="ask-note" role="status">{{ note || groupNote }}</span>
+      <span class="ask-note" role="status" [class.failed]="!!note && noteIsTrouble">{{ note || groupNote }}</span>
     </ng-container>`,
   styles: [`
     :host { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
@@ -59,6 +59,8 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
     .link-button.ask-claude:disabled { color: var(--ink-3); text-decoration: none; cursor: default; }
     .asked, .ask-note { font-size: var(--text-meta); color: var(--ink-3); }
     .ask-note:empty { display: none; }
+    /* Not in the grey of "asked Nov 20" beside it: a review (2026-11-28) took the failure for a date. */
+    .ask-note.failed { color: var(--warn); }
   `]
 })
 export class ClaudeAskComponent implements OnChanges, OnInit, OnDestroy {
@@ -67,10 +69,19 @@ export class ClaudeAskComponent implements OnChanges, OnInit, OnDestroy {
   /** Which stocks of the page move together (the lettered groups of the "Group" column). */
   @Input() tied: TiedGroups = NO_GROUPS;
 
-  readonly tip = ASK_TIP;
+  /**
+   * What the button does; with more stocks than it asks about at once, which ones it takes ("the next 10 (of 18)"):
+   * "10 of these 18" read like ten the reader had picked (a review, 2026-11-28).
+   */
+  get tip(): string {
+    return this.symbols.length > MOST_AT_ONCE
+      ? `${ASK_TIP} Ten at a time: those never asked about first, then those asked longest ago.` : ASK_TIP;
+  }
   available = false;
   /** Why the list was not taken, said beside the button until it is pressed again. */
   note = '';
+  /** The note says that the list could not be asked about, not that the AI is busy with another. */
+  noteIsTrouble = false;
   /** The list is on its way to the server: a second press before the answer would send it again. */
   sending = false;
 
@@ -115,7 +126,7 @@ export class ClaudeAskComponent implements OnChanges, OnInit, OnDestroy {
       return through >= queue.symbols.length && queue.comparing?.length ? COMPARING(queue.comparing[0]) : ASKING(through, queue.symbols.length);
     }
     const count = this.symbols.length;
-    return count > MOST_AT_ONCE ? `Ask AI about ${MOST_AT_ONCE} of these ${count}` : ASK_BUTTON(count);
+    return count > MOST_AT_ONCE ? `Ask AI about the next ${MOST_AT_ONCE} (of ${count})` : ASK_BUTTON(count);
   }
 
   /** Which group of this list's stocks could not be compared the last time, and why; nothing while the list is asked about again. */
@@ -179,6 +190,7 @@ export class ClaudeAskComponent implements OnChanges, OnInit, OnDestroy {
         this.sending = false;
         if (isRefusal(step)) {
           this.note = REFUSED[step.refused];
+          this.noteIsTrouble = step.refused !== 'busy';
         }
       });
     });

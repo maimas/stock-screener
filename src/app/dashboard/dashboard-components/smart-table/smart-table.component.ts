@@ -38,6 +38,9 @@ const WIDE_SCREEN = '(min-width: 700px)';
 /** Where a row may stand at the top of the window: under the bar across the top of the page (48px) and a little air. */
 const UNDER_THE_BAR = 64;
 
+/** The tables that step sideways together, by the name of their group (see `sidewaysGroup`). */
+const SIDEWAYS_GROUPS = new Map<string, Set<SmartTableComponent>>();
+
 @Component({
   selector: "app-smart-table",
   standalone: true,
@@ -89,6 +92,23 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
    */
   @Output()
   public sorted = new EventEmitter<{ active: string, direction: 'asc' | 'desc', further: SortKey[] }>();
+  /**
+   * Tables of a page that step sideways together, by the name the page gives them: "N more columns" over any of
+   * them brings the same column into sight in each.
+   */
+  @Input()
+  set sidewaysGroup(name: string) {
+    this.leaveGroup();
+    this.group = name;
+    if (name) {
+      if (!SIDEWAYS_GROUPS.has(name)) {
+        SIDEWAYS_GROUPS.set(name, new Set());
+      }
+      SIDEWAYS_GROUPS.get(name)!.add(this);
+    }
+  }
+  private group = '';
+
   /** The reader opened or closed a row's details (its button, or a click on the row). */
   @Output()
   public rowToggled = new EventEmitter<{ row: any, open: boolean }>();
@@ -131,6 +151,12 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
   /** Columns are out of sight on the left or on the right of the box the table scrolls in. */
   cutLeft = false;
   cutRight = false;
+  /**
+   * How many columns stand wholly or partly out of sight on the right, behind the pinned column there. Said on the
+   * button that shows them: a review (2026-11-28) found that with "All columns" 14 of 28 columns were out of sight
+   * and the only sign of them was a heading cut at the edge.
+   */
+  hiddenRight = 0;
   private scrollBox?: HTMLElement;
   private readonly onScroll = () => this.updateCut();
 
@@ -187,6 +213,7 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
   }
 
   ngOnDestroy(): void {
+    this.leaveGroup();
     this.media?.removeEventListener('change', this.onMedia);
     this.widths?.disconnect();
     this.scrollBox?.removeEventListener('scroll', this.onScroll);
@@ -216,7 +243,10 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
   };
 
   private readonly onShiftKey = (event: KeyboardEvent) => {
-    const column = event.shiftKey && (event.key === 'Enter' || event.key === ' ') ? this.sortableAt(event.target) : undefined;
+    // Enter and Space as Material's heading tells them, by their key code too: a key that came with its code and no
+    // name went on to Material, which made the column the only one (a review, 2026-11-28).
+    const pressed = event.key === 'Enter' || event.key === ' ' || event.keyCode === 13 || event.keyCode === 32;
+    const column = event.shiftKey && pressed ? this.sortableAt(event.target) : undefined;
     if (column) {
       event.stopPropagation();
       event.preventDefault();
@@ -309,13 +339,112 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
       return;
     }
     const left = box.scrollLeft > 1, right = box.scrollLeft + box.clientWidth < box.scrollWidth - 1;
-    if (left !== this.cutLeft || right !== this.cutRight) {
+    const hidden = right ? this.countHiddenRight(box) : 0;
+    if (left !== this.cutLeft || right !== this.cutRight || hidden !== this.hiddenRight) {
       this.zone.run(() => {
         this.cutLeft = left;
         this.cutRight = right;
+        this.hiddenRight = hidden;
         this.changeDetector.markForCheck();
       });
     }
+  }
+
+  private leaveGroup(): void {
+    const tables = SIDEWAYS_GROUPS.get(this.group);
+    tables?.delete(this);
+    if (tables && !tables.size) {
+      SIDEWAYS_GROUPS.delete(this.group);
+    }
+  }
+
+  /** The table's own headings (not those of a table inside a row's details). */
+  private headings(box: HTMLElement): HTMLElement[] {
+    const row = box.querySelector(':scope > table > thead > tr');
+    return row ? Array.from(row.children) as HTMLElement[] : [];
+  }
+
+  /** The columns that end beyond where the pinned column on the right begins (or the box ends, without one). */
+  private countHiddenRight(box: HTMLElement): number {
+    const cells = this.headings(box);
+    const end = cells.find(cell => cell.classList.contains('toggle-cell'));
+    const edge = (end ?? box).getBoundingClientRect()[end ? 'left' : 'right'];
+    return cells.filter(cell => cell.hasAttribute('data-column') && !cell.classList.contains('mat-mdc-table-sticky'))
+      .filter(cell => cell.getBoundingClientRect().right > edge + 1).length;
+  }
+
+  /** One button over the table's right corner: the next columns while some are out of sight, else back. */
+  scrollSideways(): void {
+    const box = this.scrollBox;
+    if (!box) {
+      return;
+    }
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = calm ? 'auto' : 'smooth';
+    // The tables of the group step with this one (the lists: a column is compared across them, and six clicks did
+    // it before; a review, 2026-11-28). Their columns are not of one width, so each is brought to the same column,
+    // not to the same distance.
+    const together = [this, ...[...(SIDEWAYS_GROUPS.get(this.group) ?? [])].filter(table => table !== this)];
+    if (!this.cutRight) {
+      together.forEach(table => table.scrollBox?.scrollTo({left: 0, behavior}));
+      return;
+    }
+    // The column cut at the right edge comes to stand whole, just right of the pinned ones on the left: nothing is
+    // skipped, and none stands half under them. A step of a fixed width stopped mid-column at some window widths, and
+    // the pinned columns hid the first digits of a figure (a review, 2026-11-28: "+1xx%" read "xx%").
+    const cells = this.headings(box);
+    const end = cells.find(cell => cell.classList.contains('toggle-cell'));
+    const edge = (end ?? box).getBoundingClientRect()[end ? 'left' : 'right'];
+    const next = cells.find(cell => cell.hasAttribute('data-column') && !cell.classList.contains('mat-mdc-table-sticky')
+      && cell.getBoundingClientRect().right > edge + 1);
+    if (next && next.getBoundingClientRect().left - this.pinnedEdge(box, cells) > 1) {
+      const column = next.getAttribute('data-column')!;
+      together.forEach(table => table.bringToPinnedEdge(column, behavior));
+      return;
+    }
+    // A column wider than what can be seen: a step of the box less what is pinned, in this table alone.
+    const pinned = cells.filter(cell => cell.classList.contains('mat-mdc-table-sticky')).reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
+    box.scrollBy({left: Math.max(120, box.clientWidth - pinned - 24), behavior});
+  }
+
+  /**
+   * Where the columns pinned on the left end once they hold their place (the box's left edge without any). Not where
+   * they stand now: a column that is not pinned may stand between two that are ("Group" between "Stock" and the
+   * mark), and slides under them once the table scrolls, so the second one ends further left then. Each pinned
+   * cell holds its offset from the first in its own `left` (Material's).
+   */
+  private pinnedEdge(box: HTMLElement, cells: HTMLElement[]): number {
+    const pinned = cells.filter(cell => cell.classList.contains('mat-mdc-table-sticky') && !cell.classList.contains('toggle-cell'));
+    if (!pinned.length) {
+      return box.getBoundingClientRect().left;
+    }
+    const offset = (cell: HTMLElement) => parseFloat(cell.style.left) || 0;
+    const start = pinned[0].getBoundingClientRect().left - offset(pinned[0]);
+    return start + Math.max(...pinned.map(cell => offset(cell) + cell.getBoundingClientRect().width));
+  }
+
+  /** Scrolls so that this column starts where the pinned columns end; a table without it does not move. */
+  private bringToPinnedEdge(column: string, behavior: ScrollBehavior): void {
+    const box = this.scrollBox;
+    const cells = box ? this.headings(box) : [];
+    const cell = cells.find(it => it.getAttribute('data-column') === column && !it.classList.contains('mat-mdc-table-sticky'));
+    if (box && cell) {
+      box.scrollBy({left: cell.getBoundingClientRect().left - this.pinnedEdge(box, cells), behavior});
+    }
+  }
+
+  /** What that button says under the pointer: in a group, that the other tables come along. */
+  get sidewaysTip(): string {
+    if (this.cutRight) {
+      return this.group ? 'Shows the next columns, in every list at once. Shift with the mouse wheel scrolls one list sideways.'
+        : 'Shows the next columns. Shift with the mouse wheel scrolls sideways too.';
+    }
+    return this.group ? 'Back to the first columns, in every list.' : 'Back to the first columns of this table.';
+  }
+
+  /** The words on that button. */
+  get sidewaysText(): string {
+    return this.cutRight ? `${this.hiddenRight} more ${this.hiddenRight === 1 ? 'column' : 'columns'}` : 'First columns';
   }
 
   trackByIndex(i: number): number {

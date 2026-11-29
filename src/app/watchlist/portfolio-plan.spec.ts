@@ -37,6 +37,41 @@ function portfolio(positions: Position[], o: { cash?: number, limit?: number } =
 }
 
 const kinds = (steps: PlanStep[]) => steps.map(it => it.kind);
+
+// Two reviews saw stocks marked DIP BUY leave "Could add" without a word when a batch of quotes, price history or
+// earnings figures failed, and "What's new" call them "no longer to buy".
+describe('planFor: the stocks that could not be checked today', () => {
+  const YESTERDAY = '2026-11-20';
+  const noHistory = (symbol: string) => makeStock({
+    symbol, price: 80, high52: 100, quarters: reportedQuarters(9, {baseRevenue: 100, latestRevenue: 120}),
+  });
+  const noFigures = (symbol: string) => makeStock({symbol, price: 80, high52: 100, closes: flatCloses(300, 80)});
+  const day = (marks: Record<string, 'D' | 'W' | 'P' | '-'>) => ({s: Object.fromEntries(Object.entries(marks).map(([s, v]) => [s, {p: 80, v}]))});
+
+  it('names a stock marked DIP BUY whose price history did not load: it has no size', () => {
+    const stocks = new Map(STOCKS).set('BE', noHistory('BE'));
+    const plan = planFor(portfolio([]), context({stocks}));
+    expect(plan.unchecked).toEqual(['BE']);
+    expect(plan.recommendations.map(it => it.symbol)).not.toContain('BE');
+  });
+
+  it('names a stock with no mark today that was marked DIP BUY when last checked, and not one that was not', () => {
+    const stocks = new Map(STOCKS).set('CEG', noFigures('CEG')).set('KO', noFigures('KO'));
+    const log: SnapshotLog = {v: 1, days: {[YESTERDAY]: day({CEG: 'D', KO: 'W'}), [TODAY]: day({NVDA: 'D'})}};
+    expect(planFor(portfolio([]), context({stocks, log})).unchecked).toEqual(['CEG']);
+  });
+
+  it('names a stock that is not on the page at all though it was read as DIP BUY earlier today, and leaves out one held', () => {
+    const log: SnapshotLog = {v: 1, days: {[TODAY]: day({GOOGL: 'D', META: 'D', NVDA: 'D'})}};
+    const plan = planFor(portfolio([{symbol: 'META', shares: 1, price: 100}]), context({log}));
+    expect(plan.unchecked).toEqual(['GOOGL']);
+  });
+
+  it('names none when every stock is checked: a mark that changed is news, not a stock that could not be checked', () => {
+    const log: SnapshotLog = {v: 1, days: {[YESTERDAY]: day({AAPL: 'D'}), [TODAY]: day({AAPL: 'W'})}};
+    expect(planFor(portfolio([]), context({log})).unchecked).toEqual([]);
+  });
+});
 const step = (steps: PlanStep[], kind: PlanStep['kind']) => steps.find(it => it.kind === kind)!;
 
 describe('planFor (the plan for one portfolio, from what the page knows today)', () => {

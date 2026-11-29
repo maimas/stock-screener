@@ -154,15 +154,21 @@ test('refuses an answer that is not one of the three words with a reason', () =>
   }
 });
 
-// The sentence is asked for in 25 words and kept whole up to 80, a cap only for an answer gone wrong: three blind
-// reviews in a row (2026-11-28) found reasons cut mid-thought at 25, and the part cut was how much or until when.
-test('cuts the short reason to 6 words, and keeps the sentence whole up to 80', () => {
+// Kept whole up to 80, a cap only for an answer gone wrong: at 25, then 32, three blind reviews in a row (2026-11-28)
+// found reasons cut mid-thought, and the part cut was how much or until when.
+test('cuts the short reason to 6 words, and keeps the sentence whole up to 80 (the recipe asks for 25)', () => {
   const words = n => Array.from({length: n}, (_, i) => `w${i + 1}`).join(' ');
   const made = viewFrom({view: 'BUY SOME', short: words(9), why: words(40), sources: []}, [], NOW).view;
-  assert.equal(made.short, words(6));
+  assert.equal(made.short, `${words(6)}…`, 'few words that were cut say so too: "Wait for the wild swings to" read as whole');
   assert.equal(made.why, `${words(40)}.`, 'a sentence of 40 words is kept whole');
   const long = viewFrom({view: 'BUY SOME', short: 'Cheap', why: words(90), sources: []}, [], NOW).view;
   assert.equal(long.why, `${words(80)}…`, 'a sentence that was cut says so: it does not end as if it were whole');
+  const over = viewFrom({view: 'WAIT', short: 'Results soon', why: `${words(29)}.`, sources: []}, [], NOW).view;
+  assert.equal(over.why, `${words(29)}.`, 'a sentence a few words over the 25 asked for keeps its end');
+  const whole = viewFrom({view: 'WAIT', short: 'Results due in five days.', why: 'It reports soon.', sources: []}, [], NOW).view;
+  assert.equal(whole.short, 'Results due in five days', 'a whole one keeps no "…" and loses its full stop');
+  const cut = viewFrom({view: 'WAIT', short: 'Wait for the wild swings to, settle down', why: 'It swings.', sources: []}, [], NOW).view;
+  assert.equal(cut.short, 'Wait for the wild swings to…', 'no sign before the "…"');
 });
 
 test('the page and this recipe agree on every figure: its name, its least and most, its decimals, its fixed words', () => {

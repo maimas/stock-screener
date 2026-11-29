@@ -34,6 +34,13 @@ export class PriceStatusService {
    * because a reload that fails and says nothing leaves the reader believing the prices are fresh.
    */
   failed = false;
+  /**
+   * Some lists have their prices and some do not: the bar says that some prices could not be loaded, not that every
+   * price on the page is an old one (a review, 2026-11-28: it said "could not be reloaded" while five lists were fresh).
+   */
+  partly = false;
+  /** The names of the lists whose last try failed: the bar names them when it is one or two. */
+  failedNames: string[] = [];
 
   private readonly reloads = new Subject<void>();
   /** Emits each time the prices are asked for again. */

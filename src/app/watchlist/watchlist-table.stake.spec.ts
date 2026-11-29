@@ -1,6 +1,8 @@
 import {ComponentFixture, TestBed} from "@angular/core/testing";
 import {HttpClientTestingModule} from "@angular/common/http/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
+import {By} from "@angular/platform-browser";
+import {PositionPanelComponent} from "./position-panel/position-panel.component";
 import {WatchlistTableComponent} from "./watchlist-table.component";
 import {ClaudeViewService} from "./claude-view.service";
 import {ReadingService} from "./reading.service";
@@ -91,7 +93,7 @@ describe("WatchlistTableComponent: the reader's stake in a stock's details", () 
     page().savePosition({symbol: 'WXYZ', shares: 2, price: 50});
     const stake = stakeOf('WXYZ');
     expect(headings(stake)).toEqual(['What you own of it']);
-    expect(buttons(stake)).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove']);
+    expect(buttons(stake)).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove this holding']);
     expect(stake.querySelector('app-where-it-fits')).withContext('no size without the mark, and no line saying so').toBeNull();
   });
 
@@ -119,18 +121,42 @@ describe("WatchlistTableComponent: the reader's stake in a stock's details", () 
       expect(headings(stake)).toEqual([]);
     });
 
-    it('says in which portfolio a stock is held when the one being shown has none of it, and shows it on a click', () => {
+    // A review (2026-11-28): the details of a stock held in another portfolio showed none of it, beside a button that
+    // switched the whole app (the Portfolio view too) to see it, without a word.
+    it('shows the holding of the portfolio that holds the stock, whichever the app shows, and leaves the app as it was', () => {
+      const shownBefore = page().book.active;
+      const stake = stakeOf('WXYZ');
+      expect(headings(stake)).withContext('Savings is shown and holds none of it; Portfolio does').toEqual(['What you own of it in Portfolio']);
+      expect(say(chooser(stake)!.querySelector('.record-in-label'))).withContext('where it is held first').toBe('You hold this in Portfolio. Record in');
+      expect(chooser(stake)!.getAttribute('aria-label')).toBe('Portfolio that what you record goes into');
+      expect(names(stake)).toEqual(['Portfolio', 'Savings']);
+      const pressed = Array.from(chooser(stake)!.querySelectorAll('button.name[aria-pressed="true"]')).map(say);
+      expect(pressed).withContext('the pressed button is the portfolio shown').toEqual(['Portfolio']);
+      expect(page().book.active).withContext('the app still shows Savings').toBe(shownBefore);
+    });
+
+    it('shows another portfolio there on a click, for this stock only, and says where the stock is held', () => {
+      const shownBefore = page().book.active;
+      const savings = Array.from(chooser(stakeOf('WXYZ'))!.querySelectorAll<HTMLButtonElement>('button.name')).find(it => say(it) === 'Savings')!;
+      savings.click();
+      fixture.detectChanges();
       const stake = stakeOf('WXYZ');
       expect(stake.querySelector('app-position-panel')).withContext('Savings holds none of it').toBeNull();
       expect(say(chooser(stake)!.querySelector('.record-in-label'))).toBe('You hold this in Portfolio.');
       expect(chooser(stake)!.getAttribute('aria-label')).toBe('Portfolio whose holding is shown');
-      expect(names(stake)).toEqual(['Portfolio', 'Savings']);
-      chooser(stake)!.querySelector<HTMLButtonElement>('button.name')!.click();
+      expect(page().book.active).toBe(shownBefore);
+    });
+
+    it('records a change made there in the portfolio it shows, not in the one the app shows', () => {
+      const shownBefore = page().book.active;
+      stakeOf('WXYZ');
+      const panel = fixture.debugElement.query(By.directive(PositionPanelComponent)).componentInstance as PositionPanelComponent;
+      panel.save.emit({symbol: 'WXYZ', shares: 3, price: 50});
       fixture.detectChanges();
-      const shown = stakeOf('WXYZ');
-      expect(headings(shown)).toEqual(['What you own of it in Portfolio']);
-      expect(say(chooser(shown)!.querySelector('.record-in-label'))).toBe('Record in');
-      expect(chooser(shown)!.getAttribute('aria-label')).toBe('Portfolio that what you record goes into');
+      const named = (name: string) => page().book.portfolios.find(it => it.name === name)!;
+      expect(named('Portfolio').positions['WXYZ'].shares).toBe(3);
+      expect(named('Savings').positions['WXYZ']).toBeUndefined();
+      expect(page().book.active).toBe(shownBefore);
     });
   });
 });

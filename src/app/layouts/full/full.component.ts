@@ -36,6 +36,13 @@ export class FullComponent {
 
   /** What the bar says then: that the prices could not be loaded, and how old the ones on the page are. */
   get failedText(): string {
+    if (this.status.partly) {
+      // Which list, where the bar has room to say it (a review, 2026-11-28: the bar named none, and the list itself
+      // showed its old prices with nothing to mark them).
+      const names = this.status.failedNames;
+      return names.length === 1 ? `Prices of ${names[0]} could not be loaded.`
+        : names.length === 2 ? `Prices of ${names[0]} and ${names[1]} could not be loaded.` : 'Some prices could not be loaded.';
+    }
     return this.asOf ? `Prices could not be reloaded. Showing those of ${this.asOf}.` : 'Prices could not be loaded.';
   }
 
