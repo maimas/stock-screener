@@ -1,4 +1,4 @@
-import {buildMove, checkMove, MoveAccount, MoveInput} from './move';
+import {buildMove, checkMove, MoveAccount, MoveInput, moveWith} from './move';
 import {buildBuyPlan, PlanCandidate} from '../buy-plan/buy-plan';
 
 // The buy move: one purchase across the owner's portfolios. Made-up portfolios, symbols, prices and amounts.
@@ -157,6 +157,35 @@ describe('buildMove', () => {
     const move = buildMove(input({owned}));
     const scoreOfAAA = [...move.plan.picks, ...move.plan.leftOut].find(x => x.symbol === 'AAA')!.score!;
     expect(scoreOfAAA.notes.fit.join(' ')).toContain('of the 2 portfolios counted already in it');
+  });
+});
+
+describe('moveWith', () => {
+  const cases = {bad: 30, typical: 3, good: 60};
+  const candidates: PlanCandidate[] = [{symbol: 'AAA', cases, context: {}}, {symbol: 'BBB', cases, context: {}}];
+  const first: MoveAccount = {id: 'p1', name: 'First', value: 10_000, cashToUse: 2_000, budgetPercent: 5, limitPercent: 50, held: {}, wholeShares: true};
+  const second: MoveAccount = {id: 'p2', name: 'Second', value: 5_000, cashToUse: 1_000, budgetPercent: 5, limitPercent: 50, held: {}};
+  const input: MoveInput = {accounts: [first, second], candidates, holdings: [], correlation: () => 0.3, owned: () => 0, prices: {AAA: 40, BBB: 300}};
+
+  it('shows the amounts given, in the portfolio given, with shares and cash kept, and keeps the engine\'s reasons', () => {
+    const base = buildMove(input);
+    const other = moveWith(input, base, [{account: 'p1', symbol: 'BBB', amount: 900}, {account: 'p2', symbol: 'AAA', amount: 250}]);
+    expect(other.accounts.map(a => a.lines.map(l => [l.symbol, l.amount, l.shares]))).toEqual([[['BBB', 900, 3]], [['AAA', 250, 6.25]]]);
+    expect(other.accounts[0].kept).toBe(1_100);
+    expect(other.invested).toBe(1_150);
+    expect(other.accounts[0].lines[0].bad).toBeCloseTo(-270, 6);
+    expect(other.nothing).toBeUndefined();
+  });
+
+  it('keeps an amount that breaks a rule as it is: the flags say so, the amounts are not fixed', () => {
+    const base = buildMove(input);
+    const over = moveWith(input, base, [{account: 'p2', symbol: 'AAA', amount: 5_000}]);
+    expect(over.accounts[1].lines[0].amount).toBe(5_000);
+    expect(over.accounts[1].kept).toBe(0);
+  });
+
+  it('says "buy nothing" for amounts that buy nothing', () => {
+    expect(moveWith(input, buildMove(input), []).nothing).toBe('These amounts buy nothing.');
   });
 });
 

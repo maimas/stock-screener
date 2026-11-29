@@ -223,6 +223,39 @@ export function buildMove(input: MoveInput): Move {
 }
 
 /**
+ * The move with other amounts, the owner's or the AI's: each stock in the portfolio given, with its shares and the
+ * cash it leaves, the engine's reasons kept where the engine bought the same stock there. An amount that breaks a
+ * rule stays as it is (`checkMove` says what it breaks); shares are worked out, never rounded into the amount.
+ */
+export function moveWith(input: MoveInput, base: Move, amounts: MoveAmount[]): Move {
+  const accounts = input.accounts.map(a => {
+    const engine = base.accounts.find(it => it.id === a.id);
+    const lines: MoveLine[] = amounts.filter(it => it.account === a.id && it.amount > 0).map(it => {
+      const price = input.prices[it.symbol];
+      const cases = candidateOf(input, it.symbol)?.cases;
+      const was = engine?.lines.find(l => l.symbol === it.symbol);
+      const shares = price > 0 ? (a.wholeShares ? Math.floor(it.amount / price) : Math.floor(it.amount / price * 100) / 100) : 0;
+      return {
+        symbol: it.symbol, amount: it.amount, shares, ...(price > 0 ? {price} : {}),
+        placeWhy: was?.placeWhy ?? '', amountWhy: was?.amountWhy ?? '',
+        ...(!a.wholeShares && price > 0 && it.amount < price ? {partShare: true} : {}),
+        bad: cases ? -it.amount * cases.bad / 100 : 0, typical: cases ? it.amount * cases.typical / 100 : 0,
+        good: cases ? it.amount * cases.good / 100 : 0,
+      };
+    });
+    return accountOf(a, lines, [], noneWhy(a) || 'These amounts buy nothing here.', input, 'The cash these amounts leave.');
+  });
+  const invested = sum(accounts.map(a => a.invested));
+  const totals: Record<string, number> = {};
+  accounts.forEach(a => a.lines.forEach(l => totals[l.symbol] = (totals[l.symbol] ?? 0) + l.amount));
+  return {
+    ...base, accounts, invested, kept: sum(accounts.map(a => a.kept)),
+    mix: evaluateAmounts(base.input, totals),
+    ...(invested < 1 ? {nothing: 'These amounts buy nothing.'} : {nothing: undefined}),
+  };
+}
+
+/**
  * Re-checks amounts against each portfolio's rules, the way the move keeps them: its cash to use, its limit for one
  * stock (with what it holds of it), its loss budget for this purchase, and one share where the broker sells whole
  * shares only; and says when a stock is bought in two portfolios. Never changes an amount.

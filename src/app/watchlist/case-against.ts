@@ -333,6 +333,11 @@ const ROWS: Record<FactKey, { label: string, help: string }> = {
   },
 };
 
+/** A fact's name and what it is, as the side-by-side block says them: for any other place that shows the same fact. */
+export function factName(key: FactKey): { label: string, help: string } {
+  return ROWS[key];
+}
+
 /** The parts of the block and the rows of each, in order. "Context" is the word a stock's details use for the second. */
 const PARTS: { title: string, note: string, rows: FactKey[] }[] = [
   {title: 'Tested', note: 'what the mark rests on, and what stocks that swing like it did in tests', rows: ['dropped', 'growing', 'swings', 'fell', 'bad', 'typical', 'good', 'beyond']},
