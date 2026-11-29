@@ -253,9 +253,12 @@ describe('PositionsCardComponent, in everyday words', () => {
   });
 
   it('explains the limit, with the value the plan starts from', () => {
+    // Blind review 62: the Buy plan's own loss setting stood beside this one with nothing to tell them apart.
     expect(new PositionsCardComponent().limitTooltip).toBe(
       'The most you are willing to lose on one stock in a bad half-year, as a share of this portfolio. ' +
-      'Until you enter your own number the plan starts from 10.');
+      'Until you enter your own number the plan starts from 10. The Buy plan\'s "Loss budget for this purchase" ' +
+      'is another: what its picks together may lose.');
+    expect(new PositionsCardComponent().limitTooltip.split(/\s+/).length).toBeLessThanOrEqual(50);
   });
 
   // The sentence stands beside the two fields, so it names the field to fill in rather than saying "above".

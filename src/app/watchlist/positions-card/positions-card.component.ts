@@ -395,7 +395,9 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    */
   readonly limitPlaceholder = 'not set';
   readonly limitTooltip = 'The most you are willing to lose on one stock in a bad half-year, as a share of this portfolio. ' +
-    `Until you enter your own number the plan starts from ${DEFAULT_LIMIT_PERCENT}.`;
+    `Until you enter your own number the plan starts from ${DEFAULT_LIMIT_PERCENT}. ` +
+    // Blind review 62 found the Buy plan's own loss setting beside this one with nothing to tell them apart.
+    'The Buy plan\'s "Loss budget for this purchase" is another: what its picks together may lose.';
   /** What "Held" counts against: the plan keeps a stock for the 26 weeks the tests followed. */
   readonly heldColumnTooltip = 'How long you have held it. The tests followed each stock for 26 weeks (6 months), ' +
     'so the plan keeps it that long.';
