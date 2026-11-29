@@ -1,6 +1,8 @@
 import {Component} from '@angular/core';
 import {NgForOf, NgIf} from '@angular/common';
 import {FormsModule} from '@angular/forms';
+import {MatAutocompleteModule} from '@angular/material/autocomplete';
+import {SymbolSuggestComponent} from '../shared/symbol-suggest/symbol-suggest.component';
 import {concat, Observable, reduce} from 'rxjs';
 import {MicrosoftMoneyService, Stock} from '../api/microsoft-money.service';
 import {DipCandidatesComponent, MarkCounts} from '../watchlist/dip-candidates/dip-candidates.component';
@@ -29,7 +31,7 @@ type ScreenState = 'idle' | 'loading' | 'done' | 'error';
 @Component({
   selector: 'app-screener',
   standalone: true,
-  imports: [NgIf, NgForOf, FormsModule, DipCandidatesComponent],
+  imports: [NgIf, NgForOf, FormsModule, MatAutocompleteModule, DipCandidatesComponent, SymbolSuggestComponent],
   templateUrl: './screener.component.html',
   styleUrls: ['./screener.component.scss'],
 })

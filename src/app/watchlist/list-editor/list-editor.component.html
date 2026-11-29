@@ -34,8 +34,10 @@
   <div class="line">
     <form class="field" (ngSubmit)="submitSymbol()">
       <label [for]="'list-add-' + list.id">Add a stock</label>
-      <input [id]="'list-add-' + list.id" class="symbol" type="text" name="symbol" maxlength="10" autocomplete="off"
-             autocapitalize="characters" spellcheck="false" placeholder="Symbol" [(ngModel)]="symbol">
+      <input #symbolField [id]="'list-add-' + list.id" class="symbol" type="text" name="symbol" maxlength="40" autocomplete="off"
+             autocapitalize="characters" spellcheck="false" placeholder="Symbol or company" [(ngModel)]="symbol"
+             [matAutocomplete]="symbolSuggest.panel">
+      <app-symbol-suggest #symbolSuggest [for]="symbolField" [exclude]="list.symbols" (picked)="submitSymbol()"></app-symbol-suggest>
       <button mat-stroked-button type="submit" [disabled]="!symbol.trim() || checking">{{ checking ? 'Checking' : 'Add' }}</button>
     </form>
     <span class="problem" *ngIf="problem" role="alert">{{ problem }}</span>

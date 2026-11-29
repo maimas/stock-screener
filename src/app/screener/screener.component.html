@@ -22,12 +22,13 @@
 
         <div class="field">
           <label for="custom-symbols">Or paste symbols</label>
-          <textarea id="custom-symbols" class="symbols-input" rows="3"
-                    placeholder="AAPL, MSFT, TSLA …"
+          <textarea #customField id="custom-symbols" class="symbols-input" rows="3"
+                    placeholder="AAPL, MSFT, TSLA …" [matAutocomplete]="customSuggest.panel"
                     [(ngModel)]="customSymbols"
                     (ngModelChange)="onCustomChange()"
                     autocapitalize="characters"
                     spellcheck="false"></textarea>
+          <app-symbol-suggest #customSuggest [for]="customField" [multi]="true"></app-symbol-suggest>
           <span class="field-hint" *ngIf="!selectedListLabel && customSymbols.trim()">
             {{ symbolsToScreen.length }} {{ symbolsToScreen.length === 1 ? 'symbol' : 'symbols' }}
           </span>

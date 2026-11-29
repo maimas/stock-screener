@@ -51,16 +51,14 @@
     <mat-button-toggle value="decision" matTooltip="What a mark rests on, and the context most worth a glance">Key columns</mat-button-toggle>
     <mat-button-toggle value="all" matTooltip="Every column, including context the marks do not use">All columns</mat-button-toggle>
   </mat-button-toggle-group>
-  <!-- A stock is found by its symbol or its company's name: Enter opens its row. A native list of the stocks in the
-       lists offers them while typing. -->
+  <!-- A stock is found by its symbol or its company's name: Enter opens its row. The stocks in the lists that fit
+       are offered while typing; picking one opens it. -->
   <form class="find" role="search" (ngSubmit)="findStock()">
     <label class="visually-hidden" for="find-stock">Find a stock in your lists, by its symbol or its company's name</label>
-    <input id="find-stock" type="search" name="find" autocomplete="off" spellcheck="false" maxlength="40"
-           placeholder="Find a stock   /" list="find-stock-options" aria-describedby="find-stock-problem"
+    <input #findField id="find-stock" type="search" name="find" autocomplete="off" spellcheck="false" maxlength="40"
+           placeholder="Find a stock   /" aria-describedby="find-stock-problem" [matAutocomplete]="findSuggest.panel"
            [(ngModel)]="findText" (input)="findProblem = ''; findNote = ''">
-    <datalist id="find-stock-options">
-      <option *ngFor="let it of findable; trackBy: trackBySymbolOf" [value]="it.symbol">{{ it.name }}</option>
-    </datalist>
+    <app-symbol-suggest #findSuggest [for]="findField" [known]="findable" (picked)="findStock()"></app-symbol-suggest>
     <span class="find-problem" id="find-stock-problem" role="status">{{ findProblem }}</span>
     <span class="find-note" role="status">{{ findNote }}</span>
   </form>
