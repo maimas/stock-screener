@@ -29,6 +29,10 @@ export type Portfolio = {
    * the levels that passed the take-profit test (pre-registered #9). Theirs to choose; none until they pick one.
    */
   takeProfitPercent?: number
+  /** The Buy plan's loss budget for one purchase, as % of the portfolio: above 0 and at most 50. None until changed. */
+  planBudgetPercent?: number
+  /** The ids of the owner's other portfolios whose holdings the Buy plan counts as owned too. None until ticked. */
+  countWith?: string[]
   /** Only in files written before portfolios had names; the save time now belongs to the whole book. */
   savedAt?: string
   positions: Record<string, Position>
@@ -219,6 +223,16 @@ export function parsePortfolio(text: string): Portfolio | undefined {
       return undefined;
     }
     portfolio.takeProfitPercent = raw.takeProfitPercent;
+  }
+  // The Buy plan's settings came later: an odd value is dropped rather than refusing the owner's whole book.
+  if (isPositive(raw.planBudgetPercent) && raw.planBudgetPercent <= 50) {
+    portfolio.planBudgetPercent = raw.planBudgetPercent;
+  }
+  if (Array.isArray(raw.countWith)) {
+    const ids: string[] = raw.countWith.filter((id: unknown): id is string => typeof id === 'string' && id.trim() !== '');
+    if (ids.length) {
+      portfolio.countWith = [...new Set(ids)];
+    }
   }
   if (typeof raw.savedAt === 'string' && !isNaN(Date.parse(raw.savedAt))) {
     portfolio.savedAt = raw.savedAt;

@@ -2,8 +2,15 @@
   <mat-card-content>
     <div class="head">
       <h2 class="title" id="buy-plan-title">{{ title }}</h2>
-      <span class="headline" *ngIf="!loading && view?.headline">{{ view?.headline }}</span>
     </div>
+    <!-- The answer in three lines: what to buy and how much, the bad case against the loss budget, and where the AI
+         differs (only where it can be asked). Each with what it rests on and, at the pointer and the keyboard, why. -->
+    <ul class="headline" *ngIf="!loading && headLines.length">
+      <li *ngFor="let line of headLines; trackBy: byKey" [attr.data-key]="line.key">
+        <span class="line" tabindex="0" [matTooltip]="line.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ line.text }}</span>
+        <span class="tag" [attr.data-tag]="line.tag" [matTooltip]="tagHelp[line.tag]">{{ line.tag }}</span>
+      </li>
+    </ul>
 
     <p class="empty waiting" *ngIf="loading" aria-busy="true">Working it out from today's prices.</p>
 
@@ -33,19 +40,30 @@
             </dd>
           </div>
         </dl>
+
+        <!-- The owner weighs what all their accounts hold: the portfolios ticked here count as owned in each stock's fit
+             and in "What you really own". The choice is kept with this portfolio. -->
+        <fieldset class="count-with" *ngIf="others.length">
+          <legend>Also count what you own in</legend>
+          <label *ngFor="let o of others"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
+        </fieldset>
+        <!-- Two columns where the window is wide: the picks on the left, the AI's review and what explains the plan on
+             the right (at 1920 the table took half the box and left the other half empty). One column otherwise. -->
+        <div class="columns">
+        <div class="main">
         <p class="own" *ngIf="own" role="status">
           Figures of your amounts. <button type="button" class="link" (click)="backToPlan()">Back to the plan</button>
         </p>
 
         <div class="table-scroll">
-          <table>
+          <table class="picks">
             <caption class="visually-hidden">The stocks of the plan, with how much to buy of each and why</caption>
             <thead>
             <tr>
               <th scope="col" [attr.aria-sort]="sortedAs('symbol')" [attr.data-order]="wayOf('symbol')"><button type="button" class="sort-head" (click)="sortBy('symbol', $event)">Stock<app-order-place [orders]="orders" column="symbol"></app-order-place></button></th>
               <th scope="col" *ngIf="hasGroups" [attr.aria-sort]="sortedAs('group')" [attr.data-order]="wayOf('group')"><button type="button" class="sort-head" (click)="sortBy('group', $event)" matTooltip="Stocks under one letter moved together over the past year.">Group<app-order-place [orders]="orders" column="group"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('amount')" [attr.data-order]="wayOf('amount')"><button type="button" class="sort-head" (click)="sortBy('amount', $event)" matTooltip="How much to buy. Type your own amount to see its figures.">Buy<app-order-place [orders]="orders" column="amount"></app-order-place></button></th>
-              <th scope="col" class="num" [attr.aria-sort]="sortedAs('risk')" [attr.data-order]="wayOf('risk')"><button type="button" class="sort-head" (click)="sortBy('risk', $event)" matTooltip="Its share of a bad half-year of the plan: the plan sizes the picks so that the shares are equal.">Risk share<app-order-place [orders]="orders" column="risk"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('risk')" [attr.data-order]="wayOf('risk')"><button type="button" class="sort-head" (click)="sortBy('risk', $event)" matTooltip="Its share of a bad half-year of the plan: the plan sizes the picks so that the shares are equal. The largest share fills the bar.">Risk share<app-order-place [orders]="orders" column="risk"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('score')" [attr.data-order]="wayOf('score')"><button type="button" class="sort-head" (click)="sortBy('score', $event)" matTooltip="0 to 100: fit 45, tested 35, context 20. The weights were not tested.">Score<app-order-place [orders]="orders" column="score"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head" (click)="sortBy('bad', $event)" matTooltip="Its own tested bad case at this amount: 1 in 10 half-years ended worse.">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')"><button type="button" class="sort-head" (click)="sortBy('typical', $event)" matTooltip="Its tested middle half-year at this amount.">Typical<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
@@ -62,7 +80,8 @@
                 <input type="number" min="0" step="50" [value]="amountOf(row)" (change)="setAmount(row.symbol, $event)"
                        [attr.aria-label]="'Buy ' + row.symbol + ', dollars'" [matTooltip]="row.amountWhy" matTooltipClass="multiline-tooltip" appTipOnFocus>
               </td>
-              <td class="num"><span tabindex="0" [matTooltip]="row.amountWhy" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.riskShare }}</span></td>
+              <td class="num risk"><span class="risk-bar" aria-hidden="true"><span class="fill" [style.width.%]="row.riskBar"></span></span><span
+                class="figure" tabindex="0" [matTooltip]="row.riskTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.riskShare }}</span></td>
               <td class="num"><span tabindex="0" [matTooltip]="row.scoreTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.score }}</span></td>
               <td class="num loss">{{ row.bad }}</td>
               <td class="num" [class.loss]="row.n.typical < 0" [class.gain]="row.n.typical > 0">{{ row.typical }}</td>
@@ -73,6 +92,74 @@
             </tbody>
           </table>
         </div>
+
+        <!-- Recording what was bought: the page's form for several purchases, filled in from the plan (or the amounts
+             typed over). Nothing is bought here and nothing is recorded until the form is saved. -->
+        <div class="actions" *ngIf="!adding">
+          <button type="button" class="add-these" (click)="addThese()">Add these</button>
+          <span class="action-note">Records what you bought at your broker; nothing is bought here.</span>
+        </div>
+        <app-purchases-form *ngIf="adding" [lines]="addLines" [today]="today" [cash]="cash" [keep]="keep" [portfolio]="portfolio"
+                            (trades)="recorded($event)" (cancel)="adding = false"></app-purchases-form>
+        </div>
+
+        <div class="side">
+        <!-- The AI's review of this plan: a second opinion, not tested. Its amounts are worked out by the engine before
+             they are shown, and a proposal that spends more than the cash or breaks the budget is flagged, never fixed. -->
+        <section class="ai-review" *ngIf="portfolioId" aria-labelledby="buy-plan-ai-title">
+          <h3 class="side-title" id="buy-plan-ai-title">AI review <span class="tag" data-tag="AI" [matTooltip]="tagHelp['AI']">AI</span></h3>
+          <ng-container *ngIf="review as r; else notYet">
+            <p class="verdict"><strong>{{ r.verdict }}.</strong> {{ r.summary }}</p>
+            <p class="flag" *ngFor="let f of r.flags">{{ f }}</p>
+            <dl class="facts ai-facts">
+              <div *ngFor="let f of r.figures" class="fact" [attr.data-key]="f.key">
+                <dt>{{ f.label }}</dt>
+                <dd><span class="value" [class.loss]="f.value.startsWith('−')" [class.gain]="f.value.startsWith('+')">{{ f.value }}</span></dd>
+              </div>
+            </dl>
+            <div class="table-scroll">
+              <table class="ai-picks">
+                <caption class="visually-hidden">What the AI said of each pick, with the plan's amount and the AI's</caption>
+                <thead>
+                <tr>
+                  <th scope="col">Stock</th>
+                  <th scope="col" class="num">Plan</th>
+                  <th scope="col" class="num">AI</th>
+                  <th scope="col">Says</th>
+                  <th scope="col">Why</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr *ngFor="let row of r.rows">
+                  <th scope="row">{{ row.symbol }}</th>
+                  <td class="num">{{ row.planAmount }}</td>
+                  <td class="num">{{ row.aiAmount }}</td>
+                  <td class="says">{{ row.action }}</td>
+                  <td class="said">{{ row.why || '—' }}</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="board-note" *ngIf="r.add.length">For a second look: <span *ngFor="let a of r.add; let last = last"><strong>{{ a.symbol }}</strong> {{ a.why }}{{ last ? '' : '; ' }}</span></p>
+            <p class="board-note" *ngIf="r.watch.length">To watch: {{ r.watch.join('; ') }}</p>
+            <p class="board-note" *ngIf="r.sources.length">Read: <ng-container *ngFor="let src of r.sources; let last = last"><a [href]="src.url" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>{{ last ? '' : ', ' }}</ng-container></p>
+            <div class="actions">
+              <button type="button" class="add-these" (click)="useAi()">Use the AI's amounts</button>
+              <button type="button" class="link" (click)="askAi()">Ask again</button>
+              <span class="action-note">Asked {{ r.asked }}; the AI's opinion, not tested.</span>
+            </div>
+          </ng-container>
+          <ng-template #notYet>
+            <p class="board-note" role="status" *ngIf="aiStep === 'asking'">The AI is reviewing the plan; it can take five minutes.</p>
+            <p class="board-note" role="status" *ngIf="aiStep === 'busy'">The AI is answering another question; ask again in a minute.</p>
+            <p class="board-note" role="status" *ngIf="aiStep === 'not-installed'">Claude Code is not set up on this computer, so the AI cannot review the plan.</p>
+            <p class="board-note" role="status" *ngIf="aiStep === 'failed'">The AI could not review the plan this time.</p>
+            <div class="actions" *ngIf="aiStep !== 'asking'">
+              <button type="button" class="add-these" (click)="askAi()">Ask AI to review</button>
+              <span class="action-note">A second opinion on the picks and amounts; not tested.</span>
+            </div>
+          </ng-template>
+        </section>
 
         <details class="more-block" *ngIf="v.leftOut.length">
           <summary>Not in the plan ({{ v.leftOut.length }})</summary>
@@ -112,7 +199,72 @@
           </div>
         </details>
 
+        <!-- The funds held, opened up into the stocks they hold (their ten largest, from MSN): what the plan's fit
+             counts as owned, now and once the plan is bought. -->
+        <details class="more-block" *ngIf="really as r">
+          <summary>What you really own</summary>
+          <div class="table-scroll">
+            <table class="really">
+              <caption class="visually-hidden">The largest shares of the portfolio with its funds opened up, now and after the plan</caption>
+              <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col" class="num">Now</th>
+                <th scope="col" class="num">After the plan</th>
+                <th scope="col">Through funds</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr *ngFor="let e of r.rows" [class.bought]="e.bought">
+                <th scope="row">{{ e.symbol }}</th>
+                <td class="num">{{ e.now }}</td>
+                <td class="num">{{ e.after }}</td>
+                <td>{{ e.through || '—' }}</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="board-note">Seen of each fund: <span *ngFor="let f of r.funds; let last = last">{{ f }}{{ last ? '.' : '; ' }}</span></p>
+        </details>
+
+        <!-- The forward record (pre-registered #13): what each rule bought each week on paper, judged 26 weeks on. -->
+        <details class="more-block" *ngIf="scoreboard as board">
+          <summary>Rule scoreboard</summary>
+          <p class="board-note">{{ board.note }}</p>
+          <div class="table-scroll">
+            <table class="scoreboard">
+              <caption class="visually-hidden">How each way of buying did, a week bought on paper and judged 26 weeks later</caption>
+              <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col" class="num">Weeks</th>
+                <th scope="col" class="num">Judged</th>
+                <th scope="col" class="num">Average</th>
+                <th scope="col" class="num">Typical</th>
+                <th scope="col" class="num">1 in 10</th>
+                <th scope="col" class="num">Lost money</th>
+                <th scope="col" class="num">Against the market</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr *ngFor="let r of board.rows" [class.early]="r.tooEarly">
+                <th scope="row">{{ r.name }}</th>
+                <td class="num">{{ r.weeks }}</td>
+                <td class="num">{{ r.scored }}</td>
+                <td class="num">{{ r.average }}</td>
+                <td class="num">{{ r.typical }}</td>
+                <td class="num">{{ r.oneInTen }}</td>
+                <td class="num">{{ r.lost }}</td>
+                <td class="num">{{ r.market }}</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
         <p class="about"><app-more key="buy-plan-about" [text]="about"></app-more></p>
+        </div>
+        </div>
       </ng-container>
     </ng-container>
   </mat-card-content>

@@ -194,3 +194,22 @@ test('loads the app\'s verdict code without loading Angular', () => {
   assert.ok(loaded.some(file => file.endsWith('src/app/watchlist/signal.ts')), 'the verdict comes from the app');
   assert.deepEqual(loaded.filter(file => file.includes('@angular') || file.includes('microsoft-money.service')), []);
 });
+
+test('after a day is recorded, records the week\'s shadow purchase under keys of its own', async () => {
+  const result = await run();
+  assert.equal(result.ok, true);
+  const status = await readJson('shadow-status');
+  assert.equal(status.ok, true);
+  assert.equal(status.day, DAY);
+  const books = await readJson('shadow-books');
+  assert.ok(books.batches.some(b => b.book === 'reference' && b.rule === 'buy-plan'), 'the Buy plan of the made-up $10,000');
+  assert.ok(books.batches.some(b => b.book === 'reference' && b.rule === 'market'), 'the market fund beside it');
+  assert.equal((await readJson('log')).shadow, undefined);
+});
+
+test('the shadow purchase runs the Buy plan engine without loading Angular', async () => {
+  await run();
+  const loaded = Object.keys(require.cache).map(file => file.replace(/\\/g, '/'));
+  assert.ok(loaded.some(file => file.endsWith('src/app/watchlist/buy-plan/buy-plan.ts')), 'the plan comes from the app');
+  assert.deepEqual(loaded.filter(file => file.includes('@angular') || file.includes('microsoft-money.service')), []);
+});

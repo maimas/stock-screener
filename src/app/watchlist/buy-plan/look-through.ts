@@ -84,3 +84,21 @@ export function lookThrough(held: { symbol: string, value: number }[], funds: Re
   exposures.sort((a, b) => b.total - a.total || a.symbol.localeCompare(b.symbol));
   return {exposures, funds: opened};
 }
+
+/**
+ * The exposures once a purchase is made from cash: what it buys is held directly, and the portfolio is worth the same
+ * (cash became shares). Largest first.
+ */
+export function afterPurchase(seen: LookThrough, amounts: Record<string, number>, portfolioValue: number): Exposure[] {
+  const bySymbol = new Map(seen.exposures.map(e => [e.symbol, {...e, viaFunds: [...e.viaFunds]}]));
+  for (const [symbol, dollars] of Object.entries(amounts)) {
+    if (!(dollars > 0)) {
+      continue;
+    }
+    const e = bySymbol.get(symbol) ?? {symbol, direct: 0, viaFunds: [], total: 0, share: 0};
+    bySymbol.set(symbol, {...e, direct: e.direct + dollars, total: e.total + dollars});
+  }
+  return [...bySymbol.values()]
+    .map(e => ({...e, share: portfolioValue > 0 ? e.total / portfolioValue : 0}))
+    .sort((a, b) => b.total - a.total || a.symbol.localeCompare(b.symbol));
+}

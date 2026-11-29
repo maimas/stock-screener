@@ -1,0 +1,295 @@
+import {ComponentFixture, TestBed} from "@angular/core/testing";
+import {SimpleChange} from "@angular/core";
+import {NoopAnimationsModule} from "@angular/platform-browser/animations";
+import {provideHttpClient} from "@angular/common/http";
+import {HttpTestingController, provideHttpClientTesting} from "@angular/common/http/testing";
+import {Stock} from "../../api/microsoft-money.service";
+import {Recommendation, SizingInput} from "../recommendations";
+import {BuyPlanComponent} from "./buy-plan.component";
+import {fingerprintOf} from "./review-view";
+
+// The Buy plan box on the page: figures with a reason each, a row per pick, leaving a stock out and typing one's own
+// amounts. Made-up symbols and amounts; no store and no AI.
+describe('BuyPlanComponent', () => {
+  let fixture: ComponentFixture<BuyPlanComponent>;
+  let box: BuyPlanComponent;
+  const days = Array.from({length: 120}, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString());
+  const series = (k: number, drift: number) => days.map((_, i) => 100 + 8 * Math.sin(i / k) + Math.cos(i * k) + i * drift);
+  const stock = (symbol: string, k: number, drift: number): Stock =>
+    ({instrumentId: symbol, quote: {symbol, price: 50, displayName: `${symbol} Corp`}, equity: {}, forecast: {}, keyRatios: {},
+      chart: {timeStamps: days, prices: series(k, drift)}} as unknown as Stock);
+  const calm = {group: 'calm' as const, lossPercent: 23, typicalPercent: 4.3, gainPercent: 41};
+  const volatile = {group: 'volatile' as const, lossPercent: 41, typicalPercent: 2.4, gainPercent: 85};
+  const recommendations: Recommendation[] = [
+    {symbol: 'AAA', cases: calm}, {symbol: 'BBB', cases: volatile}, {symbol: 'CCC', cases: volatile}, {symbol: 'DDD', cases: calm},
+  ];
+  const stocks = new Map<string, Stock>([
+    ['AAA', stock('AAA', 3, 0.1)], ['BBB', stock('BBB', 5, 0.2)], ['CCC', stock('CCC', 7, -0.1)],
+    ['DDD', stock('DDD', 11, 0.05)], ['FND', stock('FND', 13, 0.1)],
+  ]);
+  const sizing: SizingInput = {portfolioValue: 60_000, limitPercent: 5, holdings: [{symbol: 'FND', value: 48_000}]};
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const all = (selector: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(selector));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({imports: [BuyPlanComponent, NoopAnimationsModule], providers: [provideHttpClient(), provideHttpClientTesting()]});
+    fixture = TestBed.createComponent(BuyPlanComponent);
+    box = fixture.componentInstance;
+    box.recommendations = recommendations;
+    box.sizing = sizing;
+    box.cash = 9_500;
+    box.keep = null;
+    box.stocks = stocks;
+    box.ngOnChanges({});
+    fixture.detectChanges();
+  });
+
+  it('shows the plan\'s figures, each with its name and what it rests on', () => {
+    expect(text()).toContain('Buy plan');
+    const labels = all('.fact dt').map(it => it.textContent?.trim());
+    expect(labels).toEqual(jasmine.arrayContaining(['Invest', 'Keep as cash', 'Bad case', 'Typical', 'Good case', 'Loss budget']));
+    expect(all('.fact .tag').map(it => it.textContent?.trim())).toContain('Tested');
+  });
+
+  it('gives every figure and every row\'s number a reason under the pointer', () => {
+    expect(box.view!.figures.every(f => f.tip.length > 20)).toBeTrue();
+    expect(box.view!.rows.length).toBeGreaterThanOrEqual(3);
+    box.view!.rows.forEach(row => {
+      expect(row.amountWhy.length).toBeGreaterThan(20);
+      expect(row.scoreTip.length).toBeGreaterThan(20);
+      expect(row.more.length).toBeGreaterThan(40);
+    });
+    expect(all('table.picks tbody tr').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('leaves a stock out on its button, says so and puts it back', () => {
+    const first = box.view!.rows[0].symbol;
+    box.leave(first);
+    fixture.detectChanges();
+    expect(box.view!.rows.map(r => r.symbol)).not.toContain(first);
+    expect(box.view!.leftOut.find(l => l.symbol === first)?.why).toBe('You left it out.');
+    box.putBack(first);
+    fixture.detectChanges();
+    expect(box.view!.rows.map(r => r.symbol)).toContain(first);
+  });
+
+  // The headline is three lines: what to buy and how much, the bad case against the loss budget, and the AI's line,
+  // which stands only where the AI can be asked (a portfolio shown). Each line carries its tag and, at the pointer
+  // and the keyboard, its reason.
+  it('heads the box with what to buy and how much, then the bad case against the loss budget', () => {
+    const lines = all('.headline li');
+    expect(lines.length).toBe(2);
+    expect(lines[0].textContent).toMatch(/^\s*Buy [A-Z]{3} \$[\d,]+, /);
+    expect(lines[1].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget of −\$3,000/);
+    lines.forEach(line => {
+      expect(line.querySelector('.tag')).withContext(line.textContent ?? '').not.toBeNull();
+      expect(line.querySelector('[tabindex="0"]')).withContext(line.textContent ?? '').not.toBeNull();
+    });
+  });
+
+  it('draws a bar of each pick\'s share of the risk beside its figure', () => {
+    const bars = all('table.picks tbody .risk-bar');
+    expect(bars.length).toBe(box.rows.length);
+    bars.forEach((bar, i) => {
+      expect(bar.getAttribute('aria-hidden')).toBe('true');
+      const width = bar.querySelector<HTMLElement>('.fill')!.style.width;
+      expect(width.endsWith('%')).toBeTrue();
+      expect(Number.parseFloat(width)).toBeCloseTo(box.rows[i].riskBar, 2);
+    });
+  });
+
+  it('works out the owner\'s own amounts and goes back to the plan', () => {
+    const first = box.view!.rows[0].symbol;
+    box.setAmount(first, {target: {value: '100'}} as unknown as Event);
+    fixture.detectChanges();
+    expect(box.own![first]).toBe(100);
+    expect(text()).toContain('Back to the plan');
+    expect(all('.headline li')[0].textContent).toContain('(your amounts)');
+    expect(box.view!.alternatives.some(a => a.mine)).toBeTrue();
+    box.backToPlan();
+    fixture.detectChanges();
+    expect(box.own).toBeUndefined();
+    expect(all('p.own').length).toBe(0);
+  });
+
+  it('"Add these" opens the form for several purchases, filled in from the plan, and hands on what is saved', () => {
+    box.addThese();
+    fixture.detectChanges();
+    expect(box.adding).toBeTrue();
+    expect(box.addLines.map(l => l.symbol)).toEqual(box.plan!.picks.map(p => p.symbol));
+    expect(box.addLines.map(l => l.dollars)).toEqual(box.plan!.picks.map(p => p.amount));
+    expect(box.addLines.every(l => l.price === 50)).toBeTrue();
+    expect(all('app-purchases-form').length).toBe(1);
+    const handed: unknown[] = [];
+    box.trades.subscribe(t => handed.push(t));
+    const trade = {symbol: 'AAA', cashChange: -500, text: 'Bought 10 shares of AAA at 50.00.'};
+    box.recorded([trade]);
+    fixture.detectChanges();
+    expect(handed).toEqual([[trade]]);
+    expect(box.adding).toBeFalse();
+  });
+
+  it('"Add these" uses the amounts the owner typed, when they typed some', () => {
+    const first = box.view!.rows[0].symbol;
+    box.setAmount(first, {target: {value: '700'}} as unknown as Event);
+    box.addThese();
+    expect(box.addLines.find(l => l.symbol === first)!.dollars).toBe(700);
+  });
+
+  it('invests less when the loss budget is smaller', () => {
+    const before = box.plan!.invested;
+    box.setBudget({target: {value: '1'}} as unknown as Event);
+    expect(box.plan!.invested).toBeLessThan(before);
+  });
+
+  it('starts from the loss budget kept with the portfolio, and hands on a change to keep', () => {
+    box.savedBudget = 2;
+    box.ngOnChanges({savedBudget: new SimpleChange(undefined, 2, false)});
+    expect(box.budgetPercent).toBe(2);
+    expect(box.input!.lossBudget).toBe(60_000 * 0.02);
+    const handed: number[] = [];
+    box.budgetChange.subscribe(b => handed.push(b));
+    box.setBudget({target: {value: '3.5'}} as unknown as Event);
+    expect(handed).toEqual([3.5]);
+    box.savedBudget = undefined;
+    box.ngOnChanges({savedBudget: new SimpleChange(3.5, undefined, false)});
+    expect(box.budgetPercent).toBe(5);
+  });
+
+  it('says why there is no plan without cash', () => {
+    box.cash = 0;
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    expect(text()).toContain('No cash to use');
+  });
+
+  it('shows the rule scoreboard the recorder kept, "too early" until weeks are judged', () => {
+    // The first change detection (in beforeEach) started the box, which asked for the recorder's status once.
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/store/shadow-status').flush({store: 'watchlist', value: {
+      ok: true, day: '2026-12-07', scoreboard: [{rule: 'buy-plan', batches: 2, scored: 0, tooEarly: true, interim: 1}],
+    }});
+    fixture.detectChanges();
+    expect(text()).toContain('Rule scoreboard');
+    expect(all('.scoreboard td').map(it => it.textContent?.trim())).toContain('too early');
+  });
+
+  it('leaves the scoreboard out while the recorder has kept none', () => {
+    // The first change detection (in beforeEach) started the box, which asked for the recorder's status once.
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/store/shadow-status').flush({store: 'watchlist', value: null});
+    fixture.detectChanges();
+    expect(text()).not.toContain('Rule scoreboard');
+  });
+
+  it('opens up the funds held into "What you really own", now and after the plan', () => {
+    expect(text()).not.toContain('What you really own');
+    const fund = {...stocks.get('FND')!, fund: {holdings: [{entity: {symbol: 'AAA'}, percentage: 6}, {entity: {symbol: 'ZZZ'}, percentage: 4}]}} as unknown as Stock;
+    box.stocks = new Map([...stocks, ['FND', fund]]);
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    expect(text()).toContain('What you really own');
+    const rows = all('.really tbody tr');
+    expect(rows.map(r => r.querySelector('th')?.textContent?.trim())).toContain('ZZZ');
+    const zzz = rows.find(r => r.querySelector('th')?.textContent?.trim() === 'ZZZ')!;
+    // $48,000 of FND, 4% of it in ZZZ: $1,920 of a $60,000 portfolio.
+    expect(zzz.textContent).toContain('3.2%');
+    expect(zzz.textContent).toContain('$1,920 through FND');
+    expect(text()).toContain('FND: its 2 largest holdings, 10% of it');
+  });
+
+  it('counts what the other portfolios hold once they are ticked, and hands on the choice to keep', () => {
+    box.others = [{id: 'p2', name: 'Second', value: 40_000, holdings: [{symbol: 'AAA', value: 8_000}]}];
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    const tick = all('.count-with input[type="checkbox"]');
+    expect(tick.length).toBe(1);
+    expect(all('.count-with label').map(l => l.textContent?.trim())).toEqual(['Second']);
+    expect(box.input!.ownedBase).toBeUndefined();
+    const handed: string[][] = [];
+    box.countWithChange.subscribe(ids => handed.push(ids));
+    tick[0].click();
+    fixture.detectChanges();
+    expect(handed).toEqual([['p2']]);
+    expect(box.input!.ownedBase).toBe(100_000);
+    expect(box.input!.owned('AAA')).toBe(8_000);
+    tick[0].click();
+    expect(handed[1]).toEqual([]);
+    expect(box.input!.ownedBase).toBeUndefined();
+  });
+
+  it('starts from the portfolios the owner chose to count before', () => {
+    box.others = [{id: 'p2', name: 'Second', value: 40_000, holdings: []}, {id: 'p3', name: 'Third', value: 1_000, holdings: []}];
+    box.countWith = ['p3'];
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    expect(all('.count-with input[type="checkbox"]').map(i => (i as HTMLInputElement).checked)).toEqual([false, true]);
+    expect(box.input!.ownedWhere).toBe('the 2 portfolios counted');
+  });
+
+  describe('the AI\'s review', () => {
+    const route = (r: { url: string }) => r.url.startsWith('/claude/buy-plan-review');
+    const reviewOfPlan = () => ({
+      asked: '2026-11-28T18:00:00.000Z', plan: fingerprintOf(box.plan!), verdict: 'ADJUST', summary: 'Less in the swingy one.',
+      picks: [{symbol: box.plan!.picks[0].symbol, action: 'LESS', changePercent: -20, why: 'Results next week.'}],
+      add: [{symbol: 'ZZZ', why: 'Calmer, same business.'}], watch: ['Results next week'], sources: [],
+    });
+
+    beforeEach(() => {
+      box.portfolioId = 'e2e-1';
+      box.ngOnChanges({});
+      fixture.detectChanges();
+    });
+
+    it('looks up the review of this plan, and shows the AI\'s amounts worked out by the engine, tagged AI', () => {
+      const http = TestBed.inject(HttpTestingController);
+      const looked = http.expectOne(route);
+      expect(looked.request.url).toBe(`/claude/buy-plan-review/e2e-1?plan=${encodeURIComponent(fingerprintOf(box.plan!))}`);
+      looked.flush({store: 'watchlist', state: 'done', review: reviewOfPlan()});
+      fixture.detectChanges();
+      expect(text()).toContain('The AI would change it');
+      expect(text()).toContain('Less in the swingy one.');
+      expect(all('.ai-review td').map(it => it.textContent?.trim())).toContain('Less −20%');
+      expect(all('.ai-review .tag').map(it => it.textContent?.trim())).toContain('AI');
+      expect(text()).toContain('ZZZ');
+      const line = all('.headline li')[2];
+      expect(line.textContent).toContain(`Where the AI differs: ${box.plan!.picks[0].symbol} less −20%`);
+      expect(line.querySelector('.tag')!.textContent?.trim()).toBe('AI');
+    });
+
+    it('types in the AI\'s amounts with one click, and the plan\'s come back with "Back to the plan"', () => {
+      TestBed.inject(HttpTestingController).expectOne(route).flush({store: 'watchlist', state: 'done', review: reviewOfPlan()});
+      fixture.detectChanges();
+      const first = box.plan!.picks[0];
+      all('.ai-review button').find(b => b.textContent?.includes('Use the AI\'s amounts'))!.click();
+      fixture.detectChanges();
+      expect(box.own![first.symbol]).toBe(Math.round(first.amount * 0.8));
+      expect(all('p.own').length).toBe(1);
+    });
+
+    it('asks the AI with the plan, never the portfolio\'s name, and says it is reviewing', () => {
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(route).flush({store: 'watchlist', state: 'none'});
+      fixture.detectChanges();
+      expect(all('.headline li')[2].textContent).toContain('Not reviewed by the AI yet');
+      box.portfolio = 'Practice';
+      all('.ai-review button').find(b => b.textContent?.includes('Ask AI'))!.click();
+      const asked = http.expectOne(r => r.method === 'POST' && route(r));
+      expect(asked.request.body.portfolio).toBe('e2e-1');
+      expect(JSON.stringify(asked.request.body)).not.toContain('Practice');
+      asked.flush({store: 'watchlist', state: 'asking'}, {status: 202, statusText: 'Accepted'});
+      fixture.detectChanges();
+      expect(text()).toContain('The AI is reviewing the plan');
+      expect(all('.headline li')[2].textContent).toContain('The AI is reviewing the plan');
+    });
+  });
+
+  it('shows nothing but "working" while prices arrive', () => {
+    box.loading = true;
+    box.ngOnChanges({});
+    fixture.detectChanges();
+    expect(text()).toContain('Working it out');
+    expect(all('table').length).toBe(0);
+  });
+});

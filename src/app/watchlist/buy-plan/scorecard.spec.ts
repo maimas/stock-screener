@@ -25,6 +25,8 @@ describe('scoreOf', () => {
       expect(scoreOf({...base, correlationWithOwned: 0.2}).fit).toBeCloseTo(80, 6);
       expect(scoreOf({...base, correlationWithOwned: 0.7}).fit).toBeCloseTo(30, 6);
       expect(scoreOf({...base, correlationWithOwned: -0.3}).fit).toBe(100);
+      // A minus sign, as every figure of the page has, not a hyphen.
+      expect(scoreOf({...base, correlationWithOwned: -0.3}).notes.fit).toEqual(['moved with what you own at −0.30']);
     });
 
     it('counts a stock with nothing owned to compare as half-way', () => {
@@ -35,6 +37,11 @@ describe('scoreOf', () => {
       const s = scoreOf({...base, correlationWithOwned: 0.2, ownedShare: 0.08});
       expect(s.fit).toBeCloseTo(80 - 30, 6);
       expect(s.notes.fit.join(' ')).toContain('8% of the portfolio already');
+    });
+
+    it('names where the share already owned was counted, when other portfolios count too', () => {
+      const s = scoreOf({...base, ownedShare: 0.08, ownedWhere: 'the 3 portfolios counted'});
+      expect(s.notes.fit.join(' ')).toContain('8% of the 3 portfolios counted already in it');
     });
   });
 

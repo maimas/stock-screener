@@ -1,7 +1,7 @@
 /**
  * The Buy Plan engine: from a portfolio, its cash and the stocks it could add, which to buy, how much of each, how
  * much to keep as cash, how risky the mix is, and the why of every number. Deterministic and free of Angular, so the
- * recorder can run it for the shadow books. The design and its constants: docs/superpowers/specs/2026-11-28-buy-plan-design.md.
+ * recorder can run it for the shadow books. The design and its constants: docs/buy-plan.md.
  *
  * Steps: score every candidate (scorecard.ts), pick the best while counting against a stock each pick already in
  * its tied group, size the picks so each carries the same share of the mix's risk (erc.ts, mix-model.ts), invest
@@ -62,6 +62,10 @@ export type BuyPlanInput = {
   correlation: (a: string, b: string) => number | undefined
   /** Dollars of a symbol already owned, directly and through funds (look-through.ts). */
   owned: (symbol: string) => number
+  /** What `owned` is a share of: the portfolio's value unless the owner counts other portfolios too. */
+  ownedBase?: number
+  /** Where `owned` was counted, for the reasons: "the portfolio" unless other portfolios count too. */
+  ownedWhere?: string
   /** Symbols the owner asked to leave out. */
   leaveOut?: string[]
   market?: MarketYardstick
@@ -95,7 +99,9 @@ export type Pick = {
   tied?: string
 };
 
-export type LeftOut = { symbol: string, why: string, score?: Score };
+/** Why a stock is not in the plan, as a code for the AI's review: the owner left it out, its tied group, its score, too small. */
+export type LeftOutReason = 'owner' | 'group' | 'score' | 'small';
+export type LeftOut = { symbol: string, why: string, reason: LeftOutReason, score?: Score };
 
 export type Alternative = {
   name: string
@@ -115,6 +121,8 @@ export type PlanMix = {
   plainBad: PlanFigure
   budget: PlanFigure
   topGroup?: PlanFigure
+  /** Each stock's share of the mix's risk (0 to 1), by symbol: the bar in each row of the picks. */
+  riskShares: Record<string, number>
 };
 
 export type BuyPlan = {
@@ -156,15 +164,17 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
   const leaveOut = new Set((input.leaveOut ?? []).map(s => s.toUpperCase()));
   const leftOut: LeftOut[] = [];
   const pool: Scored[] = [];
+  const ownedBase = input.ownedBase ?? input.portfolioValue;
   for (const c of input.candidates) {
     const ownCorrelation = withOwned(c.symbol, input);
     const score = scoreOf({
       symbol: c.symbol, cases: c.cases, volatility: c.volatility, beyondTests: c.beyondTests, losingMoney: c.losingMoney,
       context: c.context, correlationWithOwned: ownCorrelation,
-      ownedShare: input.portfolioValue > 0 ? input.owned(c.symbol) / input.portfolioValue : 0,
+      ownedShare: ownedBase > 0 ? input.owned(c.symbol) / ownedBase : 0,
+      ...(input.ownedWhere ? {ownedWhere: input.ownedWhere} : {}),
     }, config.weights);
     if (leaveOut.has(c.symbol.toUpperCase())) {
-      leftOut.push({symbol: c.symbol, why: 'You left it out.', score});
+      leftOut.push({symbol: c.symbol, why: 'You left it out.', reason: 'owner', score});
     } else {
       pool.push({c, score, adjusted: score.total, ownCorrelation});
     }
@@ -188,7 +198,8 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
   const last = picked[picked.length - 1];
   for (const s of pool) {
     s.adjusted = adjusted(s);
-    leftOut.push({symbol: s.c.symbol, why: notPickedWhy(s, last, inGroup, config), score: s.score});
+    const mates = s.c.tied ? inGroup.get(s.c.tied) ?? 0 : 0;
+    leftOut.push({symbol: s.c.symbol, why: notPickedWhy(s, last, inGroup, config), reason: mates > 0 ? 'group' : 'score', score: s.score});
   }
 
   // Size, invest within the budget, keep within the limit, drop what is too small.
@@ -202,7 +213,7 @@ export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
     }
     const dropped = sized.picks[smallest];
     leftOut.push({
-      symbol: dropped.c.symbol, score: dropped.score,
+      symbol: dropped.c.symbol, score: dropped.score, reason: 'small',
       why: `Left out as too small to matter: it would get ${money(sized.amounts[smallest])}, under ` +
         `${Math.round(config.minShare * 100)}% of the plan (${money(config.minShare * total)}).`,
     });
@@ -376,6 +387,7 @@ function mixFigures(mix: MixRisk, input: BuyPlanInput, groups: ReturnType<typeof
           `(${top.symbols.join(', ')}), which moved together over the past year: closer to one bet than ${top.symbols.length}.`,
       },
     } : {}),
+    riskShares: Object.fromEntries(mix.contributions.map(c => [c.symbol, c.share])),
   };
 }
 
@@ -484,6 +496,7 @@ function emptyPlan(input: BuyPlanInput, why: string): BuyPlan {
     mix: {
       bad: zero('Estimate', why), typical: zero('Tested', why), good: zero('Estimate', why), plainBad: zero('Tested', why),
       budget: {value: -input.lossBudget, tag: 'Context', why: `Your loss budget: ${money(input.lossBudget)}.`},
+      riskShares: {},
     },
     alternatives: [], assumptions: ASSUMPTIONS,
   };

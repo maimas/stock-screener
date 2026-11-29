@@ -39,6 +39,8 @@ The page has two views. The Portfolio view answers "what do I own, and what do I
 
 [What the page shows, in detail](docs/what-the-page-shows.md)
 
+The Portfolio view also has a "Buy plan": which of the stocks marked DIP BUY to buy for the portfolio shown, how much of each, how much to keep as cash and how a bad half-year of the whole purchase looks, with the reason for every number and a tag on each figure for what it rests on (Tested, Estimate, Context or AI). Its picks and its way of splitting the cash were not tested; each week the app records on paper what each way of buying would have bought, and judges it 26 weeks later (pre-registered #13). How it works and its known limits: [The Buy plan](docs/buy-plan.md).
+
 ## What the app keeps
 
 | Key | What it holds | Changed by |
@@ -50,6 +52,9 @@ The page has two views. The Portfolio view answers "what do I own, and what do I
 | `claude-views` | Claude's view of a stock (BUY SOME, WAIT or AVOID, with its reason), by stock and by the day it was asked; and the order it would buy a group's stocks in (up to three, best first, a reason each), by day and by the group's letter | "Ask AI about these" above a list, "Ask AI about this stock" in a stock's details |
 | `portfolio-ai` | The Portfolio view's AI readings, by portfolio (its id, not its name) and by day: each stock of "Could add" judged against that portfolio (ADD, WAIT or SKIP, with its reason) and what the portfolio leans on and lacks; and, for stocks ticked together, which one it would add first | "Ask AI" in the Portfolio view |
 | `recorder-status` | What the daily recording last did | The app's daily recording |
+| `buy-plan-reviews` | The AI's reviews of the Buy plan, by portfolio (its id, not its name) and plan: KEEP, MORE, LESS or DROP for each pick with its reason, stocks for a second look, what to watch; at most 10 a portfolio | "Ask AI to review" in the Buy plan |
+| `shadow-books` | The shadow books: each week, what each way of buying would have bought on paper, for a made-up $10,000 and for each portfolio with cash to use | The app's daily recording, once a week |
+| `shadow-status` | What the weekly shadow purchase last did, with the made-up $10,000's scoreboard | The app's daily recording |
 | `evidence-status` | What the last refresh of the backtests did | `npm run evidence` |
 | `copy-status` | The outcome of the last daily copy | The app, after each daily copy |
 

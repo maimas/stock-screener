@@ -175,11 +175,56 @@ rarer" is about that one stock; a market that rose for 91% of the positions; and
 week catches fewer of them. Only what passed on the first whole download is offered, whatever a later download
 says (`TAKE_PROFIT_REGISTERED` in `tools/evidence/figures.js`); `tools/signal-backtest/README.md` has the test.
 
+## The Buy plan: which to buy, how much, and why
+
+"Buy plan", on the Portfolio view above "Could add", is the one box that picks (the owner, 2026-11-28: "the best
+decision is made on picking for a buy along with risk mitigation factors"). From the stocks marked DIP BUY it picks
+up to eight for the portfolio shown, sizes them so that each carries the same share of the purchase's risk, and
+invests as much as keeps a bad half-year of the whole purchase within a loss budget (5% of the portfolio until the
+owner types another); the rest of the cash stays cash. How it works and its limits: [The Buy plan](buy-plan.md).
+
+- Three lines under the title, each with its tag and its reason at the pointer and the keyboard: what to buy and how
+  much, largest first ("Buy AAA $1,830, BBB $1,350: $8,995 of your $9,000", with "(your amounts)" once amounts are
+  typed); the bad case against the loss budget ("Bad case −$1,874, within your loss budget of −$2,635", or "over");
+  and, where the AI can be asked, where it differs from the plan ("Where the AI differs: CCC less −20%"), that it
+  agrees, or where its review stands ("Not reviewed by the AI yet").
+- Figures with their names, each with a small tag for what it rests on (Tested, Estimate, Context, AI) and its
+  reason where the pointer rests or the keyboard stops: Invest, Keep as cash, Bad case, Typical, Good case, All at
+  their bad case (the plain sum the page used before, always worse), Loss budget (a field) and Most risk in (the
+  tied group that carries the most of the risk).
+- A row a pick: the stock (its name at the pointer), Group, Buy (a field: typing an amount works out the figures of
+  your own amounts; "Back to the plan" undoes it), Risk share (a thin bar and the figure: the largest share fills
+  the bar, so the plan's equal shares read as equal bars, and an amount typed over as a longer or shorter one), Score
+  (fit, tested and context at the pointer), its own bad, typical and good case at that amount (the typed amount, once
+  there is one), and Why: the part it scored best on, with "more" for why this stock and why this amount. "×" leaves
+  a stock out.
+- "Add these" opens the form for several purchases, filled in from the plan (or your amounts): it records what you
+  bought at your broker; nothing is bought here.
+- "Not in the plan": every stock left out, with its reason ("You left it out" with "Put back").
+- "Other ways to split the same money": the same picks under the app's split, equal dollars, by own swings and one
+  bet per group, with the same four figures.
+- "Also count what you own in": a tick for each of your other portfolios. What the ticked ones hold counts as owned
+  in each stock's fit and in "What you really own" (you weigh what all your accounts hold when buying for one).
+- "AI review", beside the picks on a wide window: "Ask AI to review" asks the AI for a second opinion (KEEP, MORE,
+  LESS or DROP for each pick, with its reason). The AI's amounts are worked out by the plan's own figures and tagged
+  AI; amounts that spend more than the cash or break the loss budget are flagged. "Use the AI's amounts" types them
+  in. It is the AI's opinion, not tested.
+- "What you really own": the largest shares of the portfolio with its funds opened up into their ten largest
+  holdings, now and after the plan.
+- "Rule scoreboard": how each way of buying did in the shadow books (each week bought on paper with a made-up
+  $10,000, judged 26 weeks later), "too early" until 8 weeks are judged.
+
+Where the window is at least 1350px wide the box has two columns: the picks on the left, the AI review and the
+blocks that explain the plan on the right.
+
+Kept with the portfolio: the loss budget and the portfolios ticked to count. Not saved: the stocks left out and the
+amounts typed are forgotten when another portfolio is shown or the page is loaded again.
+
 ## What could be added: every marked stock, sized for the portfolio
 
 "Could add", on the Portfolio view, lists the stocks the Watchlist marks DIP BUY that the portfolio being shown does
-not hold: a row each, from A to Z. It lists all of them and ranks none: the tests found no dependable way to tell
-which will do best, so the app says how much, never which.
+not hold: a row each, from A to Z. It lists all of them and ranks none: "Could add" says how much, never which;
+the Buy plan above it is the box that picks.
 
 | Column | What it says |
 |---|---|

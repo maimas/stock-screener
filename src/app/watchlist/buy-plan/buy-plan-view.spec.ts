@@ -1,5 +1,6 @@
-import {buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate} from './buy-plan';
-import {viewOf} from './buy-plan-view';
+import {buildBuyPlan, BuyPlanInput, evaluateAmounts, money, PlanCandidate, signedMoney} from './buy-plan';
+import {exposuresOf, viewOf} from './buy-plan-view';
+import {lookThrough} from './look-through';
 
 // What the Buy plan box prints: figures with their names and tags, the picks as rows, and a reason under the pointer
 // for every number. Made-up symbols and amounts.
@@ -11,14 +12,34 @@ describe('viewOf', () => {
     {symbol: 'DDD', cases: {bad: 41, typical: 2.4, good: 85}, volatility: 80, tied: 'A', context: {}},
   ];
   const input: BuyPlanInput = {
-    portfolioValue: 62_000, cashToUse: 12_000, lossBudget: 3_100, limitPercent: 100, candidates,
+    portfolioValue: 62_000, cashToUse: 14_500, lossBudget: 3_100, limitPercent: 100, candidates,
     holdings: [{symbol: 'FND', value: 50_000}], correlation: (a, b) => a === 'FND' || b === 'FND' ? 0.5 : 0.3, owned: () => 0,
   };
   const plan = buildBuyPlan(input);
 
-  it('heads the box with how many stocks and how much of the cash', () => {
+  // The plan's headline is three lines: what to buy and how much, the main risk against the budget, and where the AI
+  // differs (that line comes from the AI's review, aiLineOf). Each with its tag and its reason.
+  it('heads the box with what to buy and how much, largest first, and the bad case against the loss budget', () => {
     const view = viewOf(plan);
-    expect(view.headline).toBe(`${plan.picks.length} stocks, $${Math.round(plan.invested).toLocaleString('en-US')} of your $12,000`);
+    const [buy, risk] = view.lines;
+    const largest = [...plan.picks].sort((a, b) => b.amount - a.amount).map(p => `${p.symbol} ${money(p.amount)}`).join(', ');
+    expect(view.lines.length).toBe(2);
+    expect(buy).toEqual({key: 'buy', text: `Buy ${largest}: ${money(plan.invested)} of your $14,500`, tag: plan.kept.tag, tip: plan.kept.why});
+    expect(risk.key).toBe('risk');
+    expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your loss budget of −$3,100`);
+    expect(risk.tag).toBe('Estimate');
+    expect(risk.tip).toContain(plan.mix.bad.why);
+    expect(risk.tip).toContain(plan.mix.budget.why);
+  });
+
+  it('heads the box with the amounts typed over, and says when they go over the loss budget', () => {
+    const amounts = {CCC: 10_000, DDD: 4_500, AAA: 0};
+    const mix = evaluateAmounts(input, amounts);
+    expect(-mix.bad.value).withContext('the case needs amounts over the budget').toBeGreaterThan(3_100);
+    const [buy, risk] = viewOf(plan, {amounts, mix}).lines;
+    expect(buy.text).toBe('Buy CCC $10,000, DDD $4,500 (your amounts): $14,500 of your $14,500');
+    expect(buy.tag).toBe('Context');
+    expect(risk.text).toBe(`Bad case ${signedMoney(mix.bad.value)}, over your loss budget of −$3,100`);
   });
 
   it('names each figure once, with its tag, and its reason under the pointer', () => {
@@ -52,6 +73,26 @@ describe('viewOf', () => {
     expect(view.rows.find(r => r.symbol === 'CCC')?.group ?? 'A').toBe('A');
   });
 
+  // The bar of each pick's share of the risk: the largest share fills it, so equal shares read as equal bars and a
+  // pick held back by the limit, or an amount typed over, reads as a shorter or longer one.
+  it('draws each share of the risk as a bar, and works the shares and cases out for amounts typed over', () => {
+    const view = viewOf(plan);
+    const largest = Math.max(...plan.picks.map(p => p.riskShare));
+    view.rows.forEach((r, i) => expect(r.riskBar).withContext(r.symbol).toBeCloseTo(plan.picks[i].riskShare / largest * 100, 5));
+    expect(view.rows[0].riskTip).toBe(plan.picks[0].amountWhy);
+    const aaa = plan.picks.find(p => p.symbol === 'AAA')!;
+    const amounts = {...Object.fromEntries(plan.picks.map(p => [p.symbol, p.amount])), AAA: aaa.amount * 3};
+    const mine = viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)}).rows;
+    const row = mine.find(r => r.symbol === 'AAA')!;
+    expect(row.riskBar).toBe(100);
+    expect(Number.parseInt(row.riskShare, 10)).toBeGreaterThan(Math.round(aaa.riskShare * 100));
+    expect(row.n.risk).toBeGreaterThan(aaa.riskShare);
+    expect(row.bad).toBe(signedMoney(aaa.bad * 3));
+    expect(row.good).toBe(signedMoney(aaa.good * 3));
+    expect(row.riskTip).toContain('your amounts');
+    mine.filter(r => r.symbol !== 'AAA').forEach(r => expect(r.riskBar).withContext(r.symbol).toBeLessThan(100));
+  });
+
   it('lists what was left out with its reason, and the other ways to split the same money', () => {
     const view = viewOf(plan);
     expect(view.leftOut.length).toBe(plan.leftOut.length);
@@ -61,11 +102,11 @@ describe('viewOf', () => {
   });
 
   it('works out the owner\'s own amounts beside the plan\'s', () => {
-    const amounts = {AAA: 6_000, BBB: 6_000};
+    const amounts = {AAA: 5_000, BBB: 4_000};
     const view = viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)});
     const mine = view.alternatives.find(a => a.mine)!;
     expect(mine.name).toBe('Your amounts');
-    expect(mine.plainBad).toBe('−$3,240');
+    expect(mine.plainBad).toBe('−$2,390');
     expect(view.figures.find(f => f.key === 'bad')!.tip).toContain('your amounts');
   });
 
@@ -81,5 +122,21 @@ describe('viewOf', () => {
     const empty = viewOf(buildBuyPlan({...input, candidates: []}));
     expect(empty.empty).toContain('DIP BUY');
     expect(empty.rows).toEqual([]);
+  });
+
+  describe('exposuresOf', () => {
+    it('gives the largest exposures now and after the purchase, with what is held through funds', () => {
+      const seen = lookThrough([{symbol: 'FND', value: 10_000}, {symbol: 'AAA', value: 1_000}],
+        {FND: [{symbol: 'AAA', percentage: 20}, {symbol: 'BBB', percentage: 5}]}, 20_000);
+      const rows = exposuresOf(seen, {BBB: 3_000}, 20_000);
+      expect(rows.map(r => r.symbol)).toEqual(['BBB', 'AAA']);
+      expect(rows[0]).toEqual({symbol: 'BBB', now: '2.5%', after: '17.5%', through: '$500 through FND', bought: true});
+      expect(rows[1]).toEqual({symbol: 'AAA', now: '15%', after: '15%', through: '$2,000 through FND', bought: false});
+    });
+
+    it('leaves out a fund it opened up, and says how much of each fund was seen', () => {
+      const seen = lookThrough([{symbol: 'FND', value: 10_000}], {FND: [{symbol: 'AAA', percentage: 20}]}, 10_000);
+      expect(exposuresOf(seen, {}, 10_000).map(r => r.symbol)).toEqual(['AAA']);
+    });
   });
 });

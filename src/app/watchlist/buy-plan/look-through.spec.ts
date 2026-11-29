@@ -1,4 +1,4 @@
-import {fundHoldingsOf, lookThrough} from './look-through';
+import {afterPurchase, fundHoldingsOf, lookThrough} from './look-through';
 
 // What a portfolio really owns: a fund is opened up into its largest holdings (MSN gives the top 10 with their
 // weights), so a stock held through funds counts beside the shares held directly. Made-up symbols and amounts.
@@ -49,6 +49,18 @@ describe('look-through', () => {
       const seen = lookThrough([{symbol: 'FND9', value: 2_000}], funds, 2_000);
       expect(seen.exposures).toEqual([{symbol: 'FND9', direct: 2_000, viaFunds: [], total: 2_000, share: 1}]);
       expect(seen.funds).toEqual([]);
+    });
+  });
+
+  describe('afterPurchase', () => {
+    it('adds what a purchase buys directly, from cash, so the portfolio is worth the same', () => {
+      const funds = {FND1: [{symbol: 'AAA', percentage: 20}]};
+      const seen = lookThrough([{symbol: 'FND1', value: 10_000}], funds, 20_000);
+      const after = afterPurchase(seen, {AAA: 1_000, NEW: 4_000}, 20_000);
+      expect(after.map(e => e.symbol)).toEqual(['NEW', 'AAA']);
+      expect(after[1]).toEqual({symbol: 'AAA', direct: 1_000, viaFunds: [{fund: 'FND1', dollars: 2_000}], total: 3_000, share: 0.15});
+      expect(after[0].share).toBeCloseTo(0.2, 9);
+      expect(seen.exposures[0].total).toBe(2_000);
     });
   });
 });

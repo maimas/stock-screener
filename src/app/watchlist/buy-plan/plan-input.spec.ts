@@ -1,7 +1,7 @@
 import type {Stock} from '../../api/microsoft-money.service';
 import type {StockCase} from '../case-against';
 import type {Recommendation, SizingInput} from '../recommendations';
-import {DEFAULT_BUDGET_PERCENT, planInputFor, PlanSources} from './plan-input';
+import {DEFAULT_BUDGET_PERCENT, elsewhereOf, lookThroughOf, planInputFor, PlanSources} from './plan-input';
 
 // From what the Portfolio view already has to what the Buy Plan engine works from. Made-up symbols and amounts.
 describe('planInputFor', () => {
@@ -35,14 +35,14 @@ describe('planInputFor', () => {
   } as unknown as Record<string, StockCase>;
   const tied = {groups: [{letter: 'A', index: 0, symbols: ['AAA', 'HLD']}], alone: ['BBB'], unknown: []} as unknown as PlanSources['tied'];
   const sources = (over: Partial<PlanSources> = {}): PlanSources => ({
-    sizing, cash: 12_000, keep: 2_000, recommendations, stocks, cases, tied, ...over,
+    sizing, cash: 11_500, keep: 2_000, recommendations, stocks, cases, tied, ...over,
   });
 
   it('spends the cash above what is kept outside stocks, within a loss budget of 5% of the portfolio by default', () => {
     const input = planInputFor(sources());
     expect(DEFAULT_BUDGET_PERCENT).toBe(5);
     expect(input.portfolioValue).toBe(40_000);
-    expect(input.cashToUse).toBe(10_000);
+    expect(input.cashToUse).toBe(9_500);
     expect(input.keep).toBe(2_000);
     expect(input.lossBudget).toBe(2_000);
     expect(input.limitPercent).toBe(3);
@@ -91,7 +91,50 @@ describe('planInputFor', () => {
     expect(input.correlation('AAA', 'ZZZ')).toBeUndefined();
   });
 
+  it('counts what the other portfolios counted hold, as a share of them all', () => {
+    const input = planInputFor(sources({elsewhere: {count: 2, value: 60_000, holdings: [{symbol: 'AAA', value: 9_000}, {symbol: 'HLD', value: 1_000}]}}));
+    expect(input.owned('AAA')).toBeCloseTo(11_000, 6);
+    expect(input.owned('HLD')).toBe(4_000);
+    expect(input.ownedBase).toBe(100_000);
+    expect(input.ownedWhere).toBe('the 3 portfolios counted');
+    // How a stock moved with what is owned takes in the other portfolios' holdings too.
+    expect(input.holdings).toEqual([{symbol: 'FND', value: 25_000}, {symbol: 'HLD', value: 4_000}, {symbol: 'AAA', value: 9_000}]);
+    // This portfolio's own value, cash and limit are not changed by what is counted elsewhere.
+    expect(input.portfolioValue).toBe(40_000);
+    expect(input.cashToUse).toBe(9_500);
+  });
+
+  it('counts this portfolio alone when no other portfolio counts', () => {
+    const input = planInputFor(sources());
+    expect(input.ownedBase).toBeUndefined();
+    expect(input.ownedWhere).toBeUndefined();
+  });
+
   it('passes on the stocks the owner left out', () => {
     expect(planInputFor(sources({leaveOut: ['BBB']})).leaveOut).toEqual(['BBB']);
+  });
+
+  it('opens up the funds held, for "What you really own"', () => {
+    const seen = lookThroughOf(sources());
+    expect(seen.funds).toEqual([{symbol: 'FND', value: 25_000, seenPercent: 8}]);
+    expect(seen.exposures.find(e => e.symbol === 'AAA')!.viaFunds).toEqual([{fund: 'FND', dollars: 2_000}]);
+  });
+
+  describe('elsewhereOf', () => {
+    const others = [
+      {id: 'p2', name: 'Second', value: 30_000, holdings: [{symbol: 'AAA', value: 5_000}, {symbol: 'FND', value: 10_000}]},
+      {id: 'p3', name: 'Third', value: 20_000, holdings: [{symbol: 'AAA', value: 1_000}]},
+    ];
+
+    it('adds up the other portfolios the owner counts', () => {
+      expect(elsewhereOf(others, ['p2', 'p3'])).toEqual({count: 2, value: 50_000, holdings: [
+        {symbol: 'AAA', value: 5_000}, {symbol: 'FND', value: 10_000}, {symbol: 'AAA', value: 1_000},
+      ]});
+    });
+
+    it('counts none that is not ticked, and none that is gone', () => {
+      expect(elsewhereOf(others, ['p3', 'gone'])).toEqual({count: 1, value: 20_000, holdings: [{symbol: 'AAA', value: 1_000}]});
+      expect(elsewhereOf(others, [])).toBeUndefined();
+    });
   });
 });

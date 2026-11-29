@@ -13,7 +13,7 @@ import {daysUntilEarnings, debtToEquity} from '../signal';
 import {volatilityFor} from '../market-math';
 import type {BuyPlanInput, PlanCandidate} from './buy-plan';
 import type {CandidateContext} from './scorecard';
-import {FundData, fundHoldingsOf, FundHolding, lookThrough} from './look-through';
+import {FundData, fundHoldingsOf, FundHolding, LookThrough, lookThrough} from './look-through';
 
 /** The loss budget the plan starts from, in % of the portfolio, until the owner sets their own. */
 export const DEFAULT_BUDGET_PERCENT = 5;
@@ -35,6 +35,11 @@ export type PlanSources = {
   budgetPercent?: number
   leaveOut?: string[]
   now?: Date
+  /**
+   * The other portfolios the owner counts as owned too: how many, what they are worth together (cash included) and
+   * what they hold, valued today. The fit then weighs a stock against everything counted.
+   */
+  elsewhere?: { count: number, value: number, holdings: { symbol: string, value: number }[] }
 };
 
 export function planInputFor(s: PlanSources): BuyPlanInput {
@@ -60,16 +65,9 @@ export function planInputFor(s: PlanSources): BuyPlanInput {
     ...s.sizing.holdings.flatMap(h => h.cases ? [candidate(h.symbol, h.cases, h.value)] : []),
   ];
 
-  const holdings = s.sizing.holdings.map(h => ({symbol: h.symbol, value: h.value}));
-  const funds: Record<string, FundHolding[]> = {};
-  holdings.forEach(h => {
-    const inside = fundHoldingsOf(s.stocks.get(h.symbol) as { fund?: FundData } | undefined);
-    if (inside.length) {
-      funds[h.symbol] = inside;
-    }
-  });
-  const seen = lookThrough(holdings, funds, s.sizing.portfolioValue);
-  const owned = new Map(seen.exposures.map(e => [e.symbol, e.total]));
+  const holdings = countedHoldings(s);
+  const owned = new Map(lookThroughOf(s).exposures.map(e => [e.symbol, e.total]));
+  const counted = s.elsewhere && s.elsewhere.count > 0 ? s.elsewhere : undefined;
 
   const pairs = new Map<string, number | undefined>();
   const correlation = (a: string, b: string): number | undefined => {
@@ -93,6 +91,7 @@ export function planInputFor(s: PlanSources): BuyPlanInput {
     holdings,
     correlation,
     owned: symbol => owned.get(symbol) ?? 0,
+    ...(counted ? {ownedBase: countedValue(s), ownedWhere: `the ${counted.count + 1} portfolios counted`} : {}),
     ...(s.leaveOut?.length ? {leaveOut: s.leaveOut} : {}),
   };
 }
@@ -130,4 +129,52 @@ function contextOf(stock: Stock | undefined, now: Date): CandidateContext {
 
 function isNum(x: unknown): x is number {
   return typeof x === 'number' && Number.isFinite(x);
+}
+
+/**
+ * What the portfolio holds once its funds are opened up (MSN gives each fund's ten largest holdings): the plan's fit
+ * counts it as owned, and the box shows the largest of it as "What you really own".
+ */
+export function lookThroughOf(s: PlanSources): LookThrough {
+  const holdings = countedHoldings(s);
+  const funds: Record<string, FundHolding[]> = {};
+  holdings.forEach(h => {
+    const inside = fundHoldingsOf(s.stocks.get(h.symbol) as { fund?: FundData } | undefined);
+    if (inside.length) {
+      funds[h.symbol] = inside;
+    }
+  });
+  return lookThrough(holdings, funds, countedValue(s));
+}
+
+/** What is worth counting as owned: this portfolio, and the other portfolios the owner counts too. */
+export function countedValue(s: PlanSources): number {
+  return s.sizing.portfolioValue + (s.elsewhere && s.elsewhere.count > 0 ? s.elsewhere.value : 0);
+}
+
+/** The holdings counted, a symbol once: this portfolio's first, then what only the other portfolios hold. */
+function countedHoldings(s: PlanSources): { symbol: string, value: number }[] {
+  const bySymbol = new Map<string, number>();
+  const add = (h: { symbol: string, value: number }) => bySymbol.set(h.symbol, (bySymbol.get(h.symbol) ?? 0) + h.value);
+  s.sizing.holdings.forEach(add);
+  if (s.elsewhere && s.elsewhere.count > 0) {
+    s.elsewhere.holdings.forEach(add);
+  }
+  return [...bySymbol].map(([symbol, value]) => ({symbol, value}));
+}
+
+/** Another of the owner's portfolios, valued today (cash included), as the box offers it to be counted. */
+export type OtherPortfolio = { id: string, name: string, value: number, holdings: { symbol: string, value: number }[] };
+
+/** The other portfolios the owner ticked to count, added up; none when none is ticked. */
+export function elsewhereOf(others: OtherPortfolio[], ids: string[]): PlanSources['elsewhere'] {
+  const counted = others.filter(o => ids.includes(o.id));
+  if (!counted.length) {
+    return undefined;
+  }
+  return {
+    count: counted.length,
+    value: counted.reduce((sum, o) => sum + o.value, 0),
+    holdings: counted.flatMap(o => o.holdings),
+  };
 }

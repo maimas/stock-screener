@@ -7,7 +7,7 @@
  * gives back exactly its tested bad and good case. Positions combine through how their prices moved together over the
  * past year, raised for a fall, when stocks move together more than on an average day.
  *
- * The constants are in docs/superpowers/specs/2026-11-28-buy-plan-design.md with how they were chosen: `FALL_LIFT`
+ * The constants are in docs/buy-plan.md with how they were chosen: `FALL_LIFT`
  * makes three same-week DIP BUYs (correlation about 0.2) reproduce pre-registered #8, where three stocks bought
  * together had 0.67 of one stock's bad case.
  */

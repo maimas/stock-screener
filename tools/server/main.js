@@ -19,6 +19,7 @@ const {readerRoutes} = require('../claude/reader-routes');
 const {readerClient, askAtMostEvery} = require('../claude/reader-client');
 const {viewRoutes} = require('../claude/view-routes');
 const {portfolioRoutes} = require('../claude/portfolio-routes');
+const {buyPlanRoutes} = require('../claude/buy-plan-routes');
 const {createAppServer, connectWithRetry, putBackThenListen} = require('./server');
 
 async function main() {
@@ -54,8 +55,15 @@ async function main() {
       available: askAtMostEvery(asker.available, 60_000),
     }
     : {storage, available: () => false, stands: async () => ({ok: false, reason: 'not-installed'}), mix: async () => ({ok: false, reason: 'not-installed'})});
+  // The AI's review of the Buy plan, given the five minutes its recipe has and a little more for the way.
+  const buyPlan = buyPlanRoutes(asker
+    ? {
+      storage, review: readerClient({socketPath: READER_SOCKET, recipe: 'buy-plan-review', timeoutMs: 330_000}).run,
+      available: askAtMostEvery(asker.available, 60_000),
+    }
+    : {storage, available: () => false, review: async () => ({ok: false, reason: 'not-installed'})});
   const server = createAppServer({
-    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [views, portfolio, reader],
+    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [views, portfolio, buyPlan, reader],
   });
   try {
     await putBackThenListen({storage, backupDir: BACKUP_DIR || undefined, server, port: Number(PORT), host: HOST, log: console.log});

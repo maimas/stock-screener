@@ -32,6 +32,8 @@ export type ScoreInput = {
   correlationWithOwned?: number
   /** What the portfolio already holds of it, directly and through funds, as a share of its value (0 to 1). */
   ownedShare: number
+  /** What `ownedShare` is a share of, for the note: "the portfolio" unless other portfolios count too. */
+  ownedWhere?: string
 };
 
 export type Score = {
@@ -67,14 +69,14 @@ export function scoreOf(input: ScoreInput, weights: Weights = WEIGHTS): Score {
   if (input.correlationWithOwned !== undefined && Number.isFinite(input.correlationWithOwned)) {
     const r = Math.max(0, Math.min(1, input.correlationWithOwned));
     fit = 100 * (1 - r);
-    notes.fit.push(`moved with what you own at ${input.correlationWithOwned.toFixed(2)}`);
+    notes.fit.push(`moved with what you own at ${input.correlationWithOwned.toFixed(2).replace('-', '−')}`);
   } else {
     notes.fit.push('nothing owned to compare it with');
   }
   const ownedPercent = input.ownedShare * 100;
   if (ownedPercent > OWNED_FREE_PERCENT) {
     fit -= 10 * (ownedPercent - OWNED_FREE_PERCENT);
-    notes.fit.push(`${Math.round(ownedPercent)}% of the portfolio already in it`);
+    notes.fit.push(`${Math.round(ownedPercent)}% of ${input.ownedWhere ?? 'the portfolio'} already in it`);
   }
 
   let context = 50;

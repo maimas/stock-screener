@@ -74,6 +74,12 @@ describe('withActive', () => {
     const level = withActive(before, {v: 1, takeProfitPercent: 15, positions: {NVDA}});
     expect(activeOf(level).takeProfitPercent).toBe(15);
     expect(activeOf(withActive(level, {v: 1, positions: {NVDA}})).takeProfitPercent).toBeUndefined();
+    // And the Buy plan's loss budget and the other portfolios it counts.
+    const plan = withActive(before, {v: 1, planBudgetPercent: 4, countWith: ['p2'], positions: {NVDA}});
+    expect(activeOf(plan).planBudgetPercent).toBe(4);
+    expect(activeOf(plan).countWith).toEqual(['p2']);
+    expect(activeOf(withActive(plan, {v: 1, positions: {NVDA}})).planBudgetPercent).toBeUndefined();
+    expect(activeOf(withActive(plan, {v: 1, positions: {NVDA}})).countWith).toBeUndefined();
   });
 });
 

@@ -21,6 +21,7 @@ const {loadApp} = require('./app-code');
 const {openStorage} = require('../store/open-storage');
 const {localDay} = require('../store/day');
 const {providerUrl} = require('../server/provider-url');
+const {recordShadow} = require('../shadow/job');
 
 const ATTEMPTS = 3;
 /** Symbols looked up at the same time, and ids asked for in one request: about what one list on the page does. */
@@ -80,7 +81,7 @@ async function readDay(app, symbols, fetchJson, now) {
   if (Object.keys(entry.s).length === 0) {
     throw new Error('the data source returned no prices');
   }
-  return {entry, missing: symbols.filter(symbol => !entry.s[symbol])};
+  return {entry, missing: symbols.filter(symbol => !entry.s[symbol]), stocks};
 }
 
 /** Merges the day into the log in the database. The database merges one day at a time, so the app can write to the log meanwhile. */
@@ -123,6 +124,9 @@ async function recordDay({
     }
     if (!dryRun) {
       await writeDay(app.dayChange(day, reading.entry), storage);
+      // Once a week, what each way of buying would buy at today's prices (tools/shadow/): it keeps its own keys
+      // and its own status, and never fails the day.
+      await recordShadow({storage, day, stocks: reading.stocks, spy: reading.entry.spy, now});
     }
     result = {ok: true, day, recorded: Object.keys(reading.entry.s).length, missing: reading.missing};
     log(`${dryRun ? 'Would record' : 'Recorded'} ${result.recorded} stocks for ${day}` +

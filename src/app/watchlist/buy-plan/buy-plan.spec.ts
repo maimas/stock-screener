@@ -22,7 +22,7 @@ describe('buildBuyPlan', () => {
     return inA(a) && inA(b) ? 0.7 : 0.3;
   };
   const input = (over: Partial<BuyPlanInput> = {}): BuyPlanInput => ({
-    portfolioValue: 62_000, cashToUse: 12_000, lossBudget: 3_100, limitPercent: 100,
+    portfolioValue: 62_000, cashToUse: 14_500, lossBudget: 3_100, limitPercent: 100,
     candidates, holdings: [{symbol: 'FND', value: 50_000}], correlation, owned: () => 0,
     ...over,
   });
@@ -39,18 +39,36 @@ describe('buildBuyPlan', () => {
       const plan = buildBuyPlan(input({candidates: withG, config: {maxPositions: 4}}));
       expect(plan.picks.map(p => p.symbol)).toEqual(['AAA', 'BBB', 'CCC', 'GGG']);
       expect(plan.leftOut.find(l => l.symbol === 'DDD')!.why).toContain('group A');
+      expect(plan.leftOut.find(l => l.symbol === 'DDD')!.reason).toBe('group');
+      expect(plan.leftOut.find(l => l.symbol === 'EEE')!.reason).toBe('group');
+      // BBB has no group: left out on its score alone.
+      expect(buildBuyPlan(input({config: {maxPositions: 1, minPositions: 1}})).leftOut.find(l => l.symbol === 'BBB')!.reason).toBe('score');
+    });
+
+    it('counts what is owned as a share of every portfolio counted, when other portfolios count too', () => {
+      // 10,000 of AAA already owned: 16% of this portfolio, but 5% of the 200,000 counted in all.
+      const owned = (s: string) => s === 'AAA' ? 10_000 : 0;
+      const alone = buildBuyPlan(input({owned, config: {maxPositions: 5}}));
+      const counted = buildBuyPlan(input({owned, ownedBase: 200_000, ownedWhere: 'the 3 portfolios counted', config: {maxPositions: 5}}));
+      const scoreOfAAA = (p: typeof alone) => [...p.picks, ...p.leftOut].find(x => x.symbol === 'AAA')!.score!;
+      expect(scoreOfAAA(alone).notes.fit.join(' ')).toContain('16% of the portfolio already in it');
+      expect(scoreOfAAA(counted).fit).toBeGreaterThan(scoreOfAAA(alone).fit);
+      const heavier = buildBuyPlan(input({owned: (s: string) => s === 'AAA' ? 20_000 : 0, ownedBase: 200_000, ownedWhere: 'the 3 portfolios counted'}));
+      expect(scoreOfAAA(heavier).notes.fit.join(' ')).toContain('10% of the 3 portfolios counted already in it');
     });
 
     it('leaves out what the owner left out, saying so', () => {
       const plan = buildBuyPlan(input({leaveOut: ['AAA'], config: {maxPositions: 3}}));
       expect(plan.picks.map(p => p.symbol)).not.toContain('AAA');
       expect(plan.leftOut.find(l => l.symbol === 'AAA')!.why).toContain('You left it out');
+      expect(plan.leftOut.find(l => l.symbol === 'AAA')!.reason).toBe('owner');
     });
 
     it('drops a pick too small to matter while more than three remain', () => {
       const plan = buildBuyPlan(input({config: {maxPositions: 5, minShare: 0.3}}));
       expect(plan.picks.length).toBe(3);
       expect(plan.leftOut.filter(l => l.why.includes('too small')).length).toBe(2);
+      expect(plan.leftOut.filter(l => l.reason === 'small').length).toBe(2);
     });
   });
 
@@ -81,15 +99,15 @@ describe('buildBuyPlan', () => {
   describe('how much to invest', () => {
     it('invests so that the plan\'s bad case meets the loss budget when the cash is more than that needs', () => {
       const plan = buildBuyPlan(input({lossBudget: 1_500, config: {maxPositions: 3}}));
-      expect(plan.invested).toBeLessThan(12_000);
+      expect(plan.invested).toBeLessThan(14_500);
       expect(-plan.mix.bad.value).toBeCloseTo(1_500, -1);
-      expect(plan.kept.value).toBe(12_000 - plan.invested);
+      expect(plan.kept.value).toBe(14_500 - plan.invested);
       expect(plan.kept.why).toContain('budget');
     });
 
     it('invests all the cash when the budget allows more', () => {
       const plan = buildBuyPlan(input({lossBudget: 1e9, config: {maxPositions: 3}}));
-      expect(plan.invested).toBeCloseTo(12_000, -1);
+      expect(plan.invested).toBeCloseTo(14_500, -1);
       expect(plan.kept.value).toBeLessThan(10);
       expect(plan.kept.why).toContain('All');
     });
@@ -109,9 +127,13 @@ describe('buildBuyPlan', () => {
       });
       plan.leftOut.forEach(l => expect(l.why.length).toBeGreaterThan(10));
       expect(plan.kept.why.length).toBeGreaterThan(20);
-      for (const figure of Object.values(plan.mix)) {
+      const {riskShares, ...figures} = plan.mix;
+      for (const figure of Object.values(figures)) {
         expect(figure!.why.length).toBeGreaterThan(20);
       }
+      // The shares of the risk, for the bar in each row: one a pick, adding up to the whole.
+      expect(Object.keys(riskShares).sort()).toEqual(plan.picks.map(p => p.symbol).sort());
+      expect(Object.values(riskShares).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
       plan.alternatives.forEach(a => expect(a.rule.length).toBeGreaterThan(10));
       expect(plan.assumptions.length).toBeGreaterThan(0);
     });

@@ -18,6 +18,7 @@ const {recipe} = require('./why-it-dropped');
 const {recipe: viewRecipe} = require('./claude-view');
 const {recipe: compareRecipe} = require('./claude-compare');
 const {standsRecipe, mixRecipe} = require('./portfolio-ai');
+const {buyPlanReviewRecipe} = require('./buy-plan-review');
 
 /**
  * A question with every indicator of a stock and what the tests say in full is about 4000 characters; one about a whole
@@ -71,7 +72,7 @@ function readJson(req) {
 function createReaderService({
   recipes = {
     'why-it-dropped': recipe, 'claude-view': viewRecipe, 'claude-compare': compareRecipe,
-    'portfolio-stands': standsRecipe, 'portfolio-mix': mixRecipe,
+    'portfolio-stands': standsRecipe, 'portfolio-mix': mixRecipe, 'buy-plan-review': buyPlanReviewRecipe,
   },
   run = runRecipe, available = () => !!findClaude()} = {}) {
   let busy = false;

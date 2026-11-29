@@ -19,6 +19,14 @@
                  (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()"></app-plan-card>
 </app-positions-card>
 
+<!-- The Buy plan: which of the stocks marked DIP BUY to buy for this portfolio, how much of each, and why (buy-plan/). -->
+<app-buy-plan [recommendations]="recommendations" [sizing]="sizing" [cash]="portfolio.cash" [keep]="positions.reserve?.dollars"
+              [stocks]="stocksBySymbol" [cases]="couldAddCases" [tied]="tied" [names]="couldAddNames" [loading]="working"
+              [portfolioId]="shownId" [portfolio]="shownName" [positions]="portfolio.positions" [today]="today"
+              [others]="buyPlanOthers" [countWith]="portfolio.countWith ?? []" [savedBudget]="portfolio.planBudgetPercent"
+              (countWithChange)="saveCountWith($event)" (budgetChange)="savePlanBudget($event)"
+              (open)="showStock($event)" (trades)="recordTrades($event)"></app-buy-plan>
+
 <!-- The stocks marked DIP BUY that this portfolio does not hold, each with its size as a share of the portfolio.
      The plan's BUY line jumps here: the box can be named and can take the keyboard without being a tab stop. -->
 <app-could-add id="could-add" tabindex="-1" [recommendations]="recommendations" [reading]="reading" [portfolio]="shownName" [marked]="marks.dipBuy"

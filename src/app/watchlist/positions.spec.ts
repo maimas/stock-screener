@@ -165,6 +165,19 @@ describe('parsePortfolio (reading an exported or stored file)', () => {
     expect(parsePortfolio(JSON.stringify(good))!.takeProfitPercent).toBeUndefined();
   });
 
+  // The Buy plan's two settings, kept per portfolio. The owner's real book goes through this check: a value that is
+  // odd is dropped, never a reason to refuse the book, and a file written before them loads as it did.
+  it('reads the loss budget of the Buy plan and the other portfolios it counts, and drops odd values without refusing the file', () => {
+    expect(parsePortfolio(JSON.stringify({...good, planBudgetPercent: 4, countWith: ['p2', 'p3']})))
+      .toEqual({...good, planBudgetPercent: 4, countWith: ['p2', 'p3']} as Portfolio);
+    expect(parsePortfolio(JSON.stringify(good))).toEqual(good as Portfolio);
+    [0, -2, 51, 'four', null].forEach(planBudgetPercent =>
+      expect(parsePortfolio(JSON.stringify({...good, planBudgetPercent}))).withContext(String(planBudgetPercent)).toEqual(good as Portfolio));
+    expect(parsePortfolio(JSON.stringify({...good, countWith: 'p2'}))).toEqual(good as Portfolio);
+    expect(parsePortfolio(JSON.stringify({...good, countWith: []}))).toEqual(good as Portfolio);
+    expect(parsePortfolio(JSON.stringify({...good, countWith: ['p2', 7, '', 'p2', 'p3']}))!.countWith).toEqual(['p2', 'p3']);
+  });
+
   it('rejects a level for taking a profit that is not a number above 0', () => {
     [-5, 'fifteen'].forEach(takeProfitPercent =>
       expect(parsePortfolio(JSON.stringify({v: 1, takeProfitPercent, positions: {}}))).withContext(String(takeProfitPercent)).toBeUndefined());

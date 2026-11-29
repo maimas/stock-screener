@@ -1,0 +1,284 @@
+import {Locator, Page} from '@playwright/test';
+import {expect, openPortfolio, test} from './fixtures';
+
+/**
+ * The Buy plan box on the Portfolio view, with a made-up portfolio and today's prices. Which stocks are marked
+ * DIP BUY depends on the day: on a day with none the box says why, and the checks that need a plan are skipped
+ * with that reason.
+ */
+async function planOrSkip(page: Page): Promise<Locator> {
+  await openPortfolio(page);
+  const box = page.locator('app-buy-plan');
+  const empty = box.locator('p.empty');
+  if (await empty.count()) {
+    test.skip(true, `No plan today: ${await empty.first().innerText()}`);
+  }
+  await expect(box.locator('table.picks tbody tr').first()).toBeVisible();
+  return box;
+}
+
+/** The tooltip the page shows for an element under the pointer. */
+async function tipOf(page: Page, element: Locator): Promise<string> {
+  await element.hover();
+  const tip = page.locator('.mat-mdc-tooltip, .mdc-tooltip').last();
+  await expect(tip).toBeVisible();
+  const text = (await tip.innerText()).trim();
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+  return text;
+}
+
+test('the box stands above "Could add" and names itself', async ({page}) => {
+  await openPortfolio(page);
+  const box = page.locator('app-buy-plan');
+  await expect(box.getByRole('heading', {name: 'Buy plan'})).toBeVisible();
+  const boxTop = (await box.boundingBox())!.y;
+  const couldAddTop = (await page.locator('app-could-add').boundingBox())!.y;
+  expect(boxTop).toBeLessThan(couldAddTop);
+});
+
+test('every figure of the plan has its name, what it rests on and a reason under the pointer', async ({page}) => {
+  const box = await planOrSkip(page);
+  const facts = box.locator('.fact');
+  const count = await facts.count();
+  expect(count).toBeGreaterThanOrEqual(7);
+  for (let i = 0; i < count; i++) {
+    const fact = facts.nth(i);
+    await expect(fact.locator('dt')).not.toBeEmpty();
+    await expect(fact.locator('.tag')).toHaveText(/^(Tested|Estimate|Context|AI)$/);
+    const why = await tipOf(page, fact.locator('.value'));
+    expect(why.length, `the reason of "${await fact.locator('dt').innerText()}"`).toBeGreaterThan(20);
+  }
+});
+
+test('every pick says why this stock and why this amount', async ({page}) => {
+  const box = await planOrSkip(page);
+  const rows = box.locator('table.picks tbody tr');
+  const count = await rows.count();
+  for (let i = 0; i < count; i++) {
+    const row = rows.nth(i);
+    const symbol = (await row.locator('th .symbol').innerText()).trim();
+    const amountWhy = await tipOf(page, row.locator('td.amount input'));
+    expect(amountWhy, symbol).toMatch(/^\$[\d,]+: /);
+    const scoreWhy = await tipOf(page, row.locator('td.num span[tabindex]').nth(1));
+    expect(scoreWhy, symbol).toContain(`${symbol} scores`);
+    // The short reason shows; "more" opens why this stock and why this amount.
+    const why = row.locator('td.why');
+    await expect(why).toContainText('Best on');
+    await why.locator('button.toggle').click();
+    await expect(why).toContainText('sized so that');
+  }
+});
+
+test('a stock left out goes to "Not in the plan" with its reason, and comes back', async ({page}) => {
+  const box = await planOrSkip(page);
+  const first = (await box.locator('table.picks tbody tr th .symbol').first().innerText()).trim();
+  await box.getByRole('button', {name: `Leave ${first} out of the plan`}).click();
+  await expect(box.locator('table.picks tbody tr th .symbol', {hasText: new RegExp(`^${first}$`)})).toHaveCount(0);
+  await box.locator('summary', {hasText: 'Not in the plan'}).click();
+  const item = box.locator('.left-out li', {hasText: first});
+  await expect(item).toContainText('You left it out.');
+  await item.getByRole('button', {name: 'Put back'}).click();
+  await expect(box.locator('table.picks tbody tr th .symbol', {hasText: new RegExp(`^${first}$`)})).toHaveCount(1);
+});
+
+test('typed amounts get their own figures, and "Back to the plan" undoes them', async ({page}) => {
+  const box = await planOrSkip(page);
+  const input = box.locator('td.amount input').first();
+  await input.fill('100');
+  await input.press('Enter');
+  await input.blur();
+  await expect(box.locator('p.own')).toContainText('Figures of your amounts');
+  await box.locator('summary', {hasText: 'Other ways to split'}).click();
+  await expect(box.locator('.ways tr.mine')).toContainText('Your amounts');
+  await box.getByRole('button', {name: 'Back to the plan'}).click();
+  await expect(box.locator('p.own')).toHaveCount(0);
+});
+
+test('a smaller loss budget invests less', async ({page}) => {
+  const box = await planOrSkip(page);
+  const invest = box.locator('.fact[data-key="invest"] .value');
+  const before = Number((await invest.innerText()).replace(/[^\d]/g, ''));
+  const budget = box.locator('.fact[data-key="budget"] input');
+  await budget.fill('0.5');
+  await budget.press('Enter');
+  await budget.blur();
+  await expect.poll(async () => Number((await invest.innerText()).replace(/[^\d]/g, ''))).toBeLessThan(before);
+});
+
+test('the keyboard reaches the headings and orders the rows', async ({page}) => {
+  const box = await planOrSkip(page);
+  const heading = box.getByRole('button', {name: /^Score/});
+  await heading.focus();
+  await expect(heading).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(box.locator('th[aria-sort]')).toHaveCount(1);
+  // The reasons are reached by the keyboard too: a figure takes the focus and shows its tooltip.
+  const value = box.locator('.fact .value').first();
+  await value.focus();
+  await expect(page.locator('.mat-mdc-tooltip, .mdc-tooltip').last()).toBeVisible();
+});
+
+// The page is read in a window that fills a desktop monitor first; the box never makes it scroll sideways, at any
+// width, with a real scroll bar (W - 15) or without. From 1024 up none of its tables scrolls sideways either, with
+// every part of it opened (found at 1350 to 1440, where the right column is narrow); below, they scroll inside it.
+for (const width of [2560, 1920, 1600, 1440, 1366, 1280, 1024, 768, 390].flatMap(w => [w, w - 15])) {
+  test(`the box adds no sideways scroll at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 1000});
+    await openPortfolio(page);
+    const box = page.locator('app-buy-plan');
+    const edge = await box.evaluate(b => ({right: b.getBoundingClientRect().right, wider: b.scrollWidth - b.clientWidth}));
+    expect(edge.right).toBeLessThanOrEqual(width);
+    expect(edge.wider, 'something inside the box is wider than it').toBeLessThanOrEqual(0);
+    if (width >= 1024) {
+      await box.locator('details').evaluateAll(ds => ds.forEach(d => (d as HTMLDetailsElement).open = true));
+      const scrolls = await box.locator('.table-scroll').evaluateAll(els => els
+        .filter(e => e.scrollWidth > e.clientWidth + 1)
+        .map(e => `${e.querySelector('table')?.className}: ${e.scrollWidth} in ${e.clientWidth}`));
+      expect(scrolls, 'a table of the box scrolls sideways').toEqual([]);
+    }
+    // The page's own header is measured apart (it is not the box's): with it set aside nothing else may stick out.
+    const overflow = await page.evaluate(() => {
+      document.querySelector<HTMLElement>('header')!.style.display = 'none';
+      return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    });
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
+
+/**
+ * The AI's review, answered here (no Claude Code starts): the review of the plan the page asked about, the first
+ * pick 20% less. Its amounts are worked out by the engine, and one click types them in.
+ */
+async function answerReview(page: import('@playwright/test').Page): Promise<void> {
+  await page.route('**/claude/buy-plan-review/**', async route => {
+    const plan = new URL(route.request().url()).searchParams.get('plan') ?? '';
+    const symbols = plan.split('|').filter(Boolean).map(it => it.split(':')[0]);
+    await route.fulfill({json: {store: 'watchlist', state: 'done', review: {
+      asked: '2026-11-28T18:00:00.000Z', plan, verdict: 'ADJUST', summary: 'A little less in the first one.',
+      picks: symbols.slice(0, 1).map(symbol => ({symbol, action: 'LESS', changePercent: -20, why: 'Results soon.'})),
+      add: [], watch: ['Results of the first pick'], sources: [],
+    }}});
+  });
+}
+
+test('the AI\'s review shows beside the picks, tagged AI, and its amounts type in with one click', async ({page}) => {
+  await answerReview(page);
+  const box = await planOrSkip(page);
+  const review = box.locator('.ai-review');
+  await expect(review).toContainText('The AI would change it');
+  await expect(review.locator('.tag')).toHaveText('AI');
+  // The review names the first pick of the plan's fingerprint (A to Z), whichever row of the plan that is.
+  const named = review.locator('tbody tr', {has: page.locator('td.says', {hasText: 'Less −20%'})});
+  await expect(named).toHaveCount(1);
+  const symbol = (await named.locator('th').innerText()).trim();
+  const first = box.locator('table.picks tbody tr', {has: page.locator('th .symbol', {hasText: new RegExp(`^${symbol}$`)})}).locator('td.amount input');
+  const before = Number(await first.inputValue());
+  await review.getByRole('button', {name: 'Use the AI\'s amounts'}).click();
+  await expect(box.locator('p.own')).toBeVisible();
+  expect(Number(await first.inputValue())).toBe(Math.round(before * 0.8));
+  await box.getByRole('button', {name: 'Back to the plan'}).click();
+  expect(Number(await first.inputValue())).toBe(before);
+});
+
+test('the headline says what to buy, the bad case against the budget and where the AI differs, each with its why at the keyboard', async ({page}) => {
+  await answerReview(page);
+  const box = await planOrSkip(page);
+  const lines = box.locator('ul.headline li');
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0).locator('.line')).toHaveText(/^Buy [A-Z.]+ \$[\d,]+.*: \$[\d,]+ of your \$[\d,]+$/);
+  await expect(lines.nth(1).locator('.line')).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget of −\$[\d,]+$/);
+  await expect(lines.nth(2).locator('.line')).toHaveText(/^Where the AI differs: [A-Z.]+ less −20%$/);
+  for (const [i, tag] of [[0, /^(Tested|Estimate|Context)$/], [1, /^(Tested|Estimate)$/], [2, /^AI$/]] as const) {
+    await expect(lines.nth(i).locator('.tag')).toHaveText(tag);
+  }
+  // Real keys: the lines come right before the plan's first figure, so Shift+Tab from that figure reaches each line
+  // in turn, last first, and its reason opens. (A click on the title does not set where Tab starts.)
+  await box.locator('.fact .value').first().click();
+  for (let i = 2; i >= 0; i--) {
+    await page.keyboard.press('Shift+Tab');
+    await expect(lines.nth(i).locator('.line')).toBeFocused();
+    const tip = page.locator('.mat-mdc-tooltip, .mdc-tooltip').last();
+    await expect(tip).toBeVisible();
+    expect((await tip.innerText()).trim().length, `the reason of line ${i + 1}`).toBeGreaterThan(20);
+  }
+});
+
+test('each pick has a bar of its share of the risk, and an amount typed over changes the bars', async ({page}) => {
+  const box = await planOrSkip(page);
+  const fills = box.locator('table.picks tbody td.risk .fill');
+  const count = await fills.count();
+  const widths = () => fills.evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
+  const before = await widths();
+  before.forEach(w => expect(w).toBeGreaterThan(0));
+  expect(Math.max(...before)).toBeCloseTo(24, 0);
+  const input = box.locator('table.picks tbody tr').first().locator('td.amount input');
+  await input.fill(String(Number(await input.inputValue()) * 3));
+  await input.press('Tab');
+  await expect(box.locator('ul.headline li').first()).toContainText('(your amounts)');
+  const after = await widths();
+  expect(after[0]).toBeCloseTo(24, 0);
+  if (count > 1) {
+    expect(Math.max(...after.slice(1))).toBeLessThan(Math.max(...before.slice(1)) - 1);
+  }
+});
+
+for (const width of [1920, 1366, 1351, 1340, 1280]) {
+  test(`the AI's review fits beside or under the picks at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 1000});
+    await answerReview(page);
+    await openPortfolio(page);
+    const box = page.locator('app-buy-plan');
+    await expect(box.locator('.ai-review')).toContainText('The AI would change it');
+    const edge = await box.evaluate(b => ({right: b.getBoundingClientRect().right, wider: b.scrollWidth - b.clientWidth}));
+    expect(edge.right).toBeLessThanOrEqual(width);
+    expect(edge.wider).toBeLessThanOrEqual(0);
+    // Two columns from 1350px: the review stands beside the picks, its top level with theirs.
+    const picks = await box.locator('table.picks').boundingBox();
+    const review = await box.locator('.ai-review').boundingBox();
+    if (width >= 1350) {
+      expect(review!.x).toBeGreaterThan(picks!.x + picks!.width);
+    } else {
+      expect(review!.y).toBeGreaterThan(picks!.y + picks!.height);
+    }
+  });
+}
+
+/** Two made-up portfolios: the one shown, with cash, and another that holds a fund. */
+const TWO = {
+  v: 2 as const, active: 'e2e-1',
+  portfolios: [
+    {id: 'e2e-1', name: 'Practice', cash: 9_000, positions: {SPY: {symbol: 'SPY', shares: 60, price: 500, day: '2026-01-03'}}},
+    {id: 'e2e-2', name: 'Savings', cash: 500, positions: {SPY: {symbol: 'SPY', shares: 20, price: 480, day: '2026-01-10'}}},
+  ],
+};
+
+test.describe('with a second portfolio', () => {
+  test.use({book: TWO});
+
+  test('the ticks of other portfolios and the loss budget are kept with the portfolio, and come back on a reload', async ({page}) => {
+    // The store as the page writes it: the book saved last is the book read next.
+    let kept: unknown = TWO;
+    await page.route('**/store/portfolios', async route => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({json: {store: 'watchlist', value: kept, lasting: false}});
+      } else {
+        kept = (route.request().postDataJSON() as { value?: unknown })?.value ?? route.request().postDataJSON();
+        await route.fulfill({json: {store: 'watchlist', saved: true, lasting: false}});
+      }
+    });
+    const box = await planOrSkip(page);
+    const tick = box.getByRole('checkbox', {name: 'Savings'});
+    await expect(tick).not.toBeChecked();
+    await tick.check();
+    const budget = box.locator('.fact[data-key="budget"] input');
+    await budget.fill('4');
+    await budget.press('Tab');
+    await expect.poll(() => JSON.stringify(kept)).toContain('"countWith":["e2e-2"]');
+    await expect.poll(() => JSON.stringify(kept)).toContain('"planBudgetPercent":4');
+    await page.reload();
+    await openPortfolio(page);
+    await expect(page.locator('app-buy-plan').getByRole('checkbox', {name: 'Savings'})).toBeChecked();
+    await expect(page.locator('app-buy-plan .fact[data-key="budget"] input')).toHaveValue('4');
+  });
+});

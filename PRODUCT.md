@@ -39,8 +39,9 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
   "it's a web app - full screen". A laptop-sized window is the second size; a phone only has to keep working.
   (inferred: the order of those three)
 - Two views of one page. Portfolio: "Your plan today" (a portfolio's cash and limit, the plan as lines, the table
-  "What you own"), "Could add" (the stocks marked DIP BUY that the portfolio does not hold, each with a size) and
-  "How the plan was tested". Watchlist: "Dip candidates" and "Your lists" (a table for each list; a row opens a
+  "What you own"), "Buy plan" (which DIP BUYs to buy and how much, with the why of every number and the AI's review),
+  "Could add" (the stocks marked DIP BUY that the portfolio does not hold, each with a size) and "How the plan was
+  tested". Watchlist: "Dip candidates" and "Your lists" (a table for each list; a row opens a
   stock's details).
 - An explanation shows its first sentence, and "more" at its end opens the rest in place; the page remembers what
   was opened. The owner chose this on 2026-11-26, when reviews of the page said it was careful and correct but had
@@ -96,8 +97,21 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
   own number (10% of the portfolio until they enter one); no size goes above what fits it. The one amount that
   does depend on the cash is the split in "Could add", which is a second number beside the size and never
   replaces it.
-- The app ticks nothing, ranks nothing and has no "tick all". No step reduces a holding except SELL SOME.
+- "Could add" ticks nothing, ranks nothing and has no "tick all". No step reduces a holding except SELL SOME.
   "Could add" repeats that step and adds no reason to sell of its own.
+- For picking a buy and its risk, a good idea beats an older product rule (the owner, 2026-11-28: "if an idea is
+  good and make sense to be in the app, any existing rule does not matter"). Four rules took the place of "no pick,
+  no rank, untested stays out" there (docs/buy-plan.md):
+  1. The "Buy plan" box picks among the stocks marked DIP BUY and sizes them for the portfolio shown, with a loss
+     budget for the whole purchase; the owner can leave a stock out or type their own amounts.
+  2. Every figure says what it rests on: Tested (the backtests), Estimate (the tested cases combined by a model),
+     Context (the owner's settings, facts no test used) or AI (the AI's view, not tested).
+  3. Every number has its why: every pick, every amount, every stock left out, the cash kept and each figure of the
+     mix, at the pointer and the keyboard.
+  4. What was not tested is judged forward: the shadow books record each week what each rule would buy, and a
+     pre-registered test (#13) decides whether the Buy plan's split becomes the default.
+  The marks themselves, and the safety rules (made-up data in the repository, nothing written to the real app from
+  a test), still hold.
 - The repository is shared: tests, comments and documents use made-up accounts and amounts only.
 
 ## Brand Commitments

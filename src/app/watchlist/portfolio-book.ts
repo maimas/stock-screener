@@ -48,6 +48,12 @@ export function withActive(book: PortfolioBook, portfolio: Portfolio): Portfolio
   if (portfolio.reservePercent !== undefined) {
     updated.reservePercent = portfolio.reservePercent;
   }
+  if (portfolio.planBudgetPercent !== undefined) {
+    updated.planBudgetPercent = portfolio.planBudgetPercent;
+  }
+  if (portfolio.countWith?.length) {
+    updated.countWith = portfolio.countWith;
+  }
   return {...book, portfolios: book.portfolios.map(it => it.id === current.id ? updated : it)};
 }
 
@@ -188,7 +194,8 @@ export function saveBook(book: PortfolioBook, storage: BookStorage = localStorag
 function isEmpty(book: PortfolioBook): boolean {
   return book.portfolios.every(it =>
     Object.keys(it.positions).length === 0 && it.cash === undefined && it.lossBudgetPercent === undefined
-    && it.reservePercent === undefined && it.takeProfitPercent === undefined);
+    && it.reservePercent === undefined && it.takeProfitPercent === undefined
+    && it.planBudgetPercent === undefined && !it.countWith?.length);
 }
 
 /** When the copy was saved, as a number; 0 for a copy without a save time. */

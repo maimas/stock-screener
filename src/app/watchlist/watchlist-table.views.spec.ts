@@ -7,6 +7,7 @@ import {of, Subject} from "rxjs";
 import {startsFolded, WatchlistTableComponent} from "./watchlist-table.component";
 import {PageView} from "./page-view";
 import {CouldAddComponent} from "./could-add/could-add.component";
+import {BuyPlanComponent} from "./buy-plan/buy-plan.component";
 import {makeStock} from "./testing/fixtures";
 
 describe('WatchlistTableComponent: the two views of the one page', () => {
@@ -34,11 +35,14 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   const tags = (el: HTMLElement) => Array.from(el.children).map(it => it.tagName.toLowerCase());
   const say = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('opens on the portfolio\'s view: the plan box, "Could add", then how the plan was tested', () => {
+  // The Buy plan stands under the plan box and over "Could add": it answers which of the stocks marked DIP BUY to buy
+  // and how much (the owner, 2026-11-28: "the best decision is made on picking for a buy along with risk mitigation
+  // factors"), and "Could add" stays below it for every marked stock with its own size.
+  it('opens on the portfolio\'s view: the plan box, the Buy plan, "Could add", then how the plan was tested', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-could-add', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-buy-plan', 'app-could-add', 'app-plan-evidence']);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by
@@ -904,6 +908,32 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.takeProfitPercent).toBe(15);
     page.saveSettings({cash: 5000, lossBudgetPercent: 10});
     expect(page.portfolio.takeProfitPercent).toBeUndefined();
+  });
+
+  // The owner weighs what all their accounts hold when buying for one: the Buy plan is handed the other portfolios,
+  // valued today, and its two settings (the loss budget, which portfolios count) are kept with the shown portfolio.
+  it('hands the Buy plan the other portfolios to count, and keeps its loss budget and their ticks with the shown one', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    const box = () => fixture.debugElement.query(By.directive(BuyPlanComponent)).componentInstance as BuyPlanComponent;
+    page.saveSettings({cash: 5000});
+    const first = page.book.active, firstName = page.book.portfolios[0].name;
+    page.addPortfolio('Savings');
+    fixture.detectChanges();
+    expect(page.book.active).not.toBe(first);
+    expect(box().others.map(o => [o.id, o.name, o.value])).toEqual([[first, firstName, 5000]]);
+    page.saveCountWith([first]);
+    page.savePlanBudget(4);
+    fixture.detectChanges();
+    expect(page.portfolio.countWith).toEqual([first]);
+    expect(page.portfolio.planBudgetPercent).toBe(4);
+    expect(box().countWith).toEqual([first]);
+    expect(box().savedBudget).toBe(4);
+    // A change of the plan box's own settings keeps the Buy plan's.
+    page.saveSettings({cash: 800});
+    expect(page.portfolio.planBudgetPercent).toBe(4);
+    expect(page.portfolio.countWith).toEqual([first]);
+    page.saveCountWith([]);
+    expect(page.portfolio.countWith).toBeUndefined();
   });
 
   // The box splits only the cash above what the portfolio keeps outside stocks: the page hands it that amount.
