@@ -67,7 +67,7 @@ describe('againstMarketLines (the line under the "What you own" headline)', () =
   });
 
   it('says that it is too early to mean much until the money has been in for the 6 months the tests looked at', () => {
-    expect(lines(AAA, BBB)[1]).toBe('Too early to mean much: on average this money has been in for 11 weeks. The tests looked at 6 months.');
+    expect(lines(AAA, BBB)[1]).toBe('Too early to tell: on average this money has been in for 11 weeks. The tests looked at 6 months.');
     expect(lines(one(110, '2026-05-24')).length).withContext('181 days').toBe(2);
     expect(lines(one(110, '2026-05-23'))).withContext('182 days: 26 weeks')
       .toEqual(['The same money in the market on the same days: +$40 (+4.0%). Your stock is $60 ahead of it.']);
@@ -89,7 +89,7 @@ describe('againstMarketLines (the line under the "What you own" headline)', () =
       'For 2 of your 5 stocks: +$260 (+6.5%) since bought. The same money in the market on the same days: −$80 (−2.0%). ' +
       'Those 2 are $340 ahead of it.',
       'Left out: 3 with no price today, no purchase date, or bought over a year ago.',
-      'Too early to mean much: on average this money has been in for 11 weeks. The tests looked at 6 months.',
+      'Too early to tell: on average this money has been in for 11 weeks. The tests looked at 6 months.',
     ]);
     expect(lines(one(110), UNDATED).slice(0, 2)).toEqual([
       'For 1 of your 2 stocks: +$100 (+10.0%) since bought. The same money in the market on the same days: +$40 (+4.0%). ' +
@@ -110,34 +110,40 @@ describe('againstMarketLines (the line under the "What you own" headline)', () =
     const facts = (...views: PositionView[]) => againstMarketFacts(againstMarket(views));
 
     it('gives how far the stocks are from the market, and how long the money has been in while that is under 6 months', () => {
+      // The owner, 2026-11-29, of "Against the market $99.43 ahead" and "Money in for 5 days: too early to mean much":
+      // "it's not clear what that is". The label says what the amount is; the time reuses the table's "Held".
       expect(facts(AAA, BBB)).toEqual([
         {
-          label: 'Against the market', value: '$340 ahead',
+          label: 'Ahead of the market', value: '$340',
           tip: 'The same money in the market on the same days: −$80 (−2.0%). Your stocks are $340 ahead of it.',
         },
         {
-          label: 'Money in for', value: '11 weeks: too early to mean much',
-          tip: 'Too early to mean much: on average this money has been in for 11 weeks. The tests looked at 6 months.',
+          label: 'Held', value: '11 weeks: too early to tell',
+          tip: 'Too early to tell: on average this money has been in for 11 weeks. The tests looked at 6 months.',
         },
       ]);
     });
 
-    it('says behind, or level, as plainly', () => {
-      expect(facts(one(100))[0].value).toBe('$40 behind');
-      expect(facts(one(104))[0].value).toBe('level');
-      expect(facts(one(110))[0].value).toBe('$60 ahead');
+    it('says behind, or level, as plainly, in whole dollars', () => {
+      expect(facts(one(100)).map(it => [it.label, it.value])[0]).toEqual(['Behind the market', '$40']);
+      expect(facts(one(104)).map(it => [it.label, it.value])[0]).toEqual(['Level with the market', 'so far']);
+      expect(facts(one(110)).map(it => [it.label, it.value])[0]).toEqual(['Ahead of the market', '$60']);
+      // Cents are noise beside a headline in dollars ("$99.43 ahead"); the sentence under the pointer keeps them.
+      const cents = facts(one(109.4321))[0];
+      expect([cents.label, cents.value]).toEqual(['Ahead of the market', '$54']);
+      expect(cents.tip).toContain('$54.32 ahead of it');
     });
 
     it('names how many stocks the figure is about when it cannot count them all, and keeps who is left out in its sentence', () => {
       const [against] = facts(AAA, UNDATED, UNPRICED, BBB, TOO_OLD);
-      expect([against.label, against.value]).toEqual(['Against the market, 2 of 5 stocks', '$340 ahead']);
+      expect([against.label, against.value]).toEqual(['Ahead of the market, 2 of 5 stocks', '$340']);
       expect(against.tip).toBe(
         'For 2 of your 5 stocks: +$260 (+6.5%) since bought. The same money in the market on the same days: −$80 (−2.0%). ' +
         'Those 2 are $340 ahead of it. Left out: 3 with no price today, no purchase date, or bought over a year ago.');
     });
 
     it('has no figure about the time once the money has been in for the 6 months the tests looked at', () => {
-      expect(facts(one(110, '2026-05-23')).map(it => it.label)).toEqual(['Against the market']);
+      expect(facts(one(110, '2026-05-23')).map(it => it.label)).toEqual(['Ahead of the market']);
     });
 
     it('has nothing while there is nothing to compare', () => {

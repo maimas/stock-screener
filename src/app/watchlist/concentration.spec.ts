@@ -190,14 +190,14 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
     const other = market(B.map(r => r / 2));
     expect(oneBetOf([held('AAA', A), held('BBB', A)], other).swing).toBeCloseTo(2, 2);
     expect(oneBetText([held('AAA', A), held('BBB', A)], other)).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like one bet, and about 2.0 times as much as the market.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like one stock, and about 2.0 times as much as the market.');
   });
 
   it('gives no figure against a market whose prices do not cover the days the stocks were compared over', () => {
     const short = makeStock({symbol: 'MARKET', closes: path(A.map(r => r / 2), 100, 100)}).chart!;
     expect(oneBetOf([held('AAA', A), held('BBB', A)], short).swing).toBeUndefined();
     expect(oneBetText([held('AAA', A), held('BBB', A)], short)).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like one bet.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like one stock.');
   });
 
   it('finds the sector that holds most of the money, by money and not by count', () => {
@@ -220,49 +220,65 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
     // Half of the money moves the market's way and twice as much; the other half goes its own ways: together they
     // swing a little more than the market.
     expect(oneBetText([held('AAA', A), held('BBB', A), held('CCC', B), held('DDD', C)], market(half))).toBe(
-      'All 4 of your stocks are in Technology. Over the past year your stocks moved like about 3 separate bets, ' +
+      'All 4 of your stocks are in Technology. Over the past year your stocks moved like about 3 separate stocks, ' +
       'and about 1.2 times as much as the market.');
     expect(oneBetText([held('AAA', A), held('BBB', A)], market(A))).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like one bet, and about as much as the market.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like one stock, and about as much as the market.');
     expect(oneBetText([held('AAA', A), held('BBB', A)], market(half))).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like one bet, and about 2.0 times as much as the market.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like one stock, and about 2.0 times as much as the market.');
     expect(oneBetText([held('AAA', A, 6000), held('BBB', B, 2500), held('CCC', C, 1500, 'Utilities')])).toBe(
-      '85% of your stock money is in Technology: 2 of your 3 stocks. Over the past year your stocks moved like about 2 separate bets.');
+      '85% of your stock money is in Technology: 2 of your 3 stocks. Over the past year your stocks moved like about 2 separate stocks.');
   });
 
   // The owner had it put in sight beside the headline of "What you own": the same as figures with their names. The
   // sentences are what the pointer shows on each, and stay with the explanations of the box.
-  it('gives the same as figures with their names: where the money is, how many bets, how much against the market', () => {
+  // The owner, 2026-11-29, of "Most money in Technology, 59% · Moved like about 2 separate bets · Swung 4.0× the
+  // market": "it's not clear what that is - shorten and improve". Names a reader knows ("Biggest sector", "Swings" as
+  // the table's column), a figure that reads as a sentence ("Moved like 3 stocks, not 4"), and under the pointer
+  // what each one means, its own sentence rather than all of them.
+  it('gives the same as figures with their names: the biggest sector, how many stocks they moved like, how much they swing', () => {
     const half = A.map(r => r / 2);
     const four = [held('AAA', A), held('BBB', A), held('CCC', B), held('DDD', C)];
-    const said = oneBetText(four, market(half));
     expect(oneBetFacts(four, market(half))).toEqual([
-      {label: 'Most money in', value: 'Technology, all 4 stocks', tip: said},
-      {label: 'Moved like', value: 'about 3 separate bets', tip: said},
-      // The figure without its sentence's words (a review of the page's words, 2026-11-28): the sentence is the tip.
-      {label: 'Swung', value: '1.2× the market', tip: said},
+      {label: 'Biggest sector', value: 'Technology, all 4 stocks', tip: 'All 4 of your stocks are in Technology.'},
+      {
+        label: 'Moved like', value: '3 stocks, not 4',
+        tip: 'Over the past year your 4 stocks moved like about 3 separate stocks: 1 would mean they rose and fell as one, ' +
+          '4 that each went its own way.',
+      },
+      {label: 'Swings', value: '1.2× the market', tip: 'Over the past year your stocks together swung about 1.2 times as much as the market.'},
     ]);
     expect(oneBetFacts([held('AAA', A), held('BBB', A)], market(A)).map(it => it.value))
-      .toEqual(['Technology, both stocks', 'one bet', 'as much as the market']);
+      .toEqual(['Technology, both stocks', 'one stock, not 2', 'as much as the market']);
+    expect(oneBetFacts([held('AAA', A), held('BBB', A)], market(half)).map(it => it.value)[2])
+      .withContext('no ".0" on a whole number').toBe('2× the market');
     expect(oneBetFacts([held('AAA', A, 6000), held('BBB', B, 2500), held('CCC', C, 1500, 'Utilities')]).map(it => [it.label, it.value]))
-      .withContext('no market prices: no figure against the market').toEqual([['Most money in', 'Technology, 85%'], ['Moved like', 'about 2 separate bets']]);
+      .withContext('no market prices: no figure against the market').toEqual([['Biggest sector', 'Technology, 85%'], ['Moved like', '2 stocks, not 3']]);
   });
 
   it('gives no figure for a sector that holds less than half of the money, and none at all for a single stock', () => {
     const spread = [held('AAA', A, 1000, 'Technology'), held('BBB', B, 1000, 'Energy'), held('CCC', C, 1000, 'Utilities')];
-    expect(oneBetFacts(spread).map(it => [it.label, it.value])).toEqual([['Moved like', '3 separate bets']]);
+    expect(oneBetFacts(spread).map(it => [it.label, it.value])).toEqual([['Moved like', '3 separate stocks']]);
     expect(oneBetFacts([held('AAA', A)])).toEqual([]);
     expect(oneBetFacts([])).toEqual([]);
   });
 
   it('says in the figure over how many months, when the stocks share less than a year of prices', () => {
     const short = (symbol: string, cycle: number[]) => ({stock: makeStock({symbol, closes: path(cycle, 100, 84)}), value: 1000});
-    expect(oneBetFacts([held('AAA', A), short('BBB', B)]).map(it => it.value)).toEqual(['Technology, both stocks', '2 separate bets, over 4 months']);
+    expect(oneBetFacts([held('AAA', A), short('BBB', B)]).map(it => it.value)).toEqual(['Technology, both stocks', '2 separate stocks, over 4 months']);
   });
 
-  it('says "separate bets" without "about" when the stocks moved as separately as they can', () => {
+  it('says in the tips of the two figures from prices when some stocks could not be compared', () => {
+    const young = {stock: makeStock({symbol: 'NEW', closes: [100, 101, 99]}), value: 1000};
+    const [, like] = oneBetFacts([held('AAA', A), held('BBB', B), young]);
+    expect(like.value).toBe('2 separate stocks');
+    expect(like.tip).toBe('Over the past year your 2 stocks moved like 2 separate stocks: 1 would mean they rose and fell as one, ' +
+      '2 that each went its own way. Counted for 2 of your 3 stocks: the other has too little price history.');
+  });
+
+  it('says "separate stocks" without "about" when the stocks moved as separately as they can', () => {
     expect(oneBetText([held('AAA', A, 1000, 'Technology'), held('BBB', B, 1000, 'Energy'), held('CCC', C, 1000, 'Utilities')]))
-      .toBe('Over the past year your stocks moved like 3 separate bets.');
+      .toBe('Over the past year your stocks moved like 3 separate stocks.');
   });
 
   // A stock listed a few months ago cuts the days all of them share: the sentence then says how many months it is
@@ -271,14 +287,14 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
     const short = (symbol: string, cycle: number[]) => ({stock: makeStock({symbol, closes: path(cycle, 100, 84)}), value: 1000});
     expect(oneBetOf([held('AAA', A), short('BBB', B)]).days).toBe(84);
     expect(oneBetText([held('AAA', A), short('BBB', B)])).toBe(
-      'Both of your stocks are in Technology. Over the past 4 months your stocks moved like 2 separate bets.');
+      'Both of your stocks are in Technology. Over the past 4 months your stocks moved like 2 separate stocks.');
     expect(oneBetOf([held('AAA', A), held('BBB', B)]).days).withContext('a whole year').toBe(252);
   });
 
   it('says so when some stocks could not be compared', () => {
     const young = {stock: makeStock({symbol: 'NEW', closes: [100, 101, 99]}), value: 1000};
     expect(oneBetText([held('AAA', A), held('BBB', B), young])).toBe(
-      'All 3 of your stocks are in Technology. Over the past year your stocks moved like 2 separate bets. ' +
+      'All 3 of your stocks are in Technology. Over the past year your stocks moved like 2 separate stocks. ' +
       'Counted for 2 of your 3 stocks: the other has too little price history.');
   });
 
@@ -297,18 +313,18 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
 
   it('says "about" unless the figure is the whole number itself', () => {
     expect(oneBetText([held('AAA', A, 9000), held('BBB', B, 1000)])).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like about one bet.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like about one stock.');
     expect(oneBetText([held('AAA', A, 6000), held('BBB', B, 4000)])).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like about 2 separate bets.');
-    expect(oneBetText([held('AAA', A), held('BBB', A)])).toContain('moved like one bet.');
-    expect(oneBetText([held('AAA', A), held('BBB', B)])).toContain('moved like 2 separate bets.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like about 2 separate stocks.');
+    expect(oneBetText([held('AAA', A), held('BBB', A)])).toContain('moved like one stock.');
+    expect(oneBetText([held('AAA', A), held('BBB', B)])).toContain('moved like 2 separate stocks.');
   });
 
-  it('never says more separate bets than there are stocks, and nothing for stocks that did not move', () => {
+  it('never says more separate stocks than there are stocks, and nothing for stocks that did not move', () => {
     // Nearly mirror images cancel out: the figure runs away (361 here), the sentence stays at the two stocks there are.
     expect(oneBetOf([held('AAA', A), held('BBB', A.map(r => -0.9 * r))]).bets).toBeGreaterThan(300);
     expect(oneBetText([held('AAA', A), held('BBB', A.map(r => -0.9 * r))])).toBe(
-      'Both of your stocks are in Technology. Over the past year your stocks moved like 2 separate bets.');
+      'Both of your stocks are in Technology. Over the past year your stocks moved like 2 separate stocks.');
     const flat = [0, 0, 0, 0];
     expect(oneBetOf([held('AAA', flat), held('BBB', flat)]).bets).toBeUndefined();
     expect(oneBetText([held('AAA', flat), held('BBB', flat)])).toBe('Both of your stocks are in Technology.');
@@ -329,12 +345,12 @@ describe('oneBetOf and oneBetText (how far the stocks of a portfolio are one bet
 
   it('does not say 100% while a stock is outside the sector', () => {
     expect(oneBetText([held('AAA', A, 9960), held('BBB', B, 40, 'Utilities')])).toBe(
-      'Nearly all of your stock money is in Technology: 1 of your 2 stocks. Over the past year your stocks moved like one bet.');
+      'Nearly all of your stock money is in Technology: 1 of your 2 stocks. Over the past year your stocks moved like one stock.');
   });
 
   it('names no sector when two hold the same share of the money', () => {
     expect(oneBetText([held('AAA', A, 1000, 'Energy'), held('BBB', B, 1000, 'Technology')])).toBe(
-      'Over the past year your stocks moved like 2 separate bets.');
+      'Over the past year your stocks moved like 2 separate stocks.');
   });
 
   it('names the sector from half of the money up, and not below', () => {

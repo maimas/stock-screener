@@ -155,7 +155,7 @@ const MIX_KIND = 'Facts about the mix';
 // The cash and what of it stays are the user's own figures, split by a rule no test compared with others: with the
 // facts, not under "Tested" (a review found "Cash to split" there while the help says the split was not tested).
 const MIX_LABELS = new Set(['Cash to split', 'Cash and sale money to split', 'Sale money to split', 'Stays cash', 'Would be left as cash',
-  'Stocks you own', 'Moved like', 'Most money in', 'Moved together']);
+  'Stocks you own', 'Moved like', 'Biggest sector', 'Moved together']);
 
 // The button at the top reads "Reload prices", or "Try again" once a reload failed: named by what it does.
 const RELOAD_ONE = 'Reload it with the button at the top of the page.';

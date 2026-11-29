@@ -440,8 +440,9 @@ The page is made for a browser window that fills a large monitor, and still work
   do not show: what the portfolio is worth with its cash and how much of it is cash, the limit in dollars, the
   share kept outside stocks in dollars with whether the cash covers it, and, with a level picked for taking a
   profit, both sides of that level in its test. Beside the headline of "What you own" the comparison with the
-  market is two such figures ("Against the market  $383 ahead", "Money in for  18 weeks: too early to mean
-  much"); while no stock has a purchase date the first says "needs a purchase date".
+  market is two such figures ("Ahead of the market  $383" or "Behind the market", in whole dollars, and "Held
+  18 weeks: too early to tell"); while no stock has a purchase date the first is "Compared with the market  needs
+  a purchase date".
 - **A list shows what a mark rests on, a line a stock**: Stock, Group, Mark · dropped, "AI · not tested" (beside
   the mark at the owner's word, its word set small and quiet so that it does not read as a second mark), Price,
   Growing, Next results, Swings, Past year. (One fact has one name on the page: "Dropped",
@@ -747,8 +748,9 @@ The page is made for a browser window that fills a large monitor, and still work
   narrower one it would cover the table). The three cases of a ticked row that gets an amount are worked out for
   that amount, set a little firmer, and say so where the pointer rests ("On the $750 the money would buy, that
   would be the amount shown."). How far the stocks are one bet stands beside the headline of "What you own" as
-  figures ("Most money in  Technology, 85%", "Moved like  about 2 separate bets", "Swung  about 1.9 times as
-  much as the market"), the sentences where the pointer rests and behind "How to read this box". And one quiet
+  figures ("Biggest sector  Technology, 85%", "Moved like  2 stocks, not 3", "Swings  1.9× the market"; the
+  owner, 2026-11-29, found the older names unclear), each with its own sentence where the pointer rests saying
+  what it means, and all the sentences behind "How to read this box". And one quiet
   line under each of the two tables says when the cases were tested: "Bad, typical and good case: tested in
   2022–2026, when the market was rising. In a falling market they can be worse.".
 - **A stock's details are three columns, a column a subject**, where the list is 1280px wide or more (two in a
@@ -1062,7 +1064,7 @@ the market, and the page says it right under the "What you own" headline.
 |---|---|
 | Counts each purchase from its own day | What was paid for a stock, times what the market did since the day it was bought; the amounts are added up |
 | Compares like with like | It counts the stocks that have a price today and a purchase day in the past year (the page loads one year of the market's prices). When that is not all of them, the line gives the result of the ones it counts ("For 2 of your 5 stocks: +$260 (+6.5%) since bought.") and says how many are left out ("Left out: 3 with no price today, no purchase date, or bought over a year ago.") |
-| Says when it is too early | Until the money has been in for 6 months on average (each purchase weighted by what was paid), a second line says so: "Too early to mean much: on average this money has been in for 11 weeks. The tests looked at 6 months." |
+| Says when it is too early | Until the money has been in for 6 months on average (each purchase weighted by what was paid), a second line says so: "Too early to tell: on average this money has been in for 11 weeks. The tests looked at 6 months." |
 | States the difference without judging it | "ahead of it", "behind it" or "level with it" |
 
 It is a fact about what happened, not a tested signal: nothing in the plan depends on it. It counts only what is

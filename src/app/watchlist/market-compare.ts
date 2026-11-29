@@ -56,7 +56,7 @@ export function againstMarket(views: PositionView[]): AgainstMarket | undefined 
  * The comparison as sentences for the "What you own" box, a paragraph each:
  *  - "The same money in the market on the same days: +$310 (+2.4%). Your stocks are $95 ahead of it."
  *  - only when some stocks could not be compared, who is left out and why;
- *  - until the money has been in for the 6 months the tests looked at, that it is too early to mean much.
+ *  - until the money has been in for the 6 months the tests looked at, that it is too early to tell.
  * When not every stock is compared, the first sentence gives the result of the ones that are, so that the two
  * figures are about the same stocks; the headline above it counts every stock that has a price.
  */
@@ -76,7 +76,7 @@ export function againstMarketLines(it: AgainstMarket | undefined): string[] {
     lines.push(`Left out: ${it.held - it.compared} with no price today, no purchase date, or bought over a year ago.`);
   }
   if (Math.round(it.days) < TESTED_DAYS) {
-    lines.push(`Too early to mean much: on average this money has been in for ${timeIn(it.days)}. The tests looked at 6 months.`);
+    lines.push(`Too early to tell: on average this money has been in for ${timeIn(it.days)}. The tests looked at 6 months.`);
   }
   return lines;
 }
@@ -93,16 +93,20 @@ export function againstMarketFacts(it: AgainstMarket | undefined): Fact[] {
   }
   const lines = againstMarketLines(it);
   const early = Math.round(it.days) < TESTED_DAYS;
-  // Under half a cent shows as $0: then they are level.
-  const level = Math.abs(it.ahead) < 0.005;
+  // The owner, 2026-11-29, of "Against the market $99.43 ahead": "it's not clear what that is". The label says which
+  // way ("Ahead of the market"), the value is the amount alone, in whole dollars as the headline beside it (the
+  // sentence under the pointer keeps the cents). Under half a dollar shows as $0: then they are level.
+  const whole = Math.round(it.ahead);
+  const way = whole === 0 ? 'Level with the market' : whole > 0 ? 'Ahead of the market' : 'Behind the market';
   const facts: Fact[] = [{
-    label: it.compared === it.held ? 'Against the market' : `Against the market, ${it.compared} of ${it.held} stocks`,
-    value: level ? 'level' : `${money(it.ahead)} ${it.ahead > 0 ? 'ahead' : 'behind'}`,
+    label: it.compared === it.held ? way : `${way}, ${it.compared} of ${it.held} stocks`,
+    value: whole === 0 ? 'so far' : money(whole),
     // The sentences about the comparison itself: all but the one about the time.
     tip: (early ? lines.slice(0, -1) : lines).join(' '),
   }];
   if (early) {
-    facts.push({label: 'Money in for', value: `${timeIn(it.days)}: too early to mean much`, tip: lines[lines.length - 1]});
+    // "Held", as the table's column of the same name.
+    facts.push({label: 'Held', value: `${timeIn(it.days)}: too early to tell`, tip: lines[lines.length - 1]});
   }
   return facts;
 }

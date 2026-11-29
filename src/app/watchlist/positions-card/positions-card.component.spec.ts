@@ -105,7 +105,7 @@ describe('PositionsCardComponent, in everyday words', () => {
     expect(card.headline).toBe('2 stocks · worth $1,800 · −$200 (−10.0%) since bought');
     expect(card.marketLines).toEqual([
       'The same money in the market on the same days: +$80 (+4.0%). Your stocks are $280 behind it.',
-      'Too early to mean much: on average this money has been in for 14 weeks. The tests looked at 6 months.',
+      'Too early to tell: on average this money has been in for 14 weeks. The tests looked at 6 months.',
     ]);
     expect(cardWith([nvda, amd]).marketLines).withContext('no purchase date, so nothing to compare').toEqual([]);
     expect(cardWith([]).marketLines).toEqual([]);
@@ -116,7 +116,7 @@ describe('PositionsCardComponent, in everyday words', () => {
   it('gives that comparison as figures for the place beside the headline', () => {
     const card = cardWith([dated('NVDA'), dated('AMD')]);
     expect(card.ownFacts.map(it => [it.label, it.value])).toEqual([
-      ['Against the market', '$280 behind'], ['Money in for', '14 weeks: too early to mean much'],
+      ['Behind the market', '$280'], ['Held', '14 weeks: too early to tell'],
     ]);
     expect(card.ownFacts.map(it => it.tip)).toEqual(card.marketLines);
     expect(cardWith([]).ownFacts).toEqual([]);
@@ -126,15 +126,15 @@ describe('PositionsCardComponent, in everyday words', () => {
   // hands in (worked out from the year of prices it loads).
   it('sets how far the stocks are one bet beside the headline too, after the comparison with the market', () => {
     const card = cardWith([dated('NVDA'), dated('AMD')]);
-    card.bet = [{label: 'Most money in', value: 'Technology, both stocks', tip: 'Both of your stocks are in Technology.'}, {label: 'Moved like', value: 'one bet'}];
-    expect(card.ownFacts.map(it => it.label)).toEqual(['Against the market', 'Money in for', 'Most money in', 'Moved like']);
-    expect(cardWith([nvda, amd]).ownFacts.map(it => it.label)).withContext('none handed in').toEqual(['Against the market']);
+    card.bet = [{label: 'Biggest sector', value: 'Technology, both stocks', tip: 'Both of your stocks are in Technology.'}, {label: 'Moved like', value: 'one stock, not 2'}];
+    expect(card.ownFacts.map(it => it.label)).toEqual(['Behind the market', 'Held', 'Biggest sector', 'Moved like']);
+    expect(cardWith([nvda, amd]).ownFacts.map(it => it.label)).withContext('none handed in').toEqual(['Compared with the market']);
   });
 
   it('says in that place what the comparison needs, while no stock has a purchase date', () => {
     const card = cardWith([nvda, amd]);
-    expect(card.ownFacts).toEqual([{label: 'Against the market', value: 'needs a purchase date', tip: card.undatedText}]);
-    expect(cardWith([dated('NVDA'), amd]).ownFacts[0].label).withContext('one can be compared: the figure is about it').toBe('Against the market, 1 of 2 stocks');
+    expect(card.ownFacts).toEqual([{label: 'Compared with the market', value: 'needs a purchase date', tip: card.undatedText}]);
+    expect(cardWith([dated('NVDA'), amd]).ownFacts[0].label).withContext('one can be compared: the figure is about it').toBe('Behind the market, 1 of 2 stocks');
   });
 
   // The two cases of all the marked stocks at once were two sentences beside the table: they are the sums of two
@@ -868,11 +868,11 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
   it('puts the comparison with the market beside that headline as figures, and its sentences with the explanations', () => {
     const el = shown(page => page.card = cardWith([dated('AMD'), dated('AMZN')]));
     const figures = Array.from(el.querySelectorAll('.own dl.facts > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
-    expect(figures).toEqual([['Against the market', '$280 behind'], ['Money in for', '14 weeks: too early to mean much']]);
+    expect(figures).toEqual([['Behind the market', '$280'], ['Held', '14 weeks: too early to tell']]);
     const lines = Array.from(el.querySelectorAll('p.market'));
     expect(lines.map(text)).toEqual([
       'The same money in the market on the same days: +$80 (+4.0%). Your stocks are $280 behind it.',
-      'Too early to mean much: on average this money has been in for 14 weeks. The tests looked at 6 months.',
+      'Too early to tell: on average this money has been in for 14 weeks. The tests looked at 6 months.',
     ]);
     expect(lines.every(line => !!line.closest('.about-body'))).withContext('the sentences are behind the one control').toBeTrue();
     expect(Array.from(shown().querySelectorAll('.own dl.facts dd')).map(text)).withContext('these two have no purchase date').toEqual(['needs a purchase date']);

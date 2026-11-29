@@ -298,7 +298,7 @@ export function oneBetOf(holdings: Weighted[], market?: ChartSeries): OneBet {
 
 /**
  * The same in words, for the box of a portfolio: where the money is, then how the stocks moved over the past year.
- * "All 4 of your stocks are in Technology. Over the past year your stocks moved like about 2 separate bets, and
+ * "All 4 of your stocks are in Technology. Over the past year your stocks moved like about 2 separate stocks, and
  * about 1.9 times as much as the market." Nothing for fewer than two stocks: there is nothing to set side by side.
  */
 export function oneBetText(holdings: Weighted[], market?: ChartSeries): string {
@@ -307,58 +307,84 @@ export function oneBetText(holdings: Weighted[], market?: ChartSeries): string {
 
 /**
  * The same as figures with their names, for the place beside the headline of "What you own" (the owner had it put
- * in sight): the sector most of the money is in, how many separate bets the stocks moved like, and how much they
- * swung against the market. Each carries the sentences (`oneBetText`) as its tip. Nothing for fewer than two stocks.
+ * in sight): the biggest sector, how many separate stocks the stocks moved like, and how much they swing against the
+ * market. The owner, 2026-11-29, of "Most money in · Moved like about 2 separate bets · Swung 4.0× the market":
+ * "it's not clear what that is - shorten and improve". So: names a reader knows ("Swings" is the tables' column), a
+ * figure that reads on from its name ("Moved like 2 stocks, not 5"), and under the pointer what that one figure
+ * means. Nothing for fewer than two stocks.
  */
 export function oneBetFacts(holdings: Weighted[], market?: ChartSeries): Fact[] {
-  const said = oneBetSaid(oneBetOf(holdings, market)), tip = said.sentences.join(' ');
+  const said = oneBetSaid(oneBetOf(holdings, market));
   return [
-    ...(said.sector ? [{label: 'Most money in', value: said.sector, tip}] : []),
-    ...(said.like ? [{label: 'Moved like', value: said.like, tip}] : []),
-    ...(said.swung ? [{label: 'Swung', value: said.swung, tip}] : []),
+    ...(said.sector ? [{label: 'Biggest sector', value: said.sector.value, tip: said.sector.tip}] : []),
+    ...(said.like ? [{label: 'Moved like', value: said.like.value, tip: said.like.tip}] : []),
+    ...(said.swung ? [{label: 'Swings', value: said.swung.value, tip: said.swung.tip}] : []),
   ];
 }
 
+type Said = { value: string, tip: string };
+
 /**
- * What is said of how far the stocks are one bet, once: as sentences, and as the few words of each figure (the
- * sector with its share, the bets, the swing against the market). Nothing for fewer than two stocks.
+ * What is said of how far the stocks are one bet, once: as sentences, and as each figure's few words with the
+ * sentence that explains it (the sector with its share, how many stocks they moved like, the swing against the
+ * market). Nothing for fewer than two stocks.
  */
-function oneBetSaid({count, compared, days, topSector, bets, swing}: OneBet): { sentences: string[], sector?: string, like?: string, swung?: string } {
+function oneBetSaid({count, compared, days, topSector, bets, swing}: OneBet): { sentences: string[], sector?: Said, like?: Said, swung?: Said } {
   if (count < 2) {
     return {sentences: []};
   }
   const sentences: string[] = [];
-  let sector: string | undefined, likeSaid: string | undefined, swung: string | undefined;
+  let sector: Said | undefined, likeSaid: Said | undefined, swung: Said | undefined;
   // The sector is said from half of the money up: below that no sector is where the money is.
   if (topSector && topSector.share >= 0.5) {
     // With a stock outside the sector the share is never printed as 100%, however little that stock is worth.
     const percent = Math.round(topSector.share * 100);
     const all = topSector.count === count;
-    sentences.push(all
+    const sentence = all
       ? `${count === 2 ? 'Both' : `All ${count}`} of your stocks are in ${topSector.name}.`
-      : `${percent >= 100 ? 'Nearly all' : `${percent}%`} of your stock money is in ${topSector.name}: ${topSector.count} of your ${count} stocks.`);
-    sector = `${topSector.name}, ${all ? (count === 2 ? 'both stocks' : `all ${count} stocks`) : percent >= 100 ? 'nearly all' : `${percent}%`}`;
+      : `${percent >= 100 ? 'Nearly all' : `${percent}%`} of your stock money is in ${topSector.name}: ${topSector.count} of your ${count} stocks.`;
+    sentences.push(sentence);
+    sector = {
+      value: `${topSector.name}, ${all ? (count === 2 ? 'both stocks' : `all ${count} stocks`) : percent >= 100 ? 'nearly all' : `${percent}%`}`,
+      tip: sentence,
+    };
   }
   if (bets !== undefined) {
     // "About", unless the figure is the whole number itself. It is never under one, and it is not said above the
     // number of stocks: stocks that move against each other make it run away.
     const whole = Math.round(bets), close = (to: number) => Math.abs(bets - to) < CLOSE_TO_WHOLE;
-    const like = whole <= 1 ? `${close(1) ? '' : 'about '}one bet`
-      : whole >= compared ? `${bets > compared || close(compared) ? '' : 'about '}${compared} separate bets`
-      : `about ${whole} separate bets`;
+    const like = whole <= 1 ? `${close(1) ? '' : 'about '}one stock`
+      : whole >= compared ? `${bets > compared || close(compared) ? '' : 'about '}${compared} separate stocks`
+      : `about ${whole} separate stocks`;
+    // The figure reads on from its name, "Moved like 2 stocks, not 5": the count it is set against is in it, and
+    // "about" is left to the sentence (a figure is rounded anyway).
+    const figure = whole <= 1 ? `one stock, not ${compared}` : whole >= compared ? `${compared} separate stocks` : `${whole} stocks, not ${compared}`;
     // Within a twentieth of the market's own swing it is "as much as the market".
-    const times = swing === undefined ? '' : Math.abs(swing - 1) < 0.05 ? 'about as much as the market' : `about ${swing.toFixed(1)} times as much as the market`;
+    const level = swing !== undefined && Math.abs(swing - 1) < 0.05;
+    const times = swing === undefined ? '' : level ? 'about as much as the market' : `about ${swing.toFixed(1)} times as much as the market`;
     const against = times ? `, and ${times}` : '';
     // The page loads a year of prices; a stock listed since then cuts the days all of them share, and the sentence
     // then says how many months it is about.
     const span = days === undefined || days >= YEAR_OF_DAYS ? 'year' : `${Math.max(1, Math.round(days / MONTH_OF_DAYS))} months`;
     sentences.push(`Over the past ${span} your stocks moved like ${like}${against}.`);
-    likeSaid = span === 'year' ? like : `${like}, over ${span}`;
-    // The figure, without the sentence's words (a review of the page's words, 2026-11-28): the sentence is its tip.
-    swung = swing === undefined ? undefined : Math.abs(swing - 1) < 0.05 ? 'as much as the market' : `${swing.toFixed(1)}× the market`;
-    if (compared < count) {
-      sentences.push(`Counted for ${compared} of your ${count} stocks: the ${count - compared === 1 ? 'other has' : 'others have'} too little price history.`);
+    const counted = compared < count
+      ? `Counted for ${compared} of your ${count} stocks: the ${count - compared === 1 ? 'other has' : 'others have'} too little price history.`
+      : '';
+    if (counted) {
+      sentences.push(counted);
     }
+    // Each figure's own tip says what its number means, on its own scale (one sentence for all three explained none).
+    const also = counted ? ` ${counted}` : '';
+    likeSaid = {
+      value: span === 'year' ? figure : `${figure}, over ${span}`,
+      tip: `Over the past ${span} your ${compared} stocks moved like ${like}: 1 would mean they rose and fell as one, ` +
+        `${compared} that each went its own way.${also}`,
+    };
+    // "2.1× the market", "2× the market": no ".0" on a whole number.
+    swung = swing === undefined ? undefined : {
+      value: level ? 'as much as the market' : `${Number(swing.toFixed(1))}× the market`,
+      tip: `Over the past ${span} your stocks together swung ${times}.${also}`,
+    };
   }
   return {sentences, sector, like: likeSaid, swung};
 }

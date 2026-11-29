@@ -3,10 +3,10 @@ import {oneBetOf, OneBet, Weighted} from "./concentration";
 import {Fact} from "./recommendations";
 
 /**
- * Two figures of "Your mix", the answer to the ticks in "Could add": how many separate bets the stocks moved like
- * over the past year, and the sector most of the money is in, for the portfolio today and after the ticked stocks
- * are bought with what the cash gives them. Facts about the past year, the same measure as "Moved like" and "Most
- * money in" beside "What you own" (concentration.ts); not a tested signal. Nothing while nothing would be bought.
+ * Two figures of "Your mix", the answer to the ticks in "Could add": how many separate stocks the stocks moved like
+ * over the past year, and the biggest sector, for the portfolio today and after the ticked stocks are bought with
+ * what the cash gives them. Facts about the past year, the same measure as "Moved like" and "Biggest sector" beside
+ * "What you own" (concentration.ts); not a tested signal. Nothing while nothing would be bought.
  *
  * @param held  the stocks held, each with what it is worth today
  * @param added the ticked stocks, each with the money it would get; one that is held gets it on top of its value
@@ -30,24 +30,25 @@ export function mixFacts(held: Weighted[], added: Weighted[], market?: ChartSeri
   }
   const sector = sectorsSaid(today, then);
   if (sector) {
-    facts.push({label: 'Most money in', value: sector, tip: SECTOR_TIP});
+    facts.push({label: 'Biggest sector', value: sector, tip: SECTOR_TIP});
   }
   return facts;
 }
 
-const BETS_TIP = 'How many separate bets the stocks moved like over the past year, today and after the ticked stocks are ' +
-  'bought with what your cash gives them: 1 when they move as one. A fact about the past year, not a tested signal.';
+const BETS_TIP = 'How many separate stocks your stocks moved like over the past year, today and after the ticked stocks are ' +
+  'bought with what your cash gives them: 1 when they rise and fall as one. A fact about the past year, not a tested signal.';
 const SECTOR_TIP = 'The sector that holds most of the money, and its share, today and after the ticked stocks are bought ' +
   'with what your cash gives them. The share is of what your stocks are worth, cash not counted: "% of total" counts it.';
 
-// The first figure says what it counts ("about 2 bets today, about 3 after"): a review read "Moved like about 2"
-// without its noun.
+// The first figure says what it counts ("Moved like 2 stocks today, 3 after"): a review read "Moved like about 2"
+// without its noun. "Stocks", not "bets", and no "about", as beside "What you own" (the owner, 2026-11-29: "about 2
+// separate bets" was not clear).
 function betsSaid(bet: OneBet, noun = false): string {
   if (bet.bets === undefined) {
     return '';
   }
   const count = Math.round(bet.bets);
-  return count <= 1 ? '1 bet' : `about ${count}${noun ? ' bets' : ''}`;
+  return count <= 1 ? `1${noun ? ' stock' : ''}` : `${count}${noun ? ' stocks' : ''}`;
 }
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;

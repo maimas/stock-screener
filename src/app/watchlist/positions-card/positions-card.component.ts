@@ -652,7 +652,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   get ownFacts(): Fact[] {
     const market = againstMarketFacts(againstMarket(this.view.rows.map(row => row.view)));
     const undated = this.undatedText;
-    const compared = market.length > 0 || !undated ? market : [{label: 'Against the market', value: 'needs a purchase date', tip: undated}];
+    const compared = market.length > 0 || !undated ? market : [{label: 'Compared with the market', value: 'needs a purchase date', tip: undated}];
     // Then how far the stocks are one bet, as the page hands it in.
     return this.bet.length === 0 ? compared : [...compared, ...this.bet];
   }
@@ -754,7 +754,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     'bad or a good half-year could mean for it.';
 
   /**
-   * Whether a line of the comparison with the market is the one that says it is too early to mean much. The first
+   * Whether a line of the comparison with the market is the one that says it is too early to tell. The first
    * figure a reader meets here is the result so far, often a loss in red; this sentence is what puts it in
    * proportion, so the page sets it in the full ink and not in the grey of a note.
    */

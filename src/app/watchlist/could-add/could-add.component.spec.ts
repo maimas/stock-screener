@@ -2365,7 +2365,7 @@ describe('CouldAddComponent, with the Portfolio view\'s own AI (told what this p
     tick(fixture, 'ZED');
     const names = facts(fixture).map(it => it[0]);
     expect(names).toContain('Moved like');
-    expect(names).toContain('Most money in');
-    expect(facts(fixture).find(it => it[0] === 'Most money in')![1]).toContain('Technology 100% today');
+    expect(names).toContain('Biggest sector');
+    expect(facts(fixture).find(it => it[0] === 'Biggest sector')![1]).toContain('Technology 100% today');
   });
 });
