@@ -28,6 +28,8 @@ import {buildMove, checkMove, Move, MoveAmount, MoveInput, moveWith} from "./mov
 import {moveInputFor, MovePortfolio, MoveSources, togetherOf} from "./move-input";
 import {AccountView, LineRow, MOVE_TITLE, MoveView, moveViewOf} from "./move-view";
 import {AngleGroup, anglesOf} from "./angles";
+import {holdingNotesOf, MoveNote, planAgainstOf} from "./plan-meets-move";
+import {HoldingPlan, holdingPlans, PlanStep} from "../plan";
 
 type Column = 'symbol' | 'amount' | 'shares' | 'watch' | 'bad' | 'typical' | 'good' | 'against' | 'group';
 /** The columns a first click orders from the top (A first, the smallest first, buy some first). */
@@ -78,6 +80,8 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   @Input() today = '';
   /** What each portfolio holds, by its id: a purchase of a stock held is added to it. */
   @Input() positions: Record<string, Record<string, Position>> = {};
+  /** The tested plan of the portfolio shown, as "Your plan today" has it: where it and the move disagree, both say so. */
+  @Input() planSteps: PlanStep[] = [];
 
   /** A symbol's "Open in the Watchlist": its details there. */
   @Output() open = new EventEmitter<string>();
@@ -85,6 +89,8 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   @Output() settings = new EventEmitter<MoveSettings>();
   /** Purchases recorded from one portfolio's part of the move: the page saves them in that portfolio. */
   @Output() trades = new EventEmitter<{ id: string, trades: Trade[] }>();
+  /** For the rows of "What you own": what the move does with a stock held where it and the plan disagree. */
+  @Output() notes = new EventEmitter<Record<string, MoveNote>>();
 
   readonly title = MOVE_TITLE;
   readonly about = MOVE_ABOUT;
@@ -343,6 +349,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     this.angleCache.clear();
     if (this.loading || !this.portfolios.some(p => p.sizing)) {
       this.move = this.view = this.input = undefined;
+      this.notes.emit({});
       return;
     }
     const candidates = new Set<string>();
@@ -364,7 +371,17 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       const stock = this.stocks.get(symbol);
       resultsIn[symbol] = stock ? daysUntilEarnings(stock) : undefined;
     });
-    this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, ...(this.own ? {whose: 'your amounts'} : {})});
+    const plans: ReadonlyMap<string, HoldingPlan> = holdingPlans(this.planSteps);
+    const shown = this.portfolios[0];
+    const plan: Record<string, { against?: { tag: string, text: string }, add?: string }> = {};
+    plans.forEach((p, symbol) => {
+      const against = planAgainstOf(p, shown?.name ?? '');
+      if (against || p.add) {
+        plan[symbol] = {...(against ? {against} : {}), ...(p.add ? {add: p.add.label} : {})};
+      }
+    });
+    this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, plan, ...(this.own ? {whose: 'your amounts'} : {})});
+    this.notes.emit(shown ? holdingNotesOf(this.move, plans, {id: shown.id, name: shown.name}) : {});
     this.groups = groupBySymbol(this.tied);
     const together = togetherOf(sources);
     this.seen = lookThroughOf(together);

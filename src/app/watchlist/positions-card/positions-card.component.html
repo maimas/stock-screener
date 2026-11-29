@@ -247,6 +247,8 @@
               <span class="plan-note" [class.buy]="noteIsPurchase(row)" *ngIf="planNote(row) as note">{{ note }}</span>
               <!-- The stock is up to the level the user set for taking a profit: a report beside the plan's own word. -->
               <span class="plan-note level" *ngIf="levelNote(row) as level">{{ level }}</span>
+              <!-- Where "This week's buy" says otherwise: what it does with the stock; its reason is in the cell's tooltip. -->
+              <span class="plan-note move" *ngIf="moveNote(row) as move">· {{ move }}</span>
             </ng-container>
             <ng-template #noPlan><span class="no-plan">—</span></ng-template>
           </td>

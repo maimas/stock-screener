@@ -62,6 +62,20 @@ describe('moveViewOf', () => {
     expect(view.leftOut.every(l => l.putBack)).toBe(true);
   });
 
+  it('puts the plan\'s step against buying more first in "Against", and says how the plan\'s "add" stands beside the move', () => {
+    const move = buildMove(input());
+    const [a, b] = move.accounts.flatMap(acc => acc.lines.map(l => l.symbol));
+    const view = moveViewOf(move, {flags: [], plan: {
+      [a]: {against: {tag: 'plan: sell some', text: 'First\'s plan says SELL SOME: over your limit.'}},
+      [b]: {add: 'add 1.4% ($1,439)'},
+    }});
+    const row = (s: string) => view.accounts.flatMap(acc => acc.rows).find(r => r.symbol === s)!;
+    expect(row(a).against.text).toBe('plan: sell some');
+    expect(row(a).against.tip).toBe('First\'s plan says SELL SOME: over your limit.');
+    expect(row(a).n.against).toBe(1);
+    expect(row(b).more).toContain('"What you own" says "add 1.4% ($1,439)": that is its size alone; here the picks share the cash.');
+  });
+
   it('with amounts typed or the AI\'s, says whose they are and shows the flags in sight', () => {
     const base = buildMove(input());
     const amounts = [{account: 'p2', symbol: 'AAA', amount: 9_000}];

@@ -472,7 +472,7 @@ describe('PositionsCardComponent: what the plan says about each stock', () => {
   const step = (kind: PlanStep['kind'], verb: string, text: string, items: PlanStep['items']): PlanStep => ({kind, verb, text, why: 'Why.', items});
   const nvda = row('NVDA', {shares: 60}), amd = row('AMD'), amzn = row('AMZN', {marked: false});
   const card = cardWith([nvda, amd, amzn]);
-  card.plan = [
+  const steps: PlanStep[] = [
     step('trim', 'SELL SOME', 'This stock could lose more than your $800 limit. Keep only the amount shown.', [{symbol: 'NVDA', label: 'keep $1,951'}]),
     // The line about buying lists no stock: one that is not owned is a row of "Could add", and what can be added to
     // one that is owned is said in that stock's own row here.
@@ -483,6 +483,7 @@ describe('PositionsCardComponent: what the plan says about each stock', () => {
     step('hold', 'KEEP', 'Keep this one for 6 months. In tests, selling early, up or down, paid less.', [{symbol: 'AMD'}]),
     step('outside', 'NO OPINION', 'The plan does not cover this stock.', [{symbol: 'AMZN'}]),
   ];
+  card.plan = steps;
 
   it('names the step each holding is under, with its amount when it has one', () => {
     expect([nvda, amd, amzn].map(it => card.planOf(it)?.verb)).toEqual(['SELL SOME', 'KEEP', 'NO OPINION']);
@@ -502,6 +503,18 @@ describe('PositionsCardComponent: what the plan says about each stock', () => {
       'KEEP: Keep this one for 6 months. In tests, selling early, up or down, paid less.\n' +
       'BUY: You own less of this stock than the size the plan gives it. This is how much more you could buy to bring it up to that size.');
     expect(card.planTooltip(amzn)).toBe('NO OPINION: The plan does not cover this stock.');
+  });
+
+  // A review (2026-11-29) found "add $1,281" in rows of stocks the Buy plan left out. Where "This week's buy" and the
+  // plan disagree, the row says what the move does, and why at the pointer.
+  it('says what this week\'s buy does with a stock where it and the plan disagree, with the move\'s reason at the pointer', () => {
+    const noted = cardWith([nvda, amd, amzn]);
+    noted.plan = steps;
+    expect(noted.moveNote(amd)).toBe('');
+    noted.moveNotes = {AMD: {text: 'not this week', tip: 'This week\'s buy leaves AMD out. The Watchlist\'s AI says wait.'}};
+    expect(noted.moveNote(amd)).toBe('not this week');
+    expect(noted.planTooltip(amd).split('\n').pop()).toBe('This week\'s buy leaves AMD out. The Watchlist\'s AI says wait.');
+    expect(noted.moveNote(nvda)).toBe('');
   });
 
   it('shows nothing for a stock until the plan is worked out: every price has to load first', () => {

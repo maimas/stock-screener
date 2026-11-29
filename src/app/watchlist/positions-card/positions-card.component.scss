@@ -918,6 +918,12 @@ tbody tr:last-child td {
   color: var(--dip);
 }
 
+// What "This week's buy" says otherwise ("· not this week"): quiet beside the plan's own word, which stays the row's.
+.plan-note.move {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
 // "longer than the tests followed": in the colour of the weeks above it, which it explains.
 .held-note {
   color: inherit;

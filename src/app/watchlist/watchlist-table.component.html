@@ -10,7 +10,8 @@
      the ones it counts (buy-move/). It replaced the Buy plan box and keeps its tags, whys and controls. -->
 <app-buy-move id="buy-move" tabindex="-1" [portfolios]="movePortfolios" [others]="moveOthers" [countWith]="portfolio.countWith ?? []"
               [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
-              [positions]="movePositions" (countWithChange)="saveCountWith($event)" (settings)="saveMoveSettings($event)"
+              [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event"
+              (countWithChange)="saveCountWith($event)" (settings)="saveMoveSettings($event)"
               (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-buy-move>
 
 <!-- One box for the portfolio being shown: its cash and limit, today's plan for it as lines, and what it holds. -->
@@ -18,6 +19,7 @@
                     [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
                     [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
                     [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied" [allColumns]="view === 'all'" (allColumnsChange)="setView($event ? 'all' : 'decision')"
+                    [moveNotes]="moveNotes"
                     (settings)="saveSettings($event)" (open)="showStock($event)" (remove)="removePosition($event)"
                     (undo)="undoChange()" (selectPortfolio)="selectPortfolio($event)" (addPortfolio)="addPortfolio($event)"
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"

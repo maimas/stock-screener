@@ -139,6 +139,11 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    */
   @Input() names: Record<string, string> = {};
   /**
+   * Where "This week's buy" and the plan say different things about a stock held: what the move does with it ("this
+   * week $500", "not this week"), with the move's reason for the pointer.
+   */
+  @Input() moveNotes: Record<string, { text: string, tip: string }> = {};
+  /**
    * The page's stocks by symbol, the ones held among them: what the Portfolio view's own AI is told about each
    * holding, and where "Swings" and "Against" come from.
    */
@@ -1061,6 +1066,11 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     return this.planOf(row)?.level?.label ?? '';
   }
 
+  /** What "This week's buy" does with a stock where it and the plan disagree; nothing where they agree. */
+  moveNote(row: PositionRow): string {
+    return this.moveNotes[row.symbol]?.text ?? '';
+  }
+
   /** The amount that goes with the plan's verb: what to keep, or what can be added. Nothing for most stocks. */
   planNote(row: PositionRow): string {
     const plan = this.planOf(row);
@@ -1091,8 +1101,9 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     }
     // The one place a row's word is explained (the owner's choice: the same sentences used to stand under the
     // table as well, and read as a repeat). Who uses the keyboard finds them in the heading's explanation.
+    const move = this.moveNotes[row.symbol];
     return `${plan.verb}: ${plan.text}` + (plan.level ? `\n${plan.level.verb}: ${plan.level.text}` : '') +
-      (plan.add ? `\n${plan.add.verb}: ${plan.add.text}` : '');
+      (plan.add ? `\n${plan.add.verb}: ${plan.add.text}` : '') + (move ? `\n${move.tip}` : '');
   }
 
   /**

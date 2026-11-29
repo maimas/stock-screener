@@ -481,6 +481,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   moveNames: Record<string, string> = {};
   /** What each of those portfolios holds, by its id: a purchase of a stock held is added to it. */
   movePositions: Record<string, Record<string, Position>> = {};
+  /** Where "This week's buy" and the plan disagree on a stock held: what the move does with it, for its row. */
+  moveNotes: Record<string, { text: string, tip: string }> = {};
   /** What the page knows of each of those stocks itself: how far it dropped, how it grows, and two pieces of context. */
   couldAddFacts: Record<string, StockFacts> = {};
   /** The case against each of those stocks: how much its price swings, and what speaks against it among the context. */

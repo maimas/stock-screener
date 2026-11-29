@@ -76,6 +76,11 @@ export type MoveViewOptions = {
   whose?: string
   cases?: Record<string, StockCase>
   resultsIn?: Record<string, number | undefined>
+  /**
+   * What the tested plan of the portfolio shown says of a stock it holds: a step against buying more of it (SELL SOME,
+   * YOUR CALL), or the "add" of its row.
+   */
+  plan?: Record<string, { against?: { tag: string, text: string }, add?: string }>
 };
 
 const SPLIT_WHY = 'The engine\'s split: the picks shared out by each portfolio\'s room, each sized so that it carries the same ' +
@@ -126,7 +131,12 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
     const pick = picks.get(l.symbol);
     const row = pickRows.get(l.symbol);
     const brief = row?.brief ?? 'Your amount';
-    const against = againstOf({stockCase: o.cases?.[l.symbol], resultsInDays: o.resultsIn?.[l.symbol]});
+    const said = againstOf({stockCase: o.cases?.[l.symbol], resultsInDays: o.resultsIn?.[l.symbol]});
+    const planSays = o.plan?.[l.symbol];
+    const against = planSays?.against
+      ? {tags: [planSays.against.tag, ...said.tags], tip: [planSays.against.text, said.tip].filter(it => !!it).join('\n')}
+      : said;
+    const vsAdd = planSays?.add ? `"What you own" says "${planSays.add}": that is its size alone; here the picks share the cash.` : '';
     const tone = Math.round(l.typical) < 0 ? 'loss' as const : Math.round(l.typical) > 0 ? 'gain' as const : undefined;
     return {
       symbol: l.symbol,
@@ -143,7 +153,7 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
       ...(tone ? {typicalTone: tone} : {}),
       good: signedMoney(l.good),
       brief,
-      more: [`${brief}.`, pick?.why, l.amountWhy, l.placeWhy].filter(it => !!it).join(' '),
+      more: [`${brief}.`, pick?.why, l.amountWhy, l.placeWhy, vsAdd].filter(it => !!it).join(' '),
       ...(row?.watch ? {watch: row.watch} : {}),
       against: {text: againstText(against.tags), tip: against.tip, count: against.tags.length},
       ...(pick?.tied ? {group: pick.tied} : {}),
