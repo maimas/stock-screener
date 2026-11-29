@@ -545,6 +545,25 @@ The page is made for a browser window that fills a large monitor, and still work
   the page's last load with every list in, kept in this browser: a list that did not load turned "C" into "B", and
   the AI's "1st of C" with it. A group keeps the letter of the earlier group that half or more of its stocks were
   in; while a list is missing, a new group takes none of the page's letters; so a letter can be skipped ("A, C, D").
+- **What review 23 of the Watchlist found** (2026-11-28, 29 of 40). The figures with a dotted name in the box's head
+  are each a stop for the Tab key, which shows their box as the pointer does ("Market fear" alone was). The context in
+  a stock's details gives each name its figure ("For it: Analyst target +81.0%"), and the details write the true minus.
+  Beside the mark, how far the stock dropped is in full ink at the size of the figures: in the top table the mark is
+  the same on every row. Every other row of a stock table has a faint shade, to follow a row across a wide window.
+  After "Remove this holding" the keyboard is back on the row's own button. (Its finding that the group letters
+  change was seen in a browser whose store the review's harness had emptied between the two loads: the letters are
+  kept from the last load of the same browser.)
+- **What review 24 of the Watchlist found** (2026-11-28, 30 of 40). While a table's columns all fit its box, its
+  headings stay in sight under the bar across the top as its rows scroll up under them (with a stock's details open
+  they had gone out of the window); with "All columns" the table scrolls sideways and its headings scroll with it. The
+  stripe on every other stock is deeper (the first could not be seen), and an open row has the shade of the row under
+  the pointer. The headings are opaque, which took away a grey band behind a list's headings. A row's open/close
+  arrow, its one stop for the Tab key, stands first in the row, just before the symbol: at the far right end its ring
+  stood up to 2,500px from the stock it opens. In the box at the top, the marks' counts are names in the marks'
+  colours, not tags (drawn as the rows' tags they read as filters); how alike the marked stocks are has a name of its
+  own ("How alike the 18 are", with the largest group), after the market's figures; once the top table is ordered,
+  the box says by what, with "back to A to Z". While no stock has an answer of the AI, its column is narrow at wide
+  windows, in every table alike; it widens with the first answer.
 - **The AI's order among stocks that move together** (the owner, 2026-11-28: "I need the AI analisys to grade 3 best
   ones from a group in order. For example if I want to buy - I might want to buy few from a group and for that I
   need to chose the best ones in order"). The comparison of a group, made after a list is asked about, no longer

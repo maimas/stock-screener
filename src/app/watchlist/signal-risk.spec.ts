@@ -69,6 +69,17 @@ describe('Cases that were rare in the tests (beyond 19 in 20 of the tested DIP B
     expect(computeSignal(growing(30, SWINGS_40), NOW)?.rareInTests).toBeUndefined();
   });
 
+  // A review of the page's words (2026-11-28): with the swings' note in front, the hover came to 78 words.
+  it('says it in one short sentence, with the figures it is beyond', () => {
+    const both = computeSignal(growing(TESTED_DEPTH_P95 + 3, swingsOver(TESTED_VOL_P95)), NOW)!;
+    expect(both.rareInTests).toBe(`Further below its high (${TESTED_DEPTH_P95}%+) and more volatile (${TESTED_VOL_P95}%+ a year) ` +
+      'than 19 in 20 tested DIP BUYs: the averages fit it less well.');
+    expect(computeSignal(growing(TESTED_DEPTH_P95 + 3), NOW)!.rareInTests)
+      .toBe(`Further below its high (${TESTED_DEPTH_P95}%+) than 19 in 20 tested DIP BUYs: the averages fit it less well.`);
+    expect(computeSignal(growing(20, swingsOver(TESTED_VOL_P95)), NOW)!.rareInTests)
+      .toBe(`More volatile (${TESTED_VOL_P95}%+ a year) than 19 in 20 tested DIP BUYs: the averages fit it less well.`);
+  });
+
   it('does not flag a PASS, however deep', () => {
     const stock = makeStock({
       price: 30, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 100}), closes: flatCloses(250, 30),

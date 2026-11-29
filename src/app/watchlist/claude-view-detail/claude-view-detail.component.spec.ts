@@ -1,8 +1,10 @@
 import {ComponentFixture, TestBed} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
+import {By} from "@angular/platform-browser";
+import {MatTooltip} from "@angular/material/tooltip";
 import {ClaudeViewDetailComponent} from "./claude-view-detail.component";
 import {ClaudeViewService} from "../claude-view.service";
-import {ASK_BUSY, ASK_ONE, ASK_ONE_AGAIN, ASK_ONE_TIP, ASKING_ONE, NOT_IN_A_LIST} from "../claude-view";
+import {ASK_BUSY, ASK_FAILED, ASK_ONE, ASK_ONE_AGAIN, ASK_ONE_TIP, ASKING_ONE, NOT_IN_A_LIST, RESTART_TIP} from "../claude-view";
 import {MORE_STORAGE_KEY, MoreService} from "../more/more.service";
 import {ReadingService} from "../reading.service";
 import {FakeClaudeViews, keptView} from "../testing/fake-claude-views";
@@ -214,8 +216,11 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     press(ASK_ONE);
     views.steps.next({refused: 'failed'});
     fixture.detectChanges();
-    expect(say('.failed')).toBe('The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".');
+    expect(say('.failed')).toBe(ASK_FAILED);
     expect(el().querySelector('.failed')!.getAttribute('role')).toBe('alert');
+    const failed = fixture.debugElement.query(By.css('.failed'));
+    expect(failed.injector.get(MatTooltip).message).toBe(RESTART_TIP);
+    expect(failed.nativeElement.getAttribute('tabindex')).toBe('0');
   });
 
   it('offers no button for a stock that is in none of the reader\'s lists: asking about it would send out a holding', () => {
@@ -239,6 +244,8 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     expect(fixture.nativeElement.querySelector('.held')).toBeNull();
     expect((fixture.nativeElement.textContent as string)).not.toMatch(/you hold|held|you own|your plan|limit/i);
     expect(ASK_ONE_TIP).not.toMatch(/you hold|held|you own|your plan|limit/i);
+    // A review of the page's words (2026-11-28) counted 54 words under "Ask again".
+    expect(ASK_ONE_TIP.split(/\s+/).length).toBeLessThanOrEqual(50);
   });
 
   it('says "Comparing group A…" only under a stock of that group', () => {

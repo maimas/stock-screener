@@ -54,10 +54,29 @@ mat-card-content {
   line-height: 1.6;
 }
 
+// A mark's name in its colour, as a word and not as the rows' tag: drawn as the tags, the counts read as filters that
+// did nothing (a review, 2026-11-28).
+.mark-name {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.mark-name.dip { color: var(--dip); }
+.mark-name.watch { color: var(--watch); }
+.mark-name.pass { color: var(--pass); }
+.mark-name.none { color: var(--ink-3); }
+
+// Once the table is ordered: by what, and the way back, quiet as the lists' own line.
+.order-says {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
 .legend dt {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 6px;
   padding-bottom: 2px;
   border-bottom: 1px dotted var(--ink-3);
   cursor: help;
@@ -154,20 +173,42 @@ mat-card-content {
   margin-top: 8px;
   padding-top: 4px;
   border-top: 1px solid var(--line);
+  // Clips what stands left of the line (the hairline before "How alike" once it wraps), and nothing else.
+  clip-path: inset(-24px -24px -24px 0);
 }
 
 .market-line dl.facts {
   min-width: 0;
 }
 
+// How alike the marked stocks are: a name and figures of its own after the market's, apart by a hairline in the gap
+// between them. Where it wraps under them (a window under about 1,400px), the hairline is out of the line, clipped
+// (above), and its name starts where "The market now" does.
+.market-line .alike {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin-left: -11px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+
 // A figure that says what it is at the pointer has its name underlined with dots, as the tables' headings and the
 // risk rows of a stock's details have: one sign for it (a review, 2026-11-28: the six tested figures, "S&P 500" and
-// "Moved together" had a box at the pointer and no sign of it, and "Market fear" a dotted line under its value). The
-// tested figures' meanings are in "How to read this" too, for the keyboard: a Tab stop on each would lengthen the way
-// to the table, as the marks' did.
+// "Moved together" had a box at the pointer and no sign of it, and "Market fear" a dotted line under its value). Each
+// is a stop for the Tab key too and shows its box there, as "Market fear" did alone: the sign promised a box that the
+// keyboard could not open (a review, 2026-11-28). The meanings are in "How to read this" as well.
 .facts .has-tip,
 .facts.has-tip {
   cursor: help;
+}
+
+.facts .has-tip:focus-visible,
+.facts.has-tip:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .facts .has-tip > dt,
@@ -443,6 +484,29 @@ app-about .figure-meanings dd {
 .note.log .link-button {
   margin-left: 4px;
   font-size: inherit;
+}
+
+// The record as a figure with its name, on the note's line: as quiet as the note was. A count and a day are no
+// result, so not in the strong ink of the tested figures above (the first result is due four weeks in).
+.note.log {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.note.log .track-facts > div {
+  min-height: 0;
+}
+
+.note.log .track-facts dt,
+.note.log .track-facts dd {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.note.log .track-facts dd {
+  font-weight: 600;
 }
 
 .note.attention {

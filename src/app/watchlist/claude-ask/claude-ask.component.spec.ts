@@ -4,7 +4,7 @@ import {By} from "@angular/platform-browser";
 import {MatTooltip} from "@angular/material/tooltip";
 import {ClaudeAskComponent} from "./claude-ask.component";
 import {ClaudeViewService} from "../claude-view.service";
-import {ASK_BUSY, ASK_TIP} from "../claude-view";
+import {ASK_BUSY, ASK_FAILED, ASK_TIP, RESTART_TIP} from "../claude-view";
 import {ReadingService} from "../reading.service";
 import {FakeClaudeViews, keptView} from "../testing/fake-claude-views";
 import {FakeReadings} from "../testing/fake-readings";
@@ -143,8 +143,13 @@ describe('ClaudeAskComponent (the button that asks Claude about a list)', () => 
     expect(say('.ask-note')).withContext('a new press clears the old words').toBe('');
     views.steps.next({refused: 'failed'});
     fixture.detectChanges();
-    expect(say('.ask-note')).toBe('The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".');
+    // Review 24 (F10): the note in sight gave a shell command. Plain words in sight; the command at the pointer.
+    expect(say('.ask-note')).toBe(ASK_FAILED);
+    expect(ASK_FAILED).toBe('The AI is not answering, so nothing was asked. Try again in a minute; if it keeps failing, restart the app.');
     expect(el().querySelector('.ask-note')!.classList).withContext('set apart from the date beside it').toContain('failed');
+    const note = fixture.debugElement.query(By.css('.ask-note'));
+    expect(note.injector.get(MatTooltip).message).toBe(RESTART_TIP);
+    expect(note.nativeElement.getAttribute('tabindex')).withContext('reached by the keyboard').toBe('0');
   });
 
   // Found by a review: a second click before the first answer cancelled the first request and sent the list again;
@@ -188,7 +193,9 @@ describe('ClaudeAskComponent (the button that asks Claude about a list)', () => 
     expect(button().textContent!.trim()).toBe('Ask AI about the next 10 (of 12)');
     // A review (2026-11-27): "10 of these 18" did not say why ten, or which.
     const tip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
-    expect(tip.message).toBe(`${ASK_TIP} Ten at a time: those never asked about first, then those asked longest ago.`);
+    expect(tip.message).toBe(`${ASK_TIP} Ten at a time, the least recently asked first.`);
+    // As the reader gets it (a review of the page's words, 2026-11-28, counted 64 words).
+    expect(tip.message.split(/\s+/).length).toBeLessThanOrEqual(50);
     button().click();
     expect(views.asked[0].map(it => it.symbol)).toEqual(['DDDD', 'EEEE', 'FFFF', 'GGGG', 'HHHH', 'IIII', 'JJJJ', 'KKKK', 'LLLL', 'BBBB']);
   });

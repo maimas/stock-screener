@@ -49,7 +49,7 @@ describe('the verdict in everyday words', () => {
 
   it('measures the drop from the highest price of the past year, and says so', () => {
     expect(computeSignal(growingDip(8, 250), NOW)?.headline)
-      .toMatch(/^A growing company, 20\.0% below its highest price of the past year\. In the newest test, on \d+ stocks no earlier test had used, stocks like this gained /);
+      .toMatch(/^A growing company, 20\.0% below its highest price of the past year\. In the newest test, on \d+ stocks not used before, such stocks gained /);
   });
 });
 

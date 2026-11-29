@@ -1,0 +1,66 @@
+import {scoreOf, ScoreInput, WEIGHTS} from './scorecard';
+
+// The Buy Plan's scorecard: three parts from 0 to 100, each with the figures behind it, weighted Fit 45 / Tested 35 /
+// Context 20 (no weighting was ever tested: the shadow books judge it). Made-up symbols.
+describe('scoreOf', () => {
+  const base: ScoreInput = {
+    symbol: 'AAA', cases: {bad: 41, typical: 2.4, good: 85}, volatility: 60, context: {}, ownedShare: 0,
+  };
+
+  describe('tested part', () => {
+    it('rewards a milder tested bad case and a better typical one', () => {
+      expect(scoreOf({...base, cases: {bad: 23, typical: 4.3, good: 41}}).tested).toBeCloseTo(100 - 27.6 + 8.6, 6);
+      expect(scoreOf(base).tested).toBeCloseTo(100 - 49.2 + 4.8, 6);
+    });
+
+    it('takes 25 off a stock beyond what the tests saw, and says why', () => {
+      const s = scoreOf({...base, beyondTests: true});
+      expect(s.tested).toBeCloseTo(100 - 49.2 + 4.8 - 25, 6);
+      expect(s.notes.tested).toContain('beyond what the tests saw');
+    });
+  });
+
+  describe('fit part', () => {
+    it('is higher the less the stock moved with what is owned', () => {
+      expect(scoreOf({...base, correlationWithOwned: 0.2}).fit).toBeCloseTo(80, 6);
+      expect(scoreOf({...base, correlationWithOwned: 0.7}).fit).toBeCloseTo(30, 6);
+      expect(scoreOf({...base, correlationWithOwned: -0.3}).fit).toBe(100);
+    });
+
+    it('counts a stock with nothing owned to compare as half-way', () => {
+      expect(scoreOf(base).fit).toBe(50);
+    });
+
+    it('takes 10 for every point of the portfolio over 5% already in the stock, through funds or directly', () => {
+      const s = scoreOf({...base, correlationWithOwned: 0.2, ownedShare: 0.08});
+      expect(s.fit).toBeCloseTo(80 - 30, 6);
+      expect(s.notes.fit.join(' ')).toContain('8% of the portfolio already');
+    });
+  });
+
+  describe('context part', () => {
+    it('starts at 50 and adds analysts\' target and rating', () => {
+      expect(scoreOf(base).context).toBe(50);
+      expect(scoreOf({...base, context: {targetPercent: 60, rating: 1}}).context).toBeCloseTo(85, 6);
+      expect(scoreOf({...base, context: {targetPercent: 30, rating: 3}}).context).toBeCloseTo(60, 6);
+      expect(scoreOf({...base, context: {targetPercent: 200, rating: 5}}).context).toBeCloseTo(55, 6);
+    });
+
+    it('takes off for results within a week, high debt and losing money, and adds for margins above the industry', () => {
+      const s = scoreOf({...base, losingMoney: true, context: {resultsInDays: 3, highDebt: true, marginsAboveIndustry: true}});
+      expect(s.context).toBeCloseTo(50 - 15 - 10 - 10 + 5, 6);
+      expect(s.notes.context).toEqual(jasmine.arrayContaining(['results in 3 days', 'high debt', 'losing money', 'margins above its industry']));
+    });
+
+    it('stays between 0 and 100', () => {
+      const s = scoreOf({...base, losingMoney: true, context: {targetPercent: -50, rating: 5, resultsInDays: 1, highDebt: true}});
+      expect(s.context).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it('weighs the parts Fit 45, Tested 35, Context 20 by default', () => {
+    expect(WEIGHTS).toEqual({fit: 45, tested: 35, context: 20});
+    const s = scoreOf({...base, correlationWithOwned: 0.4, context: {targetPercent: 30}});
+    expect(s.total).toBeCloseTo((45 * s.fit + 35 * s.tested + 20 * s.context) / 100, 9);
+  });
+});

@@ -50,7 +50,8 @@ import {ClaudeViewService} from "../../claude-view.service";
     .place { font-size: var(--text-meta); }
     .short, .from { font-size: var(--text-meta); color: var(--ink-3); }
     .view.stale .word, .view.failed .word { font-weight: 400; color: var(--ink-3); }
-    .none { color: var(--ink-3); }
+    /* A word wide, not a letter: a pointer resting on the cell for over a second got nothing (review 24, 2026-11-28). */
+    .none { display: inline-block; min-width: 4.6em; color: var(--ink-3); }
     /* In the table at the top of the Watchlist (the page gives its cells the class "when-wide"): the word and the
        place alone until the table's box is 1780px wide, the least at which the page gives this column the room for
        the few words of why (the same figure stands in the page's style sheet, at the column's share). The box

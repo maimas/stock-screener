@@ -4,7 +4,7 @@ import {Component} from "@angular/core";
 import {NgIf} from "@angular/common";
 import {TestBed} from "@angular/core/testing";
 import {By} from "@angular/platform-browser";
-import {contextName, dropFacts, FELL_BETWEEN_TIP, FELL_TIP, headlinesLine, resultsSoonLine, SignalDetailComponent, swingFacts, SWINGS_TIP, verdictFacts, verdictInputs} from "./signal-detail.component";
+import {contextFigure, contextName, dropFact, dropFacts, FELL_BETWEEN_TIP, FELL_TIP, headlinesLine, resultsSoonLine, SignalDetailComponent, swingFacts, SWINGS_TIP, verdictFacts, verdictInputs} from "./signal-detail.component";
 import {computeSignal, OWNERS_CONTEXT, TARGET_CONTEXT} from "../signal";
 import {DropNews} from "../drop-news";
 import {Reading} from "../reading";
@@ -12,6 +12,9 @@ import {ReadingService} from "../reading.service";
 import {FakeReadings} from "../testing/fake-readings";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "../testing/fixtures";
 import {MORE_STORAGE_KEY, MoreService} from "../more/more.service";
+import {MatTooltip} from "@angular/material/tooltip";
+import {jumpNote, priceJumpFor} from "../price-jump";
+import {emptyLog, record} from "../snapshot-log";
 
 /** Sales +20% on a year ago, profit per share flat; `below` % under its highest price of the past year. */
 function signalOf(below: number, high52: number | undefined = 100) {
@@ -57,19 +60,30 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
 
   describe('the sentences', () => {
     it('state the biggest one-day fall since the high', () => {
-      expect(dropFacts(news)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3.');
+      expect(dropFacts(news)).toBe('Biggest one-day fall since the high: −12.0% on Nov 3.');
     });
 
     // A review (2026-11-27): a stock more than a third below its high showed a fall of eight months before, with
     // cheerful headlines from that week, under "Why it dropped". The day is told against the whole drop.
     it('say how much of the drop that day is, and that the rest came on other days where it is not most of it', () => {
-      expect(dropFacts(news, 20)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3, most of the 20% drop.');
-      expect(dropFacts(news, 30)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3, less than half of the 30% drop: the rest came on other days.');
-      expect(dropFacts(news, 60.4)).toBe('Biggest one-day fall since the high: -12.0% on Nov 3, a small part of the 60% drop: most of it came on other days.');
+      expect(dropFacts(news, 20)).toBe('Biggest one-day fall since the high: −12.0% on Nov 3, most of the 20% drop.');
+      expect(dropFacts(news, 30)).toBe('Biggest one-day fall since the high: −12.0% on Nov 3, less than half of the 30% drop: the rest came on other days.');
+      expect(dropFacts(news, 60.4)).toBe('Biggest one-day fall since the high: −12.0% on Nov 3, a small part of the 60% drop: most of it came on other days.');
     });
 
     it('say so when no single day stands out', () => {
       expect(dropFacts({headlines: []})).toBe('No single day fell 4%+ since the high: a gradual slide rather than one news event.');
+    });
+
+    // A review of the page's words (2026-11-28): a sentence of some 20 words around three figures stood in sight. The
+    // figures stand with their name; the sentence opens with the details' other sentences.
+    it('give the fall as a figure with its name', () => {
+      expect(dropFact(news)).toEqual({label: 'Biggest one-day fall', value: '−12.0% on Nov 3'});
+      expect(dropFact(news, 20)?.value).toBe('−12.0% on Nov 3 · most of the 20% drop');
+      expect(dropFact(news, 30)?.value).toBe('−12.0% on Nov 3 · under half of the 30% drop');
+      expect(dropFact(news, 60.4)?.value).toBe('−12.0% on Nov 3 · a small part of the 60% drop');
+      expect(dropFact({headlines: []})).toEqual({label: 'Biggest one-day fall', value: 'under 4% · a gradual slide, not one news event'});
+      expect(dropFact(undefined)).toBeUndefined();
     });
 
     it('say nothing while the news has not been looked up', () => {
@@ -108,8 +122,11 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
       const section = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('section'))
         .find(it => it.querySelector('h4')?.textContent === 'Why it dropped')!;
       const clean = (it: Element) => it.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      // The fall as a row (its name, then its figure), then the lines; the sentence of the fall is among them, hidden
+      // until the details' sentences are opened.
+      const row = (it: Element) => it.matches('div') ? `${clean(it.querySelector('dt')!)} ${clean(it.querySelector('dd')!)}` : clean(it);
       return {
-        lines: Array.from(section.querySelectorAll('p, li')).map(clean),
+        lines: Array.from(section.querySelectorAll('dl.fall-fact > div, p, li')).map(row),
         // What can be done here: not the "more" at the end of a line, which opens the rest of what is said.
         buttons: Array.from(section.querySelectorAll('button:not(.toggle)')).map(clean),
       };
@@ -118,7 +135,8 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
     it('lists the headlines of that week and offers to have the news read', () => {
       expect(whyItDropped()).toEqual({
         lines: [
-          'Biggest one-day fall since the high: -12.0% on Nov 3, most of the 20% drop.',
+          'Biggest one-day fall −12.0% on Nov 3 · most of the 20% drop',
+          'Biggest one-day fall since the high: −12.0% on Nov 3, most of the 20% drop.',
           'Headlines from that week:',
           'Example Corp cuts its forecast Example News, Nov 3',
           'A one-off scare and a change in the business look the same on a chart. The headlines are there to tell them apart.',
@@ -141,7 +159,8 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
       readings.kept['ABCD'] = {state: 'done', reading};
       expect(whyItDropped()).toEqual({
         lines: [
-          'Biggest one-day fall since the high: -12.0% on Nov 3, most of the 20% drop.',
+          'Biggest one-day fall −12.0% on Nov 3 · most of the 20% drop',
+          'Biggest one-day fall since the high: −12.0% on Nov 3, most of the 20% drop.',
           'The company lowered its sales forecast for next quarter. This is about the company itself, not the whole market.',
           'Example Corp lowers its sales forecast news.example.com',
           'Read by the AI on Nov 22 · not tested · 1 source Read again',
@@ -152,7 +171,8 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
 
     it('offers no reading for a gradual slide, which has no day to read about', () => {
       expect(whyItDropped({headlines: []})).toEqual({
-        lines: ['No single day fell 4%+ since the high: a gradual slide rather than one news event.'],
+        lines: ['Biggest one-day fall under 4% · a gradual slide, not one news event',
+          'No single day fell 4%+ since the high: a gradual slide rather than one news event.'],
         buttons: [],
       });
     });
@@ -160,7 +180,7 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
     it('is as it was on a computer without Claude Code', () => {
       readings.installed = false;
       expect(whyItDropped().buttons).toEqual([]);
-      expect(whyItDropped().lines.length).toBe(4);
+      expect(whyItDropped().lines.length).toBe(5);
     });
   });
 });
@@ -294,9 +314,13 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     ]);
     const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent === 'Risk of this stock')!;
     expect(risk.querySelectorAll('li').length).withContext('its own lines only').toBe(fixture.debugElement.query(By.directive(SignalDetailComponent)).componentInstance.risks.length);
-    // The line that opens the rule says what is behind it; that it is the same under every such stock comes second.
+    // The line that opens the rule says what is behind it; that it is the same under every such stock is at the
+    // pointer and the keyboard (it stood in sight under every DIP BUY: a review of the page's words, 2026-11-28).
     expect(el.querySelector('.the-rule .same .rule-title')?.textContent?.trim()).toBe('What the tests say, and what to do after you buy');
-    expect(el.querySelector('.the-rule .same .rule-same')?.textContent?.trim()).toBe('The same under every stock marked DIP BUY.');
+    expect(el.querySelector('.the-rule .same')?.textContent).not.toContain('The same under every stock');
+    const title = fixture.debugElement.query(By.css('.the-rule .same .rule-title'));
+    expect(title.injector.get(MatTooltip).message).toBe('The same under every stock marked DIP BUY.');
+    expect(title.nativeElement.getAttribute('tabindex')).toBe('0');
   });
 
   // The owner, of these details: "too much text and not much signal". They opened with a sentence and two bullets
@@ -307,7 +331,9 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-    const rows = Array.from(el.querySelectorAll('.about-stock section:first-child dl.mark-facts > div')).map(row => [row.className, clean(row.querySelector('dt')), clean(row.querySelector('dd'))]);
+    // The row's own class (met or unmet), not the one the pointer's box adds to every row that can have one.
+    const own = (row: Element) => Array.from(row.classList).filter(it => it !== 'mat-mdc-tooltip-trigger').join(' ');
+    const rows = Array.from(el.querySelectorAll('.about-stock section:first-child dl.mark-facts > div')).map(row => [own(row), clean(row.querySelector('dt')), clean(row.querySelector('dd'))]);
     expect(rows).toEqual([
       ['met', 'Growing (enough for the mark)', 'expected profit per share 0.0%, sales +20.0% on a year ago'],
       ['met', 'Dropped (enough for the mark)', '20.0% below its highest price of the past year · needs 15%'],
@@ -328,6 +354,10 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     expect(named.map(it => it[0])).toEqual(['For it', 'Against it', 'Neither'].filter(label => named.some(it => it[0] === label)));
     expect(named.some(it => /^\d+$/.test(it[1]))).withContext('names, not counts').toBeFalse();
     expect(named.map(it => it[1].split(', ').length).reduce((sum, it) => sum + it, 0)).withContext('every line named once').toBe(details.context.length);
+    // With its figure beside the name where it has one (a review, 2026-11-28: a name alone asked to be trusted).
+    const contextFigures = Array.from(el.querySelectorAll('.about-stock dl.context-names dd b')).map(clean);
+    expect(contextFigures.length).toBe(details.context.map(it => contextFigure(it.text)).filter(it => !!it).length);
+    expect(contextFigures.every(it => /\d/.test(it))).toBeTrue();
     // The lines themselves, each with its marker, are at the pointer.
     expect(details.contextTip.split('\n').length).toBe(details.context.length);
     expect(details.contextTip.split('\n').every(line => /^[+−·] \S/.test(line))).toBeTrue();
@@ -524,6 +554,22 @@ describe('contextName: the short name of a line of the untested context', () => 
     expect(contextName("Analysts' revenue estimate for the next fiscal year raised to 1,200 from 1,100 on Nov 7 (+9.1%)")).toBe('Sales estimate raised');
     expect(contextName('Something new happened: a line of a kind not known here')).toBe('Something new happened');
   });
+
+  it('gives the figure of each kind of line to stand beside its name, with the true minus, and none where there is none', () => {
+    expect(contextFigure(`${TARGET_CONTEXT}295.00 (+81.0% from here; cannot be tested: no history of targets)`)).toBe('+81.0%');
+    expect(contextFigure(`${TARGET_CONTEXT}95.00 (-5.0% from here; cannot be tested: no history of targets)`)).toBe('−5.0%');
+    // Review 24: "Analyst rating 1.33" gave no scale; the figure says its two ends, without a comma (the names of the lines are a list with commas).
+    expect(contextFigure('Analysts rate it 2.10 on average, where 1 is the strongest "buy" (24 analysts; cannot be tested)')).toBe('2.10 (1 buy to 5 sell)');
+    expect(contextFigure('The price is 21.3 times the yearly profit per share (P/E): within its range of the past 5 years, 15.0–30.0 (made no difference in tests)')).toBe('21.3');
+    expect(contextFigure('Not profitable: profit per share over the past year -1.20 (made no difference in tests)')).toBe('');
+    expect(contextFigure('High debt: it owes 2.50 times what belongs to its owners (debt/equity; made no difference in tests)')).toBe('2.50×');
+    expect(contextFigure('The price is −5.2% from its average of the past 200 days (100.00), and that average is rising; context only')).toBe('−5.2%');
+    expect(contextFigure(`Most owners paid more than today's price: only 11.0${OWNERS_CONTEXT}; the average owner paid 120.00 (+9.1% from here)`)).toBe('11.0%');
+    expect(contextFigure('Reported 3 days ago (beat by 4.0%)')).toBe('3 days ago');
+    expect(contextFigure('Median analyst target raised to 120.00 from 110.00 on Nov 7 (+9.1%)')).toBe('+9.1%');
+    expect(contextFigure("Analysts' EPS estimate cut to 1.10 from 1.20 on Nov 7 (−8.3%)")).toBe('−8.3%');
+    expect(contextFigure('Something new happened: a line of a kind not known here')).toBe('');
+  });
 });
 
 describe('swingFacts: a stock between calm and volatile', () => {
@@ -537,5 +583,71 @@ describe('swingFacts: a stock between calm and volatile', () => {
     expect(fell.value).toMatch(/^(\d to \d in 10|\d in 10|.+ to .+) stocks like it, within 13 weeks of the mark$/);
     expect(fell.value).not.toMatch(/^.+ calm stocks/);
     expect(fell.needs).toMatch(/^calm ones .+, volatile ones .+$/);
+  });
+});
+
+// Pre-registered #12 (tools/signal-backtest/quality_rules.py, FLAG ONLY): a stock whose year of prices holds a day
+// that moved by a share split's ratio keeps its mark; its details say what the jump is and what to check, in sight,
+// and the swings row says "jump" in place of its group's word.
+describe('SignalDetailComponent: a stock whose price jumped by a share split\'s ratio in a day', () => {
+  beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+
+  it('says under "Risk of this stock" what the jump is and that a share split should be checked, and keeps the mark', () => {
+    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
+    const stock = makeStock({
+      symbol: 'ABCD', price: 40, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}),
+      closes: [...flatCloses(200, 80), ...flatCloses(50, 40)],
+    });
+    const fixture = TestBed.createComponent(SignalDetailComponent);
+    fixture.componentRef.setInput('stock', stock);
+    fixture.componentRef.setInput('today', '2026-11-21');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    expect(clean(el.querySelector('.about-stock h4'))).toBe('Why DIP BUY');
+    const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent?.trim() === 'Risk of this stock')!;
+    const inSight = Array.from(risk.querySelectorAll('li')).filter(it => !it.closest('[hidden]')).map(clean);
+    expect(inSight).toContain(jumpNote(priceJumpFor(stock)!));
+    const swings = Array.from(risk.querySelectorAll('dl.mark-facts > div')).find(row => clean(row.querySelector('dt')) === 'Swings')!;
+    expect(clean(swings.querySelector('dd'))).toMatch(/^\d+% a year · jump$/);
+  });
+});
+
+// A review of the page's words (2026-11-28): "Marked: Nov 26, 2 days ago at 406.03: +4.6% since, the market +1.6%"
+// stood in the bold of the tested figures two days in, while "Dip candidates" says it is too early to tell for four
+// weeks. The figures stay, in the quiet ink, with why at the pointer, until the first check.
+describe('SignalDetailComponent: how a DIP BUY did since the page first marked it', () => {
+  beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
+
+  function markedRow(today: string): { row: HTMLElement, tip: string } {
+    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
+    let log = record(emptyLog(), '2026-11-19', {spy: 600, s: {ABCD: {p: 80, v: 'D'}}});
+    log = record(log, today, {spy: 606, s: {ABCD: {p: 82, v: 'D'}}});
+    const fixture = TestBed.createComponent(SignalDetailComponent);
+    fixture.componentRef.setInput('stock', makeStock({
+      symbol: 'ABCD', price: 82, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 82),
+    }));
+    fixture.componentRef.setInput('log', log);
+    fixture.componentRef.setInput('today', today);
+    fixture.detectChanges();
+    const row = fixture.debugElement.queryAll(By.css('dl.mark-facts > div')).find(it => it.query(By.css('dt'))?.nativeElement.textContent.trim() === 'Marked')!;
+    return {row: row.nativeElement, tip: row.injector.get(MatTooltip).message};
+  }
+
+  it('gives the figures in the quiet ink, not bold, and says at the pointer from when they can be read', () => {
+    const {row, tip} = markedRow('2026-11-21');
+    expect(row.querySelector('dd')!.textContent).toContain('+2.5% since, the market +1.0%');
+    expect(row.classList).toContain('quiet');
+    expect(row.querySelectorAll('b.fig').length).withContext('no figure in bold').toBe(0);
+    expect(tip).toBe('Too early to tell: a few days of prices say little beside tests of 6 months. The first check is on Dec 17.');
+  });
+
+  it('gives them as the other figures from the first check on', () => {
+    const {row, tip} = markedRow('2026-12-17');
+    expect(row.classList).not.toContain('quiet');
+    expect(row.querySelectorAll('b.fig').length).toBeGreaterThan(0);
+    expect(tip).toBe('');
   });
 });

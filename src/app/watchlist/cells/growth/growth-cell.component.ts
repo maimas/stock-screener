@@ -89,14 +89,15 @@ export class GrowthCellComponent {
       return `Context only. The tested rule needs ${MIN_REPORTED_QUARTERS} reported quarters and a year of prices, and this ` +
         'company has less, so these growth figures give no verdict.';
     }
+    // The row's own figures, each with its bar, and what they make of the company. How each is worked out is said
+    // once, at the column's heading and in a stock's details: it stood here in every row, 59 words (a review of the
+    // page's words, 2026-11-28).
+    const figure = (value?: number) => typeof value === 'number' && Number.isFinite(value)
+      ? `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(1)}%` : 'not known';
+    const verdict = this.growth.growing ? 'growing, as DIP BUY and WATCH need' : 'not growing, so the mark is PASS';
     return [
-      'Profit: profit per share (EPS), the next quarter as analysts expect it plus the last 3 reported, against the last 4 reported. ' +
-      `Passes at ${GROWTH_EPS_PERCENT}% or more.`,
-      `Sales: the latest reported quarter's sales (revenue) against the same quarter a year earlier. Passes at ${GROWTH_REVENUE_PERCENT}% or more.`,
-      '',
-      this.growth.growing
-        ? 'Growing: at least one passes, which is what DIP BUY and WATCH need.'
-        : 'Not growing: neither passes, so the mark is PASS.',
+      `Profit per share ${figure(this.growth.epsOutlook)} (passes at ${GROWTH_EPS_PERCENT}%), ` +
+      `sales ${figure(this.growth.revenueGrowth)} (passes at ${GROWTH_REVENUE_PERCENT}%): ${verdict}.`,
       ...(this.growth.losing ? ['', LOSS_LINE] : []),
     ].join('\n');
   }

@@ -470,6 +470,43 @@
   ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 18.71%; }
 }
 
+// While no stock on the page has an answer of the AI (a first visit, or it was never asked: the class "no-ai"),
+// its column holds a dash a row and needs no room for words of why: at 1,920px it was 472px of dashes between the
+// mark and the figures, a quarter of the table (a review, 2026-11-28). It keeps what "Buy some · 2nd of A" needs
+// (132px at 1780, and its even part of what is left over at 2240), and the rest is spread evenly over the other
+// columns, in every table alike, so that the top table's columns still stand over the lists'.
+@container (min-width: 1780px) {
+  :host(.no-ai) ::ng-deep .smart-table.short {
+    .mat-column-symbol { width: 7.98%; }
+    .mat-column-group { width: 6.82%; }
+    .mat-column-signal { width: 10.69%; }
+    .mat-column-claudeView { width: 7.62%; }
+    .mat-column-price { width: 7.05%; }
+    .mat-column-growth { width: 19.41%; }
+    .mat-column-earnings { width: 9.42%; }
+    .mat-column-volatility { width: 8.9%; }
+    .mat-column-oneYear { width: 7.8%; }
+    .mat-column-list { width: 14.31%; }
+  }
+  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 22.11%; }
+}
+
+@container (min-width: 2240px) {
+  :host(.no-ai) ::ng-deep .smart-table.short {
+    .mat-column-symbol { width: 8.39%; }
+    .mat-column-group { width: 7.47%; }
+    .mat-column-signal { width: 10.53%; }
+    .mat-column-claudeView { width: 8.26%; }
+    .mat-column-price { width: 7.66%; }
+    .mat-column-growth { width: 17.42%; }
+    .mat-column-earnings { width: 9.53%; }
+    .mat-column-volatility { width: 9.12%; }
+    .mat-column-oneYear { width: 8.25%; }
+    .mat-column-list { width: 13.37%; }
+  }
+  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 21.62%; }
+}
+
 // How far apart the cells stand, in the lists and in the top table alike (columns that line up need one spacing):
 // 8px each side in a box of 1,200 to 1,499px, which is what nine key columns need there; the smart table's own 12px
 // over it, 6px under it and 4px under 900px. (The selectors weigh more than the smart table's own rule for the same

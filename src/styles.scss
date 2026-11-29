@@ -10,9 +10,13 @@
   --line-strong: #b4c0c7;
   --surface: #ffffff;
   --surface-2: #f5f9fb;
-  /* The row under the pointer or the keyboard: a shade deeper than an open row's, which a review (2026-11-28) measured
-     at 1.04:1 on white, too faint to follow a row across 2,500px. The lightest ink is 4.55:1 on it. */
+  /* The row under the pointer or the keyboard, and an open row: a shade deeper than the details' (--surface-2),
+     which a review (2026-11-28) measured at 1.04:1 on white, too faint to follow a row across 2,500px. The lightest
+     ink is 4.55:1 on it. */
   --row-hover: #eef4f8;
+  /* Every other row of a stock table: 1.08:1 on white, between white and the row under the pointer. A review
+     (2026-11-28) could not see the first one (1.03:1) at 2560px. The lightest ink is 4.66:1 on it. */
+  --row-stripe: #f4f6f8;
 
   /* Meaning: one colour per meaning, used the same way everywhere. */
   --gain: #1b7f4b;

@@ -36,6 +36,18 @@ describe('WatchlistTableComponent: the page and the top bar', () => {
     expect(status.pending).withContext('the six starting lists, none answered yet').toBe(6);
   }));
 
+  // A recount (2026-11-28): three headings of the key columns said 64, 54 and 79 words on hover; the longest covered
+  // five rows. The page gives one hover 50 words at most.
+  it('says on hover what the mark, "Growing" and "Next results" mean in 50 words or fewer', () => {
+    const fixture = TestBed.createComponent(WatchlistTableComponent);
+    fixture.detectChanges();
+    const tipOf = (column: string) => fixture.componentInstance.tableDefinition.find(it => it.columnName === column)?.columnTooltip ?? '';
+    for (const column of ['signal', 'growth', 'earnings']) {
+      expect(tipOf(column)).withContext(column).not.toBe('');
+      expect(tipOf(column).trim().split(/\s+/).length).withContext(column).toBeLessThanOrEqual(50);
+    }
+  });
+
   // Found by a review of the page: a reload that failed said nothing, and the old prices looked fresh.
   it('tells the top bar when the prices could not be loaded, so that it can say the ones shown are old', fakeAsync(() => {
     const status = TestBed.inject(PriceStatusService), http = TestBed.inject(HttpTestingController);

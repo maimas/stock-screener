@@ -54,14 +54,18 @@ describe('testedStrip (what the mark was worth in the tests, as figures)', () =>
   });
 
   // Found by a review: gains stood in sight and what limits them was a click away.
-  it('gives the risk as the last of the figures, and says what "typical" is and which years the tests cover', () => {
+  // What "typical" is was said twice in sight, in the line under the figures and under the pointer at the figure
+  // (a review of the page's words, 2026-11-28): it is said at the figure only.
+  it('gives the risk as the last of the figures, says at the typical one what it is, and which years the tests cover', () => {
     expect(strip.figures.length).toBe(6);
     expect(strip.figures[5]).toEqual(jasmine.objectContaining({label: '1 in 10 DIP BUYs lost', value: '31% or more', risk: true}));
-    expect(strip.limits).toBe('The typical one is the middle stock: half did better, half worse. The tests cover 2023–2026 only.');
+    expect(strip.figures[1].tip).toBe('The middle stock: half did better, half worse. A few big winners pull the average above it.');
+    expect(strip.limits).toBe('The tests cover 2023–2026 only.');
   });
 
   it('leads into the account of all the tested lists, which stays behind "How to read this"', () => {
-    expect(strip.bridge).toBe('The figures above are from the newest test, on 202 stocks that no earlier test had used. All the tests together:');
+    // Review 24: the pooled figures led their paragraph beside the strip's. A label says what they are and what differs.
+    expect(strip.bridge).toBe('Other tests: all the lists together, the older ones as well as the newest (above: 202 stocks no earlier test had used).');
   });
 
   // A review (2026-11-28): no figure of the strip said on hover what it is.

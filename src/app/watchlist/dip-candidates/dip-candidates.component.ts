@@ -12,6 +12,7 @@ import {DIP_PERCENT, MarketFear} from "../signal";
 import {CARD_NOTE, FEAR_HIGH_SHORT} from "../evidence";
 import {testedStrip} from "../tested-strip";
 import {VIEW_WORDS} from "../claude-view";
+import type {TrackFigure} from "../watchlist-table.component";
 
 /** A stock marked DIP BUY, as the page describes it to its other parts (the plan, "Could add"). */
 export type DipCandidate = {
@@ -137,8 +138,8 @@ export class DipCandidatesComponent implements OnDestroy {
    * bet says that they are nearer to one; the owner asked which of them are tied, to be able to use it.
    */
   @Input() tied: TiedGroups = NO_GROUPS;
-  /** The live record of the mark since the daily log began, and what the daily recorder last did. */
-  @Input() trackText = '';
+  /** The live record of the mark since the daily log began (a figure with its name), and what the daily recorder last did. */
+  @Input() track?: TrackFigure;
   @Input() recorderText = '';
   /** Set when the last re-run of the backtests needs a look. */
   @Input() evidenceText = '';
@@ -154,6 +155,27 @@ export class DipCandidatesComponent implements OnDestroy {
   @Output() exportLog = new EventEmitter<void>();
   /** Asked for by the link that skips the box: the keyboard goes on to the lists. */
   @Output() skipToLists = new EventEmitter<void>();
+  /** What the table is ordered by, once the reader has ordered it ("Ordered by "Swings""); nothing while A to Z. */
+  @Input() orderSays = '';
+  /** Back to A to Z. */
+  @Output() orderBack = new EventEmitter<void>();
+
+  /** How many stocks the groups were worked out for: the table's own; the DIP BUYs counted before that is known. */
+  private get groupedCount(): number {
+    const counted = this.tied.groups.reduce((sum, group) => sum + group.symbols.length, 0) + this.tied.alone.length + this.tied.unknown.length;
+    return counted || this.marks.dipBuy;
+  }
+
+  /** The name over how alike the table's stocks are: "How alike the 18 are". */
+  get alikeTitle(): string {
+    return `How alike the ${this.groupedCount} are`;
+  }
+
+  /** The group with the most of them, when it has three or more: "A, 9 of 18". */
+  get largestGroup(): string {
+    const largest = [...this.tied.groups].sort((a, b) => b.symbols.length - a.symbols.length)[0];
+    return largest && largest.symbols.length >= 3 ? `${largest.letter}, ${largest.symbols.length} of ${this.groupedCount}` : '';
+  }
 
   readonly tiedTitle = TIED_TITLE;
   readonly tiedNote = TIED_NOTE;

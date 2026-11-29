@@ -234,10 +234,13 @@ const TARGET_CHANGE_DAYS = 28;
 
 export const VIEW_HEADING = 'AI · not tested';
 /** What a place is, in the words the page has for a group ("Group": stocks with the same letter moved closely together). */
-export const PICK_HELP = '"1st of A": the stock it would buy first of those compared with the same letter under "Group" (they ' +
-  'moved closely together over the past year). Its own order, not tested: the page\'s marks rank no stock.';
-/** Under the pointer on the column's heading: at most 50 words (review 22, 2026-11-28, found some 95, a wall). */
-export const VIEW_HELP = 'The AI\'s opinion, not tested; it changes nothing else on the page. ' + PICK_HELP;
+export const PICK_HELP = '"1st of A": its first buy of group A\'s stocks it compared (they moved closely together ' +
+  'over the past year), not tested: the page\'s marks rank no stock.';
+/**
+ * Under the pointer on the column's heading: at most 50 words with the record's line under it (review 22, 2026-11-28,
+ * found some 95, a wall; a review of the page's words the same day counted 69 with that line).
+ */
+export const VIEW_HELP = 'The AI\'s view; it changes nothing else. ' + PICK_HELP;
 export const COMPARING = (letter: string): string => `Comparing group ${letter}…`;
 /** "Group A could not be compared: The AI took too long and was stopped. Ask again." */
 export function compareFailureText(letter: string, reason: string): string {
@@ -248,15 +251,21 @@ export const ASKING = (done: number, stocks: number): string => `Asking AI… ${
 /** Where the pointer rests on the button, or the keyboard reaches it: who is asked what, what it costs in time. */
 /** Under the pointer on "Ask AI": at most 50 words (review 22, 2026-11-28, found some 80). */
 export const ASK_TIP = 'The AI (Claude Code on this computer) reads each stock\'s figures and news and says buy some, wait or avoid, with a ' +
-  'short reason; then, in each group (the same letter under "Group"), up to three in the order it would buy them. Only the ' +
-  'stock\'s own figures are sent.';
+  'short reason; then orders up to three of each group. Only the stock\'s own figures are sent.';
 /** In a stock's details: the title of the part, and its one button, which asks about that stock alone. */
 export const DETAIL_TITLE = 'AI view';
 export const ASK_ONE = 'Ask AI about this stock';
 export const ASK_ONE_AGAIN = 'Ask again';
-export const ASK_ONE_TIP = 'The AI (Claude Code on this computer) reads this stock\'s figures and the recent news about it, says buy some, ' +
-  'wait or avoid with its reason, then compares it with the stocks that move together with it (the same letter under "Group"). ' +
-  'Usually about half a minute. Only the stock\'s own figures are sent.';
+/** At most 50 words: a review of the page's words (2026-11-28) counted 54. */
+export const ASK_ONE_TIP = 'The AI (Claude Code on this computer) reads this stock\'s figures and recent news, says buy some, wait or avoid ' +
+  'with its reason, then compares it with its group (the same letter under "Group"). Usually about half a minute. Only the stock\'s own ' +
+  'figures are sent.';
+/**
+ * The app did not answer: said in plain words, with the way on. The shell command that restarts the app is at the
+ * pointer and the keyboard (review 24, 2026-11-28: a command in sight is the trade's, not the reader's).
+ */
+export const ASK_FAILED = 'The AI is not answering, so nothing was asked. Try again in a minute; if it keeps failing, restart the app.';
+export const RESTART_TIP = 'To restart the app: in the project folder, run "docker compose up -d".';
 export const ASKING_ONE = 'The AI is reading this stock\'s figures and the news about it. Usually about half a minute, at most three.';
 export const NOT_IN_A_LIST = 'Add this stock to one of your lists to ask the AI about it.';
 /** "EFGH", "EFGH and IJKL", "ABCD, EFGH and IJKL". */
@@ -700,6 +709,8 @@ export function cellOf(view: View | undefined, today: string, _held: boolean, fa
   ].join(' ');
   return {
     word: view.view, short: markedIfCut(withoutWord(view.short, view.view)), tip, stale, from: stale ? `from ${shortDay(view.day)}` : '',
-    ...(pick?.place ? {place: {at: PLACES[pick.place - 1], of: pick.letterNow ? `of ${pick.letterNow}` : 'of its group'}} : {}),
+    // A place only where the stock is in a group today: "1st of its group" named a group the page no longer shows
+    // (review 23, 2026-11-28). The pointer still says what was compared, and the order.
+    ...(pick?.place && pick.letterNow ? {place: {at: PLACES[pick.place - 1], of: `of ${pick.letterNow}`}} : {}),
   };
 }

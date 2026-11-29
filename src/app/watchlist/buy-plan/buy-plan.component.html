@@ -1,0 +1,119 @@
+<mat-card class="buy-plan" *ngIf="sizing || loading" aria-labelledby="buy-plan-title">
+  <mat-card-content>
+    <div class="head">
+      <h2 class="title" id="buy-plan-title">{{ title }}</h2>
+      <span class="headline" *ngIf="!loading && view?.headline">{{ view?.headline }}</span>
+    </div>
+
+    <p class="empty waiting" *ngIf="loading" aria-busy="true">Working it out from today's prices.</p>
+
+    <ng-container *ngIf="!loading && view as v">
+      <p class="empty" *ngIf="v.empty" role="status">{{ v.empty }}</p>
+
+      <ng-container *ngIf="!v.empty">
+        <!-- The figures of the whole plan, each with its name, what it rests on and, under the pointer and the
+             keyboard, its reason. With amounts typed over they are the figures of those amounts. -->
+        <dl class="facts" aria-live="polite">
+          <div *ngFor="let f of v.figures" class="fact" [attr.data-key]="f.key">
+            <dt>{{ f.label }}</dt>
+            <dd>
+              <ng-container *ngIf="f.key === 'budget'; else plain">
+                <label class="budget">
+                  <input type="number" min="0.5" max="50" step="0.5" [value]="budgetPercent" (change)="setBudget($event)"
+                         aria-describedby="buy-plan-budget-why"><span class="unit">% =</span>
+                </label>
+                <span class="value" tabindex="0" [matTooltip]="f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.value }}</span>
+                <span class="visually-hidden" id="buy-plan-budget-why">{{ f.tip }}</span>
+              </ng-container>
+              <ng-template #plain>
+                <span class="value" [class.loss]="f.tone === 'loss'" [class.gain]="f.tone === 'gain'" tabindex="0"
+                      [matTooltip]="f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.value }}</span>
+              </ng-template>
+              <span class="tag" [attr.data-tag]="f.tag" [matTooltip]="tagHelp[f.tag]">{{ f.tag }}</span>
+            </dd>
+          </div>
+        </dl>
+        <p class="own" *ngIf="own" role="status">
+          Figures of your amounts. <button type="button" class="link" (click)="backToPlan()">Back to the plan</button>
+        </p>
+
+        <div class="table-scroll">
+          <table>
+            <caption class="visually-hidden">The stocks of the plan, with how much to buy of each and why</caption>
+            <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="sortedAs('symbol')" [attr.data-order]="wayOf('symbol')"><button type="button" class="sort-head" (click)="sortBy('symbol', $event)">Stock<app-order-place [orders]="orders" column="symbol"></app-order-place></button></th>
+              <th scope="col" *ngIf="hasGroups" [attr.aria-sort]="sortedAs('group')" [attr.data-order]="wayOf('group')"><button type="button" class="sort-head" (click)="sortBy('group', $event)" matTooltip="Stocks under one letter moved together over the past year.">Group<app-order-place [orders]="orders" column="group"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('amount')" [attr.data-order]="wayOf('amount')"><button type="button" class="sort-head" (click)="sortBy('amount', $event)" matTooltip="How much to buy. Type your own amount to see its figures.">Buy<app-order-place [orders]="orders" column="amount"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('risk')" [attr.data-order]="wayOf('risk')"><button type="button" class="sort-head" (click)="sortBy('risk', $event)" matTooltip="Its share of a bad half-year of the plan: the plan sizes the picks so that the shares are equal.">Risk share<app-order-place [orders]="orders" column="risk"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('score')" [attr.data-order]="wayOf('score')"><button type="button" class="sort-head" (click)="sortBy('score', $event)" matTooltip="0 to 100: fit 45, tested 35, context 20. The weights were not tested.">Score<app-order-place [orders]="orders" column="score"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head" (click)="sortBy('bad', $event)" matTooltip="Its own tested bad case at this amount: 1 in 10 half-years ended worse.">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')"><button type="button" class="sort-head" (click)="sortBy('typical', $event)" matTooltip="Its tested middle half-year at this amount.">Typical<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')"><button type="button" class="sort-head" (click)="sortBy('good', $event)" matTooltip="Its own tested good case at this amount: 1 in 10 half-years ended better.">Good case<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
+              <th scope="col" class="why-head">Why</th>
+              <th scope="col" class="act"><span class="visually-hidden">Leave out</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let row of rows">
+              <th scope="row"><button type="button" class="symbol" (click)="open.emit(row.symbol)" [matTooltip]="nameOf(row.symbol)" appTipOnFocus>{{ row.symbol }}</button></th>
+              <td *ngIf="hasGroups" class="group">{{ row.group || '' }}</td>
+              <td class="num amount">
+                <input type="number" min="0" step="50" [value]="amountOf(row)" (change)="setAmount(row.symbol, $event)"
+                       [attr.aria-label]="'Buy ' + row.symbol + ', dollars'" [matTooltip]="row.amountWhy" matTooltipClass="multiline-tooltip" appTipOnFocus>
+              </td>
+              <td class="num"><span tabindex="0" [matTooltip]="row.amountWhy" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.riskShare }}</span></td>
+              <td class="num"><span tabindex="0" [matTooltip]="row.scoreTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.score }}</span></td>
+              <td class="num loss">{{ row.bad }}</td>
+              <td class="num" [class.loss]="row.n.typical < 0" [class.gain]="row.n.typical > 0">{{ row.typical }}</td>
+              <td class="num gain">{{ row.good }}</td>
+              <td class="why"><app-more [key]="'buy-plan-why-' + row.symbol" [text]="row.more"></app-more></td>
+              <td class="act"><button type="button" class="leave" (click)="leave(row.symbol)" [attr.aria-label]="'Leave ' + row.symbol + ' out of the plan'" matTooltip="Leave it out of the plan">×</button></td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <details class="more-block" *ngIf="v.leftOut.length">
+          <summary>Not in the plan ({{ v.leftOut.length }})</summary>
+          <ul class="left-out">
+            <li *ngFor="let l of v.leftOut">
+              <button type="button" class="symbol" (click)="open.emit(l.symbol)" [matTooltip]="nameOf(l.symbol)" appTipOnFocus>{{ l.symbol }}</button>
+              <span class="why-text">{{ l.why }}</span>
+              <button type="button" class="link" *ngIf="isLeftByOwner(l.symbol)" (click)="putBack(l.symbol)">Put back</button>
+            </li>
+          </ul>
+        </details>
+
+        <details class="more-block">
+          <summary>Other ways to split the same money</summary>
+          <div class="table-scroll">
+            <table class="ways">
+              <caption class="visually-hidden">The plan's stocks split by other rules, with the same figures</caption>
+              <thead>
+              <tr>
+                <th scope="col">Way to split</th>
+                <th scope="col" class="num">Bad case</th>
+                <th scope="col" class="num">Typical</th>
+                <th scope="col" class="num">Good case</th>
+                <th scope="col" class="num">All at their bad case</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr *ngFor="let a of v.alternatives" [class.this-plan]="a.plan" [class.mine]="a.mine">
+                <th scope="row"><span tabindex="0" [matTooltip]="a.rule" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.name }}</span></th>
+                <td class="num loss">{{ a.bad }}</td>
+                <td class="num">{{ a.typical }}</td>
+                <td class="num gain">{{ a.good }}</td>
+                <td class="num loss">{{ a.plainBad }}</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <p class="about"><app-more key="buy-plan-about" [text]="about"></app-more></p>
+      </ng-container>
+    </ng-container>
+  </mat-card-content>
+</mat-card>

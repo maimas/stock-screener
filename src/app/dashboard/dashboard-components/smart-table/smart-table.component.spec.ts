@@ -161,9 +161,22 @@ class PageWithRowsThatOpen implements OnInit {
   }
 }
 
-// A row's one tab stop is the button that opens it, at the far end of the row. What the first cell says to a
-// pointer (the company behind the symbol) could not be reached with the keyboard at all.
+// A row's one tab stop is the button that opens it. What the first cell says to a pointer (the company behind the
+// symbol) could not be reached with the keyboard at all.
 describe('SmartTableComponent: what a row is, for the keyboard', () => {
+  // A review (2026-11-28): at the far end of the row the button's ring stood up to 2,500px from the symbol.
+  it('has its button first, just before the symbol, in the row and in the headings', () => {
+    TestBed.configureTestingModule({imports: [PageWithRowsThatOpen, NoopAnimationsModule]});
+    const fixture = TestBed.createComponent(PageWithRowsThatOpen);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const row = el.querySelector('tr.main-row')!;
+    expect(row.children[0].querySelector('button.toggle')).withContext('the first cell holds the button').not.toBeNull();
+    expect(row.children[1].classList).toContain('mat-column-name');
+    expect(el.querySelector('thead tr')!.children[0].classList).toContain('toggle-cell');
+    expect(row.children[0].getBoundingClientRect().right).toBeLessThanOrEqual(row.children[1].getBoundingClientRect().left + 0.5);
+  });
+
   it('says it on the row\'s button, where the pointer rests or the Tab key lands', () => {
     TestBed.configureTestingModule({imports: [PageWithRowsThatOpen, NoopAnimationsModule]});
     const fixture = TestBed.createComponent(PageWithRowsThatOpen);
@@ -334,6 +347,120 @@ describe('SmartTableComponent: columns out of sight on the right', () => {
     await new Promise(done => setTimeout(done, 100));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.sideways-bar')).toBeNull();
+    fixture.nativeElement.remove();
+  });
+});
+
+/** A table of sixty rows that fits its box, longer than the window, with room to scroll past it. */
+@Component({
+  standalone: true,
+  imports: [SmartTableComponent],
+  template: `
+    <ng-template #cell let-templateData="templateData"><span style="display: inline-block; width: 160px">{{ templateData }}</span></ng-template>
+    <ng-template #detail let-row="row">details of {{ row.name }}</ng-template>
+    <div [style.width.px]="width"><app-smart-table [tableDefinition]="columns" [dataSource]="data" [detailTemplate]="detail" [rowKey]="nameOf"></app-smart-table></div>
+    <div style="height: 1500px"></div>`,
+})
+class PageWithALongTable implements OnInit {
+  @ViewChild('cell', {static: true}) cell!: TemplateRef<unknown>;
+  data = new MatTableDataSource<Row>(Array.from({length: 60}, (_, i) => ({name: `S${i}`, drop: i})));
+  columns: TableDef[] = [];
+  /** The width of the table's box: 700px holds both columns, 300px does not. */
+  width = 700;
+  readonly nameOf = (row: Row) => row.name;
+
+  ngOnInit(): void {
+    this.columns = [
+      {columnName: 'name', columnDisplayName: 'Symbol', template: this.cell, templateData: (row: Row) => row.name, sticky: true},
+      {columnName: 'drop', columnDisplayName: 'Dropped', template: this.cell, templateData: (row: Row) => row.drop},
+    ];
+  }
+}
+
+describe('SmartTableComponent: the headings and rows of a long table', () => {
+  const settle = async (fixture: {detectChanges(): void}) => {
+    await new Promise(done => setTimeout(done, 100));
+    fixture.detectChanges();
+  };
+
+  // A review (2026-11-28): with a stock's details open the headings scrolled out of the window, and the rows below
+  // them had no column names in sight.
+  it('keeps the headings in sight under the bar across the top while the rows scroll up under them', async () => {
+    TestBed.configureTestingModule({imports: [PageWithALongTable, NoopAnimationsModule]});
+    const fixture = TestBed.createComponent(PageWithALongTable);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await settle(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    const box = el.querySelector<HTMLElement>('.table-scroll')!;
+    expect(getComputedStyle(box).overflowX).withContext('a box that scrolls would hold the headings').toBe('clip');
+    const headings = Array.from(el.querySelectorAll<HTMLTableCellElement>('th'));
+    const top = headings[0].getBoundingClientRect().top + window.scrollY;
+    window.scrollTo(0, top + 600);
+    try {
+      expect(window.scrollY).withContext('the page did scroll').toBeGreaterThan(top + 500);
+      expect(headings.map(it => Math.round(it.getBoundingClientRect().top))).withContext('the pinned heading too').toEqual(headings.map(() => 48));
+      const under = document.elementFromPoint(headings[1].getBoundingClientRect().left + 5, 60);
+      expect(under?.closest('th')).withContext('the heading is above the rows under it').toBe(headings[1]);
+    } finally {
+      window.scrollTo(0, 0);
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('scrolls sideways as before once a column is out of sight, the headings then with the table, and clips again once all fit', async () => {
+    TestBed.configureTestingModule({imports: [PageWithALongTable, NoopAnimationsModule]});
+    const fixture = TestBed.createComponent(PageWithALongTable);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await settle(fixture);
+    const el: HTMLElement = fixture.nativeElement;
+    const box = el.querySelector<HTMLElement>('.table-scroll')!;
+    expect(getComputedStyle(box).overflowX).toBe('clip');
+    // The box gets narrower than its columns (a narrower window, or "All columns" chosen): measured on a clipped box.
+    fixture.componentInstance.width = 300;
+    fixture.detectChanges();
+    for (let i = 0; i < 20 && !el.querySelector('.sideways-bar'); i++) {
+      await settle(fixture);
+    }
+    expect(el.querySelector('.sideways-bar')).withContext('the columns out of sight are said').not.toBeNull();
+    expect(getComputedStyle(box).overflowX).toBe('auto');
+    expect(getComputedStyle(el.querySelector('th')!).top).toBe('auto');
+    box.scrollLeft = 100;
+    expect(box.scrollLeft).withContext('it scrolls').toBeGreaterThan(0);
+    box.scrollLeft = 0;
+    fixture.componentInstance.width = 700;
+    fixture.detectChanges();
+    for (let i = 0; i < 20 && el.querySelector('.sideways-bar'); i++) {
+      await settle(fixture);
+    }
+    expect(getComputedStyle(box).overflowX).toBe('clip');
+    fixture.nativeElement.remove();
+  });
+
+  // A review (2026-11-28) could not see the first stripes (1.03:1 on white) at 2560px.
+  it('shades every other stock, and an open row more deeply than the stripes', async () => {
+    TestBed.configureTestingModule({imports: [PageWithALongTable, NoopAnimationsModule]});
+    const fixture = TestBed.createComponent(PageWithALongTable);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const shade = (row: number) => getComputedStyle(el.querySelectorAll<HTMLElement>('tr.main-row td.mat-column-drop')[row]).backgroundColor;
+    const luminance = (colour: string) => {
+      const [r, g, b] = (colour.match(/\d+/g) ?? []).map(Number).map(v => v / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    expect([shade(0), shade(2)]).toEqual([shade(4), shade(4)]);
+    expect(shade(1)).toBe(shade(3));
+    expect(shade(1)).not.toBe(shade(0));
+    // Against the white of the table under the rows without a shade of their own.
+    expect(1.05 / (luminance(shade(1)) + 0.05)).withContext('a stripe that can be seen on white').toBeGreaterThanOrEqual(1.07);
+    const opener = el.querySelectorAll<HTMLButtonElement>('button.toggle')[1];
+    opener.click();
+    opener.blur();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tr.main-row')[1].classList).withContext('open, and not the row the keyboard is on').toContain('expanded');
+    expect(luminance(shade(1))).withContext('the open row').toBeLessThan(luminance(getComputedStyle(el.querySelectorAll<HTMLElement>('tr.main-row td.mat-column-drop')[3]).backgroundColor));
     fixture.nativeElement.remove();
   });
 });

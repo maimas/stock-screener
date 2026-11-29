@@ -67,6 +67,30 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     fixture.detectChanges();
   });
 
+  // A review (2026-11-28): on a first visit the AI's column was a band of dashes a quarter of the table wide.
+  it('marks the page while no stock has an answer of the AI, for a narrow column, and not once one has', () => {
+    load();
+    expect(el().classList).toContain('no-ai');
+    const views = TestBed.inject(ClaudeViewService) as unknown as FakeClaudeViews;
+    // A stock of another day, not on the page: an answer is kept, and the column has room for answers.
+    views.state$.next({views: {ZZZZ: {view: 'Wait'} as any}, history: {}, failed: {}});
+    fixture.detectChanges();
+    expect(el().classList).not.toContain('no-ai');
+  });
+
+  // A review (2026-11-28): the lists said what they were ordered by; the table at the top showed only the numbers.
+  it('says in the box what the table at the top is ordered by, and goes back to A to Z', () => {
+    load();
+    const heading = box().querySelector<HTMLElement>('app-smart-table th[data-column="volatility"] .mat-sort-header-container')!;
+    heading.click();
+    fixture.detectChanges();
+    expect(say(box().querySelector('.order-says'))).toBe('Ordered by "Swings" · back to A to Z');
+    box().querySelector<HTMLButtonElement>('.order-says button')!.click();
+    fixture.detectChanges();
+    expect(box().querySelector('.order-says')).toBeNull();
+    expect(symbols(box())).toEqual(['ABCD', 'EFGH', 'HELD', 'MNOP']);
+  });
+
   it('shows every stock marked DIP BUY in one table inside the box, A to Z, whichever list it is in', () => {
     load();
     expect(box().querySelectorAll('app-smart-table').length).toBe(1);
@@ -291,9 +315,12 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     expect(compact(box())).toEqual([false, false, false, false]);
     expect(compact(el().querySelector('.lists')!).some(it => it)).withContext('no cell is the word alone').toBeFalse();
 
+    // Review 23: under "All columns" the reason stood in full at every width, and at 1440 it was cut off at the
+    // table's edge. The box decides in both views.
     page().setView('all');
     fixture.detectChanges();
-    expect(cellsIn(box()).some(it => it.classList.contains('when-wide'))).withContext('with every column a cell shows all of it, as in a list').toBeFalse();
+    expect([...cellsIn(box()), ...cellsIn(el().querySelector('.lists')!)].every(it => it.classList.contains('when-wide')))
+      .withContext('under "All columns" too').toBeTrue();
     expect(compact(box())).toEqual([false, false, false, false]);
   });
 

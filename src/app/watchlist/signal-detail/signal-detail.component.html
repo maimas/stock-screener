@@ -28,9 +28,12 @@
       <p class="lead" *ngIf="facts.length" appMoreRest="details.words">{{ lead }}</p>
       <!-- What the mark rests on, a row a fact: its name, its figure, and a tick where it is enough for DIP BUY. -->
       <dl class="fact-rows mark-facts" *ngIf="facts.length">
-        <div *ngFor="let fact of facts; trackBy: trackByLabel" [class.met]="fact.ok === true" [class.unmet]="fact.ok === false">
+        <!-- A fact that is early days (how a DIP BUY did since it was first marked, under four weeks) in the quiet
+             ink, not in the bold of the tested figures, with why at the pointer. -->
+        <div *ngFor="let fact of facts; trackBy: trackByLabel" [class.met]="fact.ok === true" [class.unmet]="fact.ok === false"
+             [class.quiet]="!!fact.quiet" [class.has-tip]="!!fact.tip" [matTooltip]="fact.tip ?? ''" matTooltipClass="multiline-tooltip">
           <dt>{{ fact.label }}<span class="visually-hidden" *ngIf="fact.ok !== undefined">{{ fact.ok ? ' (enough for the mark)' : ' (not enough for the mark)' }}</span></dt>
-          <dd><app-fig-text [text]="fact.value"></app-fig-text><span class="needs" *ngIf="fact.needs"> · {{ fact.needs }}</span></dd>
+          <dd><app-fig-text *ngIf="!fact.quiet; else quietValue" [text]="fact.value"></app-fig-text><ng-template #quietValue>{{ fact.value }}</ng-template><span class="needs" *ngIf="fact.needs"> · {{ fact.needs }}</span></dd>
         </div>
       </dl>
     </section>
@@ -69,7 +72,7 @@
            neither ("For it: Analyst target"); the lines themselves at the pointer. The heading stood alone over its
            "more", and then over three bare counts that read like a vote (reviews, 2026-11-28). -->
       <dl class="facts context-names" [matTooltip]="contextTip" matTooltipClass="multiline-tooltip">
-        <div *ngFor="let it of contextNames"><dt>{{ it.label }}</dt><dd>{{ it.names }}</dd></div>
+        <div *ngFor="let it of contextNames"><dt>{{ it.label }}</dt><dd><span *ngFor="let item of it.items; let last = last">{{ item.name }}<b *ngIf="item.figure">&ngsp;{{ item.figure }}</b><ng-container *ngIf="!last">,&ngsp;</ng-container></span></dd></div>
       </dl>
       <!-- The markers in front of the lines are drawn, not written: said once in words, for the eye and for a
            screen reader. -->
@@ -93,7 +96,13 @@
   <div class="group dropped">
     <section *ngIf="fall">
       <h4>Why it dropped</h4>
-      <p class="fall"><app-fig-text [text]="fall"></app-fig-text></p>
+      <!-- The fall as a figure with its name, as the other rows of the details; the sentence that says it stood in
+           sight, some 20 words around three figures (a review of the page's words, 2026-11-28), and opens with the
+           details' other sentences. -->
+      <dl class="fact-rows mark-facts plain fall-fact" *ngIf="fallFact">
+        <div><dt>{{ fallFact.label }}</dt><dd><app-fig-text [text]="fallFact.value"></app-fig-text></dd></div>
+      </dl>
+      <p class="fall" appMoreRest="details.words"><app-fig-text [text]="fall"></app-fig-text></p>
       <!-- The headlines are shown until the Claude Code on this computer was asked to read the news; then its reading is. -->
       <app-drop-reading [symbol]="symbol" [name]="name" [drop]="news?.drop">
         <!-- Why the headlines are there is one "more" away, at the line that leads into them (and gone with them
@@ -119,9 +128,10 @@
   <div class="group ai-view"><app-claude-view-detail [stock]="stock" [today]="today"></app-claude-view-detail></div>
 
   <div class="group the-rule" *ngIf="tests.length || afterBuying.length">
-    <!-- Said once, so that who opens several stocks in a row knows this part can be skipped the second time. -->
-    <p class="same"><span class="rule-title">What the tests say, and what to do after you buy</span><app-more key="details.rule" what="what the tests say, and what to do after you buy"></app-more>
-      <span class="rule-same">The same under every stock marked DIP BUY.</span></p>
+    <!-- That it is the same under every such stock, so that who opens several stocks in a row knows this part can be
+         skipped the second time, is at the pointer and the keyboard: it stood in sight under every DIP BUY (a review
+         of the page's words, 2026-11-28). -->
+    <p class="same"><span class="rule-title has-tip" tabindex="0" [matTooltip]="ruleSame" matTooltipClass="multiline-tooltip">What the tests say, and what to do after you buy</span><app-more key="details.rule" what="what the tests say, and what to do after you buy"></app-more></p>
     <div class="rule-parts">
       <section *ngIf="tests.length" appMoreRest="details.rule">
         <h4>What the tests say</h4>

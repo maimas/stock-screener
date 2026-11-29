@@ -65,8 +65,11 @@ export class SignalCellComponent {
     return [
       `${this.signal.verdict}: ${this.signal.headline}`,
       this.losing,
-      this.signal.earningsSoon ? 'The company reports its results within 2 weeks: the price may swing and the growth numbers will change.' : '',
-      'Open the row for the evidence, the risks and the context.',
+      // "The company reports its results within 2 weeks: the price may swing and the growth numbers will change." stood
+      // here: the row's own "Next results" cell says it in orange with how soon, and its heading what it means for the
+      // price (a review of the page's words, 2026-11-28: 68 words under such a DIP BUY).
+      // "Open the row for the evidence, the risks and the context." stood here in every row, where the row's arrow
+      // says as much (a review of the page's words, 2026-11-28, counted 65 to 83 words under every DIP BUY).
     ].filter(it => !!it).join('\n\n');
   }
 }

@@ -485,14 +485,18 @@ export function textsFor(f: Figures) {
       // (a review, 2026-11-27). The pooled account stays behind "How to read this".
       // The market right after the average, said as the details say it ("no more than the market"): a review
       // (2026-11-28) found the comparison last but one, after the typical one, under a mark that reads "buy".
-      `A growing company, ${dipText}. In the newest test, on ${newest.stocks} stocks no earlier test had used, stocks like this ` +
-      `gained ${pct(newest.profit.mean)} on average over 6 months, ${newest.market.beats ? 'more than' : 'no more than'} the market ` +
-      `(${pct(newest.market.sp500)}); the typical one ${pct(newest.profit.typical)}, and 1 in 10 lost ${newest.profit.worstTenth}% or more.`,
+      // At most 50 words with the mark's name in front: a review of the page's words (2026-11-28) counted 65 to 83.
+      `A growing company, ${dipText}. In the newest test, on ${newest.stocks} stocks not used before, such stocks ` +
+      `gained ${pct(newest.profit.mean)} on average in 6 months, ${newest.market.beats ? 'more than' : 'no more than'} the market ` +
+      `(${pct(newest.market.sp500)}); the typical one ${pct(newest.profit.typical)}; 1 in 10 lost ${newest.profit.worstTenth}% or more.`,
 
+    // How far behind growing ones, in points: it gave the pooled +13.1% of all the tests for growing ones, a second
+    // level for the mark beside the strip's newest test (a review of the page's words, 2026-11-28). That growing ones
+    // did better, and that the typical ones were about the same, are guarded by tools/evidence/figures.js.
     passHeadline: (epsPercent: number, revenuePercent: number): string =>
-      `The business is not growing enough: the app looks for profit per share on course to grow ${epsPercent}%, or sales up ` +
-      `${revenuePercent}% on a year ago. Over all ${f.stocks} test stocks, stocks like this that dropped gained ${pct(f.notGrowing.mean)} on average over 6 months, ` +
-      `against ${pct(f.dipBuy.mean)} for growing ones; the typical result was about the same ` +
+      `Not growing enough: neither profit per share on course to grow ${epsPercent}% nor sales up ${revenuePercent}% on a year ago. ` +
+      `Over all ${f.stocks} test stocks, such drops gained ${(Math.round((f.dipBuy.mean - f.notGrowing.mean) * 10) / 10).toFixed(1)} points ` +
+      `less on average in 6 months than growing ones; the typical ones were about the same ` +
       `(${pct(f.notGrowing.median)} and ${pct(f.dipBuy.median)}).`,
 
     /** What the tests found for DIP BUYs, strongest caveats included. Shown in the row details. */
@@ -502,10 +506,13 @@ export function textsFor(f: Figures) {
       `In the newest test (${newest.stocks} stocks never used before) such stocks gained ${pct(newest.profit.mean)} on average over 6 months, ` +
       `${newest.market.beats ? 'more than' : 'no more than'} the market (${pct(newest.market.sp500)}); the typical one ended at ` +
       `${pct(newest.profit.typical)}.`,
-      `All the tests together: on ${f.stocks} stocks never used to build the rule (bought from ${window}), stocks that dropped while the business kept growing ` +
+      // Labelled as the other tests, with what differs: review 24 (2026-11-28) read the pooled figures as a second
+      // answer beside the strip's newest test.
+      `Other tests, all the lists together, the older ones as well as the newest: on ${f.stocks} stocks never used to build the rule ` +
+      `(bought from ${window}), stocks that dropped while the business kept growing ` +
       `gained ${pct(f.dipBuy.mean)} on average over 6 months. Any stock that dropped gained ${pct(f.everyDip.mean)}, and the market ` +
       `(the S&P 500) ${pct(f.sp500.mean)} over the same weeks.`,
-      `The gain comes from a few big winners. The typical one gained ${pct(f.dipBuy.median)} (any stock that dropped: ` +
+      `In those, the gain comes from a few big winners. The typical one gained ${pct(f.dipBuy.median)} (any stock that dropped: ` +
       `${pct(f.everyDip.median)}), ${f.dipBuy.upPercent}% were up, ${f.sp500.beatPercent}% beat the market, and ${fellFirst}.`,
       `Not proven outside ${years}. A simpler version of "growing" (yearly sales only), tested on ${f.regime.stocks} stocks over ` +
       `${f.regime.fromYear}–${f.regime.toYear}, showed no advantage: ${pct(f.regime.growing)} against ` +
@@ -528,10 +535,12 @@ export function textsFor(f: Figures) {
 
     /** The validated risk groups: how often volatile and calm DIP BUYs fell another 20%+ within 13 weeks. */
     volatilityNote: (tier: 'high' | 'low', volatility: number): string => tier === 'high'
-      ? `Volatile: its price swings a lot (${volatility.toFixed(0)}% a year). In one test, ${fellVolatile} such stocks fell a further 20% ` +
-        `within 13 weeks of being marked DIP BUY, against ${fellCalm} of the calm ones (under ${calmBelow}%).`
-      : `Calm: its price is steady (${volatility.toFixed(0)}% a year). In one test, ${fellCalm} such stocks fell a further 20% ` +
-        `within 13 weeks of being marked DIP BUY, against ${fellVolatile} of the volatile ones (${volatileFrom}% or more).`,
+      // What the figure measures, said with it: review 24 (2026-11-28) found "105% volatile" read as "may double".
+      // Said shorter, the measure kept with the figure: a review of the page's words (2026-11-28).
+      ? `Volatile: ${volatility.toFixed(0)}% a year, how far its price typically moves up or down. In one test, ${fellVolatile} ` +
+        `such DIP BUYs fell a further 20% within 13 weeks, against ${fellCalm} calm ones (under ${calmBelow}%).`
+      : `Calm: ${volatility.toFixed(0)}% a year, how far its price typically moves up or down. In one test, ${fellCalm} ` +
+        `such DIP BUYs fell a further 20% within 13 weeks, against ${fellVolatile} volatile ones (${volatileFrom}% or more).`,
 
     /** The same finding for a stock in neither group. */
     volatilityGroupsNote:
@@ -540,9 +549,9 @@ export function textsFor(f: Figures) {
 
     /** The same finding for the Volatility column's header. */
     volatilityColumnNote:
-      `How much the price swings in a year. The one risk measure that passed a test: on ${f.fresh.stocks} stocks, ${fellVolatile} of the ` +
-      `"volatile" ones (${volatileFrom}% or more) fell a further 20% within 13 weeks of being marked DIP BUY, against ${fellCalm} of the ` +
-      `"calm" ones (under ${calmBelow}%).`,
+      // A column's heading says it with a sentence after it: 81 words there (a review of the page's words, 2026-11-28).
+      `How far the price typically moves up or down in a year: the one risk measure that passed a test. Of ${f.fresh.stocks} DIP BUYs, ` +
+      `${fellVolatile} volatile ones (${volatileFrom}%+) fell a further 20% within 13 weeks; ${fellCalm} calm ones (under ${calmBelow}%).`,
 
     /**
      * The whole tested range of one kind of DIP BUY, and how far that evidence reaches. Shown next to every
@@ -568,10 +577,12 @@ export function textsFor(f: Figures) {
       `${pct(f.cases.calm.typical)} (calm). Tested in ${years}, when the market was rising; in a falling market it can be worse. ` +
       `Arithmetic on your numbers, not advice.`,
 
-    /** One line for the Dip candidates card, under what the three marks mean; also in the Signal column's explanation. */
+    /** One line for the Dip candidates card, behind "How to read this": the other tests, all the lists together. */
+    // Behind "How to read this", under the label that says these are the other tests (`testedStrip().bridge`): the
+    // pooled figures led that paragraph beside the strip's newest test (review 24, 2026-11-28).
     cardNote:
-      `In tests on ${f.stocks} stocks (bought from ${window}) stocks marked DIP BUY gained ${pct(f.dipBuy.mean)} on average over 6 months; ` +
-      `any stock that dropped gained ${pct(f.everyDip.mean)} and the market ${pct(f.sp500.mean)}. The typical one gained only ` +
+      `On ${f.stocks} stocks bought from ${window}, stocks marked DIP BUY gained ${pct(f.dipBuy.mean)} on average over 6 months; ` +
+      `any stock that dropped ${pct(f.everyDip.mean)}, the market ${pct(f.sp500.mean)}. The typical one ` +
       `${pct(f.dipBuy.median)}, and ${fellFirst}. Not proven outside ${years}.`,
 
     /** What market fear (the VIX) has meant for stocks that dropped, when it is high now and when it is not. */

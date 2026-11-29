@@ -302,6 +302,10 @@ describe("Claude's pick among stocks that move together", () => {
     expect(VIEW_HELP.endsWith(PICK_HELP)).withContext('the heading of the column says it').toBeTrue();
     // Review 22 (2026-11-28): the column's hover was a wall of some 95 words, with the AI's record after it.
     expect(VIEW_HELP.split(' ').length).withContext('short enough to read under the pointer').toBeLessThanOrEqual(50);
+    // As the reader gets it: with the record's line under it, until the first calls can be checked (a review of the
+    // page's words, 2026-11-28, counted 69 words there).
+    const early = `${VIEW_HELP}\n\nToo early to tell: the first calls can be checked from Dec 24.`;
+    expect(early.split(/\s+/).length).withContext('with the record\'s line').toBeLessThanOrEqual(50);
   });
 });
 
@@ -530,13 +534,16 @@ describe("Claude's pick: what a review found", () => {
       'It makes a profit and swings less. Compared Nov 18.');
   });
 
-  it('names no letter for a stock that is in no group today', () => {
+  // Review 23 (2026-11-28): "1st of its group" named a group the page no longer shows. The row gives no place; the
+  // pointer still says what the AI compared and its order.
+  it('gives no place in the row for a stock that is in no group today, and says the comparison at the pointer', () => {
     const state = parseViews({
       views: {ABCD: {'2026-11-18': view('BUY SOME', '2026-11-18T15:00:00.000Z')}},
       picks: {'2026-11-18': {A: pick('ABCD', ['ABCD', 'EFGH'], '2026-11-18T15:02:00.000Z')}},
     });
     const today = pickOf('ABCD', state.picks, '2026-11-20', state.views)!;
-    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).place).toEqual({at: '1st', of: 'of its group'});
+    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).place).toBeUndefined();
+    expect(cellOf(state.views['ABCD'], '2026-11-20', false, undefined, today).tip).toContain(pickSentence(today));
     expect(pickSentence(today)).toContain('Of the 2 stocks that moved together that the AI compared (ABCD, EFGH), it would take this one first');
   });
 

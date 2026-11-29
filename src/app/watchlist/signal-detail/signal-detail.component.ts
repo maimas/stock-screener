@@ -21,6 +21,9 @@ import {FigTextComponent} from "../fig-text/fig-text.component";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {losingMoneyFact} from "../loss-risk";
 import {casesFor} from "../sizing";
+import {JUMP_NOTE, jumpNote, jumpWithin} from "../price-jump";
+import {CHECK_AFTER_DAYS, dayAfter} from "../claude-view-record";
+import {shortDay} from "../claude-view";
 
 type ContextLine = { mark: 'plus' | 'minus' | 'neutral', text: string };
 
@@ -51,10 +54,34 @@ export function contextName(text: string): string {
 }
 
 /**
+ * The figure of a line of the untested context, to stand beside its name ("Analyst target +81.0%"): a name alone
+ * asked to be trusted where the page's rule is figures with names (a review, 2026-11-28). Nothing for a line whose
+ * name says it all ("Losing money") or of a kind not known here.
+ */
+export function contextFigure(text: string): string {
+  const first = (pattern: RegExp, after = '') => {
+    const found = pattern.exec(text);
+    return found ? `${found[1].replace('-', '−')}${after}` : undefined;
+  };
+  const owners = text.indexOf(OWNERS_CONTEXT);
+  const figure =
+    first(/^(?:Median analyst target|Analysts' EPS estimate|Analysts' revenue estimate)\b.*\(([+−-]?[\d.]+%)\)$/) ??
+    (text.startsWith(TARGET_CONTEXT) ? first(/\(([+−-]?[\d.]+%) from here/) : undefined) ??
+    // With its scale: "Analyst rating 1.33" gave none (review 24, 2026-11-28).
+    first(/^Analysts rate it ([\d.]+)/, ' (1 buy to 5 sell)') ??
+    first(/^The price is ([\d.]+) times the yearly profit/) ??
+    first(/owes ([\d.]+) times/, '×') ??
+    first(/^The price is ([+−-]?[\d.]+%) from its average of the past 200 days/) ??
+    (owners > 0 ? /([\d.]+)$/.exec(text.slice(0, owners))?.[1]?.concat('%') : undefined) ??
+    first(/^Reported (\d+ days? ago)/);
+  return figure ?? '';
+}
+
+/**
  * One thing a mark rests on, as a row of the details: its name, its figure, what the mark needs of it (where that
  * is a number), and whether it is enough. `ok` is left out where there is nothing to judge.
  */
-export type MarkFact = { label: string, value: string, needs?: string, ok?: boolean, tip?: string };
+export type MarkFact = { label: string, value: string, needs?: string, ok?: boolean, tip?: string, quiet?: boolean };
 
 /** What the two rows of a stock's swings are, at the pointer: a figure with nothing to say what it is read as a forecast. */
 export const SWINGS_TIP = 'How much the price moves up and down in a year (its volatility). The tests put the stocks ' +
@@ -150,8 +177,8 @@ export class SignalDetailComponent implements OnChanges {
   otherRisks: string[] = [];
   afterBuying: readonly string[] = [];
   context: ContextLine[] = [];
-  /** The context's lines by name, by whether they speak for the stock, against it, or neither: in sight while folded. */
-  contextNames: { label: string, names: string }[] = [];
+  /** The context's lines by name and figure, by whether they speak for the stock, against it, or neither: in sight while folded. */
+  contextNames: { label: string, items: { name: string, figure: string }[] }[] = [];
   /** The context's lines, each with its marker, at the pointer on their names. */
   contextTip = '';
   symbol = '';
@@ -165,7 +192,11 @@ export class SignalDetailComponent implements OnChanges {
   /** Whether that line starts with the name (set stronger), or the name is not known and it starts with the sector. */
   named = false;
   /** What the chart shows: the biggest one-day fall since the high, or that there was none. */
+  /** At the rule's title: what stood beside it in sight. */
+  readonly ruleSame = 'The same under every stock marked DIP BUY.';
   fall = '';
+  /** The fall as a figure with its name, in sight; `fall` says it in a sentence, with the details' other sentences. */
+  fallFact?: MarkFact;
   /**
    * The stock's page at the data source (its chart, the company's figures). A stock's name on the page opens these
    * details; this is the one way out of the app, and it says so.
@@ -203,12 +234,19 @@ export class SignalDetailComponent implements OnChanges {
       // stocks only, so that figure is left out here.
       : signal?.volatility !== undefined ? [{label: 'Swings', value: `${signal.volatility.toFixed(0)}% a year`,
         needs: `${swingWord(signal.volatility)}tested for stocks marked DIP BUY only`}] : [];
+    // A year of prices with a day that moved by a share split's ratio, or beyond any real day (pre-registered #12,
+    // FLAG ONLY): the swings row says "jump" in place of its group's word, and what the jump is stands among the risks.
+    const jump = jumpWithin(stock);
+    if (jump) {
+      this.riskFacts = this.riskFacts.map(fact => fact.label === 'Swings' ? {...fact, needs: JUMP_NOTE, tip: jumpNote(jump)} : fact);
+    }
     // A DIP BUY that is losing money has its bad case counted worse, and so a smaller size (pre-registered #10).
     const losing = losingMoneyFact(casesFor(signal));
     if (losing) {
       this.riskFacts = [...this.riskFacts, losing];
     }
     this.otherRisks = [
+      jump ? jumpNote(jump) : '',
       signal?.rareInTests ?? '',
       signal?.earningsInDays !== undefined ? resultsSoonLine(signal.earningsInDays) : '',
     ].filter(it => !!it);
@@ -221,12 +259,13 @@ export class SignalDetailComponent implements OnChanges {
       ...(signal?.notes ?? []).map(text => ({mark: 'neutral', text} as ContextLine)),
     ];
     const named = (mark: ContextLine['mark'], label: string) =>
-      ({label, names: this.context.filter(it => it.mark === mark).map(it => contextName(it.text)).join(', ')});
-    this.contextNames = [named('plus', 'For it'), named('minus', 'Against it'), named('neutral', 'Neither')].filter(it => !!it.names);
+      ({label, items: this.context.filter(it => it.mark === mark).map(it => ({name: contextName(it.text), figure: contextFigure(it.text)}))});
+    this.contextNames = [named('plus', 'For it'), named('minus', 'Against it'), named('neutral', 'Neither')].filter(it => it.items.length > 0);
     this.contextTip = this.context.map(it => `${it.mark === 'plus' ? '+' : it.mark === 'minus' ? '−' : '·'} ${it.text}`).join('\n');
 
     this.headlines = this.news?.headlines ?? [];
     this.fall = dropFacts(this.news, signal?.belowHigh);
+    this.fallFact = dropFact(this.news, signal?.belowHigh);
     this.headlinesIntro = headlinesLine(this.news);
   }
 
@@ -258,10 +297,16 @@ export class SignalDetailComponent implements OnChanges {
     const days = Math.round((Date.parse(this.today) - Date.parse(since.day)) / 86_400_000);
     const spyNow = this.log!.days[this.today]?.spy;
     const index = since.spy && spyNow ? `, the market ${signed((spyNow / since.spy - 1) * 100)}%` : '';
+    // Until the first check, in the quiet ink and with why at the pointer: two days in, these figures stood in the
+    // bold of the tested ones while "Dip candidates" says it is too early to tell (a review of the page's words,
+    // 2026-11-28). The same four weeks as the page's record and the AI's.
+    const firstCheck = dayAfter(since.day, CHECK_AFTER_DAYS);
+    const early = this.today < firstCheck;
     return {
       label: 'Marked',
       value: `${logDay(since.day)}, ${days} day${days === 1 ? '' : 's'} ago at ${since.price.toFixed(2)}: ` +
         `${signed((price / since.price - 1) * 100)}% since${index}`,
+      ...(early ? {quiet: true, tip: `Too early to tell: a few days of prices say little beside tests of 6 months. The first check is on ${shortDay(firstCheck)}.`} : {}),
     };
   }
 
@@ -307,7 +352,8 @@ export function dropFacts(news: DropNews | undefined, belowHigh?: number): strin
   }
   // Daily bars are stamped at midnight US Eastern (as UTC), so show the drop's calendar day in UTC.
   const when = news.drop.date.toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
-  const day = `Biggest one-day fall since the high: ${news.drop.changePercent.toFixed(1)}% on ${when}`;
+  // The true minus, as everywhere else on the page: a hyphen stood here (a review, 2026-11-28).
+  const day = `Biggest one-day fall since the high: ${news.drop.changePercent.toFixed(1).replace('-', '−')}% on ${when}`;
   if (belowHigh === undefined || !(belowHigh > 0)) {
     return `${day}.`;
   }
@@ -315,6 +361,28 @@ export function dropFacts(news: DropNews | undefined, belowHigh?: number): strin
   return share >= 0.5 ? `${day}, most of the ${drop}.`
     : share >= 0.3 ? `${day}, less than half of the ${drop}: the rest came on other days.`
       : `${day}, a small part of the ${drop}: most of it came on other days.`;
+}
+
+/**
+ * The fall as a figure with its name, a row of the details: "Biggest one-day fall · −17.3% on Nov 5 · under half of the
+ * 36% drop". The sentence that says it (`dropFacts`) stood in sight, some 20 words around three figures (a review of the
+ * page's words, 2026-11-28); it opens with the details' other sentences. Nothing until the news was looked up.
+ */
+export function dropFact(news: DropNews | undefined, belowHigh?: number): MarkFact | undefined {
+  if (!news) {
+    return undefined;
+  }
+  const label = 'Biggest one-day fall';
+  if (!news.drop) {
+    return {label, value: `under ${BIG_DROP_PERCENT}% · a gradual slide, not one news event`};
+  }
+  const when = news.drop.date.toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
+  const day = `${news.drop.changePercent.toFixed(1).replace('-', '−')}% on ${when}`;
+  if (belowHigh === undefined || !(belowHigh > 0)) {
+    return {label, value: day};
+  }
+  const share = -news.drop.changePercent / belowHigh, drop = `${belowHigh.toFixed(0)}% drop`;
+  return {label, value: `${day} · ${share >= 0.5 ? 'most' : share >= 0.3 ? 'under half' : 'a small part'} of the ${drop}`};
 }
 
 /** What leads into the headlines from the week of that fall, or says that there are none. A slide has no such week. */
@@ -398,6 +466,6 @@ function logDay(day: string): string {
 
 function signed(value: number): string {
   const fixed = value.toFixed(1);
-  // A change that rounds to nothing is "0.0", never "-0.0".
-  return Number(fixed) === 0 ? '0.0' : `${Number(fixed) > 0 ? '+' : ''}${fixed}`;
+  // A change that rounds to nothing is "0.0", never "-0.0"; the true minus, as everywhere else on the page.
+  return Number(fixed) === 0 ? '0.0' : `${Number(fixed) > 0 ? '+' : ''}${fixed.replace('-', '−')}`;
 }

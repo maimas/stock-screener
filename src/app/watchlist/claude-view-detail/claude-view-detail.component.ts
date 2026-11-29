@@ -5,7 +5,7 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {finalize, forkJoin, Subscription} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {
-  ASK_BUSY, ASK_ONE, ASK_ONE_AGAIN, ASK_ONE_TIP, askedLine, ASKING_ONE, compareFailureText, COMPARING, DETAIL_TITLE, localDay, NOT_IN_A_LIST,
+  ASK_BUSY, ASK_FAILED, ASK_ONE, ASK_ONE_AGAIN, ASK_ONE_TIP, askedLine, RESTART_TIP, ASKING_ONE, compareFailureText, COMPARING, DETAIL_TITLE, localDay, NOT_IN_A_LIST,
   OrderRow, orderRow, pickIn, View, viewFailureText, ViewSource, ViewsState, wordSaid,
 } from "../claude-view";
 import {groupsFor, requestFor} from "../claude-groups";
@@ -20,7 +20,7 @@ import {TipOnFocusDirective} from "../tip-on-focus.directive";
 const REFUSED: Record<ViewRefusal['refused'], string> = {
   'busy': ASK_BUSY,
   'not-installed': viewFailureText('not-installed'),
-  'failed': 'The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".',
+  'failed': ASK_FAILED,
 };
 
 /**
@@ -82,7 +82,8 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
         </p>
       </ng-container>
       <p class="busy" *ngIf="busy" role="status" aria-busy="true">{{ busy }}</p>
-      <p class="failed" *ngIf="failure" role="alert">{{ failure }}</p>
+      <p class="failed" *ngIf="failure" role="alert" [matTooltip]="failure === askFailed ? restartTip : ''" matTooltipClass="multiline-tooltip"
+         [attr.tabindex]="failure === askFailed ? 0 : null">{{ failure }}</p>
       <button mat-stroked-button type="button" class="ask" *ngIf="canAsk && !view" [disabled]="sending" appTipOnFocus [matTooltip]="tip"
               matTooltipClass="multiline-tooltip" (click)="ask()">{{ askLabel }}</button>
       <p class="none" *ngIf="notListed">{{ notListed }}</p>
@@ -252,6 +253,9 @@ export class ClaudeViewDetailComponent implements OnChanges, OnInit, OnDestroy {
    * Why there is no answer: the stock was not taken just now, it got none the last time it was asked about, or its
    * group could not be compared.
    */
+  readonly askFailed = ASK_FAILED;
+  readonly restartTip = RESTART_TIP;
+
   get failure(): string {
     if (this.note) {
       return this.note;

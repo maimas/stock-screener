@@ -1,6 +1,6 @@
 import {NO_PRICES, NO_PRICES_SHORT, PORTFOLIOS_UNREAD} from "./plan-trouble";
 import {
-  Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, TemplateRef, ViewChild,
+  Component, EventEmitter, HostBinding, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, TemplateRef, ViewChild,
   ViewChildren
 } from "@angular/core";
 import {MatTableDataSource} from "@angular/material/table";
@@ -76,6 +76,7 @@ import {factsOf, StockFacts} from "./stock-facts";
 import {caseOf, StockCase} from "./case-against";
 import {alsoFits, Findable, findMatches, notFound} from "./find-stock";
 import {costDistributionFor, trendFor, volatilityFor} from "./market-math";
+import {jumpNote, jumpWithin, PriceJump} from "./price-jump";
 import {CostDistributionCellComponent} from "./cells/cost-distribution/cost-distribution-cell.component";
 import {TrendCellComponent} from "./cells/trend/trend-cell.component";
 import {EarningsDateCellComponent} from "./cells/earnings-date/earnings-date-cell.component";
@@ -391,8 +392,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const group = this.groupOf.get(symbol);
     return {letter: group?.letter, index: group?.index, tip: groupTip(symbol, this.tied)};
   }
-  /** The live record of the verdict since the log began. */
-  trackText = '';
+  /** The live record of the verdict since the log began: a figure with its name, the sentence at the pointer. */
+  track?: TrackFigure;
   /** The daily log: the copy in this browser at first, joined with the one in the database once that is read. */
   log: SnapshotLog = loadLog();
   /** What the daily recorder last did, when it has ever run. */
@@ -493,6 +494,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   @ViewChild('peCellTemplate', {static: true}) peCellTemplate!: TemplateRef<any>;
   @ViewChild('neutralPercentCellTemplate', {static: true}) neutralPercentCellTemplate!: TemplateRef<any>;
   @ViewChild('plainPercentCellTemplate', {static: true}) plainPercentCellTemplate!: TemplateRef<any>;
+  @ViewChild('historyPercentCellTemplate', {static: true}) historyPercentCellTemplate!: TemplateRef<any>;
   @ViewChild('symbolCellTemplate', {static: true}) symbolCellTemplate!: TemplateRef<any>;
   @ViewChild('groupCellTemplate', {static: true}) groupCellTemplate!: TemplateRef<any>;
   @ViewChild('dayRangeCellTemplate', {static: true}) dayRangeCellTemplate!: TemplateRef<any>;
@@ -898,6 +900,42 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const nameOf = (column: string) => this.tableDefinition.find(it => it.columnName === column)?.columnDisplayName ?? '';
     const names = [active, ...this.listSortAlso.map(it => it.active)].map(nameOf).filter(Boolean).map(name => `"${name}"`);
     return names.length > 0 ? `All lists ordered by ${names.join(', then ')}` : '';
+  }
+
+  /** The order of the table at the top, once the reader has ordered it: it starts A to Z, by "Stock". */
+  private dipSort: { active: string, direction: 'asc' | 'desc', further: SortKey[] } = {active: 'symbol', direction: 'asc', further: []};
+
+  /**
+   * Said in the box at the top once the reader has ordered its table, as the lists' order is said beside "Your
+   * lists" (a review, 2026-11-28: the top table showed only the numbers on its headings). Nothing while A to Z.
+   */
+  get dipOrderSays(): string {
+    const {active, direction, further} = this.dipSort;
+    if (active === 'symbol' && direction === 'asc' && further.length === 0) {
+      return '';
+    }
+    const nameOf = (column: string) => this.dipDefinition.find(it => it.columnName === column)?.columnDisplayName ?? '';
+    const names = [active, ...further.map(it => it.active)].map(nameOf).filter(Boolean).map(name => `"${name}"`);
+    return names.length > 0 ? `Ordered by ${names.join(', then ')}` : '';
+  }
+
+  dipSorted(order: { active: string, direction: 'asc' | 'desc', further?: SortKey[] }): void {
+    this.dipSort = {active: order.active, direction: order.direction, further: order.further ?? []};
+  }
+
+  /** The table at the top back to how it starts: A to Z. */
+  dipOrderBack(): void {
+    this.tables?.find(table => table.dataSource === this.dipSource)?.sortTo('symbol', 'asc');
+    this.dipSort = {active: 'symbol', direction: 'asc', further: []};
+  }
+
+  /**
+   * No stock has an answer of the AI yet (a first visit, or it was never asked): its column is narrow at wide windows
+   * (the styles), every table alike. At 1,920px it was a band of dashes a quarter of the table wide between the mark
+   * and the figures (a review, 2026-11-28). It widens with the first answer.
+   */
+  @HostBinding('class.no-ai') get noAiAnswers(): boolean {
+    return Object.keys(this.claudeViews.state$.value.views).length === 0;
   }
 
   /** Back to how the lists start: by mark. */
@@ -1367,8 +1405,19 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   removePosition(symbol: string, id = activeOf(this.book).id): void {
+    // The button pressed in a stock's details goes with the holding it stood under, and the keyboard fell to the page
+    // (a review, 2026-11-28): it is put back on the row's own button, where Esc and Enter go on from.
+    const details = (document.activeElement as HTMLElement | null)?.closest('tr.detail-row');
     this.changeWithUndo(this.withIn(id, withoutPosition(this.portfolioById(id), symbol)),
       `Removed ${symbol} from what you own${this.inName(id)}.`, this.book);
+    if (details) {
+      setTimeout(() => {
+        if (!details.isConnected || (document.activeElement && document.activeElement !== document.body)) {
+          return;
+        }
+        details.previousElementSibling?.querySelector<HTMLElement>('button.toggle')?.focus();
+      });
+    }
   }
 
   /** Applies a change to what is owned, says it in a sentence and offers to take it back. */
@@ -1777,7 +1826,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.newest = latestQuoteTime([...unique.values()]);
     this.tellBar();
     this.refreshPositions();
-    this.trackText = trackText(this.log, this.today);
+    this.track = trackFigure(this.log, this.today);
     this.loaded = unique.size > 0;
   }
 
@@ -1896,10 +1945,11 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnDisplayName: 'Mark · dropped',
         // Short: it was 184 words, covered five rows and was cut off at the foot in a window of 1100px; and it
         // quoted the pooled tests' average beside a strip that quotes the newest test. What was tested is in the
-        // strip of "Dip candidates" and behind its "How to read this".
-        columnTooltip: 'DIP BUY: the price is ' + DIP_PERCENT + '% or more below its highest of the past year and the business is ' +
-          'growing. WATCH: growing, but no such drop yet. PASS: not growing enough. NO MARK: a fund, or too little history ' +
-          'to judge.\n\nThe % beside the mark is that drop. What the tests found is in "Dip candidates".',
+        // strip of "Dip candidates" and behind its "How to read this". 50 words at most, as every hover (a recount,
+        // 2026-11-28, found 64).
+        columnTooltip: 'DIP BUY: ' + DIP_PERCENT + '% or more below its high of the past year, and the business is growing. ' +
+          'WATCH: growing, no such drop yet. PASS: not growing enough. NO MARK: a fund, or too little history to judge.' +
+          '\n\nThe % beside the mark is that drop. Test results: in "Dip candidates".',
         template: this.signalCellTemplate,
         templateData: (it: Stock) => ({signal: signalFor(it), noVerdict: this.noVerdictFor(it), losing: this.losingLine(it)}),
         sortValue: (it: Stock) => signalSortValue(signalFor(it), it.quote?.symbol ?? ''),
@@ -1937,11 +1987,11 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnName: 'growth',
         // "Growing", the name of this fact in "Dip candidates" and "Could add" (this heading said "Growth").
         columnDisplayName: 'Growing',
-        // Short: it covered four rows at about 85 words (a review, 2026-11-28); how each figure is worked out is in a
-        // stock's details ("Growing (enough for the mark)").
-        columnTooltip: 'The two figures the mark rests on, each against a year before: profit per share (EPS) and sales. ' +
-          'A tick is a pass (profit +' + GROWTH_EPS_PERCENT + '% or more, sales +' + GROWTH_REVENUE_PERCENT + '% or more); one ' +
-          'tick makes the company "growing". "losing money": a net loss in its latest yearly report.',
+        // Short: it covered four rows at about 85 words (a review, 2026-11-28), then 54; how each figure is worked out
+        // is in a stock's details ("Growing (enough for the mark)").
+        columnTooltip: 'Profit per share (EPS) and sales, each against a year before. A tick is a pass (profit +' +
+          GROWTH_EPS_PERCENT + '% or more, sales +' + GROWTH_REVENUE_PERCENT + '% or more); one tick makes the company ' +
+          '"growing", which the mark needs. "losing money": a net loss in its latest yearly report.',
         template: this.growthCellTemplate,
         templateData: (it: Stock) => this.growthOf(it),
         sortValue: (it: Stock) => growthStrength(it)
@@ -1949,10 +1999,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       {
         columnName: 'earnings',
         columnDisplayName: 'Next results',
-        columnTooltip: 'When the company is expected to report its next quarterly results (its "earnings"). Orange, with how ' +
-          'soon, = within 2 weeks: prices often swing sharply on the report, and it changes the growth numbers, so check the ' +
-          'mark again afterwards. If the company has just reported and the next date is not announced, shows the day it ' +
-          'reported and whether its profit per share beat or missed what analysts expected ("beat 9%").',
+        // 50 words at most, as every hover (a recount, 2026-11-28, found 79).
+        columnTooltip: 'When the company next reports its quarterly results. Orange, "in N days": within 2 weeks; prices often ' +
+          'swing on a report and the growth figures change, so check the mark afterwards. Just reported, no next date ' +
+          'yet: the day it reported and how profit compared with forecasts ("beat 9%").',
         template: this.earningsDateCellTemplate,
         templateData: (it: Stock) => ({date: nextEarningsDate(it), days: daysUntilEarnings(it), reported: lastEarnings(it)}),
         sortValue: (it: Stock) => daysUntilEarnings(it),
@@ -1982,7 +2032,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // The word and the colour by the figure alone, on every row: they came with the DIP BUY's tested group only,
         // and a stock that swung several times as much as any marked one stood as a plain grey number (a review,
         // 2026-11-28). How often such stocks fell further was tested on marked ones; the hover says so.
-        templateData: (it: Stock) => ({volatility: volatilityFor(it), tier: swingTier(volatilityFor(it))}),
+        templateData: (it: Stock) => ({volatility: volatilityFor(it), tier: swingTier(volatilityFor(it)), jump: jumpWithin(it)}),
         sortValue: (it: Stock) => volatilityFor(it)
       },
       {
@@ -2008,8 +2058,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnTooltip: 'Price change since the previous close.',
         // Context, like every change of price in the lists: its sign, no green or red (colour is for the mark and
         // what it rests on).
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.priceChangePercent,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.priceChangePercent, 1),
         sortValue: (it: Stock) => it.quote?.priceChangePercent
       },
       {
@@ -2083,32 +2133,32 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnName: 'oneWeek',
         columnDisplayName: '1W',
         columnTooltip: 'Price return over the last week.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return1Week,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return1Week, 7),
         sortValue: (it: Stock) => it.quote?.return1Week
       },
       {
         columnName: 'oneMonth',
         columnDisplayName: '1M',
         columnTooltip: 'Price return over the last month.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return1Month,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return1Month, 31),
         sortValue: (it: Stock) => it.quote?.return1Month
       },
       {
         columnName: 'threeMonths',
         columnDisplayName: '3M',
         columnTooltip: 'Price return over the last 3 months.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return3Month,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return3Month, 92),
         sortValue: (it: Stock) => it.quote?.return3Month
       },
       {
         columnName: 'sixMonths',
         columnDisplayName: '6M',
         columnTooltip: 'Price return over the last 6 months.',
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return6Month,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return6Month, 183),
         sortValue: (it: Stock) => it.quote?.return6Month
       },
       {
@@ -2116,8 +2166,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnDisplayName: 'Past year',
         columnTooltip: 'How much the price changed over the past year (dividends not included).',
         // Context in the key columns, where the mark and what it rests on are the only things in colour.
-        template: this.plainPercentCellTemplate,
-        templateData: (it: Stock) => it.quote?.return1Year,
+        template: this.historyPercentCellTemplate,
+        templateData: (it: Stock) => historyCell(it, it.quote?.return1Year),
         sortValue: (it: Stock) => it.quote?.return1Year
       },
       {
@@ -2194,6 +2244,16 @@ function readFolded(): boolean {
   }
 }
 
+/**
+ * A change of price over the last `days` days (the whole year without), with the price jump it includes, if any, and
+ * what that jump is in a sentence. Pre-registered #12 (FLAG ONLY): such a change keeps its figure and sign, in the
+ * quiet ink and not in green or red, and says at the pointer what it rests on.
+ */
+function historyCell(stock: Stock, percent: number | undefined, days?: number): { percent?: number, jump?: PriceJump, tip: string } {
+  const jump = jumpWithin(stock, days);
+  return {percent, jump, tip: jump ? jumpNote(jump) : ''};
+}
+
 /** The local calendar day as YYYY-MM-DD: the snapshot log's key. */
 function localDay(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -2208,6 +2268,33 @@ function indexLineOf(market: MarketSnapshot): string {
   }
   const below = Math.max(0, (high - price) / high * 100);
   return below < 0.5 ? 'at its high' : `${below.toFixed(1)}% below its high`;
+}
+
+/** The live record as "Dip candidates" shows it: a name, its figures, and the sentence at the pointer. */
+export type TrackFigure = { label: string, value: string, tip: string };
+
+/**
+ * The record as a figure with its name: "Flagged since Nov 26, 2026 · 18 DIP BUYs · first check Dec 24". It was a
+ * sentence of 22 words around those figures (a review of the page's words, 2026-11-28); the sentence (`trackText`) is
+ * at the pointer. From the first check on, the typical one and the market's, under the tested strip's names.
+ */
+export function trackFigure(log: SnapshotLog, today: string): TrackFigure | undefined {
+  const record = trackRecord(log, today);
+  if (!record.opened || !record.since) {
+    return undefined;
+  }
+  const flagged = `${record.opened} DIP BUY${record.opened === 1 ? '' : 's'}`;
+  const since = new Date(`${record.since}T12:00:00`).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+  const tip = trackText(log, today);
+  if (record.typicalReturn === undefined) {
+    return {label: `Followed since ${since}`, value: flagged, tip};
+  }
+  const firstCheck = dayAfter(record.since, CHECK_AFTER_DAYS);
+  if (today < firstCheck) {
+    return {label: `Flagged since ${since}`, value: `${flagged} · first check ${shortDay(firstCheck)}`, tip};
+  }
+  const market = record.typicalSpyReturn === undefined ? '' : ` · market ${signedPercent(record.typicalSpyReturn)}`;
+  return {label: `Flagged since ${since}`, value: `${flagged} · typical ${signedPercent(record.typicalReturn)}${market}`, tip};
 }
 
 export function trackText(log: SnapshotLog, today: string): string {

@@ -339,6 +339,11 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
       return;
     }
     const left = box.scrollLeft > 1, right = box.scrollLeft + box.clientWidth < box.scrollWidth - 1;
+    // Every column in the box: it clips instead of scrolling, so that the headings can stay in sight under the bar
+    // across the top as the rows scroll up (a review, 2026-11-28). Not before the first measure: a table wider than
+    // its box scrolls from the start. Set here, before what is out of sight is counted: while the box clips, the
+    // column pinned on the right holds its place against the window, not the box, and the count came out 0.
+    box.classList.toggle('fits', !left && !right);
     const hidden = right ? this.countHiddenRight(box) : 0;
     if (left !== this.cutLeft || right !== this.cutRight || hidden !== this.hiddenRight) {
       this.zone.run(() => {
@@ -364,11 +369,10 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
     return row ? Array.from(row.children) as HTMLElement[] : [];
   }
 
-  /** The columns that end beyond where the pinned column on the right begins (or the box ends, without one). */
+  /** The columns that end beyond the box's right edge (no column is pinned on the right). */
   private countHiddenRight(box: HTMLElement): number {
     const cells = this.headings(box);
-    const end = cells.find(cell => cell.classList.contains('toggle-cell'));
-    const edge = (end ?? box).getBoundingClientRect()[end ? 'left' : 'right'];
+    const edge = box.getBoundingClientRect().right;
     return cells.filter(cell => cell.hasAttribute('data-column') && !cell.classList.contains('mat-mdc-table-sticky'))
       .filter(cell => cell.getBoundingClientRect().right > edge + 1).length;
   }
@@ -393,8 +397,7 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
     // skipped, and none stands half under them. A step of a fixed width stopped mid-column at some window widths, and
     // the pinned columns hid the first digits of a figure (a review, 2026-11-28: "+1xx%" read "xx%").
     const cells = this.headings(box);
-    const end = cells.find(cell => cell.classList.contains('toggle-cell'));
-    const edge = (end ?? box).getBoundingClientRect()[end ? 'left' : 'right'];
+    const edge = box.getBoundingClientRect().right;
     const next = cells.find(cell => cell.hasAttribute('data-column') && !cell.classList.contains('mat-mdc-table-sticky')
       && cell.getBoundingClientRect().right > edge + 1);
     if (next && next.getBoundingClientRect().left - this.pinnedEdge(box, cells) > 1) {
@@ -411,10 +414,10 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
    * Where the columns pinned on the left end once they hold their place (the box's left edge without any). Not where
    * they stand now: a column that is not pinned may stand between two that are ("Group" between "Stock" and the
    * mark), and slides under them once the table scrolls, so the second one ends further left then. Each pinned
-   * cell holds its offset from the first in its own `left` (Material's).
+   * cell holds its offset from the first in its own `left` (Material's). The row's button is the first of them.
    */
   private pinnedEdge(box: HTMLElement, cells: HTMLElement[]): number {
-    const pinned = cells.filter(cell => cell.classList.contains('mat-mdc-table-sticky') && !cell.classList.contains('toggle-cell'));
+    const pinned = cells.filter(cell => cell.classList.contains('mat-mdc-table-sticky'));
     if (!pinned.length) {
       return box.getBoundingClientRect().left;
     }
@@ -538,7 +541,9 @@ export class SmartTableComponent implements OnInit, OnChanges, AfterViewInit, On
   private updateColumns(): void {
     const all = this.tableDefinition.map(c => c.columnName);
     this.tableColumns = this.visibleColumns ? all.filter(it => this.visibleColumns!.includes(it)) : all;
-    this.rowColumns = this.detailTemplate ? [...this.tableColumns, TOGGLE_COLUMN] : this.tableColumns;
+    // The row's button first, just before the symbol: at the far end of the row its ring and its arrow stood up to
+    // 2,500px from the stock they open on a wide window (a review, 2026-11-28).
+    this.rowColumns = this.detailTemplate ? [TOGGLE_COLUMN, ...this.tableColumns] : this.tableColumns;
   }
 
   /**

@@ -53,8 +53,8 @@ export function testedStrip(f: Figures = EVIDENCE): TestedStrip {
         tip: 'The worst tenth: 1 in 10 stocks marked DIP BUY lost this much or more in the 6 months.'},
     ],
     // The years are the span of all the tested lists, the newest among them: the newest list records none of its own.
-    limits: `The typical one is the middle stock: half did better, half worse. The tests cover ${f.firstBuy.slice(0, 4)}–${f.lastBuy.slice(0, 4)} only.`,
-    bridge: `The figures above are from the newest test, on ${newest.stocks} stocks that no earlier test had used. All the tests together:`,
+    limits: `The tests cover ${f.firstBuy.slice(0, 4)}–${f.lastBuy.slice(0, 4)} only.`,
+    bridge: `Other tests: all the lists together, the older ones as well as the newest (above: ${newest.stocks} stocks no earlier test had used).`,
   };
 }
 

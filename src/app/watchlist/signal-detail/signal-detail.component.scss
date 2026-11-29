@@ -235,8 +235,18 @@ section {
   color: var(--ink);
 }
 
-.the-rule .rule-same {
-  margin-left: 10px;
+// That the rule is the same under every DIP BUY is at the pointer and the keyboard: its title is underlined with dots,
+// as every name that says more at the pointer, and shows the ring when Tab reaches it.
+.the-rule .rule-title.has-tip {
+  cursor: help;
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
+}
+
+.the-rule .rule-title.has-tip:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 // A section's heading is what the eye jumps between in three columns: in the full ink and in bold, the size of the
@@ -274,7 +284,12 @@ p {
   font-weight: 500;
 }
 
-// The fall in one line, its figure strong: the first thing under "Why it dropped".
+// The fall as a row, its figure strong: the first thing under "Why it dropped". Its sentence, when the details'
+// sentences are open, under it.
+.fall-fact {
+  margin-bottom: 8px;
+}
+
 .fall {
   margin-bottom: 8px;
 }
@@ -350,6 +365,22 @@ li {
 .context-names dt {
   text-decoration: underline dotted var(--ink-3);
   text-underline-offset: 3px;
+}
+
+// The names quiet, their figures in full ink: the figures are what differs from stock to stock.
+.context-names dd {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.context-names dd b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+// Early days: in the quiet ink, as the page's other untested notes.
+.mark-facts .quiet dd {
+  color: var(--ink-2);
 }
 
 // A risk figure that says what it is at the pointer: its name underlined with dots, as the market's figures are.

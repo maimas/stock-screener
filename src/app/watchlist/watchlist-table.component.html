@@ -65,9 +65,9 @@
      (A to Z until a heading is clicked; the lists are ordered together, without it). The table can be put away,
      which leaves the three lines. -->
 <app-dip-candidates [marks]="marks" [fresh]="freshToday" [loaded]="loaded" [indexLine]="indexLine" [fear]="fear" [aiTally]="aiTally"
-                    [oneBet]="oneBet" [together]="together" [stillLoading]="firstLoadText" [tied]="tiedCandidates" [trackText]="trackText" [recorderText]="recorderText" [evidenceText]="evidenceText"
+                    [oneBet]="oneBet" [together]="together" [stillLoading]="firstLoadText" [tied]="tiedCandidates" [track]="track" [recorderText]="recorderText" [evidenceText]="evidenceText"
                     [folded]="paneFolded" (foldedChange)="foldPane($event)" [instead]="noPrices ? noPricesShort : ''" [missing]="missingLists" (retry)="loadAll()"
-                    (exportLog)="exportLog()" (skipToLists)="toLists()">
+                    (exportLog)="exportLog()" (skipToLists)="toLists()" [orderSays]="dipOrderSays" (orderBack)="dipOrderBack()">
   <!-- The AI is asked about the marked stocks of the reader's own lists: one that is on the page only because it is
        held (outside every list) is in the table and not in the question. -->
   <app-claude-ask *ngIf="dipAskable.length > 0" [stocks]="dipAskable" [tied]="tied"></app-claude-ask>
@@ -78,7 +78,7 @@
                    [detailTemplate]="detailTemplate"
                    [rowKey]="symbolOf"
                    [rowLabel]="symbolOf" [rowTip]="rowTipOf" label="Dip candidates" (rowToggled)="rowToggled($event)"
-                   defaultSortColumn="symbol" defaultSortDirection="asc">
+                   defaultSortColumn="symbol" defaultSortDirection="asc" (sorted)="dipSorted($event)">
   </app-smart-table>
 </app-dip-candidates>
 
@@ -243,14 +243,15 @@
 </ng-template>
 
 <ng-template #volatilityCellTemplate let-templateData="templateData">
-  <app-volatility-cell [volatility]="templateData.volatility" [tier]="templateData.tier"></app-volatility-cell>
+  <app-volatility-cell [volatility]="templateData.volatility" [tier]="templateData.tier" [jump]="templateData.jump"></app-volatility-cell>
 </ng-template>
 
-<!-- Claude's own view of the stock, not a tested mark. Under "Key columns" the cell holds its word, its place in its
-     group and its few words of why, and shows the why where the table's box is wide (the cell's own styles:
-     "when-wide"), in the top table and in the lists alike: the column read three ways (a review, 2026-11-28). -->
+<!-- Claude's own view of the stock, not a tested mark. The cell holds its word, its place in its group and its few
+     words of why, and shows the why where the table's box is wide (the cell's own styles: "when-wide"), in the top
+     table and in the lists alike (the column read three ways: a review, 2026-11-28), and under both column choices
+     (under "All columns" the why stood in full at every width, cut off at the table's edge at 1440: review 23). -->
 <ng-template #claudeViewCellTemplate let-templateData="templateData">
-  <app-claude-view-cell [symbol]="templateData.symbol" [today]="today" [class.when-wide]="view === 'decision'"></app-claude-view-cell>
+  <app-claude-view-cell [symbol]="templateData.symbol" [today]="today" class="when-wide"></app-claude-view-cell>
 </ng-template>
 
 <ng-template #neutralPercentCellTemplate let-templateData="templateData">
@@ -261,6 +262,15 @@
      the colours back (2026-11-26) after they had been taken out as "context no mark uses". -->
 <ng-template #plainPercentCellTemplate let-templateData="templateData">
   <app-percent-change-cell [percent]="templateData" [digits]="1"></app-percent-change-cell>
+</ng-template>
+
+<!-- A change of price over a period, as above; where the period's prices hold a day that moved by a share split's
+     ratio or beyond any real day (pre-registered #12, FLAG ONLY), its sign in the quiet ink, not green or red, and
+     what the jump is at the pointer: a review found thousands of percent in green on one such day. -->
+<ng-template #historyPercentCellTemplate let-templateData="templateData">
+  <span class="jump-flag" *ngIf="templateData.jump; else plainChange" [matTooltip]="templateData.tip" matTooltipClass="multiline-tooltip"><app-percent-change-cell
+    [percent]="templateData.percent" [digits]="1" [plain]="true"></app-percent-change-cell></span>
+  <ng-template #plainChange><app-percent-change-cell [percent]="templateData.percent" [digits]="1"></app-percent-change-cell></ng-template>
 </ng-template>
 
 <!-- The group a stock moves with: its letter and a dot of the group's colour; a dash for a stock in no group. -->

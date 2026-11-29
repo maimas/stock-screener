@@ -4,7 +4,7 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {finalize, forkJoin, Observable, of, Subscription} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {
-  ASK_BUSY, ASK_BUTTON, ASK_TIP, ASKING, compareFailureText, COMPARING, shortDay, viewFailureText, ViewRequest, ViewsState,
+  ASK_BUSY, ASK_BUTTON, ASK_FAILED, ASK_TIP, ASKING, compareFailureText, RESTART_TIP, COMPARING, shortDay, viewFailureText, ViewRequest, ViewsState,
 } from "../claude-view";
 import {groupsFor, requestFor} from "../claude-groups";
 import {ClaudeViewService, isRefusal, ViewRefusal} from "../claude-view.service";
@@ -20,7 +20,7 @@ export const MOST_AT_ONCE = 10;
 const REFUSED: Record<ViewRefusal['refused'], string> = {
   'busy': ASK_BUSY,
   'not-installed': viewFailureText('not-installed'),
-  'failed': 'The AI could not be asked: the app did not answer. Try again; if it keeps happening, start the app again with "docker compose up -d".',
+  'failed': ASK_FAILED,
 };
 
 /**
@@ -47,7 +47,8 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
       <button type="button" class="link-button ask-claude" [disabled]="mine || sending" appTipOnFocus [matTooltip]="tip"
               matTooltipClass="multiline-tooltip" (click)="ask()">{{ label }}</button>
       <span class="asked" *ngIf="asked">{{ asked }}</span>
-      <span class="ask-note" role="status" [class.failed]="!!note && noteIsTrouble">{{ note || groupNote }}</span>
+      <span class="ask-note" role="status" [class.failed]="!!note && noteIsTrouble" [matTooltip]="noteTip" matTooltipClass="multiline-tooltip"
+            [attr.tabindex]="noteTip ? 0 : null">{{ note || groupNote }}</span>
     </ng-container>`,
   styles: [`
     :host { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
@@ -75,11 +76,15 @@ export class ClaudeAskComponent implements OnChanges, OnInit, OnDestroy {
    */
   get tip(): string {
     return this.symbols.length > MOST_AT_ONCE
-      ? `${ASK_TIP} Ten at a time: those never asked about first, then those asked longest ago.` : ASK_TIP;
+      ? `${ASK_TIP} Ten at a time, the least recently asked first.` : ASK_TIP;
   }
   available = false;
   /** Why the list was not taken, said beside the button until it is pressed again. */
   note = '';
+  /** How to restart the app, at the note that says the app did not answer. */
+  get noteTip(): string {
+    return this.note === ASK_FAILED ? RESTART_TIP : '';
+  }
   /** The note says that the list could not be asked about, not that the AI is busy with another. */
   noteIsTrouble = false;
   /** The list is on its way to the server: a second press before the answer would send it again. */

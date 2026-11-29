@@ -37,6 +37,8 @@ describe('ClaudeViewCellComponent (Claude\'s view of a stock, in its row)', () =
     expect(el().querySelector('[tabindex]')).withContext('nothing to stop at').toBeNull();
     // A review (2026-11-28): the dash said nothing, even in a list asked on a day (a list is asked 10 at a time).
     expect(tip()).toBe('Not asked yet: "Ask AI" asks about up to 10 stocks of a table at a time.');
+    // Review 24 (F2): a pointer resting on the cell for over a second got nothing: a dash is a target one letter wide.
+    expect(el().querySelector<HTMLElement>('.none')!.getBoundingClientRect().width).withContext('the width of a word').toBeGreaterThanOrEqual(30);
   });
 
   it('shows the word and the short reason, and the sentence under the pointer', () => {
@@ -249,9 +251,10 @@ describe('ClaudeViewCellComponent: the pick, as a review asked for it', () => {
     expect(say()).toBe('Buy some · 1st of B Results due next week');
   });
 
-  it('names no letter for a stock that is in no group today', () => {
+  // Review 23: "1st of its group" named a group that the page no longer shows.
+  it('gives no place for a stock that is in no group today', () => {
     fixture.detectChanges();
-    expect(say()).toBe('Buy some · 1st of its group Results due next week');
+    expect(say()).toBe('Buy some Results due next week');
   });
 
   it('works its words out once for what it knows, not on every look at them', () => {

@@ -262,12 +262,14 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
     if (volatility !== undefined) {
       volatilityTier = swingTier(volatility);
     }
+    // One short sentence: with the swings' note in front it came to 78 words (a review of the page's words, 2026-11-28).
+    const deep = (belowHigh ?? 0) >= TESTED_DEPTH_P95, wild = (volatility ?? 0) >= TESTED_VOL_P95;
     const rare = [
-      (belowHigh ?? 0) >= TESTED_DEPTH_P95 ? `this far below its high (${TESTED_DEPTH_P95}%+)` : undefined,
-      (volatility ?? 0) >= TESTED_VOL_P95 ? `this volatile (${TESTED_VOL_P95}%+ a year)` : undefined,
-    ].filter(it => !!it);
-    if (rare.length) {
-      rareInTests = `Only 1 in 20 tested DIP BUYs was ${rare.join(', and only 1 in 20 ')}, so the averages fit this case less well.`;
+      deep ? `further below its high (${TESTED_DEPTH_P95}%+)` : undefined,
+      wild ? `more volatile (${TESTED_VOL_P95}%+ a year)` : undefined,
+    ].filter(it => !!it).join(' and ');
+    if (rare) {
+      rareInTests = `${rare[0].toUpperCase()}${rare.slice(1)} than 19 in 20 tested DIP BUYs: the averages fit it less well.`;
     }
   }
 

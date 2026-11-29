@@ -1,0 +1,133 @@
+/**
+ * From what the Portfolio view already has (the sizing's figures, the cash, "Keep outside stocks", the stocks
+ * marked DIP BUY with their tested cases, the case against each, the tied groups and the page's stocks) to what
+ * the Buy Plan engine works from. No Angular.
+ */
+import type {Stock} from '../../api/microsoft-money.service';
+import type {Recommendation, SizingInput} from '../recommendations';
+import type {StockCase} from '../case-against';
+import type {TestedCases} from '../sizing';
+import {groupBySymbol, TiedGroups} from '../tied-groups';
+import {pairCorrelation} from '../concentration';
+import {daysUntilEarnings, debtToEquity} from '../signal';
+import {volatilityFor} from '../market-math';
+import type {BuyPlanInput, PlanCandidate} from './buy-plan';
+import type {CandidateContext} from './scorecard';
+import {FundData, fundHoldingsOf, FundHolding, lookThrough} from './look-through';
+
+/** The loss budget the plan starts from, in % of the portfolio, until the owner sets their own. */
+export const DEFAULT_BUDGET_PERCENT = 5;
+/** Analysts' target and rating count only where at least this many gave one, as in the mark's context. */
+const MIN_ANALYSTS = 3;
+/** Debt over this many times what belongs to the owners is "high debt", as in the mark's context. */
+const HIGH_DEBT_TO_EQUITY = 2;
+
+export type PlanSources = {
+  sizing: SizingInput
+  cash?: number
+  keep?: number | null
+  /** The stocks marked DIP BUY that the portfolio does not hold. */
+  recommendations: Recommendation[]
+  stocks: ReadonlyMap<string, Stock>
+  cases: Record<string, StockCase>
+  tied: TiedGroups
+  /** The owner's loss budget for the plan, in % of the portfolio. */
+  budgetPercent?: number
+  leaveOut?: string[]
+  now?: Date
+};
+
+export function planInputFor(s: PlanSources): BuyPlanInput {
+  const groupOf = groupBySymbol(s.tied);
+  const now = s.now ?? new Date();
+  const candidate = (symbol: string, tested: TestedCases, held?: number): PlanCandidate => {
+    const stock = s.stocks.get(symbol);
+    const found = s.cases[symbol];
+    const volatility = found?.volatility ?? (stock ? volatilityFor(stock) ?? undefined : undefined);
+    return {
+      symbol,
+      cases: {bad: tested.lossPercent, typical: tested.typicalPercent, good: tested.gainPercent},
+      ...(volatility !== undefined ? {volatility} : {}),
+      ...(groupOf.get(symbol) ? {tied: groupOf.get(symbol)!.letter} : {}),
+      ...(held !== undefined ? {held} : {}),
+      beyondTests: !!found?.beyondTests,
+      losingMoney: !!tested.losingMoney,
+      context: contextOf(stock, now),
+    };
+  };
+  const candidates: PlanCandidate[] = [
+    ...s.recommendations.map(r => candidate(r.symbol, r.cases)),
+    ...s.sizing.holdings.flatMap(h => h.cases ? [candidate(h.symbol, h.cases, h.value)] : []),
+  ];
+
+  const holdings = s.sizing.holdings.map(h => ({symbol: h.symbol, value: h.value}));
+  const funds: Record<string, FundHolding[]> = {};
+  holdings.forEach(h => {
+    const inside = fundHoldingsOf(s.stocks.get(h.symbol) as { fund?: FundData } | undefined);
+    if (inside.length) {
+      funds[h.symbol] = inside;
+    }
+  });
+  const seen = lookThrough(holdings, funds, s.sizing.portfolioValue);
+  const owned = new Map(seen.exposures.map(e => [e.symbol, e.total]));
+
+  const pairs = new Map<string, number | undefined>();
+  const correlation = (a: string, b: string): number | undefined => {
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    if (!pairs.has(key)) {
+      const x = s.stocks.get(a), y = s.stocks.get(b);
+      pairs.set(key, x && y ? pairCorrelation(x, y) : undefined);
+    }
+    return pairs.get(key);
+  };
+
+  const portfolioValue = s.sizing.portfolioValue;
+  const keep = s.keep ?? 0;
+  return {
+    portfolioValue,
+    cashToUse: Math.max(0, (s.cash ?? 0) - keep),
+    ...(keep > 0 ? {keep} : {}),
+    lossBudget: portfolioValue * (s.budgetPercent ?? DEFAULT_BUDGET_PERCENT) / 100,
+    limitPercent: s.sizing.limitPercent,
+    candidates,
+    holdings,
+    correlation,
+    owned: symbol => owned.get(symbol) ?? 0,
+    ...(s.leaveOut?.length ? {leaveOut: s.leaveOut} : {}),
+  };
+}
+
+/** What the page knows of a stock that no test used: analysts' target and rating, results, debt, margins. */
+function contextOf(stock: Stock | undefined, now: Date): CandidateContext {
+  if (!stock) {
+    return {};
+  }
+  const out: CandidateContext = {};
+  const analysis = stock.equity?.analysis;
+  const estimate = analysis?.estimate;
+  const price = stock.quote?.price;
+  const median = estimate?.medianPriceTarget;
+  if (isNum(median) && median > 0 && isNum(price) && price > 0 && (estimate?.numberOfPriceTargets ?? 0) >= MIN_ANALYSTS) {
+    out.targetPercent = (median - price) / price * 100;
+  }
+  const rate = estimate?.recommendationRate;
+  if (isNum(rate) && rate > 0 && (estimate?.numberOfAnalysts ?? 0) >= MIN_ANALYSTS) {
+    out.rating = rate;
+  }
+  const results = daysUntilEarnings(stock, now);
+  if (results !== undefined && results >= 0) {
+    out.resultsInDays = results;
+  }
+  const debt = debtToEquity(stock);
+  out.highDebt = debt !== undefined && debt > HIGH_DEBT_TO_EQUITY;
+  const own = analysis?.companyMetrics?.averageGrossMargin5Year;
+  const industry = analysis?.industryMetrics?.averageGrossMargin5Year;
+  if (isNum(own) && isNum(industry)) {
+    out.marginsAboveIndustry = own > industry;
+  }
+  return out;
+}
+
+function isNum(x: unknown): x is number {
+  return typeof x === 'number' && Number.isFinite(x);
+}

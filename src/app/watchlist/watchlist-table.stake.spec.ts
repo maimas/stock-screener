@@ -1,4 +1,4 @@
-import {ComponentFixture, TestBed} from "@angular/core/testing";
+import {ComponentFixture, fakeAsync, flush, TestBed, tick} from "@angular/core/testing";
 import {HttpClientTestingModule} from "@angular/common/http/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {By} from "@angular/platform-browser";
@@ -103,6 +103,18 @@ describe("WatchlistTableComponent: the reader's stake in a stock's details", () 
     page().removePosition('WXYZ');
     expect(stakeOf('WXYZ').children.length).toBe(0);
   });
+
+  // A review (2026-11-28): after "Remove this holding" the keyboard fell to the page, its button gone with the holding.
+  it('puts the keyboard back on the row\'s own button after "Remove this holding"', fakeAsync(() => {
+    page().savePosition({symbol: 'WXYZ', shares: 2, price: 50});
+    const remove = Array.from(stakeOf('WXYZ').querySelectorAll<HTMLButtonElement>('button')).find(it => say(it) === 'Remove this holding')!;
+    remove.focus();
+    remove.click();
+    fixture.detectChanges();
+    tick();
+    expect(document.activeElement).toBe(el().querySelector('button.toggle[aria-label="Hide details for WXYZ"]'));
+    flush();
+  }));
 
   describe('with more than one portfolio', () => {
     beforeEach(() => {
