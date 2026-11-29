@@ -183,7 +183,8 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
       key: 'risk',
       // One verdict on the budget, the plan's own (a review, 2026-11-29: "within" and "over the budget" stood on one
       // line). The plain sum beside it is a figure, its reason at the pointer; the budget an amount, as in the strip.
-      text: `Bad case ${signedMoney(mix.bad.value)}, ${within ? 'within' : 'over'} your loss budget for this purchase, ${money(-mix.budget.value)}`,
+      // The budget's full name is the figure's label just under it ("Loss budget for this purchase").
+      text: `Bad case ${signedMoney(mix.bad.value)}, ${within ? 'within' : 'over'} your ${money(-mix.budget.value)} loss budget`,
       tag: mix.bad.tag,
       tip: `${mix.bad.why} ${mix.budget.why}`,
       also: {
@@ -232,6 +233,11 @@ function watchRank(p: Pick): number {
   return word * 10 + (p.watch?.place && p.watch.place > 0 ? p.watch.place : 5);
 }
 
+/** "18 DIP BUYs", "1 DIP BUY". */
+function dipBuys(count: number): string {
+  return `${count} DIP BUY${count === 1 ? '' : 's'}`;
+}
+
 /**
  * The headline's first line: where the picks came from. The owner, 2026-11-29: "the intent for the portfolio is to show
  * the watchlist best picks and then reason on the selections".
@@ -242,15 +248,17 @@ function fromLine(plan: BuyPlan): HeadLine {
   if (!s) {
     return {
       key: 'from', tag: 'Context',
-      text: `From all ${all} marked DIP BUY: the Watchlist's AI was not asked about them in the past week`,
+      text: `Picked from all ${dipBuys(all)}: the Watchlist AI was not asked about them in the past week`,
       tip: '"Ask AI about these" on the Watchlist asks it about a list\'s stocks; the plan then picks from the ones it says ' +
         'buy some of, keeping its order within a group of stocks that moved together.',
     };
   }
+  // The owner, 2026-11-29, found "From the Watchlist's AI: the 5 of 18 marked DIP BUY it says buy some of" hard to
+  // read: the source first, then the count; "DIP BUYs" and "Watchlist AI" as the strip and the column say them.
   const back = s.putBack ? `${s.putBack} you put back` : '';
   const text = s.buySome
-    ? `From the Watchlist's AI: the ${s.buySome} of ${s.candidates} marked DIP BUY it says buy some of${back ? `, and ${back}` : ''}`
-    : `From the ${back}: the Watchlist's AI says buy some of none of the ${s.candidates} marked DIP BUY`;
+    ? `Picked from the Watchlist AI's "buy some": ${s.buySome} of ${dipBuys(s.candidates)}${back ? `, plus ${back}` : ''}`
+    : `Picked from the ${back}: the Watchlist AI says "buy some" of none of the ${dipBuys(s.candidates)}`;
   const out = [
     ...(s.wait ? [`wait ${s.wait}`] : []), ...(s.avoid ? [`avoid ${s.avoid}`] : []), ...(s.unasked ? [`not asked lately ${s.unasked}`] : []),
   ];

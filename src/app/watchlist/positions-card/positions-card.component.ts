@@ -743,8 +743,15 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    */
   get hasAbout(): boolean {
     return this.savedIn !== 'checking' && (!!this.cashText || !!this.limitText || !!this.reserveText || !!this.profitText
-      || (this.hasPositions && !this.loading));
+      || (this.hasPositions && !this.loading) || !this.hasPositions);
   }
+
+  /**
+   * While the portfolio holds nothing: what a row will show once it does. Explanation, so behind "How to read this
+   * box"; in sight it stood as a second sentence after the instruction (the owner, 2026-11-29: too verbose).
+   */
+  readonly rowsAbout = 'Each stock you own gets a row here: how it is doing, how it compares with the market, and what a ' +
+    'bad or a good half-year could mean for it.';
 
   /**
    * Whether a line of the comparison with the market is the one that says it is too early to mean much. The first
@@ -775,9 +782,11 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
       || worth === undefined || !(worth > 0) || budget === undefined) {
       return '';
     }
-    const part = percent >= 100 ? 'all of this portfolio' : percent >= 50 ? 'half of this portfolio or more' : 'a quarter of this portfolio or more';
-    return `${percent}% is ${money(budget)}: you would accept to lose ${part} on one stock. ` +
-      `The limit is a share of it: if you meant $${percent}, enter ${Number((percent / worth * 100).toPrecision(2))}.`;
+    // Two short sentences (the owner, 2026-11-29: the two long ones were "too verbose and hard to understand").
+    const part = percent >= 100 ? 'the whole portfolio' : percent > 50 ? 'over half the portfolio' : percent === 50 ? 'half the portfolio'
+      : percent > WIDE_LIMIT ? 'over a quarter of the portfolio' : 'a quarter of the portfolio';
+    return `${percent}% means you accept losing ${money(budget)} on one stock: ${part}. ` +
+      `Meant $${percent}? Enter ${Number((percent / worth * 100).toPrecision(2))}.`;
   }
 
   get limitText(): string {
@@ -923,7 +932,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
       case 'database':
         return 'Saved in the database on this computer.';
       case 'memory':
-        return 'Not saved: this is the development server. What you enter here is gone when it stops.';
+        return 'Not saved: the development server forgets what you enter when it stops.';
       case 'browser':
         return 'Saved in this browser only: the database is not answering. Start the app with "docker compose up -d".';
       default:

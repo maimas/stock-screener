@@ -290,7 +290,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const list = steps({candidates: [candidate('MU'), candidate('COHR'), candidate('KO', {cases: CALM})]});
     expect(kinds(list)).toEqual(['buy', 'spread']);
     expect(list[0].verb).toBe('BUY');
-    expect(list[0].text).toBe('3 stocks could be added: sizes in "Could add", your cash split in "Buy plan".');
+    expect(list[0].text).toBe('3 stocks could be added: "Could add" sizes each, "Buy plan" splits your cash.');
     expect(list[0].items).toEqual([]);
     expect(list[0].inRows).toEqual([]);
     expect(list[0].why).toBe(
@@ -306,7 +306,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
 
   it('says "1 stock" and "its size" for a single stock to buy', () => {
     const list = steps({candidates: [candidate('MU')]});
-    expect(list[0].text).toBe('1 stock could be added: its size in "Could add", your cash split in "Buy plan".');
+    expect(list[0].text).toBe('1 stock could be added: "Could add" sizes it, "Buy plan" splits your cash.');
     expect(list[0].why).toContain('This is a stock marked DIP BUY on the Watchlist: the price dropped while the business keeps growing.');
   });
 
@@ -339,7 +339,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   it('asks to look at what to buy, and says in the row of a stock that is owned what could be added to it', () => {
     const list = steps({fear: {vix: 35.9, high: true}, holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
     expect(kinds(list)).toEqual(['timing', 'buy', 'spread', 'hold']);
-    expect(step(list, 'buy').text).toBe('1 stock could be added: its size in "Could add", your cash split in "Buy plan".');
+    expect(step(list, 'buy').text).toBe('1 stock could be added: "Could add" sizes it, "Buy plan" splits your cash.');
     expect(step(list, 'buy').inRows).toEqual([{symbol: 'AMD', label: 'add 1.4% ($1,439)'}]);
     expect(toDoVerbs(list)).toEqual(['BUY']);
   });
@@ -357,7 +357,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     expect(kinds(list)).toEqual(['buy', 'spread', 'hold']);
     expect(step(list, 'spread').verb).toBe('HOW MANY');
     expect(step(list, 'spread').items).toEqual([]);
-    expect(step(list, 'spread').text).toBe('Three or more rather than one. In tests, a bad half-year then hurt less.');
+    expect(step(list, 'spread').text).toBe('Own three or more stocks, not one: in tests, a bad half-year hurt less.');
     const found = 'In tests, three stocks held together had a milder bad half-year than one alone (1 in 10 lost 22% or more, against 33%). ';
     expect(step(list, 'spread').why).toBe(found +
       'The plan covers 1 of your stocks today: with fewer than three, one stock decides most of the result. ' +

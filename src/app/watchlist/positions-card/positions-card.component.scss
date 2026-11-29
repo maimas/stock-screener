@@ -444,6 +444,13 @@ tbody tr.removed-row .in-sight {
   color: var(--ink-3);
 }
 
+// Notes of one or two lines: two even lines rather than a word or two left alone on the second ("pretty" leaves
+// '"Could add".' and 'stops.' there).
+.empty,
+.note.saved {
+  text-wrap: balance;
+}
+
 // What to do after acting on the plan: under the table, at the size of the sentences around it, and on one line
 // where the box has the room.
 .note.how {

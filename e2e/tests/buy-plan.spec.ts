@@ -105,7 +105,7 @@ test('the plan picks from the Watchlist AI\'s "buy some", and a stock it would w
   await page.reload();
   await expect(box.locator('table.picks tbody tr').first()).toBeVisible({timeout: 120_000});
   await expect(box.locator('ul.headline li[data-key="from"] .line'))
-    .toHaveText(/^From the Watchlist's AI: the \d+ of \d+ marked DIP BUY it says buy some of$/);
+    .toHaveText(/^Picked from the Watchlist AI's "buy some": \d+ of \d+ DIP BUYs?$/);
   await expect(box.locator('table.picks thead th', {hasText: 'Watchlist AI'})).toHaveCount(1);
   const row = (symbol: string) => box.locator('table.picks tbody tr').filter({has: page.locator('th .symbol', {hasText: new RegExp(`^${symbol}$`)})});
   await expect(row(waitOn)).toHaveCount(0);
@@ -295,10 +295,10 @@ test('the headline says what to buy, the bad case against the budget and where t
   const all = box.locator('ul.headline li');
   await expect(all).toHaveCount(4);
   // First, where the picks came from: here the Watchlist's AI was not asked (the e2e page answers /claude with 404).
-  await expect(all.nth(0).locator('.line')).toHaveText(/^From all \d+ marked DIP BUY: the Watchlist's AI was not asked about them in the past week$/);
+  await expect(all.nth(0).locator('.line')).toHaveText(/^Picked from all \d+ DIP BUYs?: the Watchlist AI was not asked about them in the past week$/);
   const lines = box.locator('ul.headline li:not([data-key="from"])');
   await expect(lines.nth(0).locator('.line')).toHaveText(/^Buy [A-Z.]+ \$[\d,]+.*: \$[\d,]+ of your \$[\d,]+$/);
-  await expect(lines.nth(1).locator('.line').first()).toHaveText(/^Bad case −\$[\d,]+, (within|over) your loss budget for this purchase, \$[\d,]+$/);
+  await expect(lines.nth(1).locator('.line').first()).toHaveText(/^Bad case −\$[\d,]+, (within|over) your \$[\d,]+ loss budget$/);
   await expect(lines.nth(1).locator('.also .line')).toHaveText(/^All at their bad case −\$[\d,]+(, over the budget)?$/);
   await expect(lines.nth(1).locator('.also .tag')).toHaveText('Tested');
   await expect(lines.nth(2).locator('.line')).toHaveText(/^Where the AI differs: [A-Z.]+ less −20%$/);
@@ -306,7 +306,7 @@ test('the headline says what to buy, the bad case against the budget and where t
     await expect(lines.nth(i).locator('.tag').first()).toHaveText(tag);
   }
   // Under the lines, in sight: how these amounts stand beside the sizes in "Could add".
-  expect((await box.locator('p.relation').innerText()).trim()).toMatch(/^These amounts differ from "Could add"/);
+  expect((await box.locator('p.relation').innerText()).trim()).toMatch(/^Not the "Could add" amounts: there each stock is sized alone, here the picks share your cash\./);
   // Real keys: the lines and the "more" under them come right before the plan's first figure, so Shift+Tab from that
   // figure reaches each in turn, last first, and each line's reason opens. (A click on the title does not set where
   // Tab starts.)

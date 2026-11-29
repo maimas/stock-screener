@@ -180,7 +180,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       const strip = el.querySelector('.tested-figures')!;
       expect(text(strip.querySelector('dl .risk dt'))).toBe('1 in 10 DIP BUYs lost');
       expect(text(strip.querySelector('dl .risk dd'))).toMatch(/^\d+% or more$/);
-      expect(text(strip.querySelector('.tested-limits'))).toMatch(/^The tests cover \d{4}–\d{4} only, and no failed companies\.$/);
+      expect(text(strip.querySelector('.tested-limits'))).toMatch(/^Tests cover \d{4}–\d{4} only and leave out companies that failed\.$/);
       expect(strip.closest('app-about')).toBeNull();
     });
 

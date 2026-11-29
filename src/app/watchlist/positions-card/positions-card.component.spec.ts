@@ -67,10 +67,12 @@ describe('PositionsCardComponent: a limit that reads like dollars typed into the
 
   it('says what a limit of a quarter or more comes to, and what to enter for that many dollars', () => {
     const worth = withLimit(50).view.portfolioValue!;
-    expect(withLimit(50).limitWarning).toBe(`50% is ${money(worth / 2)}: you would accept to lose half of this portfolio or more on one stock. ` +
-      `The limit is a share of it: if you meant $50, enter ${Number((50 / worth * 100).toPrecision(2))}.`);
-    expect(withLimit(25).limitWarning).toContain('a quarter of this portfolio or more on one stock');
-    expect(withLimit(100).limitWarning).toContain('all of this portfolio on one stock');
+    expect(withLimit(50).limitWarning).toBe(`50% means you accept losing ${money(worth / 2)} on one stock: half the portfolio. ` +
+      `Meant $50? Enter ${Number((50 / worth * 100).toPrecision(2))}.`);
+    expect(withLimit(25).limitWarning).toContain('on one stock: a quarter of the portfolio.');
+    expect(withLimit(30).limitWarning).toContain('on one stock: over a quarter of the portfolio.');
+    expect(withLimit(60).limitWarning).toContain('on one stock: over half the portfolio.');
+    expect(withLimit(100).limitWarning).toContain('on one stock: the whole portfolio.');
   });
 
   it('says nothing for a limit under a quarter, or for the starting value', () => {
@@ -959,7 +961,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     });
 
     it('on the development server, with a warning: what is entered is gone when it stops', () => {
-      expect(note('memory').words).toContain('Not saved: this is the development server. What you enter here is gone when it stops.');
+      expect(note('memory').words).toContain('Not saved: the development server forgets what you enter when it stops.');
       expect(note('memory').warns).toBeTrue();
     });
 
@@ -990,9 +992,11 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     expect(order(el)).toEqual(['Your plan today', 'names', 'lines', 'settings', 'What you own', 'saved']);
     // It sent the reader to a stock's details on the Watchlist, to "Enter what you hold". The owner had that button
     // removed from the details, so the sentence names the place that is left: the rows of "Could add".
-    expect(text(el.querySelector('.empty'))).toBe(
-      'Nothing in this portfolio yet. Record a purchase with "Add" in "Could add". Each stock you own then gets a row here: ' +
-      'how it is doing, how it compares with the market, and what a bad or a good half-year could mean for it.');
+    expect(text(el.querySelector('.empty'))).toBe('Nothing in this portfolio yet. Record a purchase with "Add" in "Could add".');
+    // What a row will show is explanation: behind "How to read this box", not in sight (nothing deleted).
+    expect(text(el.querySelector('app-about .note.rows'))).toBe(
+      'Each stock you own gets a row here: how it is doing, how it compares with the market, and what a bad or a good ' +
+      'half-year could mean for it.');
   });
 
   // Once a portfolio holds something, nothing on this view said where a purchase or a sale is recorded. A stock in

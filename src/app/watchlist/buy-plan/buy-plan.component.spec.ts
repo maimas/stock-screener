@@ -97,6 +97,8 @@ describe('BuyPlanComponent', () => {
     expect(all('.relation')[0].textContent?.trim()).toBe(BUY_PLAN_VS_COULD_ADD);
     expect(BUY_PLAN_VS_COULD_ADD).toContain('"Could add"');
     expect(BUY_PLAN_VS_COULD_ADD).toContain('#13');
+    // What shows before "more": the difference in one short sentence.
+    expect(BUY_PLAN_VS_COULD_ADD).toMatch(/^Not the "Could add" amounts: there each stock is sized alone, here the picks share your cash\. /);
   });
 
   it('says the headline\'s second figure, all at their bad case, with its own tag', () => {
@@ -189,9 +191,9 @@ describe('BuyPlanComponent', () => {
   it('heads the box with where the picks came from, what to buy and how much, then the bad case against the loss budget', () => {
     const lines = all('.headline li');
     expect(lines.length).toBe(3);
-    expect(lines[0].textContent).toContain('From all 4 marked DIP BUY');
+    expect(lines[0].textContent).toContain('Picked from all 4 DIP BUYs');
     expect(lines[1].textContent).toMatch(/^\s*Buy [A-Z]{3} \$[\d,]+, /);
-    expect(lines[2].textContent).toMatch(/Bad case −\$[\d,]+, within your loss budget for this purchase, \$3,000/);
+    expect(lines[2].textContent).toMatch(/Bad case −\$[\d,]+, within your \$3,000 loss budget/);
     lines.forEach(line => {
       expect(line.querySelector('.tag')).withContext(line.textContent ?? '').not.toBeNull();
       expect(line.querySelector('[tabindex="0"]')).withContext(line.textContent ?? '').not.toBeNull();
@@ -362,7 +364,7 @@ describe('BuyPlanComponent', () => {
 
     it('picks only the stocks the Watchlist\'s AI says buy some of, and says so first', () => {
       expect(box.plan!.picks.map(p => p.symbol).sort()).toEqual(['AAA', 'CCC']);
-      expect(all('.headline li')[0].textContent).toContain('From the Watchlist\'s AI: the 2 of 4 marked DIP BUY it says buy some of');
+      expect(all('.headline li')[0].textContent).toContain('Picked from the Watchlist AI\'s "buy some": 2 of 4 DIP BUYs');
       expect(all('.headline li')[0].querySelector('.tag')!.textContent?.trim()).toBe('AI');
     });
 

@@ -865,7 +865,7 @@ the page looks it up, so one may resolve to another listing than the test's save
 ## Known limits of these tools
 
 - Every list is of companies that exist today (survivorship bias), and all weekly tests cover one market period.
-  The page's strip says so ("and no failed companies"); the broad record above is free of it from 2026-11-29 on.
+  The page's strip says so ("and leave out companies that failed"); the broad record above is free of it from 2026-11-29 on.
 - Analyst targets and ratings have no history in these sources. The app keeps a daily log so they can be tested
   later (in its database, under the store's key `log`; the app records it itself on weekdays, and "Export log"
   in the Dip candidates card gives a copy), and a weekly broad record of 202 fixed stocks (above).

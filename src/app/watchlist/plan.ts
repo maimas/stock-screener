@@ -335,8 +335,9 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
           : unpriced.length > 0 ? `see "${COULD_ADD}". ${fresh === 1 ? 'Its size waits' : 'Their sizes wait'} for the prices.`
             // The Buy plan, beside it, splits the cash its own way; "Could add" is named first, its sizes being the
             // plan's until pre-registered #13 decides between the two (blind review 62 found only one named).
-            // Within the 80 characters of a line: the box of the sizes, then the box that splits the cash.
-            : `${fresh === 1 ? 'its size' : 'sizes'} in "${COULD_ADD}", your cash split in "${BUY_PLAN}".`)
+            // Within the 80 characters of a line: the box of the sizes, then the box that splits the cash, each with a
+            // verb (the owner, 2026-11-29, found "sizes in X, your cash split in Y" hard to read).
+            : `"${COULD_ADD}" sizes ${fresh === 1 ? 'it' : 'each'}, "${BUY_PLAN}" splits your cash.`)
         : `You could add to ${stocks(more.length)} you own: see "add" in ${more.length === 1 ? 'its row' : 'their rows'}.`,
       why: tested + (!limit ? 'Enter your cash to see the size of each.'
         : 'The size of each is a share of this portfolio, worked out so that a bad half-year would cost about the same for every ' +
@@ -349,7 +350,7 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
     if (count < f.several.count) {
       steps.push({
         kind: 'spread', verb: 'HOW MANY', items: [],
-        text: `${several[0].toUpperCase()}${several.slice(1)} or more rather than one. In tests, a bad half-year then hurt less.`,
+        text: `Own ${several} or more stocks, not one: in tests, a bad half-year hurt less.`,
         why: `In tests, ${severalBrief}. ` +
           (count === 0 ? 'You hold no stock the plan covers yet' : `The plan covers ${count} of your stocks today`) +
           `: with fewer than ${several}, one stock decides most of the result. The whole test is under THE PLAN, above.`,

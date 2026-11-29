@@ -185,14 +185,13 @@ owner types another); the rest of the cash stays cash. How it works and its limi
 
 - Three lines under the title, each with its tag and its reason at the pointer and the keyboard: what to buy and how
   much, largest first ("Buy AAA $1,830, BBB $1,350: $8,995 of your $9,000", with "(your amounts)" once amounts are
-  typed); the bad case against the loss budget ("Bad case −$1,874, within your loss budget for this purchase,
-  −$2,635", or "over"), then all at their bad case, tagged Tested ("All at their bad case −$2,410", with ", over the
+  typed); the bad case against the loss budget ("Bad case −$1,874, within your $2,635 loss budget", or "over"), then all at their bad case, tagged Tested ("All at their bad case −$2,410", with ", over the
   budget" when it is); and, where the AI can be asked, where it differs from the plan ("Where the AI differs: CCC
   less −20%"), that it agrees, or where its review stands ("Not reviewed by the AI yet"). Until the plan has a review
   of its own, that line also names the picks the Watchlist's AI would wait on or avoid ("; the Watchlist's AI says
   wait on CCC"), each one's reason at the pointer.
-- Under them, one quiet line with "more": "These amounts differ from "Could add": there each is a stock's most on its
-  own, here the cash is split between the picks.", and the forward test #13 compares the two splits.
+- Under them, one quiet line with "more": "Not the "Could add" amounts: there each stock is sized alone, here the
+  picks share your cash.", and the forward test #13 compares the two splits.
 - Figures with their names, each with a small tag for what it rests on (Tested, Estimate, Context, AI) and its
   reason where the pointer rests or the keyboard stops: Keep as cash, Bad case, Typical, Good case, Loss budget for
   this purchase (a field) and Most risk in (the tied group that carries the most of the risk, or a stock alone when

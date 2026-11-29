@@ -79,6 +79,11 @@
   max-width: var(--measure);
 }
 
+// Two even lines rather than a couple of words left alone on the second.
+.relation {
+  text-wrap: balance;
+}
+
 // A field changed, or amounts under one share (a broker must sell parts of a share): said in the colour of a warning.
 .budget-note,
 .part-share {

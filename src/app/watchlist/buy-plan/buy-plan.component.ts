@@ -35,8 +35,8 @@ export {BUY_PLAN};
 
 /** What the box says about itself, behind its one "How to read this". */
 /** Under the headline: how the plan's amounts stand beside the sizes in "Could add". */
-export const BUY_PLAN_VS_COULD_ADD = 'These amounts differ from "Could add": there each is a stock\'s most on its own, ' +
-  'here the cash is split between the picks. A forward test (#13) compares this way of splitting, applied to every stock ' +
+export const BUY_PLAN_VS_COULD_ADD = 'Not the "Could add" amounts: there each stock is sized alone, here the picks share ' +
+  'your cash. A forward test (#13) compares this way of splitting, applied to every stock ' +
   'marked DIP BUY without the Watchlist AI\'s word, with the split "Could add" makes; the plan from the Watchlist AI\'s ' +
   'picks is recorded beside it. A verdict in late 2027 at the earliest.';
 

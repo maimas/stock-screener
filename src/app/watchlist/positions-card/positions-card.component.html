@@ -334,10 +334,8 @@
            moment to arrive: until then the box says that it is looking, not that there is nothing. -->
       <p class="empty" *ngIf="savedIn === 'checking'; else nothingYet" aria-busy="true">Looking for your portfolios on this computer.</p>
       <ng-template #nothingYet>
-        <p class="empty">
-          Nothing in this portfolio yet. Record a purchase with "Add" in "Could add". Each stock you own then gets a row
-          here: how it is doing, how it compares with the market, and what a bad or a good half-year could mean for it.
-        </p>
+        <!-- The state and the one thing to do; what a row will show is behind "How to read this box". -->
+        <p class="empty">Nothing in this portfolio yet. Record a purchase with "Add" in "Could add".</p>
       </ng-template>
     </ng-template>
 
@@ -347,6 +345,7 @@
          what the letters of "Group" are; how many stocks the plan covers; which stocks lack a purchase date.
          Whole: no "more" inside it. -->
     <app-about class="about" key="own.about" label="How to read this box" *ngIf="hasAbout">
+      <p class="note rows" *ngIf="!hasPositions">{{ rowsAbout }}</p>
       <p class="budget worth" *ngIf="cashText">{{ cashText }}</p>
       <p class="budget" *ngIf="limitText">{{ limitText }}</p>
       <p class="budget reserve" *ngIf="reserveText">{{ reserveText }}</p>
