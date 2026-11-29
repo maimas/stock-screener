@@ -228,6 +228,11 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
   it('says by the cases of a stock beyond what the tests saw that they fit it less well, and why at the pointer', () => {
     const deep = marked({below: TESTED_DEPTH_P95 + 3});
     const rare = computeSignal(deep, NOW)!.rareInTests;
+    // The whole sentence is said once, at the Swings cell; the cases of "Could add" give a one-line caveat (a review
+    // of the page's words, 2026-11-28, counted 71 words at a case's pointer).
+    expect(caseAt(deep).swingsTip).toContain(rare!);
+    expect(Object.entries(caseAt(deep)).filter(([key, value]) => key !== 'swingsTip' && value === rare).map(([key]) => key))
+      .withContext('nothing else hands the sentence to the cases').toEqual([]);
     for (const key of ['bad', 'typical', 'good'] as const) {
       expect(caseAt(deep).facts[key]?.value).withContext(key).toMatch(/ · beyond the tests$/);
       expect(caseAt(deep).facts[key]?.tip).withContext(key).toBe(rare);
