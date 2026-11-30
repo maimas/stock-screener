@@ -477,3 +477,22 @@ a:hover {
 .disclaimer {
   margin: 6px 0 0;
 }
+
+// The check wheel's section: that it is untested stands beside the title, quieter, as under "The business".
+.wheel-section h4 .note {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.tested-under-wheel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: var(--text-meta);
+}
+
+.tested-label {
+  color: var(--ink-2);
+}

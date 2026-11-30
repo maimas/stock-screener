@@ -306,7 +306,8 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     expect(groups).toEqual([
       ['about-stock', ['Why DIP BUY', 'Risk of this stock', 'Context, not part of the mark']],
       ['your-stake', ['Where it fits', 'What you own of it']],
-      ['dropped', ['Why it dropped']],
+      // The investor checklists on one round chart, under why it dropped (check-wheel/), headed as untested.
+      ['dropped', ['Why it dropped', 'The investor checklists, by theme · not tested, not part of the mark']],
       // The AI's own view (not tested, and headed so) in a column of its own: the owner, 2026-11-26, "AI view needs
       // to be in a new column so that it's cleaner UX".
       ['ai-view', ['AI view · not tested · on this stock alone']],

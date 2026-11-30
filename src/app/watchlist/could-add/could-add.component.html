@@ -326,7 +326,7 @@
         <!-- The ticked stocks side by side, a column a stock and a row a fact (the owner: "some sort of way of
              comparing them against each other"). Under the table, not with the answer above it: a tick must not
              move the table. It draws nothing while nothing is ticked. -->
-        <app-compare-ticked class="compare-block" [comparison]="comparison" [names]="names" (open)="open.emit($event)"></app-compare-ticked>
+        <app-compare-ticked class="compare-block" [comparison]="comparison" [names]="names" [stocks]="stocks" (open)="open.emit($event)"></app-compare-ticked>
         <!-- In sight, by the owner's word: when the three cases were tested, and that it can be worse. -->
         <p class="caveat" *ngIf="hasSizes">{{ casesLimit }}</p>
 

@@ -1,6 +1,14 @@
 <!-- The ticked stocks side by side. Figures and names only: the sentences are where the pointer rests. -->
 <section class="compare" *ngIf="comparison as shown" [attr.aria-label]="shown.title" [style.--stocks]="shown.symbols.length">
   <h3 class="compare-title" tabindex="-1">{{ shown.title }}</h3>
+  <!-- A small check wheel a stock, in the order of the columns: the same cells in the same places, so the shapes can
+       be compared. Side by side, never laid over each other. The investor checklists were not tested, and it says so. -->
+  <div class="wheels" *ngIf="wheels.length">
+    <p class="wheels-title">Investor checklists, by theme<span class="note"> · not tested; a cell a check, green passes, striped red fails, empty no data; the wedges' names are in a stock's details</span></p>
+    <div class="wheel-row">
+      <app-check-wheel *ngFor="let it of wheels; trackBy: trackByWheel" small [stock]="it.stock" [symbol]="it.symbol"></app-check-wheel>
+    </div>
+  </div>
   <!-- With many stocks ticked a part is wider than the box: it scrolls inside this block, the names of the rows
        staying in place, and the page does not. -->
   <div class="compare-scroll">

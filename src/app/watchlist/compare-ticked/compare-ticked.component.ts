@@ -2,6 +2,9 @@ import {ChangeDetectionStrategy, Component, EventEmitter, Input, Output} from "@
 import {NgForOf, NgIf} from "@angular/common";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {CompareRow, ComparePart, Comparison, FactCell} from "../case-against";
+import {Stock} from "../../api/microsoft-money.service";
+import {CheckWheelComponent} from "../check-wheel/check-wheel.component";
+import {wheelOf} from "../check-wheel/wheel";
 
 /**
  * The ticked stocks of "Could add", side by side: a column a stock, a row a fact.
@@ -24,7 +27,7 @@ import {CompareRow, ComparePart, Comparison, FactCell} from "../case-against";
   selector: "app-compare-ticked",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgIf, NgForOf, MatTooltipModule],
+  imports: [NgIf, NgForOf, MatTooltipModule, CheckWheelComponent],
   templateUrl: "./compare-ticked.component.html",
   styleUrls: ["./compare-ticked.component.scss"],
 })
@@ -33,6 +36,11 @@ export class CompareTickedComponent {
   @Input() comparison?: Comparison;
   /** The names of the companies, by symbol: each shows where the pointer rests on its symbol. */
   @Input() names: Record<string, string> = {};
+  /**
+   * The stocks by symbol: each ticked one gets a small check wheel (check-wheel/), in the order of the columns, so
+   * that shapes can be held against each other. None are drawn without them.
+   */
+  @Input() stocks: ReadonlyMap<string, Stock> = new Map();
   /** A symbol was clicked: open that stock's details. */
   @Output() open = new EventEmitter<string>();
 
@@ -61,6 +69,18 @@ export class CompareTickedComponent {
     const said = this.comparison.parts.flatMap(part => part.rows)
       .flatMap(row => row.cells[column]?.tip ? [`${row.label}: ${row.cells[column].tip}`] : []);
     return [...(name ? [name] : []), ...said].join('\n');
+  }
+
+  /** The ticked stocks that have a wheel, in the order of the columns; none when fewer than two have one. */
+  get wheels(): { symbol: string, stock: Stock }[] {
+    const shown = (this.comparison?.symbols ?? [])
+      .map(symbol => ({symbol, stock: this.stocks.get(symbol)!}))
+      .filter(it => !!it.stock && !!wheelOf(it.stock));
+    return shown.length >= 2 ? shown : [];
+  }
+
+  trackByWheel(_: number, it: { symbol: string }): string {
+    return it.symbol;
   }
 
   trackByText(_: number, text: string): string {
