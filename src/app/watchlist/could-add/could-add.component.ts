@@ -27,6 +27,9 @@ import {FACT_COLUMNS, FACT_HELP, FACTS_NOTE, StockFacts} from "../stock-facts";
 import {CASES_LIMIT, SEVERAL_FACTS} from "../evidence";
 import {againstCell, CASE_COLUMNS, CASE_HELP, COMPARE_NOTE, Comparison, sideBySide, StockCase} from "../case-against";
 import {CompareTickedComponent} from "../compare-ticked/compare-ticked.component";
+import {TestedChecksCellComponent} from "../cells/tested-checks/tested-checks-cell.component";
+import {TESTED_CHECKS_COLUMN, TESTED_CHECKS_HELP, TestedChecks, testedChecksOf} from "../tested-checks";
+import {signalFor} from "../signal";
 import {AiStep, PortfolioAiService} from "../portfolio-ai.service";
 import {
   AI_COLUMN, AI_COLUMN_HELP, AiCell, aiCellOf, aiFailureText, aiWaiting, AiWord, ASK_MIX, ASK_MIX_TIP, ASKING_MIX, candidateAsked, CandidateAsked,
@@ -78,6 +81,8 @@ type Row = {
   against: string
   /** How many such things there are, for a box too narrow for the tags; a dash for none. */
   againstCount: string
+  /** The investor checks that passed their tests (tested-checks.ts); nothing while the stock's numbers are not at hand. */
+  checks?: TestedChecks
 };
 
 /**
@@ -164,7 +169,7 @@ const RELOAD_MANY = 'Reload them with the button at the top of the page.';
 @Component({
   selector: "app-could-add",
   standalone: true,
-  imports: [NgIf, NgForOf, NgTemplateOutlet, MatCardModule, MatTooltipModule, SaysComponent, PurchaseFormComponent,
+  imports: [NgIf, NgForOf, NgTemplateOutlet, MatCardModule, MatTooltipModule, SaysComponent, PurchaseFormComponent, TestedChecksCellComponent,
     PurchasesFormComponent, AboutComponent, MatIconModule, CompareTickedComponent, OrderPlaceComponent],
   templateUrl: "./could-add.component.html",
   styleUrls: ["./could-add.component.scss"]
@@ -449,6 +454,10 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
   readonly compareNote = COMPARE_NOTE;
   /** The page handed in the case of at least one row: the table then has those two columns. */
   hasStockCases = false;
+  /** The column of the tested investor checks, shown once a row's stock is at hand to work them out from. */
+  hasChecks = false;
+  readonly checksColumn = TESTED_CHECKS_COLUMN;
+  readonly checksHelp = TESTED_CHECKS_HELP;
   /** The ticked stocks side by side, in the order of the rows; none while nothing is ticked. Kept until the ticks, the order or the cases change. */
   comparison?: Comparison;
   /** Under the lines about what is ticked: that ticks are not kept. */
@@ -935,7 +944,7 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
     }
     const fresh = this.recommendations.map((it): Row => ({
       symbol: it.symbol, isNew: this.fresh.has(it.symbol), owned: false, cases: it.cases, facts: this.facts[it.symbol],
-      stockCase: this.cases[it.symbol], against: againstSaid(this.cases[it.symbol]), againstCount: againstCounted(this.cases[it.symbol]),
+      stockCase: this.cases[it.symbol], against: againstSaid(this.cases[it.symbol]), againstCount: againstCounted(this.cases[it.symbol]), checks: this.checksOf(it.symbol),
       share: it.size ? shareText(it.size.sharePercent) : '', dollars: it.size ? money(it.size.dollars) : '', alone: it.size?.dollars,
       capped: !!it.size?.capped, sizeTip: it.size ? sizeTip(it.size, !!it.cases.losingMoney) : '',
       bad: it.size ? signedWholeMoney(-it.size.loss) : '', badTip: it.size ? badCaseTip(it.cases) : '',
@@ -954,7 +963,7 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
       const held = this.sizing?.holdings.find(holding => holding.symbol === it.symbol);
       return !held?.cases ? [] : [{
         symbol: it.symbol, isNew: this.fresh.has(it.symbol), owned: true, cases: held.cases, facts: this.facts[it.symbol],
-        stockCase: this.cases[it.symbol], against: againstSaid(this.cases[it.symbol]), againstCount: againstCounted(this.cases[it.symbol]),
+        stockCase: this.cases[it.symbol], against: againstSaid(this.cases[it.symbol]), againstCount: againstCounted(this.cases[it.symbol]), checks: this.checksOf(it.symbol),
         share: `add ${shareText(it.sharePercent)}`, dollars: money(it.dollars), alone: it.dollars, capped: it.capped, sizeTip: ADD_TEXT,
         bad: signedWholeMoney(-it.loss), badTip: badCaseTip(held.cases), good: signedWholeMoney(it.gain), goodTip: goodCaseTip(held.cases),
         typical: signedWholeMoney(it.dollars * held.cases.typicalPercent / 100), typicalTip: typicalCaseTip(held.cases),
@@ -969,6 +978,7 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
     this.showFitNote = fresh.some(row => row.sector !== '' || row.moves !== '');
     this.hasFacts = this.rows.some(row => !!row.facts);
     this.hasStockCases = this.rows.some(row => !!row.stockCase);
+    this.hasChecks = this.rows.some(row => !!row.checks);
     this.canRecord = this.rows.some(row => this.prices[row.symbol] > 0);
     this.sizeNote = this.hasSizes ? SIZE_RULES : sizesWait ? '' : NO_SIZE_NOTE;
     this.lead = couldAddLead(fresh.length, this.portfolio, more.length);
@@ -996,10 +1006,16 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
     this.splitTheCash();
   }
 
+  /** A row's tested investor checks, from the page's stock; every row of the box is marked DIP BUY. */
+  private checksOf(symbol: string): TestedChecks | undefined {
+    const stock = this.stocks.get(symbol);
+    return stock ? testedChecksOf(stock, signalFor(stock)) : undefined;
+  }
+
   /** How many columns the table has now: the heading over the owned rows spans them all. */
   get columnCount(): number {
     // With sizes: the tick box, "Size", and the bad, the typical and the good case.
-    return 1 + (this.hasGroups ? 1 : 0) + (this.hasAi ? 1 : 0) + (this.hasFacts ? 4 : 0) + (this.hasStockCases ? 2 : 0) + (this.hasSizes ? 5 : 0) + (this.cashColumn ? 1 : 0)
+    return 1 + (this.hasGroups ? 1 : 0) + (this.hasAi ? 1 : 0) + (this.hasFacts ? 4 : 0) + (this.hasStockCases ? 2 : 0) + (this.hasChecks ? 1 : 0) + (this.hasSizes ? 5 : 0) + (this.cashColumn ? 1 : 0)
       + (this.hasFit ? 2 : 0) + (this.canRecord ? 1 : 0);
   }
 

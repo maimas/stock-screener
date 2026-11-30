@@ -332,6 +332,10 @@
   <app-signal-cell [signal]="templateData.signal" [noVerdict]="templateData.noVerdict" [losing]="templateData.losing"></app-signal-cell>
 </ng-template>
 
+<ng-template #testedChecksCellTemplate let-templateData="templateData">
+  <app-tested-checks-cell [checks]="templateData.checks"></app-tested-checks-cell>
+</ng-template>
+
 <ng-template #earningsDateCellTemplate let-templateData="templateData">
   <app-earnings-date-cell [date]="templateData.date" [days]="templateData.days"
                           [reported]="templateData.reported"></app-earnings-date-cell>
