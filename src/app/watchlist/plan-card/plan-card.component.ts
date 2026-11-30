@@ -3,15 +3,14 @@ import {NgForOf, NgIf} from "@angular/common";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {asks, PlanItem, PlanStep, saidInRows, StepKind, toDoVerbs} from "../plan";
 import {testedStrip} from "../tested-strip";
-import {COULD_ADD} from "../recommendations";
 import {MOVE_TITLE} from "../buy-move/move-view";
 
 /** How the line about what changed starts on a day nothing did (whats-new.ts writes it). */
 const NOTHING_CHANGED = 'Nothing changed';
 
 /** The boxes a sentence can name, as the plan's sentences write them (in quotes), and where each name leads. */
-type Box = 'could-add' | 'buy-move';
-const BOX_NAMES: [string, Box][] = [[`"${COULD_ADD}"`, 'could-add'], [`"${MOVE_TITLE}"`, 'buy-move']];
+type Box = 'buy-move';
+const BOX_NAMES: [string, Box][] = [[`"${MOVE_TITLE}"`, 'buy-move']];
 
 /** A piece of a step's sentence: plain words, or a box's name that leads to that box. */
 export type SentencePart = { text: string, box?: Box };
@@ -61,8 +60,6 @@ export class PlanCardComponent {
   @Output() open = new EventEmitter<string>();
   /** Show how the plan was tested (the box at the bottom of the page). */
   @Output() tests = new EventEmitter<void>();
-  /** Show the "Could add" box, which the BUY line points to: on a laptop it is two screens down. */
-  @Output() couldAdd = new EventEmitter<void>();
   /** Show "This week's buy", which the BUY line names beside "Could add" (a review, 2026-11-29: only one was a way there). */
   @Output() buyMove = new EventEmitter<void>();
 
@@ -172,7 +169,7 @@ export class PlanCardComponent {
 
   /** A box's name pressed: the page brings that box into view. */
   goTo(box: Box): void {
-    (box === 'buy-move' ? this.buyMove : this.couldAdd).emit();
+    this.buyMove.emit();
   }
 
   trackByPart(index: number, part: SentencePart): string {

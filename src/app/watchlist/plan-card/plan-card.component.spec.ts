@@ -162,43 +162,23 @@ describe('PlanCardComponent, as shown', () => {
     expect(verbs(el)).toEqual([]);
   });
 
-  // On a laptop the box the BUY line points to is two screens down. Its name in the sentence is the way there;
-  // the sentence itself reads as it did.
-  it('makes the name of the "Could add" box, where a line says it, a jump to that box', () => {
+  // A line that names "This week's buy" in quotes makes the name the way there; the sentence reads as it did. (Until
+  // 2026-11-29 a line could also name "Could add", a box that is folded into "This week's buy".)
+  it('makes the name of "This week\'s buy", where a line says it, a jump to that box', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: "Could add" sizes each, "This week\'s buy" picks.';
+    const sentence = '2 stocks could be added: "This week\'s buy" picks among them and sizes each.';
     Object.assign(fixture.componentInstance, {steps: [{...step('buy'), text: sentence}, step('timing')]});
     let asked = 0;
-    fixture.componentInstance.couldAdd.subscribe(() => asked++);
+    fixture.componentInstance.buyMove.subscribe(() => asked++);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const lines = Array.from(el.querySelectorAll('.step .text'));
     expect(lines.map(it => it.textContent?.replace(/\s+/g, ' ').trim())).toEqual([sentence, 'What to do.']);
-
     const jump = lines[0].querySelector('button') as HTMLButtonElement;
-    expect(jump.textContent?.trim()).toBe('"Could add"');
+    expect(jump.textContent?.trim()).toBe('"This week\'s buy"');
     expect(lines[1].querySelector('button')).withContext('a line that names no box has nothing to press').toBeNull();
     jump.click();
     expect(asked).toBe(1);
-  });
-
-  // A review (2026-11-29): the BUY line names both boxes, and only "Could add" led anywhere. Since that day the other
-  // box is "This week's buy", first on the view.
-  it('makes "This week\'s buy" in the same sentence a jump to that box too', () => {
-    const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: "Could add" sizes each, "This week\'s buy" picks.';
-    Object.assign(fixture.componentInstance, {steps: [{...step('buy'), text: sentence}]});
-    const asked: string[] = [];
-    fixture.componentInstance.couldAdd.subscribe(() => asked.push('could add'));
-    fixture.componentInstance.buyMove.subscribe(() => asked.push('this week\'s buy'));
-    fixture.detectChanges();
-    const line: HTMLElement = fixture.nativeElement.querySelector('.step .text');
-    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
-    const jumps = Array.from(line.querySelectorAll('button.jump')) as HTMLButtonElement[];
-    expect(jumps.map(it => it.textContent?.trim())).toEqual(['"Could add"', '"This week\'s buy"']);
-    jumps[1].click();
-    jumps[0].click();
-    expect(asked).toEqual(['this week\'s buy', 'could add']);
   });
 
   // With no room for larger type, colour is what makes the lead the first thing seen: each verb in it wears the
@@ -217,7 +197,7 @@ describe('PlanCardComponent, as shown', () => {
   // between a press and its release can be clicked, and the same fault had made a table of the Watchlist dead.
   it('builds nothing anew when the page is looked at again: the lead, the lines and their stocks stay the same nodes', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: "Could add" sizes each, "This week\'s buy" picks.';
+    const sentence = '2 stocks could be added: "This week\'s buy" picks among them and sizes each.';
     Object.assign(fixture.componentInstance, {
       steps: [{...step('trim'), items: [{symbol: 'ACME', label: 'keep $590'}]}, step('timing'), {...step('buy'), text: sentence}],
     });
@@ -225,7 +205,7 @@ describe('PlanCardComponent, as shown', () => {
     const el: HTMLElement = fixture.nativeElement;
     const nodes = () => Array.from(el.querySelectorAll('.count .lead-verb, .step, .step .item, .step .text, .step .jump'));
     const before = nodes();
-    expect(before.length).withContext('two verbs, three lines with their sentences, one stock, two jumps').toBe(11);
+    expect(before.length).withContext('two verbs, three lines with their sentences, one stock, one jump').toBe(10);
     let changed = 0;
     const watch = new MutationObserver(records => changed += records.reduce((sum, it) => sum + it.addedNodes.length + it.removedNodes.length, 0));
     watch.observe(el, {childList: true, subtree: true});

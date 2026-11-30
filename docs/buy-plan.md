@@ -137,7 +137,7 @@ stock's details (one name per fact). "Against" on the row gathers what speaks ag
 the tests saw, results within 21 days (an event risk), a plan step against buying more of it.
 
 **Other ways to split the same money**: the move shown first ("The engine's split", "The AI's split" or "Your
-amounts"), with the headline's own figures; then the same money over the same stocks as "Could add" sizes (each
+amounts"), with the headline's own figures; then the same money over the same stocks by "App's split" (each
 stock's own bad case costs the same), equal dollars, by own swings and one bet per group (`alternativesOf`). It was
 the plan's for every portfolio together, whose bad case differed from the headline's (a review, 2026-11-29). The
 shadow books keep the plan's own alternatives, named as before.

@@ -17,6 +17,11 @@ import {LOSS_RISK_RATIO} from "./loss-risk";
  */
 export const PLAN_BOX = 'Your plan today';
 /**
+ * Where a portfolio's settings are entered since 2026-11-29: the bar at the top of the Portfolio view (they stood in a
+ * box named "Your plan today"). What a sentence says in place of naming a box.
+ */
+export const SETTINGS_PLACE = 'the bar at the top of the Portfolio view';
+/**
  * What the page calls the user's loss budget: a field at the top of that box, which the plan points to by name.
  * In the texts it is "your limit".
  */

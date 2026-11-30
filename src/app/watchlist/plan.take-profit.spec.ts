@@ -159,7 +159,7 @@ describe('planSteps with a level for taking a profit', () => {
 
   it('explains each line with both sides of the test, and says where the level is set and which stocks it counts for', () => {
     const list = steps({holdings: [up, under], takeProfit: {percent: 15}});
-    const asSet = 'the level you set in the "Your plan today" box, under "Take a profit at". ' +
+    const asSet = 'the level you set in the bar at the top of the Portfolio view, under "Take a profit at". ' +
       'It counts for a stock you bought as a DIP BUY, in its first 6 months.';
     const stillKeep = ' The plan still says KEEP: the level is your own, and so is the decision.';
     // What the test found comes first; then what the line is about and where the level was set.

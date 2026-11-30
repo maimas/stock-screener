@@ -327,7 +327,7 @@ describe('the sentences of the "Could add" box', () => {
 
   it('says how to get sizes while the portfolio is worth nothing', () => {
     expect(NO_SIZE_NOTE).toBe(
-      'This portfolio is worth nothing yet, so there is nothing to take a share of. Enter its cash in the "Your plan today" box to ' +
+      'This portfolio is worth nothing yet, so there is nothing to take a share of. Enter its cash in the bar at the top of the Portfolio view to ' +
       'see a size for each.');
   });
 
@@ -495,7 +495,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   });
   const three = [part({symbol: 'AAA'}), part({symbol: 'BBB'}), part({symbol: 'CCC'})];
   const ONE_SHORT = 'The one you ticked is $2,013 short of its size. Your $1,000 covers a part of that.';
-  const CASH_SOURCE = 'The cash is what you entered under "Cash" in the "Your plan today" box.';
+  const CASH_SOURCE = 'The cash is what you entered under "Cash" in the bar at the top of the Portfolio view.';
   const BAD_CASE = 'A bad half-year for every DIP BUY at once: −$2,790 today, −$3,200 after. ' +
     'More of your money would be in stocks, and cash cannot fall.';
 
@@ -513,7 +513,7 @@ describe('the sentences of the cash split in "Could add"', () => {
   });
 
   it('says where to enter the cash when the portfolio has none', () => {
-    const none = 'No cash to split yet: enter it in the "Your plan today" box, under "Cash".';
+    const none = 'No cash to split yet: enter it in the bar at the top of the Portfolio view, under "Cash".';
     expect(tickHint(undefined)).toBe(none);
     expect(tickHint(0)).toBe(none);
   });
@@ -528,10 +528,10 @@ describe('the sentences of the cash split in "Could add"', () => {
   // "There is nothing to split yet" over a box that offers money to split would not be the whole truth.
   it('names the other way to have something to split, when the plan says to sell some of a stock and that is not counted', () => {
     expect(tickHint(0, 0, true)).toBe(
-      'No cash to split yet: enter it in the "Your plan today" box, under "Cash", or tick "Count that money in the split".');
+      'No cash to split yet: enter it in the bar at the top of the Portfolio view, under "Cash", or tick "Count that money in the split".');
     expect(tickHint(1000, 0, true)).withContext('with cash there is something to split: the hint stays as it is').toBe(tickHint(1000));
     expect(splitLines(split({parts: three, cash: 0, gap: 13896, placed: 0, stocksAfter: 3, togetherLossAfter: 2790}), {offered: true})).toEqual([
-      'You ticked 3, but this portfolio has no cash to split. Enter it in the "Your plan today" box, under "Cash", ' +
+      'You ticked 3, but this portfolio has no cash to split. Enter it in the bar at the top of the Portfolio view, under "Cash", ' +
       'or tick "Count that money in the split".',
     ]);
   });
@@ -697,7 +697,7 @@ describe('the sentences of the cash split in "Could add"', () => {
     // Where the sentences had one line that said why nothing is split, that line is the answer: no figures.
     it('gives the one sentence in place of figures when nothing is split, or nothing is short', () => {
       expect(splitFacts(split({parts: three, cash: 0, gap: 13896, placed: 0, stocksAfter: 3, togetherLossAfter: 2790}))).toEqual({
-        facts: [], instead: 'You ticked 3, but this portfolio has no cash to split. Enter it in the "Your plan today" box, under "Cash".',
+        facts: [], instead: 'You ticked 3, but this portfolio has no cash to split. Enter it in the bar at the top of the Portfolio view, under "Cash".',
       });
       const none = part({gap: 0, dollars: 0, bound: 'none', loss: 0, gain: 0});
       expect(splitFacts(split({parts: [none], gap: 0, placed: 0, left: 1000, stocksAfter: 3, togetherLossAfter: 2790}))).toEqual({
@@ -720,7 +720,7 @@ describe('the sentences of the cash split in "Could add"', () => {
 
   it('says only that there is no cash to split, and where to enter it, when there is none', () => {
     expect(splitLines(split({parts: three, cash: 0, gap: 13896, placed: 0, stocksAfter: 3, togetherLossAfter: 2790}))).toEqual([
-      'You ticked 3, but this portfolio has no cash to split. Enter it in the "Your plan today" box, under "Cash".',
+      'You ticked 3, but this portfolio has no cash to split. Enter it in the bar at the top of the Portfolio view, under "Cash".',
     ]);
   });
 
@@ -847,7 +847,7 @@ describe('the sentences of the cash split in "Could add"', () => {
     expect(lines[0]).toBe(
       'The one you ticked is $4,000 short of its size. Your $2,780 (your cash and what selling would free) covers a part of that.');
     expect(lines[lines.length - 1]).toBe(
-      'The cash is what you entered under "Cash" in the "Your plan today" box; $1,780 of the $2,780 is what SELL SOME would free.');
+      'The cash is what you entered under "Cash" in the bar at the top of the Portfolio view; $1,780 of the $2,780 is what SELL SOME would free.');
     const atItsShare = split({parts: [part({owned: true, gap: 0, dollars: 0, bound: 'none'})], cash: 2780.49, gap: 0, placed: 0, left: 2780.49});
     expect(splitLines(atItsShare, {freed: 1780.49})[0]).withContext('nothing ticked is short of anything').toBe(
       'The one you ticked is at its size already, so none of your $2,780 (your cash and what selling would free) goes to it.');
@@ -945,7 +945,7 @@ describe('the sentences of the cash split in "Could add"', () => {
     // With no cash entered, "enter it" alone would mislead: any cash up to what is kept still leaves nothing to split.
     it('says in the hint that only cash above what is kept is split, when no cash is entered', () => {
       const none = 'No cash to split yet, and only cash above the $2,000 you keep outside stocks is split: ' +
-        'enter it in the "Your plan today" box, under "Cash"';
+        'enter it in the bar at the top of the Portfolio view, under "Cash"';
       expect(tickHint(0, 0, false, 2000)).toBe(`${none}.`);
       expect(tickHint(undefined, 0, true, 2000)).withContext('a sale is on offer').toBe(`${none}, or tick "Count that money in the split".`);
     });
@@ -967,7 +967,7 @@ describe('the sentences of the cash split in "Could add"', () => {
       expect(lines[0]).toBe(
         'The one you ticked is $2,013 short of its size. Your $1,000 (your cash above the $2,000 you keep outside stocks) covers a part of that.');
       expect(lines[lines.length - 1]).toBe(
-        'The cash is what you entered under "Cash" in the "Your plan today" box; $2,000 of it stays outside stocks, as you set under ' +
+        'The cash is what you entered under "Cash" in the bar at the top of the Portfolio view; $2,000 of it stays outside stocks, as you set under ' +
         '"Keep outside stocks".');
     });
 
@@ -979,7 +979,7 @@ describe('the sentences of the cash split in "Could add"', () => {
         'The one you ticked is $2,013 short of its size. Your $2,500 (your cash and what selling would free, above the $2,000 you keep ' +
         'outside stocks) covers all of it, and $487 more would be left as cash.');
       expect(both[both.length - 1]).toBe(
-        'The cash is what you entered under "Cash" in the "Your plan today" box, and $1,500 is what SELL SOME would free; $2,000 of the two ' +
+        'The cash is what you entered under "Cash" in the bar at the top of the Portfolio view, and $1,500 is what SELL SOME would free; $2,000 of the two ' +
         'stays outside stocks, as you set under "Keep outside stocks".');
       // No cash, $3,000 freed, $2,000 kept: $1,000 to split.
       const freedOnly = splitLines(split(), {keep: 2000, cash: 0, freed: 3000});
@@ -1012,10 +1012,10 @@ describe('the sentences of the cash split in "Could add"', () => {
       ]);
       expect(splitLines(nothing, {keep: 2000, cash: 0})).withContext('no money at all').toEqual([
         'You ticked 1, but this portfolio has no cash to split, and only cash above the $2,000 you keep outside stocks is split. ' +
-        'Enter it in the "Your plan today" box, under "Cash".',
+        'Enter it in the bar at the top of the Portfolio view, under "Cash".',
       ]);
       expect(splitLines(nothing, {cash: 0})).withContext('no money and nothing kept: as before').toEqual([
-        'You ticked 1, but this portfolio has no cash to split. Enter it in the "Your plan today" box, under "Cash".',
+        'You ticked 1, but this portfolio has no cash to split. Enter it in the bar at the top of the Portfolio view, under "Cash".',
       ]);
     });
   });

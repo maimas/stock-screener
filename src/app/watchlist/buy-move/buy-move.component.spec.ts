@@ -318,7 +318,150 @@ describe('BuyMoveComponent', () => {
     show([{...first, cash: 0}, {...second, cash: 0}]);
     expect(all('.headline li.answer .line')[0].textContent).toBe('Buy nothing this week');
     expect(all('.headline li.nothing')[0].textContent).toContain('No cash to use');
-    expect(all('table.lines').length).toBe(0);
+    expect(all('table.lines:not(.left-lines)').length).withContext('no picks; the candidates stay in sight under "Left out"').toBe(0);
+  });
+
+  // "Could add" is folded into the box (the owner, 2026-11-29: "Fold it in"): the stocks the buy leaves out are rows
+  // under the portfolios' parts, each with why, "Put back" and "Add"; there is one set of columns and no choice of them
+  // ("the key and all columns don't make sense in the portfolio - consolidate the info and remove the buttons").
+  describe('the stocks left out, and "Add" in a row', () => {
+    const fold = () => all('.left-title button.fold')[0];
+    const leftRows = () => all('table.left-lines tbody tr[data-symbol]');
+    const symbolOf = (row: HTMLElement) => row.querySelector('th .symbol')!.textContent!.trim();
+    const firstPick = () => all('table.lines:not(.left-lines) tbody tr[data-symbol]')[0];
+
+    it('lists them as one table after the portfolios\' parts, closed until asked for', () => {
+      const symbol = symbolOf(firstPick());
+      box.leave(symbol);
+      fixture.detectChanges();
+      expect(fold().textContent!.replace(/\s+/g, ' ').trim()).toBe('▸ Left out (1)');
+      expect(fold().getAttribute('aria-expanded')).toBe('false');
+      expect(leftRows().length).toBe(0);
+      const parts = all('section.account');
+      expect(parts[parts.length - 1].compareDocumentPosition(all('section.left-out')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fold().click();
+      fixture.detectChanges();
+      expect(leftRows().map(symbolOf)).toEqual([symbol]);
+      expect(all('table.left-lines thead th').map(th => th.textContent!.trim()).slice(0, 4)).toEqual(['Stock', 'Why', 'Against', 'Group']);
+      expect(leftRows()[0].querySelector('td.why')!.textContent!.trim().length).toBeGreaterThan(5);
+    });
+
+    it('has no choice of columns', () => {
+      expect(all('mat-button-toggle').length).toBe(0);
+      expect(text()).not.toContain('All columns');
+    });
+
+    it('puts a stock back from its row', () => {
+      const symbol = symbolOf(firstPick());
+      box.leave(symbol);
+      fixture.detectChanges();
+      fold().click();
+      fixture.detectChanges();
+      (leftRows()[0].querySelector('button.put-back') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(all('section.left-out').length).toBe(0);
+      expect(all('table.lines:not(.left-lines) tbody tr[data-symbol]').map(symbolOf)).toContain(symbol);
+    });
+
+    it('opens when the buy buys nothing', () => {
+      show([{...first, cash: 0}, {...second, cash: 0}]);
+      expect(fold().getAttribute('aria-expanded')).toBe('true');
+      expect(leftRows().length).toBe(4);
+    });
+
+    it('opens the purchase form under a pick\'s row with "Add", filled in with its amount, and records into that row\'s portfolio', () => {
+      const said: { id: string, trades: { symbol: string }[] }[] = [];
+      box.trades.subscribe(it => said.push(it));
+      const row = all('section.account[data-account="p2"] table.lines tbody tr[data-symbol]')[0];
+      const symbol = symbolOf(row);
+      const add = row.querySelector('button.add') as HTMLButtonElement;
+      expect(add.getAttribute('aria-label')).toBe(`Add ${symbol}: record a purchase you made`);
+      add.click();
+      fixture.detectChanges();
+      const formRow = row.nextElementSibling as HTMLElement;
+      expect(formRow.classList).toContain('form-row');
+      const form = formRow.querySelector('app-purchase-form')!;
+      expect(form).not.toBeNull();
+      expect(add.getAttribute('aria-expanded')).toBe('true');
+      box.bought('p2', {symbol, holding: {symbol, shares: 2, price: 50}, cashChange: -100, text: `Bought 2 shares of ${symbol} at 50.00.`});
+      fixture.detectChanges();
+      expect(said.map(it => [it.id, it.trades.map(t => t.symbol)])).toEqual([['p2', [symbol]]]);
+      expect(all('tr.form-row').length).toBe(0);
+    });
+
+    it('records a left-out stock\'s purchase into the portfolio shown', () => {
+      const said: { id: string }[] = [];
+      box.trades.subscribe(it => said.push(it));
+      const symbol = symbolOf(firstPick());
+      box.leave(symbol);
+      fixture.detectChanges();
+      fold().click();
+      fixture.detectChanges();
+      (leftRows()[0].querySelector('button.add') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(leftRows()[0].nextElementSibling!.querySelector('app-purchase-form')).not.toBeNull();
+      box.bought(box.shownId, {symbol, holding: {symbol, shares: 1, price: 50}, cashChange: -50, text: 'Bought.'});
+      expect(said.map(it => it.id)).toEqual(['p1']);
+    });
+
+    it('opens every angle on a stock left out, its tested cases in percent, never as "$0"', () => {
+      const symbol = symbolOf(firstPick());
+      box.leave(symbol);
+      fixture.detectChanges();
+      fold().click();
+      fixture.detectChanges();
+      (leftRows()[0].querySelector('button.angles-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const angles = leftRows()[0].nextElementSibling as HTMLElement;
+      expect(angles.classList).toContain('angles-row');
+      expect(angles.textContent).toContain('DIP BUY');
+      expect(angles.textContent).not.toContain('$0');
+    });
+
+    it('lists the candidates with "Add" before the portfolio has any cash, and says what is missing', () => {
+      show([{id: 'p1', name: 'First', recommendations: recommendations.slice(0, 2)}]);
+      expect(text()).toContain('Enter your cash to see what to buy.');
+      expect(fold().textContent!.replace(/\s+/g, ' ').trim()).toBe('▾ Marked DIP BUY (2)');
+      expect(leftRows().map(symbolOf)).toEqual(['AAA', 'BBB']);
+      expect(leftRows().every(row => !!row.querySelector('button.add'))).toBeTrue();
+      expect(leftRows()[0].querySelector('button.put-back')).toBeNull();
+    });
+
+    it('names the stocks that could not be checked today: they are in no table', () => {
+      box.unchecked = ['YYY', 'ZZZ'];
+      fixture.detectChanges();
+      expect(all('p.unchecked')[0].textContent).toBe('Not checked today: YYY and ZZZ, marked DIP BUY when last checked. ' +
+        'Their figures did not load, so they are in no table here. Reload them with the button at the top.');
+    });
+
+    // The investor checks that passed their own tests (tested-checks.ts) stood in a column of "Could add". Here they are
+    // tags after a row's reason, in the tested mark's colours, and angles of their own under "Every angle".
+    it('says the tested investor checks a stock passes after its reason, and among its angles; nothing for a stock that passes none', () => {
+      const symbol = symbolOf(firstPick());
+      expect(all('.check-tag').length).withContext('these made-up stocks pass neither check').toBe(0);
+      const passes = {checks: [{id: 'quality' as const, tag: 'Quality: fewer deep falls in tests', text: 'In the test, such dips fell hard less often.'}], tip: ''};
+      spyOn(box, 'checksOf').and.callFake((asked: string) => asked === symbol ? passes : undefined);
+      box.ngOnChanges();
+      fixture.detectChanges();
+      const row = all(`table.lines tbody tr[data-symbol="${symbol}"]`)[0];
+      expect(Array.from(row.querySelectorAll('td.why .check-tag')).map(it => it.textContent)).toEqual(['Quality: fewer deep falls in tests']);
+      expect(all('.check-tag').length).toBe(1);
+      (row.querySelector('button.angles-toggle') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const tested = (row.nextElementSibling as HTMLElement).querySelector('.angle-group[data-tag="Tested"]')!;
+      expect(tested.textContent).toContain('Tested check');
+      expect(tested.textContent).toContain('Quality: fewer deep falls in tests');
+    });
+
+    it('marks a stock that got its mark today', () => {
+      const symbol = symbolOf(firstPick());
+      box.fresh = new Set([symbol]);
+      box.leave(symbol);
+      fixture.detectChanges();
+      fold().click();
+      fixture.detectChanges();
+      expect(leftRows()[0].querySelector('.new-mark')!.textContent).toBe('new');
+    });
   });
 
   describe('the AI\'s move', () => {

@@ -1,5 +1,5 @@
-import {Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Optional, Output, ViewChild} from "@angular/core";
-import {Subscription} from "rxjs";
+import {Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Optional, Output, ViewChild} from "@angular/core";
+import {map, Observable, Subscription} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {NgForOf, NgIf, NgTemplateOutlet} from "@angular/common";
 import {FormsModule} from "@angular/forms";
@@ -14,7 +14,9 @@ import {PortfolioView, PositionRow} from "../portfolio-view";
 import {asks, HoldingPlan, holdingPlans, PlanStep, saidInRows, StepKind} from "../plan";
 import {CASES_CARD_NOTE, CASES_LIMIT, EVIDENCE, severalCardNote, takeProfitBrief, takeProfitFigures, takeProfitOffer} from "../evidence";
 import {CASH_LABEL, DEFAULT_LIMIT_PERCENT, KEEP_OUT_LABEL, LIMIT_LABEL, NO_GAP_UNDER, OWN_TABLE, PLAN_BOX, TAKE_PROFIT_LABEL} from "../sizing";
-import {COULD_ADD, Fact, LOSING_MONEY_TIP} from "../recommendations";
+import {Fact, LOSING_MONEY_TIP, sizingFor} from "../recommendations";
+import {oneBetOf} from "../concentration";
+import {portfolioAsked, StandsRequest} from "../portfolio-ai";
 import {money, shareCount, shareText, signedMoney, signedPercent, signedWholeMoney} from "../format";
 import {againstMarket, againstMarketFacts, againstMarketLines} from "../market-compare";
 import {DEFAULT_SORT, positionKey, readsFromTheTop, RowSort, SortColumn, sortedRows} from "../position-sort";
@@ -87,7 +89,7 @@ export const MARKET_SINCE_HELP = 'What the market (the S&P 500, an index of 500 
   templateUrl: "./positions-card.component.html",
   styleUrls: ["./positions-card.component.scss"]
 })
-export class PositionsCardComponent implements OnInit, OnDestroy {
+export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   /** Every portfolio and which one is shown. */
   @Input() book!: PortfolioBook;
   /** The portfolio being shown. */
@@ -233,6 +235,67 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.aiWatch?.unsubscribe();
+    this.withdrawQuestion();
+  }
+
+  ngOnChanges(): void {
+    this.offerQuestion();
+  }
+
+  // ---- The question to the AI about this portfolio (it was put together by "Could add", which is folded away) ----
+
+  private offered?: { portfolio: string, build: () => Observable<StandsRequest | undefined> };
+
+  /**
+   * "What you own" offers the AI's service the question about the portfolio shown, once it holds stocks the page
+   * knows: the bar's "Ask the AI" asks with it. Offered by the placement that shows the holdings, for one portfolio
+   * at a time.
+   */
+  private offerQuestion(): void {
+    const id = this.book?.active;
+    const can = this.part !== 'bar' && !!this.ai && !!id && this.stockMap.size > 0 && (this.view?.rows.length ?? 0) > 0;
+    if (can && this.offered?.portfolio === id) {
+      return;
+    }
+    this.withdrawQuestion();
+    if (can && id) {
+      const build = () => this.standsRequest(id);
+      this.offered = {portfolio: id, build};
+      this.ai!.offer(id, build);
+    }
+  }
+
+  private withdrawQuestion(): void {
+    if (this.offered) {
+      this.ai?.withdraw(this.offered.portfolio, this.offered.build);
+      this.offered = undefined;
+    }
+  }
+
+  /**
+   * What the AI is told about this portfolio: each holding as a share of it, with its gain in %, the cash as a share,
+   * the limit. Never dollars, never the portfolio's name. No stock to add is sent: what to buy is the buy's own AI.
+   */
+  private standsRequest(id: string): Observable<StandsRequest | undefined> {
+    return this.ai!.context().pipe(map(context => {
+      const sizing = sizingFor(this.view);
+      const held = sizing?.holdings ?? [];
+      const weighted = held.flatMap(it => {
+        const stock = this.stockMap.get(it.symbol);
+        return stock && it.value > 0 ? [{stock, value: it.value}] : [];
+      });
+      const part = portfolioAsked({
+        portfolio: id,
+        held: held.map(it => {
+          const position = this.portfolio.positions[it.symbol];
+          const paid = position ? position.shares * position.price : 0;
+          return {symbol: it.symbol, value: it.value, gainPercent: paid > 0 ? (it.value / paid - 1) * 100 : undefined};
+        }),
+        worth: sizing?.portfolioValue, cash: this.portfolio.cash, limitPercent: sizing?.limitPercent,
+        bets: oneBetOf(weighted).bets, stocks: this.stockMap, tied: this.groups, now: new Date(), context,
+      });
+      return part.holdings.length ? {...part, candidates: []} : undefined;
+    }));
   }
 
   /** What the AI said last of the portfolio shown; none until it is asked. */
@@ -427,7 +490,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   /** The third field: a second limit of the user's own, the share of the portfolio to keep in cash. */
   readonly keepLabel = KEEP_OUT_LABEL;
   readonly keepTooltip = 'The share of this portfolio you want to keep in cash, whatever the plan offers: cash is the part that ' +
-    `cannot fall with your stocks. The plan says when you are under it, and the split in "${COULD_ADD}" leaves that money unspent. ` +
+    `cannot fall with your stocks. The plan says when you are under it, and "${MOVE_TITLE}" leaves that money unspent. ` +
     'Leave it empty to keep nothing back.';
   readonly cashTooltip = 'The cash in this account. The portfolio is worth your stocks at today\'s prices plus this cash. ' +
     'The sizes in the plan are shares of that worth; they do not depend on how much of it is cash.';
@@ -526,6 +589,24 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   /** For a heading's arrow: which way its column goes in the order, the first key or a later one; null for no key. */
   wayOf(column: OwnColumn): 'asc' | 'desc' | null {
     return directionIn(this.orders, column) ?? null;
+  }
+
+  /**
+   * Whether a row ends with the button that removes its holding: always in "What you own" on the Portfolio view,
+   * which has one set of columns and no choice of them (the owner, 2026-11-29: "consolidate the info and remove the
+   * buttons").
+   */
+  get showsRemove(): boolean {
+    return this.allColumns || this.part === 'own';
+  }
+
+  /** At the pointer on a holding's value: how it was bought. "60 shares · paid 60.00 a share · 65.20 now · bought Oct 15, 2026". */
+  boughtTip(row: PositionRow): string {
+    const position = row.view.position, now = row.view.price;
+    return [
+      `${shareCount(position.shares)} ${position.shares === 1 ? 'share' : 'shares'}`, `paid ${position.price.toFixed(2)} a share`,
+      ...(now === undefined ? [] : [`${now.toFixed(2)} now`]), ...(position.day ? [`bought ${this.day(row)}`] : []),
+    ].join(' · ');
   }
 
   /** A click on "Key columns" or "All columns": shown at once, and the page is told, so the lists follow. */
@@ -763,7 +844,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   }
 
   get totalsRest(): number {
-    return (this.hasStockCases ? 1 : 0) + (this.allColumns ? 4 + (this.hasDates ? 1 : 0) : 0) + (this.hasHeldAi ? 1 : 0);
+    return (this.hasStockCases ? 1 : 0) + (this.allColumns ? 3 + (this.hasDates ? 1 : 0) : 0) + (this.showsRemove ? 1 : 0) + (this.hasHeldAi ? 1 : 0);
   }
 
   // ---- A column that says the same in every row is said once, over the table ----
@@ -917,7 +998,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    * in this table and no form in its details (the owner had "Enter what you hold" removed from them): its first
    * purchase is recorded from its row in "Could add".
    */
-  readonly howToChange = 'Bought or sold? Click its symbol to record it. A new stock: "Add" in "Could add".';
+  readonly howToChange = `Bought or sold? Click its symbol to record it. A new stock: "Add" in "${MOVE_TITLE}".`;
 
   /** What the user's limit comes to in dollars, once it is known. */
   /**
@@ -992,8 +1073,8 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     if (!reserve) {
       // An empty field says nothing about itself: what it is for, until a share is entered.
       // ("What you keep outside stocks" is the share that is set: with none set, the cash is not called that.)
-      return `No share is set to keep outside stocks. Enter one under "${KEEP_OUT_LABEL}" to have the plan and the split in ` +
-        `"${COULD_ADD}" leave it in cash.`;
+      return `No share is set to keep outside stocks. Enter one under "${KEEP_OUT_LABEL}" to have the plan and ` +
+        `"${MOVE_TITLE}" leave it in cash.`;
     }
     const share = `${shareText(reserve.percent)}% of this portfolio is`;
     if (reserve.atLeast) {

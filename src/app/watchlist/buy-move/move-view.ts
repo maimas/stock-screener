@@ -117,13 +117,12 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const flags = o.flags.filter(f => f.rule !== 'budget').map(f => f.text);
   const leftOut = planView.leftOut;
   // The move shown first, with the headline's own figures; then the same money over the same stocks by other rules.
-  // "App's split" is named for the box whose rule it is (a review, 2026-11-29: it stood beside "the engine's split").
   const shownName = o.whose === AI_AMOUNTS ? 'The AI\'s split' : o.whose ? 'Your amounts' : 'The engine\'s split';
   const alternatives: AlternativeRow[] = move.alternatives.length ? [
     {name: shownName, rule: o.whose ? 'The amounts shown above, worked out by the same model.' : SPLIT_WHY,
       bad: signedMoney(move.mix.bad.value), good: signedMoney(move.mix.good.value), plainBad: signedMoney(move.mix.plainBad.value), plan: true},
     ...move.alternatives.map(a => ({
-      name: a.name === 'App\'s split' ? 'As "Could add" sizes' : a.name, rule: a.rule,
+      name: a.name, rule: a.rule,
       bad: signedMoney(a.bad), good: signedMoney(a.good), plainBad: signedMoney(a.plainBad),
     })),
   ] : [];

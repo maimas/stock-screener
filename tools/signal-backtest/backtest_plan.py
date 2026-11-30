@@ -1,7 +1,7 @@
 """
 The plan as a whole, replayed step by step (descriptive; added 2026-11-22).
 
-The app's "Your plan today" card turns the tested pieces into steps: buy a DIP BUY, sized to a loss budget, hold it
+The app's plan (the card "Your plan today" until 2026-11-29) turns the tested pieces into steps: buy a DIP BUY, sized to a loss budget, hold it
 for 26 weeks without a stop-loss, then look again. Each piece has its own pre-registered test:
 
   what to buy        dip of 15%+ in a growing company                      backtest_validation.py (PASS), later weaker

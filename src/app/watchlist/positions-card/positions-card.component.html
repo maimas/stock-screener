@@ -66,7 +66,7 @@
         <ng-container *ngIf="standsReading">
           <!-- First, in the AI's colour: a review read the answer, and the rows' words in "Could add", before this
                note, set in grey under them. -->
-          <p class="ai-old" *ngIf="standsOld">{{ standsOld }}: its words here and in "Could add" were for those. Ask again for today's.</p>
+          <p class="ai-old" *ngIf="standsOld">{{ standsOld }}: its words here were for those. Ask again for today's.</p>
           <!-- The sentence is the AI's conclusion: it leads, in the body's size; the figures under it name its parts. -->
           <p class="ai-why" *ngIf="standsWhy">{{ standsWhy }}</p>
           <dl class="fact-rows">
@@ -180,12 +180,9 @@
           <dd>{{ fact.value }}</dd>
         </div>
       </dl>
-      <!-- Which columns the table shows: the same choice, in the same words, as above the lists. -->
-      <mat-button-toggle-group class="columns" *ngIf="hasPositions && !loading" [value]="allColumns ? 'all' : 'key'"
-                               (change)="showColumns($event.value === 'all')" aria-label="Columns of this table">
-        <mat-button-toggle value="key" matTooltip="What the plan says about each stock, how it stands, and what a half-year could do to it">Key columns</mat-button-toggle>
-        <mat-button-toggle value="all" matTooltip="Also how each stock was bought, its mark, and the button that removes it">All columns</mat-button-toggle>
-      </mat-button-toggle-group>
+      <!-- No choice of columns here (the owner, 2026-11-29: "the key and all columns don't make sense in the portfolio -
+           consolidate the info and remove the buttons"): one set of columns. How a stock was bought (its shares, the
+           price paid and the price now, the day) is at the pointer on its value; the button that removes it ends its row. -->
     </div>
     <!-- The AI's reading of the portfolio as it stands, under the heading (it stood beside the plan's lines): its
          sentence, what the portfolio leans on and lacks; its word on each stock is the table's last column. Asked by
@@ -265,7 +262,7 @@
           <!-- The AI's word on each stock held, last, as in "Could add": in its own colour, never a tested word. -->
           <th scope="col" class="ai-head" *ngIf="hasHeldAi" [attr.aria-sort]="sortedAs('ai')" [attr.data-order]="wayOf('ai')">
             <button type="button" class="sort has-help" (click)="sortBy('ai', $event)" [matTooltip]="heldColumnHelp" matTooltipClass="multiline-tooltip">{{ aiColumnHeading }}<app-order-place [orders]="orders" column="ai"></app-order-place></button></th>
-          <th scope="col" *ngIf="allColumns"><span class="visually-hidden">Actions</span></th>
+          <th scope="col" *ngIf="showsRemove"><span class="visually-hidden">Actions</span></th>
         </tr>
         </thead>
         <tbody>
@@ -321,7 +318,7 @@
                       [attr.aria-label]="'Add the purchase date of ' + row.symbol">add date</button>
             </ng-template>
           </td>
-          <td class="num group">{{ money(row.view.value) }}</td>
+          <td class="num group" [matTooltip]="boughtTip(row)" matTooltipClass="multiline-tooltip">{{ money(row.view.value) }}</td>
           <td class="num">{{ weight(row) }}</td>
           <td [class]="'num ' + gainClass(row.view.gainPercent)">
             {{ signedMoney(row.view.gain) }}<span class="sub percent" *ngIf="row.view.gainPercent !== undefined"> {{ signedPercent(row.view.gainPercent) }}</span>
@@ -344,7 +341,7 @@
             <ng-container *ngIf="heldCell(row.symbol) as said; else noAi"><span class="ai-word">{{ said.word }}</span>&ngsp;<span class="ai-short">{{ said.short }}</span><span class="visually-hidden">. {{ said.tip }}</span></ng-container>
             <ng-template #noAi><span class="ai-none">—</span></ng-template>
           </td>
-          <td class="row-actions" *ngIf="allColumns">
+          <td class="row-actions" *ngIf="showsRemove">
             <button mat-icon-button type="button" (click)="askRemove(row.symbol)" [attr.data-remove]="row.symbol"
                     [attr.aria-label]="'Remove ' + row.symbol + ' from what you own'" matTooltip="Remove">
               <mat-icon>close</mat-icon>
@@ -396,7 +393,7 @@
       <p class="empty" *ngIf="savedIn === 'checking'; else nothingYet" aria-busy="true">Looking for your portfolios on this computer.</p>
       <ng-template #nothingYet>
         <!-- The state and the one thing to do; what a row will show is behind "How to read this box". -->
-        <p class="empty">Nothing in this portfolio yet. Record a purchase with "Add" in "Could add".</p>
+        <p class="empty">Nothing in this portfolio yet. Record a purchase with "Add" in "This week's buy".</p>
       </ng-template>
     </ng-template>
 

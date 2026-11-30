@@ -74,7 +74,7 @@ On Windows, set `PYTHONIOENCODING=utf-8` when piping the output to a file or ano
 
 ## The plan the app shows, and how it did when replayed (`backtest_plan.py`, 2026-11-22)
 
-The app's first card, "Your plan today", turns the tested pieces into steps for the portfolio being shown, worded
+The app's plan (until 2026-11-29 a card named "Your plan today"; now lines of the Portfolio view) turns the tested pieces into steps for the portfolio being shown, worded
 for someone new to investing. It adds no rule of its own:
 
 | Step in the card | Where it comes from |
@@ -719,7 +719,7 @@ reach further than a quoted number:
   3 of the 1,604 positions of the fresh list were a dip only because of that bar, two of them calm ones. Without
   them the calm group's bad case is 23.2% where it was 23.5%, and the page rounds that to 23% where it showed
   24%. So the amount of a calm stock that fits a limit comes out about 4% larger, and a calm holding's bad case
-  in dollars about 4% smaller. The volatile group and the one in between keep 41% and 31%. A size in "Could add"
+  in dollars about 4% smaller. The volatile group and the one in between keep 41% and 31%. A size of the plan (shown in "Could add" until 2026-11-29)
   is also each stock's share of the risk among the stocks of a portfolio, so beside a calm holding the sizes of
   the others come out a little smaller (about 1% in a portfolio of five), and what could be added to a holding
   moves by a few percent with them.

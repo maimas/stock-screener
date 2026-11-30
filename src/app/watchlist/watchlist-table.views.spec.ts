@@ -7,7 +7,6 @@ import {of, Subject} from "rxjs";
 import {startsFolded, WatchlistTableComponent} from "./watchlist-table.component";
 import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {PageView} from "./page-view";
-import {CouldAddComponent} from "./could-add/could-add.component";
 import {BuyMoveComponent} from "./buy-move/buy-move.component";
 import {PositionsCardComponent} from "./positions-card/positions-card.component";
 import {oneAsk} from "./one-ask";
@@ -38,14 +37,14 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   const tags = (el: HTMLElement) => Array.from(el.children).map(it => it.tagName.toLowerCase());
   const say = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  // The Buy plan stands under the plan box and over "Could add": it answers which of the stocks marked DIP BUY to buy
-  // and how much (the owner, 2026-11-28: "the best decision is made on picking for a buy along with risk mitigation
-  // factors"), and "Could add" stays below it for every marked stock with its own size.
-  it('opens on the portfolio\'s view: this week\'s buy first, then the plan box, "Could add", and how the plan was tested', () => {
+  // The owner, 2026-11-29: "a clean view of the portfolio - no noise ... and a clean what to buy". The bar (which
+  // portfolio, every setting once), the head (the AI's conclusion, the risks, now and after), one box for what there
+  // is to do ("What you own" and "This week's buy", with "Could add" folded into the buy), then how the plan was tested.
+  it('opens on the portfolio\'s view: the bar, the head, one box for what to do, and how the plan was tested', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-portfolio-head', 'section', 'app-could-add', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-portfolio-head', 'section', 'app-plan-evidence']);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by
@@ -231,16 +230,6 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(view.classList.contains('pane-folded')).withContext('the layout does not follow the box').toBeFalse();
   });
 
-  // The BUY line says: see "Could add". In a laptop window that box is two screens down.
-  it('brings the "Could add" box into view, and the keyboard to it, when the plan\'s line asks for it', () => {
-    const fixture = create();
-    const box = part(fixture, 'app-could-add');
-    const scrolled = spyOn(box, 'scrollIntoView');
-    fixture.componentInstance.showCouldAdd();
-    expect(scrolled).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(box);
-  });
-
   // What comes after "New list" is typing its name: the field is ready for it without a second click.
   it('puts the keyboard into the name field when "New list" opens its form', () => {
     const fixture = create();
@@ -403,7 +392,6 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
       fixture.detectChanges();
       expect(page.noPrices).toBeTrue();
       expect(say(part(fixture, 'app-plan-card .instead p'))).toBe('Today\'s prices could not be loaded: the data source did not answer. Without them there is no plan to show.');
-      expect(say(part(fixture, 'app-could-add .empty.instead'))).toBe('Today\'s prices could not be loaded: the data source did not answer.');
       expect(part(fixture, 'app-plan-card .waiting')).toBeNull();
       const loadAll = spyOn(page, 'loadAll');
       part(fixture, 'app-plan-card .instead button').click();
@@ -798,9 +786,9 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.positions['ACME']).withContext('as it was before the correction').toEqual(jasmine.objectContaining({shares: 10, price: 100}));
   });
 
-  // A purchase entered in "Could add" is said where the reader is when the plan box, which holds the notice, is not
-  // on screen (in a window that shows the two boxes one under the other).
-  it('says a purchase entered in "Could add" in a message of its own when the plan box is out of sight', () => {
+  // A purchase entered in a row of "This week's buy" is said where the reader is when the bar, which holds the notice,
+  // is not on screen.
+  it('says a purchase entered away from the bar in a message of its own when the bar is out of sight', () => {
     const fixture = create(), page = fixture.componentInstance;
     const opened = spyOn(fixture.debugElement.injector.get(MatSnackBar), 'open').and.returnValue({onAction: () => new Subject<void>()} as any);
     const box = document.querySelector('app-positions-card') as HTMLElement;
@@ -847,45 +835,6 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     fixture.detectChanges();
     expect(opened).not.toHaveBeenCalled();
     expect(say(part(fixture, 'app-positions-card .notice'))).toContain('Removed ACME from what you own.');
-  });
-
-  it('tells "Could add" which portfolio is shown, and that it is still working while prices arrive', () => {
-    const fixture = create();
-    expect(say(part(fixture, 'app-could-add h2'))).toBe('Could add');
-    expect(say(part(fixture, 'app-could-add p.empty'))).toBe('Working it out from today\'s prices.');
-    expect(fixture.componentInstance.shownName).toBe(fixture.componentInstance.book.portfolios[0].name);
-  });
-
-  // "Could add" splits the shown portfolio's cash between the stocks the user ticks. The page hands it that cash,
-  // what the sizes were worked out from, and the stocks that are owned and can be added to.
-  it('hands "Could add" what it splits the cash from', () => {
-    const fixture = create(), page = fixture.componentInstance;
-    const sizing = {portfolioValue: 10_000, limitPercent: 10, holdings: []};
-    const additions = [{symbol: 'ACME', sharePercent: 4, dollars: 400, loss: 124, gain: 224, capped: false}];
-    page.portfolio = {...page.portfolio, cash: 1000};
-    page.sizing = sizing;
-    page.additions = additions;
-    page.couldAddNames = {ACME: 'Acme Tools Inc'};
-    fixture.detectChanges();
-    const box = fixture.debugElement.query(By.directive(CouldAddComponent)).componentInstance as CouldAddComponent;
-    expect(box.cash).toBe(1000);
-    expect(box.sizing).toBe(sizing);
-    expect(box.additions).toBe(additions);
-    expect(box.names).withContext('the names of its companies, for the symbols').toEqual({ACME: 'Acme Tools Inc'});
-  });
-
-  // The owner asked for a stock's risk to stand in "Could add". The page hands the box the case against each of its
-  // stocks (case-against.ts), by symbol, as it hands it what it knows of each stock.
-  it('hands "Could add" the case against each of its stocks', () => {
-    const fixture = create(), page = fixture.componentInstance;
-    const found = {
-      swings: '85%', beyondTests: false, swingsTip: 'Volatile.', volatility: 85, against: [], againstTip: '', facts: {},
-    };
-    page.couldAddCases = {ACME: found};
-    fixture.detectChanges();
-    const box = fixture.debugElement.query(By.directive(CouldAddComponent)).componentInstance as CouldAddComponent;
-    expect(box.cases).toEqual({ACME: found});
-    expect(Object.keys(create().componentInstance.couldAddCases)).withContext('none before the stocks are known').toEqual([]);
   });
 
   // How far the stocks of the shown portfolio are one bet: said from what each is worth today and from the year of
@@ -994,16 +943,6 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.weekBuys).toEqual([{symbol: 'OLD', dollars: 300, day: '2020-01-01'}]);
   });
 
-  // The box splits only the cash above what the portfolio keeps outside stocks: the page hands it that amount.
-  it('hands "Could add" the dollars the shown portfolio keeps outside stocks', () => {
-    const fixture = create(), page = fixture.componentInstance;
-    const box = () => fixture.debugElement.query(By.directive(CouldAddComponent)).componentInstance as CouldAddComponent;
-    expect(box().keep ?? undefined).withContext('no share set').toBeUndefined();
-    page.positions = {...page.positions, reserve: {percent: 20, dollars: 2000, cash: 1000, short: 1000, cashPercent: 10, atLeast: false}};
-    fixture.detectChanges();
-    expect(box().keep).toBe(2000);
-  });
-
   // The third setting of a portfolio, beside its cash and its limit: the share to keep outside stocks.
   it('saves the share to keep outside stocks with the cash and the limit, and takes it away again', () => {
     const fixture = create(), page = fixture.componentInstance;
@@ -1015,23 +954,6 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.reservePercent).withContext('the field was emptied').toBeUndefined();
   });
 
-  // The ticks in the box belong to a portfolio, whatever its name: the box is told which one it is. And a holding
-  // whose price did not load is held all the same: the box counts it when it says how many stocks would be held.
-  it('tells "Could add" which portfolio it is, and how many of its holdings have no price today', () => {
-    const fixture = create(), page = fixture.componentInstance;
-    const box = () => fixture.debugElement.query(By.directive(CouldAddComponent)).componentInstance as CouldAddComponent;
-    expect(box().portfolioId).toBe(page.book.portfolios[0].id);
-    expect(box().unpriced).toBe(0);
-    page.savePosition({symbol: 'ACME', shares: 10, price: 100});   // no price arrives for it in this test
-    fixture.detectChanges();
-    expect(box().unpriced).toBe(1);
-    // Another portfolio is shown: the box is told its id, and that it holds nothing without a price.
-    page.addPortfolio('Savings');
-    fixture.detectChanges();
-    expect(page.book.portfolios.length).toBe(2);
-    expect(box().portfolioId).withContext('the one being shown now').toBe(page.book.portfolios[1].id);
-    expect(box().unpriced).toBe(0);
-  });
 });
 
 // The view has two AIs and one button (the owner, 2026-11-29: "AI native, AI driven"). The reader on this computer

@@ -36,6 +36,8 @@ export type AngleSources = {
   /** What the funds held hold of it: "$1,200 through FND". */
   through?: string
   resultsInDays?: number
+  /** The investor checks that passed their tests (tested-checks.ts): each is an angle of its own. */
+  checks?: { tag: string, text: string }[]
   now: Date
 };
 
@@ -53,7 +55,9 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
   };
   const inDollars = (key: 'bad' | 'good', percent: string | undefined) => {
     const n = Number((percent ?? '').replace('−', '-').replace(/[^\d.+-].*$/, '').replace('%', ''));
-    return percent && Number.isFinite(n) ? `${percent.split(' · ')[0]} · ${signedMoney(s.amount * n / 100)}` : undefined;
+    // A stock the buy leaves out has no amount: its case is said in percent alone, not as "+$0".
+    const first = (percent ?? '').split(' · ')[0];
+    return percent && Number.isFinite(n) ? (s.amount > 0 ? `${first} · ${signedMoney(s.amount * n / 100)}` : first) : undefined;
   };
 
   const tested: Angle[] = [
@@ -70,6 +74,7 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
       why: `The tests measured stocks marked DIP BUY by how much they swing: calm, between or volatile. ${s.stockCase.swingsTip}`,
       ...(s.stockCase.beyondTests ? {against: true} : {}),
     }] : []),
+    ...(s.checks ?? []).map(check => ({label: 'Tested check', value: check.tag, tag: 'Tested' as Tag, why: check.text})),
   ];
 
   const estimate: Angle[] = [

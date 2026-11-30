@@ -519,7 +519,7 @@ function mixFigures(mix: MixRisk, input: BuyPlanInput, groups: ReturnType<typeof
       value: -input.lossBudget, tag: 'Context',
       why: `Your loss budget for this purchase: the most you accept losing on it in a bad half-year, ` +
         `${money(input.lossBudget)} (${round1(budgetPercent)}% of the portfolio). Yours to change. Not your limit for ` +
-        `one stock ("${LIMIT_NAME}" in "Your plan today", ${money(limit)}), which holds down each pick on its own.`,
+        `one stock ("${LIMIT_NAME}", ${money(limit)}), which holds down each pick on its own.`,
     },
     ...topRisk(mix, groups, whose),
     riskShares: Object.fromEntries(mix.contributions.map(c => [c.symbol, c.share])),
@@ -660,7 +660,7 @@ function alternativesFor(picks: PlanCandidate[], total: number, rho: number[][],
   };
   const groupSize = (c: PlanCandidate) => c.tied ? picks.filter(p => p.tied === c.tied).length : 1;
   const out = [
-    make('App\'s split', 'Each stock sized so that its own bad case costs the same: the rule of "Could add".',
+    make('App\'s split', 'Each stock sized so that its own bad case costs the same, with all the cash: the split the forward test (#13) compares with.',
       picks.map(c => 1 / c.cases.bad)),
     make('Equal dollars', 'The same amount in every stock.', picks.map(() => 1)),
     make('By own swings', 'Less money in what swings more: in inverse proportion to each stock\'s yearly swings.',

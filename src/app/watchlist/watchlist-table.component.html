@@ -48,14 +48,14 @@
   <app-positions-card #own part="own" [book]="book" [portfolio]="portfolio" [view]="positions" [together]="positionsTogether" [bet]="positionsBet"
                       [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
                       [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
-                      [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied" [allColumns]="view === 'all'" (allColumnsChange)="setView($event ? 'all' : 'decision')"
+                      [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied"
                       [moveNotes]="moveNotes"
                       (open)="showStock($event)" (remove)="removeFromOwn($event)" (undo)="undoChange()"
                       (exportBook)="exportBook()" (importBook)="importBook($event)"></app-positions-card>
 
   <!-- This week's buy: which stocks to buy, in which portfolio, how much, and why, across the portfolio shown and the
        ones it counts (buy-move/). It keeps the Buy plan's tags, whys and controls. -->
-  <app-buy-move id="buy-move" tabindex="-1" [bare]="true" [portfolios]="movePortfolios"
+  <app-buy-move id="buy-move" tabindex="-1" [bare]="true" [portfolios]="movePortfolios" [fresh]="newlyMarked" [unchecked]="moveUnchecked"
                 [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
                 [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event" (shown)="onMoveShown($event)"
                 (settings)="saveMoveSettings($event)"
@@ -65,14 +65,6 @@
   <app-plan-card class="buy-lines" [steps]="plan" [only]="buySteps" [loading]="working || !!planTrouble"
                  (open)="showStock($event)" (tests)="showPlanTests()"></app-plan-card>
 </section>
-
-<!-- The stocks marked DIP BUY that this portfolio does not hold, each with its size as a share of the portfolio.
-     The plan's BUY line jumps here: the box can be named and can take the keyboard without being a tab stop. -->
-<app-could-add id="could-add" tabindex="-1" [recommendations]="recommendations" [reading]="reading" [portfolio]="shownName" [marked]="marks.dipBuy"
-               [fresh]="newlyMarked" [loading]="working" [instead]="noPrices ? noPricesShort : ''" (open)="showStock($event)"
-               [additions]="additions" [sizing]="sizing" [cash]="portfolio.cash" [names]="couldAddNames" [facts]="couldAddFacts" [stocks]="stocksBySymbol" [cases]="couldAddCases"
-               [prices]="couldAddPrices" [positions]="portfolio.positions" [today]="today" (trade)="recordTrade($event, true)" (trades)="recordTrades($event)"
-               [portfolioId]="shownId" [tied]="tied" [unpriced]="unpricedHeld" [unchecked]="couldAddUnchecked" [keep]="positions.reserve?.dollars"></app-could-add>
 
 <!-- Not shown while the first prices arrive: the boxes over it are still growing then, and it stood in the first
      screen for a few seconds and dropped hundreds of pixels when they were done. -->

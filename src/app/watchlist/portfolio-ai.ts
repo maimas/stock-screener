@@ -397,8 +397,7 @@ export const HELD_COLUMN_HELP = 'The AI\'s own word on each stock you hold, told
   'with its reason where you point. Not tested: it changes no step of the plan, no size and no mark.';
 export const ASK_STANDS = (portfolio: string): string => `Ask AI about ${portfolio}`;
 export const ASK_STANDS_TIP = 'The AI (Claude Code on this computer) is told what this portfolio holds, as shares of it (no amounts, no ' +
-  'name), and the stocks in "Could add". It says what the portfolio leans on and lacks, with a word on each stock you hold ' +
-  'and each to add. Not tested.';
+  'name). It says what the portfolio leans on and lacks, with a word on each stock you hold. Not tested.';
 /**
  * Under an AI button that waits while the AI answers another question (it answers one at a time): what it waits for.
  * Review N found the button in the link's blue for minutes, a click doing nothing. Nothing while the button's own

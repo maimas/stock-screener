@@ -227,7 +227,7 @@ describe('PositionsCardComponent, in everyday words', () => {
   // field is for, as the limit's sentence does while the limit is the app's starting one.
   it('says what the third field is for while it is empty, once the portfolio is worth something', () => {
     expect(cardWith([nvda], {cash: 5000}).reserveText).toBe(
-      'No share is set to keep outside stocks. Enter one under "Keep outside stocks" to have the plan and the split in "Could add" leave it in cash.');
+      'No share is set to keep outside stocks. Enter one under "Keep outside stocks" to have the plan and "This week\'s buy" leave it in cash.');
     const worthless = cardWith([]);
     worthless.view = {...worthless.view, portfolioValue: undefined};
     expect(worthless.reserveText).withContext('nothing to take a share of yet').toBe('');
@@ -713,7 +713,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
       const box = TestBed.createComponent(PageWithTheBox).debugElement.query(By.directive(PositionsCardComponent)).componentInstance as PositionsCardComponent;
       expect(box.keepTooltip).toBe(
         'The share of this portfolio you want to keep in cash, whatever the plan offers: cash is the part that cannot fall with your ' +
-        'stocks. The plan says when you are under it, and the split in "Could add" leaves that money unspent. Leave it empty to keep ' +
+        'stocks. The plan says when you are under it, and "This week\'s buy" leaves that money unspent. Leave it empty to keep ' +
         'nothing back.');
     });
 
@@ -969,7 +969,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     const inSight = Array.from(el.querySelectorAll('mat-card p'))
       .filter(p => !p.closest('[hidden]') && !p.classList.contains('saved') && !p.classList.contains('lines')).map(text);
     // And, by the owner's word, one quiet line about the three cases under the table that shows them.
-    expect(inSight).toEqual([CASES_LIMIT, 'Bought or sold? Click its symbol to record it. A new stock: "Add" in "Could add".']);
+    expect(inSight).toEqual([CASES_LIMIT, 'Bought or sold? Click its symbol to record it. A new stock: "Add" in "This week\'s buy".']);
     const caveat = el.querySelector('p.caveat')!;
     expect(caveat.previousElementSibling?.classList.contains('table-scroll')).withContext('right under the table').toBeTrue();
     expect(shown(page => page.card = cardWith([row('SPCX', {marked: false})])).querySelector('p.caveat'))
@@ -1075,7 +1075,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     expect(order(el)).toEqual(['Your plan today', 'names', 'lines', 'settings', 'What you own', 'saved']);
     // It sent the reader to a stock's details on the Watchlist, to "Enter what you hold". The owner had that button
     // removed from the details, so the sentence names the place that is left: the rows of "Could add".
-    expect(text(el.querySelector('.empty'))).toBe('Nothing in this portfolio yet. Record a purchase with "Add" in "Could add".');
+    expect(text(el.querySelector('.empty'))).toBe('Nothing in this portfolio yet. Record a purchase with "Add" in "This week\'s buy".');
     // What a row will show is explanation: behind "How to read this box", not in sight (nothing deleted).
     expect(text(el.querySelector('app-about .note.rows'))).toBe(
       'Each stock you own gets a row here: how it is doing, how it compares with the market, and what a bad or a good ' +
@@ -1086,7 +1086,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
   // "Could add" is not owned yet, and its details have no form any more: its row's "Add" records the purchase.
   it('says, under the table, how to change what is recorded for a stock', () => {
     // The one instruction in sight, said shorter (a review of the page's words, 2026-11-28).
-    expect(text(shown().querySelector('p.note.how'))).toBe('Bought or sold? Click its symbol to record it. A new stock: "Add" in "Could add".');
+    expect(text(shown().querySelector('p.note.how'))).toBe('Bought or sold? Click its symbol to record it. A new stock: "Add" in "This week\'s buy".');
     expect(shown().querySelector('.holdings-main p.note.how')).withContext('with the table, not at the foot of the box').not.toBeNull();
     expect(shown(page => page.card = cardWith([])).querySelector('p.note.how')).withContext('the empty portfolio has its own sentence').toBeNull();
   });
@@ -1441,14 +1441,15 @@ describe('PositionsCardComponent, as shown: which columns "What you own" has', (
     expect(reach).toBeLessThanOrEqual(parseFloat(getComputedStyle(last).paddingRight));
   });
 
-  it('offers the choice beside the heading, in the words of the lists\' own choice, and tells the page what was chosen', () => {
+  // The owner, 2026-11-29, of "Key columns | All columns" beside "What you own": "the key and all columns don't make
+  // sense in the portfolio - consolidate the info and remove the buttons".
+  it('offers no choice of columns: how a stock was bought is at the pointer on its value', () => {
     const t = table();
-    expect(t.choices().map(it => [text(it), it.getAttribute('aria-pressed')])).toEqual([['Key columns', 'true'], ['All columns', 'false']]);
-    t.choices()[1].click();
-    t.fixture.detectChanges();
-    expect(t.page.asked).toEqual([true]);
-    t.choices()[1].click();
-    expect(t.page.asked).withContext('asking for what is shown already asks for nothing').toEqual([true]);
+    expect(t.choices()).toEqual([]);
+    expect(t.el.textContent).not.toContain('All columns');
+    const amd = t.box.rows.find(it => it.symbol === 'AMD')!;
+    expect(t.box.boughtTip(amd)).toMatch(/^10 shares · paid \d+\.\d\d a share · \d+\.\d\d now · bought Oct 15, 2026$/);
+    expect(t.box.boughtTip(t.box.rows.find(it => it.symbol === 'ARM')!)).not.toContain('bought');
   });
 
   it('goes back to the biggest holding first when the column the rows followed is no longer shown', () => {
@@ -1782,13 +1783,13 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     const t = shown(new Map());
     t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': {...READ, holdings: ['AMD', 'NVDA']}}}});
     t.fixture.detectChanges();
-    expect(text(t.el.querySelector('.ai-stands .ai-old'))).toBe('asked when it held other stocks: its words here and in "Could add" were for those. Ask again for today\'s.');
+    expect(text(t.el.querySelector('.ai-stands .ai-old'))).toBe('asked when it held other stocks: its words here were for those. Ask again for today\'s.');
     // First under the title, before the answer: a review read the answer, and the rows' words, before the grey note.
     expect(t.el.querySelector('.ai-stands h3')!.nextElementSibling!.classList).toContain('ai-old');
     t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': {...READ, holdings: ['AMD']}}}});
     t.fixture.detectChanges();
     expect(text(t.el.querySelector('.ai-stands .ai-old'))).withContext('told of fewer: a price was missing, or a stock is new')
-      .toBe('asked without AMZN: its words here and in "Could add" were for those. Ask again for today\'s.');
+      .toBe('asked without AMZN: its words here were for those. Ask again for today\'s.');
   });
 });
 
@@ -1834,6 +1835,13 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     expect(el.querySelector('table')).toBeNull();
     expect(el.querySelector('h2')).withContext('the bar has no title').toBeNull();
     expect(el.textContent).not.toContain('What you own');
+  });
+
+  it('"What you own" ends every row with the button that removes its holding, without a choice of columns', () => {
+    const {el} = placed(page => page.part = 'own');
+    expect(el.querySelector('.own .columns')).toBeNull();
+    expect(Array.from(el.querySelectorAll('tbody .row-actions button')).map(it => it.getAttribute('aria-label')).sort())
+      .toEqual(['Remove AMD from what you own', 'Remove AMZN from what you own']);
   });
 
   it('"What you own": the holdings, and none of the settings or the portfolio buttons', () => {

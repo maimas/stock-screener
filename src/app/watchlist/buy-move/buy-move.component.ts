@@ -1,6 +1,6 @@
 import {Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output} from "@angular/core";
 import {Subscription} from "rxjs";
-import {NgForOf, NgIf} from "@angular/common";
+import {NgForOf, NgIf, NgTemplateOutlet} from "@angular/common";
 import {MatCardModule} from "@angular/material/card";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Stock} from "../../api/microsoft-money.service";
@@ -8,7 +8,9 @@ import {StockCase} from "../case-against";
 import {groupBySymbol, groupTip, NO_GROUPS, TiedGroup, TiedGroups} from "../tied-groups";
 import {ClaudeViewService} from "../claude-view.service";
 import {localDay, ViewsState} from "../claude-view";
-import {daysUntilEarnings} from "../signal";
+import {daysUntilEarnings, signalFor} from "../signal";
+import {TestedChecks, testedChecksOf} from "../tested-checks";
+import {PurchaseDraft, PurchaseFormComponent} from "../purchase-form/purchase-form.component";
 import {MoreComponent} from "../more/more.component";
 import {AboutComponent} from "../more/about.component";
 import {OrderPlaceComponent} from "../order-place/order-place.component";
@@ -29,7 +31,7 @@ import {moveInputFor, MovePortfolio, MoveSources, togetherOf} from "./move-input
 import {AccountView, AI_AMOUNTS, LineRow, MOVE_TITLE, MoveView, MoveViewOptions, moveViewOf, SPLIT_WHY} from "./move-view";
 import {AI_TIP, aiAmountsOf, AiLine, aiLineOf, AiMove, aiMoveRequestOf, AiStep, aiWhysOf, otherMoveText} from "./move-ai";
 import {MoveAiService} from "./move-ai.service";
-import {AngleGroup, anglesOf} from "./angles";
+import {againstOf, AngleGroup, anglesOf} from "./angles";
 import {holdingNotesOf, MoveNote, planAgainstOf} from "./plan-meets-move";
 import {HoldingPlan, holdingPlans, PlanStep} from "../plan";
 import {AskState, NOT_ASKABLE} from "../one-ask";
@@ -37,6 +39,17 @@ import {AskState, NOT_ASKABLE} from "../one-ask";
 type Column = 'symbol' | 'amount' | 'beside' | 'shares' | 'watch' | 'bad' | 'good' | 'against' | 'group';
 /** The columns a first click orders from the top (A first, the smallest first, buy some first). */
 const FROM_THE_TOP = new Set<Column>(['symbol', 'watch', 'group']);
+
+/** A stock the buy leaves out, as a row: why, what speaks against it, and whether it can be put back. */
+export type LeftRow = { symbol: string, why: string, putBack: boolean, against: { text: string, tip: string, count: number }, group?: string };
+
+/** Before the portfolio has cash: what the box says, and what a candidate's row says in place of a reason. */
+export const NEEDS_CASH_LEAD = 'Enter your cash to see what to buy.';
+export const NEEDS_CASH = 'Marked DIP BUY. Enter your cash to size it.';
+/** A stock marked DIP BUY that the buy neither picks nor names among those it left out (it buys nothing; there is no cash). */
+export const NOT_SIZED = 'Marked DIP BUY. Nothing is bought this week.';
+/** The part of the box that "Every angle" of a left-out stock is kept under. */
+const LEFT = 'left';
 
 /** A setting of one portfolio's part of the move, changed in the box: the page keeps it with that portfolio. */
 export type MoveSettings = { id: string, planBudgetPercent?: number };
@@ -78,7 +91,8 @@ const WATCH_HEAD = 'What the Watchlist\'s AI says of each stock, asked about it 
 @Component({
   selector: "app-buy-move",
   standalone: true,
-  imports: [NgIf, NgForOf, MatCardModule, MatTooltipModule, MoreComponent, AboutComponent, OrderPlaceComponent, TipOnFocusDirective, PurchasesFormComponent],
+  imports: [NgIf, NgForOf, NgTemplateOutlet, MatCardModule, MatTooltipModule, MoreComponent, AboutComponent, OrderPlaceComponent, TipOnFocusDirective,
+    PurchasesFormComponent, PurchaseFormComponent],
   templateUrl: "./buy-move.component.html",
   styleUrls: ["./buy-move.component.scss"],
 })
@@ -87,6 +101,10 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   @Input() portfolios: MovePortfolio[] = [];
   /** Placed inside the box of the portfolio, as its second part: no card of its own, its title a part's heading. */
   @Input() bare = false;
+  /** The stocks that got their mark today. */
+  @Input() fresh: ReadonlySet<string> = new Set<string>();
+  /** The stocks marked DIP BUY when last checked whose figures did not load today: named, since they are in no table. */
+  @Input() unchecked: string[] = [];
   @Input() stocks: ReadonlyMap<string, Stock> = new Map();
   /** The case against each stock marked DIP BUY, by symbol. */
   @Input() cases: Record<string, StockCase> = {};
@@ -114,6 +132,9 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   readonly about = MOVE_ABOUT;
   readonly tagHelp = TAG_HELP;
   readonly watchHead = WATCH_HEAD;
+  readonly needsCashLead = NEEDS_CASH_LEAD;
+  readonly leftPart = LEFT;
+  readonly addTip = 'Record a purchase you made. Nothing is bought here.';
   readonly tagKey = (['Tested', 'Estimate', 'Context', 'AI'] as const).map(tag => ({tag, means: TAG_HELP[tag].replace(`${tag}: `, '')}));
 
   move?: Move;
@@ -126,6 +147,14 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   orders: RowOrder<Column>[] = [];
   /** The rows whose every angle is open, by `account:symbol`. */
   readonly opened = new Set<string>();
+  /** The stocks the buy leaves out, as rows: every candidate it does not buy, with why and what speaks against it. */
+  left: LeftRow[] = [];
+  /** Whether the reader opened or closed "Left out"; until they do it is open only when the buy buys nothing. */
+  leftChosen?: boolean;
+  /** The row whose purchase is being recorded with "Add", by `portfolio:symbol`, and what was typed for each. */
+  buying?: string;
+  readonly drafts = new Map<string, PurchaseDraft>();
+  private checksCache = new Map<string, TestedChecks | undefined>();
   /** The portfolio whose purchases are being recorded, with the form's lines. */
   recording?: { id: string, name: string, lines: PurchaseLine[], cash?: number, keep?: number | null, intro: string };
   /** The portfolio the typed amounts were typed for: they go when another one is shown. */
@@ -337,7 +366,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   /** Every angle on one line of the move, worked out once per move. */
-  anglesFor(account: string, row: LineRow): AngleGroup[] {
+  anglesFor(account: string, row: { symbol: string, amount: number }): AngleGroup[] {
     const key = `${account}:${row.symbol}:${row.amount}`;
     let found = this.angleCache.get(key);
     if (!found) {
@@ -356,6 +385,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
         ...(via.length ? {through: via.map(v => `${money(v.dollars)} through ${v.fund}`).join(', ')} : {}),
         ...(stock ? {resultsInDays: daysUntilEarnings(stock)} : {}),
         ...(aiBuy ? {ai: aiBuy.why} : {}),
+        checks: this.checksOf(row.symbol)?.checks ?? [],
         now: new Date(),
       });
       this.angleCache.set(key, found);
@@ -403,6 +433,107 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
         (part?.querySelector<HTMLElement>('p.bought') ?? part?.querySelector<HTMLElement>('.account-name'))?.focus();
       });
     }
+  }
+
+  // ---- "Could add", folded in (the owner, 2026-11-29: "Fold it in"): the stocks left out as rows, "Add" in a row ----
+
+  private leftRow(symbol: string, why: string, putBack: boolean, resultsInDays?: number): LeftRow {
+    const stock = this.stocks.get(symbol);
+    const said = againstOf({stockCase: this.cases[symbol], resultsInDays: resultsInDays ?? (stock ? daysUntilEarnings(stock) : undefined)});
+    const group = this.groups.get(symbol)?.letter;
+    return {symbol, why, putBack, against: {text: said.tags.join(' · '), tip: said.tip, count: said.tags.length}, ...(group ? {group} : {})};
+  }
+
+  /** The stocks marked DIP BUY that the portfolio shown does not hold. */
+  private shownCandidates(): string[] {
+    return (this.portfolios[0]?.recommendations ?? []).map(r => r.symbol);
+  }
+
+  /** Every row that has an "Add": the picks of each portfolio, and the stocks left out (recorded into the shown portfolio). */
+  private rowKeys(): Set<string> {
+    const picks = (this.view?.accounts ?? []).flatMap(a => a.rows.map(r => `${a.id}:${r.symbol}`));
+    return new Set([...picks, ...this.left.map(l => `${this.shownId}:${l.symbol}`)]);
+  }
+
+  /** "Not checked today: AAA and BBB ...": the stocks that were marked DIP BUY when last checked and could not be checked now. */
+  get uncheckedSays(): string {
+    const n = this.unchecked.length;
+    if (n === 0) {
+      return '';
+    }
+    const names = n < 2 ? this.unchecked.join('') : n > 6 ? `${this.unchecked.slice(0, 5).join(', ')} and ${n - 5} more`
+      : `${this.unchecked.slice(0, -1).join(', ')} and ${this.unchecked[n - 1]}`;
+    return `Not checked today: ${names}, marked DIP BUY when last checked. ${n === 1 ? 'Its figures' : 'Their figures'} did not load, so ` +
+      `${n === 1 ? 'it is' : 'they are'} in no table here. Reload ${n === 1 ? 'it' : 'them'} with the button at the top.`;
+  }
+
+  get leftOpen(): boolean {
+    return this.leftChosen ?? (!this.view || !!this.view.nothing);
+  }
+
+  toggleLeft(): void {
+    this.leftChosen = !this.leftOpen;
+  }
+
+  /** The stocks left out, in the order the tables follow (by the columns the two tables share). */
+  get leftRows(): LeftRow[] {
+    const orders = this.orders.filter(order => order.column === 'symbol' || order.column === 'group' || order.column === 'against');
+    if (!orders.length) {
+      return this.left;
+    }
+    return inOrders(this.left, orders.map(order => ({
+      keyOf: (row: LeftRow) => order.column === 'symbol' ? row.symbol : order.column === 'group' ? row.group ?? '~' : row.against.count,
+      direction: order.direction,
+    })), row => row.symbol);
+  }
+
+  /** How many columns a table of picks has: a row under a pick (its angles, its purchase) spans them all. */
+  get pickColumns(): number {
+    return 10 + (this.view?.beside ? 1 : 0);
+  }
+
+  /** The investor checks a stock passes that passed their own tests: tags after its reason, and angles of their own. */
+  checksOf(symbol: string): TestedChecks | undefined {
+    if (!this.checksCache.has(symbol)) {
+      const stock = this.stocks.get(symbol);
+      this.checksCache.set(symbol, stock ? testedChecksOf(stock, signalFor(stock)) : undefined);
+    }
+    return this.checksCache.get(symbol);
+  }
+
+  priceOf(symbol: string): number | undefined {
+    const price = this.stocks.get(symbol)?.quote?.price;
+    return typeof price === 'number' && price > 0 ? price : undefined;
+  }
+
+  /** "Add" in a row: the form to record a purchase made opens under it; a second click closes it. */
+  startBuying(account: string, symbol: string): void {
+    const key = `${account}:${symbol}`;
+    this.buying = this.buying === key ? undefined : key;
+    this.recording = undefined;
+  }
+
+  isBuying(account: string, symbol: string): boolean {
+    return this.buying === `${account}:${symbol}`;
+  }
+
+  /** What the form of a row is filled in from: the portfolio's name, cash and what it holds. */
+  buyingIn(account: string): { name: string, cash?: number, keep?: number | null, held: Record<string, Position> } {
+    const p = this.portfolios.find(it => it.id === account);
+    return {name: p?.name ?? '', cash: p?.cash, keep: p?.keep, held: this.positions[account] ?? {}};
+  }
+
+  /** The form closed without recording: the keyboard is back on the row's "Add". */
+  cancelBuying(account: string, symbol: string): void {
+    this.buying = undefined;
+    this.focusOnceShown(box => box.querySelector<HTMLElement>(`button.add[data-add="${account}:${symbol}"]`));
+  }
+
+  /** A purchase recorded from a row: handed on with its portfolio, as the purchases of "Add these" are. */
+  bought(account: string, trade: Trade): void {
+    this.buying = undefined;
+    this.drafts.delete(`${account}:${trade.symbol}`);
+    this.trades.emit({id: account, trades: [trade]});
   }
 
   // ---- the tables' order: the owner's word, every table sortable, Shift+click adds a column ----
@@ -456,8 +587,12 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
 
   private work(): void {
     this.angleCache.clear();
+    this.checksCache.clear();
+    this.groups = groupBySymbol(this.tied);
     if (this.loading || !this.portfolios.some(p => p.sizing)) {
       this.move = this.view = this.input = undefined;
+      // Nothing can be sized yet: the candidates are still listed, each with "Add" (the one way to record a first purchase).
+      this.left = this.loading ? [] : this.shownCandidates().map(symbol => this.leftRow(symbol, NEEDS_CASH, false));
       this.notes.emit({});
       this.shown.emit({buys: [], ask: NOT_ASKABLE});
       return;
@@ -510,6 +645,18 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       }
     });
     this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, plan, ...aiOptions, ...(this.own ? {whose: 'your amounts'} : {})});
+    this.left = this.view.leftOut.map(l => this.leftRow(l.symbol, l.why, l.putBack, resultsIn[l.symbol]));
+    // Every stock marked DIP BUY that the shown portfolio does not hold stays in sight, with its "Add", also when
+    // the buy says nothing of it (no cash to use: the owner, 2026-11-22, "even if no cash - show the recommendation").
+    // Not what a portfolio bought this week: that is said in its part and offered nowhere again.
+    const said = new Set([
+      ...this.left.map(l => l.symbol), ...this.view.accounts.flatMap(a => a.rows.map(r => r.symbol)),
+      ...this.portfolios.flatMap(p => (p.boughtThisWeek ?? []).map(b => b.symbol)),
+    ]);
+    this.left.push(...this.shownCandidates().filter(symbol => !said.has(symbol)).map(symbol => this.leftRow(symbol, NOT_SIZED, false, resultsIn[symbol])));
+    if (this.buying && !this.rowKeys().has(this.buying)) {
+      this.buying = undefined;
+    }
     this.notes.emit(shown ? holdingNotesOf(this.move, plans, {id: shown.id, name: shown.name}) : {});
     const here = this.move.accounts.find(a => a.id === shown?.id);
     this.shown.emit({

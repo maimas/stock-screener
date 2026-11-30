@@ -85,7 +85,7 @@
                   <th scope="col" class="num" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head" (click)="sortBy('bad', $event)" matTooltip="Its own tested bad case at this amount: 1 in 10 half-years ended worse.">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
                   <th scope="col" class="num" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')"><button type="button" class="sort-head" (click)="sortBy('good', $event)" matTooltip="Its own tested good case at this amount: 1 in 10 half-years ended better.">Good case<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
                   <th scope="col" [attr.aria-sort]="sortedAs('group')" [attr.data-order]="wayOf('group')"><button type="button" class="sort-head" (click)="sortBy('group', $event)" matTooltip="Stocks under one letter moved together over the past year.">Group<app-order-place [orders]="orders" column="group"></app-order-place></button></th>
-                  <th scope="col" class="act"><span class="visually-hidden">Every angle, and leave out</span></th>
+                  <th scope="col" class="act"><span class="visually-hidden">Every angle, record a purchase, and leave out</span></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -98,7 +98,7 @@
                   </td>
                   <td class="num beside quiet" *ngIf="row.beside as b">{{ b.text }}</td>
                   <td class="num shares" [class.part]="row.partShare"><span [attr.tabindex]="row.partShare ? 0 : null" [matTooltip]="row.sharesTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.sharesText }}</span></td>
-                  <td class="why"><app-more [key]="'move-why-' + row.symbol" [text]="row.more"></app-more></td>
+                  <td class="why"><app-more [key]="'move-why-' + row.symbol" [text]="row.more"></app-more><span class="check-tag" *ngFor="let check of checksOf(row.symbol)?.checks ?? []" tabindex="0" [matTooltip]="'Tested: ' + check.text" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ check.tag }}</span></td>
                   <td class="against">
                     <span *ngIf="row.against.count; else noAgainst" class="said" tabindex="0" [matTooltip]="row.against.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.against.text }}</span>
                     <ng-template #noAgainst><span class="quiet" aria-label="Nothing against it">—</span></ng-template>
@@ -114,12 +114,15 @@
                   <td class="act">
                     <button type="button" class="angles-toggle link" (click)="toggle(a.id, row.symbol)" [attr.aria-expanded]="isOpen(a.id, row.symbol)"
                             [attr.aria-controls]="'angles-' + a.id + '-' + row.symbol">{{ isOpen(a.id, row.symbol) ? 'Fewer angles' : 'Every angle' }}</button>
+                    <button type="button" class="add" *ngIf="priceOf(row.symbol)" (click)="startBuying(a.id, row.symbol)" [attr.data-add]="a.id + ':' + row.symbol"
+                            [attr.aria-expanded]="isBuying(a.id, row.symbol)" [matTooltip]="addTip"
+                            [attr.aria-label]="'Add ' + row.symbol + ': record a purchase you made'">Add</button>
                     <button type="button" class="leave" (click)="leave(row.symbol)" [attr.data-symbol]="row.symbol" [attr.aria-label]="'Leave ' + row.symbol + ' out of this week\'s buy'" matTooltip="Leave it out">×</button>
                   </td>
                 </tr>
                 <!-- Every angle on the stock: what it rests on, each figure's reason at the pointer and the keyboard. -->
                 <tr class="angles-row" *ngIf="isOpen(a.id, row.symbol)" [id]="'angles-' + a.id + '-' + row.symbol">
-                  <td [attr.colspan]="v.beside ? 11 : 10">
+                  <td [attr.colspan]="pickColumns">
                     <div class="angles">
                       <section class="angle-group" *ngFor="let g of anglesFor(a.id, row); trackBy: byTag" [attr.data-tag]="g.tag">
                         <h4><span class="tag" [attr.data-tag]="g.tag" [matTooltip]="tagHelp[g.tag]">{{ g.title }}</span></h4>
@@ -133,6 +136,15 @@
                     </div>
                   </td>
                 </tr>
+                <!-- Under the row whose "Add" was clicked: the purchase, filled in from that row. Not a row to click. -->
+                <tr class="form-row" *ngIf="isBuying(a.id, row.symbol) && buyingIn(a.id) as into">
+                  <td [attr.colspan]="pickColumns">
+                    <app-purchase-form [symbol]="row.symbol" [held]="into.held[row.symbol]" [price]="priceOf(row.symbol)" [dollars]="row.amount"
+                                       [today]="today" [cash]="into.cash" [keep]="into.keep" [portfolio]="into.name"
+                                       [draft]="drafts.get(a.id + ':' + row.symbol)" (typed)="drafts.set(a.id + ':' + row.symbol, $event)"
+                                       (trade)="bought(a.id, $event)" (cancel)="cancelBuying(a.id, row.symbol)"></app-purchase-form>
+                  </td>
+                </tr>
                 </ng-container>
                 </tbody>
               </table>
@@ -143,21 +155,10 @@
             <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name" [intro]="r.intro"
                                 (trades)="recorded($event)" (cancel)="cancelRecording()"></app-purchases-form>
           </section>
-
+          <ng-container *ngTemplateOutlet="leftOut"></ng-container>
         </div>
 
         <div class="side">
-          <details class="more-block left-out-block" *ngIf="v.leftOut.length" [open]="!!v.nothing">
-            <summary>Not in the buy ({{ v.leftOut.length }})</summary>
-            <ul class="left-out">
-              <li *ngFor="let l of v.leftOut; trackBy: bySymbol">
-                <button type="button" class="symbol" (click)="open.emit(l.symbol)" [matTooltip]="nameOf(l.symbol)" appTipOnFocus>{{ l.symbol }}</button>
-                <span class="why-text">{{ l.why }}</span>
-                <button type="button" class="link" *ngIf="l.putBack" (click)="putBack(l.symbol)" [attr.aria-label]="'Put ' + l.symbol + ' back into this week\'s buy'">Put back</button>
-              </li>
-            </ul>
-          </details>
-
           <details class="more-block" *ngIf="v.alternatives.length">
             <summary>Other ways to split the same money</summary>
             <div class="table-scroll">
@@ -252,5 +253,86 @@
         </div>
       </div>
     </ng-container>
+
+    <p class="unchecked" *ngIf="!loading && uncheckedSays" role="status">{{ uncheckedSays }}</p>
+
+    <!-- No portfolio counted is worth anything yet (a new portfolio, no cash entered): nothing can be sized, and the
+         candidates are still listed, each with "Add": the one way to record a first purchase. -->
+    <ng-container *ngIf="!loading && !view && left.length > 0">
+      <p class="needs-cash">{{ needsCashLead }}</p>
+      <ng-container *ngTemplateOutlet="leftOut"></ng-container>
+    </ng-container>
+
+    <!-- The stocks the buy leaves out, a row a stock: every other stock marked DIP BUY, with why it is left out, what
+         speaks against it, every angle on it, "Add" and "Put back" (the owner, 2026-11-29: "Could add" folded in).
+         Closed until asked for; open when the buy buys nothing. -->
+    <ng-template #leftOut>
+      <section class="left-out" *ngIf="left.length > 0" aria-labelledby="left-out-title">
+        <h3 class="left-title" id="left-out-title"><button type="button" class="fold" (click)="toggleLeft()" [attr.aria-expanded]="leftOpen"
+          aria-controls="left-out-table"><span class="mark" aria-hidden="true">{{ leftOpen ? '▾' : '▸' }}</span> {{ view ? 'Left out' : 'Marked DIP BUY' }} ({{ left.length }})</button></h3>
+        <div class="table-scroll" id="left-out-table" *ngIf="leftOpen">
+          <table class="lines left-lines">
+            <caption class="visually-hidden">The stocks marked DIP BUY that this week's buy leaves out, with why</caption>
+            <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="sortedAs('symbol')" [attr.data-order]="wayOf('symbol')"><button type="button" class="sort-head" (click)="sortBy('symbol', $event)">Stock<app-order-place [orders]="orders" column="symbol"></app-order-place></button></th>
+              <th scope="col" class="why-head">Why</th>
+              <th scope="col" class="against-head" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')"><button type="button" class="sort-head" (click)="sortBy('against', $event)" matTooltip="What speaks against it: the case against the stock, and results due within 3 weeks.">Against<app-order-place [orders]="orders" column="against"></app-order-place></button></th>
+              <th scope="col" [attr.aria-sort]="sortedAs('group')" [attr.data-order]="wayOf('group')"><button type="button" class="sort-head" (click)="sortBy('group', $event)" matTooltip="Stocks under one letter moved together over the past year.">Group<app-order-place [orders]="orders" column="group"></app-order-place></button></th>
+              <th scope="col" class="act"><span class="visually-hidden">Every angle, record a purchase, and put back</span></th>
+            </tr>
+            </thead>
+            <tbody>
+            <ng-container *ngFor="let row of leftRows; trackBy: bySymbol">
+            <tr [attr.data-symbol]="row.symbol" [class.opened]="isOpen(leftPart, row.symbol)">
+              <th scope="row"><button type="button" class="symbol" (click)="open.emit(row.symbol)" [matTooltip]="nameOf(row.symbol)" appTipOnFocus>{{ row.symbol }}</button><span
+                class="new-mark" *ngIf="fresh.has(row.symbol)" aria-label="Marked DIP BUY today">new</span></th>
+              <td class="why">{{ row.why }}<span class="check-tag" *ngFor="let check of checksOf(row.symbol)?.checks ?? []" tabindex="0" [matTooltip]="'Tested: ' + check.text" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ check.tag }}</span></td>
+              <td class="against">
+                <span *ngIf="row.against.count; else nothingAgainst" class="said" tabindex="0" [matTooltip]="row.against.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.against.text }}</span>
+                <ng-template #nothingAgainst><span class="quiet" aria-label="Nothing against it">—</span></ng-template>
+              </td>
+              <td class="group-cell" [matTooltip]="groupTipOf(row.symbol)" matTooltipClass="multiline-tooltip">
+                <span class="tied-tag" *ngIf="groupOf(row.symbol) as g; else noLetter" [attr.aria-label]="'Group ' + g.letter"><i [class]="'g' + g.index" aria-hidden="true"></i>{{ g.letter }}</span>
+                <ng-template #noLetter><span class="tied-tag none" aria-label="In no group">—</span></ng-template>
+              </td>
+              <td class="act">
+                <button type="button" class="angles-toggle link" (click)="toggle(leftPart, row.symbol)" [attr.aria-expanded]="isOpen(leftPart, row.symbol)"
+                        [attr.aria-controls]="'angles-left-' + row.symbol">{{ isOpen(leftPart, row.symbol) ? 'Fewer angles' : 'Every angle' }}</button>
+                <button type="button" class="add" *ngIf="priceOf(row.symbol)" (click)="startBuying(shownId, row.symbol)" [attr.data-add]="shownId + ':' + row.symbol"
+                        [attr.aria-expanded]="isBuying(shownId, row.symbol)" [matTooltip]="addTip"
+                        [attr.aria-label]="'Add ' + row.symbol + ': record a purchase you made'">Add</button>
+                <button type="button" class="link put-back" *ngIf="row.putBack" (click)="putBack(row.symbol)" [attr.aria-label]="'Put ' + row.symbol + ' back into this week\'s buy'">Put back</button>
+              </td>
+            </tr>
+            <tr class="angles-row" *ngIf="isOpen(leftPart, row.symbol)" [id]="'angles-left-' + row.symbol">
+              <td colspan="5">
+                    <div class="angles">
+                      <section class="angle-group" *ngFor="let g of anglesFor(leftPart, {symbol: row.symbol, amount: 0}); trackBy: byTag" [attr.data-tag]="g.tag">
+                        <h4><span class="tag" [attr.data-tag]="g.tag" [matTooltip]="tagHelp[g.tag]">{{ g.title }}</span></h4>
+                        <dl>
+                          <div *ngFor="let x of g.angles" class="angle" [class.against]="x.against">
+                            <dt>{{ x.label }}</dt>
+                            <dd><span tabindex="0" [matTooltip]="g.tag + ': ' + x.why" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ x.value }}</span><span class="visually-hidden" *ngIf="x.against"> (against it)</span></dd>
+                          </div>
+                        </dl>
+                      </section>
+                    </div>
+              </td>
+            </tr>
+            <tr class="form-row" *ngIf="isBuying(shownId, row.symbol) && buyingIn(shownId) as into">
+              <td colspan="5">
+                <app-purchase-form [symbol]="row.symbol" [held]="into.held[row.symbol]" [price]="priceOf(row.symbol)"
+                                   [today]="today" [cash]="into.cash" [keep]="into.keep" [portfolio]="into.name"
+                                   [draft]="drafts.get(shownId + ':' + row.symbol)" (typed)="drafts.set(shownId + ':' + row.symbol, $event)"
+                                   (trade)="bought(shownId, $event)" (cancel)="cancelBuying(shownId, row.symbol)"></app-purchase-form>
+              </td>
+            </tr>
+            </ng-container>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-template>
   </mat-card-content>
 </mat-card>

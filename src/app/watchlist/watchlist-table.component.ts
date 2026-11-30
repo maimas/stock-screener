@@ -97,7 +97,6 @@ import {
 import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
-import {CouldAddComponent} from "./could-add/could-add.component";
 import {BuyMoveComponent, MoveSettings, MoveShown} from "./buy-move/buy-move.component";
 import {HeadAi, PortfolioHeadComponent} from "./portfolio-head/portfolio-head.component";
 import {headOf, HeadView, notesOf} from "./portfolio-head/head-view";
@@ -106,7 +105,7 @@ import {PortfolioAiService} from "./portfolio-ai.service";
 import {DEFAULT_BUDGET_PERCENT} from "./buy-plan/plan-input";
 import {MovePortfolio} from "./buy-move/move-input";
 import {FocusWhenShownDirective} from "./focus-when-shown.directive";
-import {Addition, Recommendation, RowReading, SizingInput} from "./recommendations";
+import {Recommendation, SizingInput} from "./recommendations";
 import {PageView} from "./page-view";
 import {finalize, map, of, Subscription, switchMap} from "rxjs";
 
@@ -182,7 +181,6 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanCardComponent,
     PlanEvidenceComponent,
     DipCandidatesComponent,
-    CouldAddComponent,
     BuyMoveComponent,
     PortfolioHeadComponent,
     EarningsDateCellComponent,
@@ -466,20 +464,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   readonly nothingYet: Record<string, string[]> = {};
   /** The stocks marked DIP BUY that the portfolio being shown does not hold, each sized for it: its "Could add". */
   recommendations: Recommendation[] = [];
-  /** The first of them worked out in words, which "Could add" shows under its table. */
-  reading?: RowReading;
-  /**
-   * For the split of the cash in "Could add": the stocks the shown portfolio holds that are marked and under their
-   * share (its last rows), and what the sizes were worked out from. The cash itself is the shown portfolio's.
-   */
-  additions: Addition[] = [];
   sizing?: SizingInput;
-  /** How many of the shown portfolio's holdings have no price today: the sizes leave them out, and they are held all the same. */
-  unpricedHeld = 0;
-  /** The stocks marked DIP BUY when last checked that the shown portfolio does not hold and that could not be checked today: "Could add" names them. */
-  couldAddUnchecked: string[] = [];
-  /** The names of the companies in "Could add", by symbol: each shows where the pointer rests on its symbol. */
-  couldAddNames: Record<string, string> = {};
   /** The owner's other portfolios, valued today, that "This week's buy" can count and spend from too. */
   moveOthers: { id: string, name: string }[] = [];
   /** The portfolio shown, then the ones it counts: what "This week's buy" is worked out from. */
@@ -488,6 +473,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   moveCases: Record<string, StockCase> = {};
   /** The names of those companies, by symbol. */
   moveNames: Record<string, string> = {};
+  /** The stocks marked DIP BUY when last checked that the shown portfolio does not hold and that could not be checked today: "This week's buy" names them. */
+  moveUnchecked: string[] = [];
   /** What each of those portfolios holds, by its id: a purchase of a stock held is added to it. */
   movePositions: Record<string, Record<string, Position>> = {};
   /** Where "This week's buy" and the plan disagree on a stock held: what the move does with it, for its row. */
@@ -509,12 +496,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   private aiWatch?: Subscription;
   @ViewChild(BuyMoveComponent) private buyMove?: BuyMoveComponent;
   @ViewChild('own') private ownCard?: PositionsCardComponent;
-  /** What the page knows of each of those stocks itself: how far it dropped, how it grows, and two pieces of context. */
-  couldAddFacts: Record<string, StockFacts> = {};
-  /** The case against each of those stocks: how much its price swings, and what speaks against it among the context. */
-  couldAddCases: Record<string, StockCase> = {};
-  /** Today's price of each of those stocks: a row of "Could add" records a purchase starting from it. */
-  couldAddPrices: Record<string, number> = {};
   /** "Find a stock", above the lists: every stock in the lists, what is typed, and what is said when nothing fits. */
   findable: Findable[] = [];
   findText = '';
@@ -1701,8 +1682,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // The marked stocks as recommendations: sized for the portfolio being shown ("Could add"), and for every
     // portfolio where a stock's details say where it fits.
     this.recommendations = shown.recommendations;
-    this.reading = shown.reading;
-    this.additions = shown.additions;
     this.sizing = shown.sizing;
     // The owner's other portfolios, valued today, for "Also count what you own in"; the portfolio shown and the ones
     // it counts are what "This week's buy" spends from (each with its own cash, limit and loss budget).
@@ -1726,22 +1705,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       return found ? [[symbol, found] as const] : [];
     }));
     this.moveNames = Object.fromEntries([...moveSymbols].map(symbol => [symbol, companyName(this.stocksBySymbol.get(symbol))]));
-    this.unpricedHeld = this.positions.rows.filter(row => row.view.value === undefined).length;
-    this.couldAddUnchecked = shown.unchecked;
-    this.couldAddNames = Object.fromEntries([...shown.recommendations, ...shown.additions]
-      .map(it => [it.symbol, companyName(this.stocksBySymbol.get(it.symbol))]));
-    this.couldAddFacts = Object.fromEntries([...shown.recommendations, ...shown.additions].flatMap(it => {
-      const facts = factsOf(this.stocksBySymbol.get(it.symbol));
-      return facts ? [[it.symbol, facts] as const] : [];
-    }));
-    this.couldAddCases = Object.fromEntries([...shown.recommendations, ...shown.additions].flatMap(it => {
-      const found = caseOf(this.stocksBySymbol.get(it.symbol), {log: this.log, today: this.today});
-      return found ? [[it.symbol, found] as const] : [];
-    }));
-    this.couldAddPrices = Object.fromEntries([...shown.recommendations, ...shown.additions].flatMap(it => {
-      const price = this.stocksBySymbol.get(it.symbol)?.quote?.price;
-      return isNum(price) && price > 0 ? [[it.symbol, price] as const] : [];
-    }));
+    this.moveUnchecked = shown.unchecked;
     this.newlyMarked = new Set(this.opportunities.filter(it => it.isNew).map(it => it.symbol));
     this.refreshHead();
     this.refreshAsk();
@@ -1892,11 +1856,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** Brings "How the plan was tested", at the bottom of the page, into view. */
   showPlanTests(): void {
     this.bringIntoView(document.getElementById('plan-evidence'));
-  }
-
-  /** Brings the "Could add" box into view: the plan's BUY line points to it, and in a laptop window it is far down. */
-  showCouldAdd(): void {
-    this.bringIntoView(document.getElementById('could-add'));
   }
 
   /** Brings "This week's buy" into view: the plan's BUY line names it beside "Could add". */

@@ -701,3 +701,116 @@ span[tabindex]:focus-visible,
   font-size: var(--text-heading);
   font-weight: 600;
 }
+
+// ---- "Could add", folded in: the stocks left out as a table, "Add" in a row ----
+
+// The stocks left out: a part of its own under the portfolios' parts, its title the control that opens it.
+.left-out {
+  margin-top: 14px;
+}
+
+.left-title {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.left-title .fold {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.left-title .fold:hover {
+  color: var(--link);
+}
+
+.left-title .mark {
+  display: inline-block;
+  width: 14px;
+  color: var(--ink-2);
+}
+
+// Why a stock is left out is a sentence: it may wrap, within a measure, while the cells beside it stay one line.
+.left-lines td.why {
+  max-width: 72ch;
+  white-space: normal;
+  color: var(--ink-2);
+}
+
+.left-lines .put-back {
+  margin-left: 10px;
+}
+
+.needs-cash {
+  margin: 6px 0 0;
+  font-size: var(--text-body);
+  color: var(--ink);
+}
+
+// Marked DIP BUY today: the lists' own small mark beside the symbol.
+.new-mark {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--dip);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  line-height: 18px;
+  color: #fff;
+}
+
+// An investor check that passed its own test, after a row's reason: a tested tag, in the tested mark's colours.
+.check-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: var(--text-micro);
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--dip);
+  background: var(--dip-wash);
+  box-shadow: inset 0 0 0 1px var(--dip-line);
+}
+
+// "Add" in a row: records a purchase made. A small outlined button, apart from the links beside it.
+button.add {
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button.add:hover,
+button.add[aria-expanded="true"] {
+  border-color: var(--link);
+  color: var(--link);
+}
+
+button.add:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+// The form of a row's "Add": under its row, across the table; not a row to point at.
+tbody tr.form-row,
+tbody tr.form-row:hover {
+  background: var(--surface-2);
+}
+
+tbody tr.form-row > td {
+  padding: 0;
+  white-space: normal;
+}

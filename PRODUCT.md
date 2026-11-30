@@ -38,9 +38,10 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
   development server (port 4201): it shows made-up lists and keeps nothing that is entered. The owner:
   "it's a web app - full screen". A laptop-sized window is the second size; a phone only has to keep working.
   (inferred: the order of those three)
-- Two views of one page. Portfolio: "Your plan today" (a portfolio's cash and limit, the plan as lines, the table
-  "What you own"), "Buy plan" (which DIP BUYs to buy and how much, with the why of every number and the AI's review),
-  "Could add" (the stocks marked DIP BUY that the portfolio does not hold, each with a size) and "How the plan was
+- Two views of one page. Portfolio (since 2026-11-29, the owner: "a clean view of the portfolio - no noise ... and a
+  clean what to buy"): a bar (which portfolio, every setting once, one "Ask the AI"), a head (the AI's conclusion,
+  the risks, the portfolio now and after the steps), one box for what there is to do ("What you own" and "This
+  week's buy", which picks and sizes the DIP BUYs and lists the ones left out) and "How the plan was
   tested". Watchlist: "Dip candidates" and "Your lists" (a table for each list; a row opens a
   stock's details).
 - An explanation shows its first sentence, and "more" at its end opens the rest in place; the page remembers what
@@ -56,8 +57,9 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
   leaves the eye's way goes behind the box's control. (inferred: these rules, from the owner's one sentence)
 - Under the "What you own" headline the page says what the same money would have made in the market on the same
   days, and how far the stocks are ahead of it or behind it. It is a fact about what happened, not a tested signal.
-- In "Could add" the reader ticks the stocks they are thinking of buying, and the box splits the portfolio's cash
-  between them and says what the purchase would change. The reader chooses which; the app says how much. The owner
+- "This week's buy" picks among the stocks marked DIP BUY and sizes them, and says what the purchase would change
+  (until 2026-11-29 a box "Could add" had the reader tick stocks and split the cash between them; the owner had it
+  folded into the buy). The reader can leave a stock out, put one back, or type their own amounts. The owner
   asked for suggestions that reduce risk and chose, with the tests' findings in front of them, that the app
   suggests selling only by their own limit. So the box says the sell side too: which stocks SELL SOME names and
   what selling them down to the limit would free, or that the plan asks to sell nothing; and the reader can have
@@ -92,13 +94,12 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
   `evidence.ts` builds the sentences from it. Wording is fixed by golden-text tests: change the test first.
 - A line of the plan is a verb and one sentence, with the stocks it is about and their amounts where it names any.
   Nothing on a line opens or expands. KEEP and NO OPINION are said in the rows of "What you own"; the stocks that
-  could be bought are rows of "Could add". The evidence is in one box, "How the plan was tested".
+  could be bought are rows of "This week's buy". The evidence is in one box, "How the plan was tested".
 - Sizes and amounts are shown whether or not the cash is there. The limit for a loss on one stock is the reader's
   own number (10% of the portfolio until they enter one); no size goes above what fits it. The one amount that
-  does depend on the cash is the split in "Could add", which is a second number beside the size and never
-  replaces it.
-- "Could add" ticks nothing, ranks nothing and has no "tick all". No step reduces a holding except SELL SOME.
-  "Could add" repeats that step and adds no reason to sell of its own.
+  does depend on the cash is the buy's amount in "This week's buy".
+- No step reduces a holding except SELL SOME. The head of the Portfolio view draws the portfolio after that step
+  and adds no reason to sell of its own.
 - For picking a buy and its risk, a good idea beats an older product rule (the owner, 2026-11-28: "if an idea is
   good and make sense to be in the app, any existing rule does not matter"). Four rules took the place of "no pick,
   no rank, untested stays out" there (docs/buy-plan.md):

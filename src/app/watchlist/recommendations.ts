@@ -4,7 +4,7 @@ import type {CashSplit, SplitPart} from "./cash-split";
 import {EVIDENCE, Figures, textsFor} from "./evidence";
 import {money, signedPercent, signedWholeMoney} from "./format";
 import {PortfolioView} from "./portfolio-view";
-import {CASH_LABEL, KEEP_OUT_LABEL, LIMIT_SLACK, PLAN_BOX, TestedCases} from "./sizing";
+import {CASH_LABEL, KEEP_OUT_LABEL, LIMIT_SLACK, SETTINGS_PLACE, TestedCases} from "./sizing";
 import {LOSS_RISK_RATIO} from "./loss-risk";
 import {tickedTogether, TiedGroups} from "./tied-groups";
 
@@ -89,7 +89,7 @@ export const COLUMNS = {
  */
 
 /** Where a portfolio's cash is entered: named wherever the split has none to work with. */
-const CASH_FIELD = `the "${PLAN_BOX}" box, under "${CASH_LABEL}"`;
+const CASH_FIELD = `${SETTINGS_PLACE}, under "${CASH_LABEL}"`;
 /** Under half a cent an amount shows as $0, and counts as none. */
 export const CENT = 0.005;
 /**
@@ -294,7 +294,7 @@ export function splitLines(split: CashSplit, o: SplitSaid = {}): string[] {
   const pot = !counted ? `your ${sum}${above && ` (your cash ${above})`}`
     : own ? `your ${sum} (your cash and what selling would free${above && `, ${above}`})`
       : `the ${sum} that selling would free${above && ` ${above}`}`;
-  const entered = `The cash is what you entered under "${CASH_LABEL}" in the "${PLAN_BOX}" box`;
+  const entered = `The cash is what you entered under "${CASH_LABEL}" in ${SETTINGS_PLACE}`;
   const asSet = `stays outside stocks, as you set under "${KEEP_OUT_LABEL}"`;
   const source = keep > 0
     ? (!counted ? `${entered}; ${kept} of it ${asSet}.`
@@ -706,7 +706,7 @@ export const SIZE_RULES = sizeRules();
 
 /** In its place while the portfolio is worth nothing. */
 export const NO_SIZE_NOTE = 'This portfolio is worth nothing yet, so there is nothing to take a share of. ' +
-  `Enter its cash in the "${PLAN_BOX}" box to see a size for each.`;
+  `Enter its cash in ${SETTINGS_PLACE} to see a size for each.`;
 
 /** Under the table, when it has a "Fit" column: what that column is, and that it is not a reason to pick. */
 export const FIT_NOTE = `"${COLUMNS.sector}" and "${COLUMNS.moves}" say what you already own that is like the stock: ` +

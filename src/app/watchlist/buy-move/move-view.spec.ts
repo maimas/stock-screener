@@ -100,7 +100,8 @@ describe('moveViewOf', () => {
     expect(view.accounts[0].bought).toBeUndefined();
   });
 
-  // A review, 2026-11-29: two bad cases for the same buy in one box, and "App's split" beside "the engine's split".
+  // A review, 2026-11-29: two bad cases for the same buy in one box. "App's split" keeps its own name: it is the
+  // split the forward test (#13) compares with, and the box it was named after ("Could add") is folded away.
   it('opens the other ways to split with the move shown, the same figures as the headline, then the others by name', () => {
     const move = buildMove(input());
     const view = moveViewOf(move, {flags: []});
@@ -109,8 +110,8 @@ describe('moveViewOf', () => {
     expect(first.plan).toBeTrue();
     expect(view.risk!.text).toContain(`Bad case ${first.bad} in all`);
     expect(view.risk!.tip).toContain(`at once: ${first.plainBad}`);
-    expect(view.alternatives.map(a => a.name)).toContain('As "Could add" sizes');
-    expect(view.alternatives.map(a => a.name)).not.toContain('App\'s split');
+    expect(view.alternatives.map(a => a.name)).toContain('App\'s split');
+    expect(view.alternatives.some(a => /Could add/.test(a.name) || /Could add/.test(a.rule))).toBeFalse();
     expect(view.alternatives.map(a => a.name)).not.toContain('This plan');
   });
 
