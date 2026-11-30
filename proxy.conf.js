@@ -29,6 +29,8 @@ const {portfolioRoutes} = require('./tools/claude/portfolio-routes');
 const {standsRecipe, mixRecipe} = require('./tools/claude/portfolio-ai');
 const {buyPlanRoutes} = require('./tools/claude/buy-plan-routes');
 const {buyPlanReviewRecipe} = require('./tools/claude/buy-plan-review');
+const {buyMoveRoutes} = require('./tools/claude/buy-move-routes');
+const {buyMoveRecipe} = require('./tools/claude/buy-move');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
@@ -45,6 +47,8 @@ const routesOfClaude = [
   }),
   // The AI's review of the Buy plan: told the plan's picks and amounts, never an account's name.
   buyPlanRoutes({storage, review: inTurn(question => runRecipe(buyPlanReviewRecipe, question))}),
+  // The AI's buy move across the portfolios counted: told each by its id, never by its name.
+  buyMoveRoutes({storage, ask: inTurn(question => runRecipe(buyMoveRecipe, question))}),
   readerRoutes({storage, run: inTurn(question => runRecipe(readingRecipe, question))}),
 ];
 startStore({storage, port, alsoAllow, routes: routesOfClaude, where: 'memory only: nothing survives when this server stops'});

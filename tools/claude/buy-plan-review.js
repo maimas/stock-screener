@@ -641,4 +641,7 @@ function reviewFrom(output, links, request, now) {
 module.exports = {
   buyPlanReviewRecipe, VERDICTS, ACTIONS, REASONS, MAX_QUESTION, MAX_HOLDINGS, MAX_PICKS, MAX_LEFT_OUT, MAX_ADD, MAX_WATCH, MAX_CHANGE,
   PORTFOLIO, reviewRequestFrom, reviewPrompt, reviewFrom, planFingerprint, withWatchSaid, WATCH_DAYS,
+  // The checked pieces the buy move's AI (buy-move.js) is made of too, so that both say and check a figure alike.
+  SAFE, SOURCES_RULE, LEGEND, FIGURES, LEAST_FIGURES, GROUP, MAX_DOLLARS, SCORE_PARTS, MIX_PARTS, KEEP_WHY_WORDS,
+  marketLine, watchFrom, watchLine, namedFrom, holdingFrom, listFrom, sentence,
 };
