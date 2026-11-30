@@ -1,0 +1,367 @@
+<title>Stock Wheels</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one reading column; each idea is a figure (the mockup) beside its notes, stacking on a phone. */
+:root {
+  --page: #eef5f9; --surface: #ffffff; --ink: #1f2a30; --ink-2: #4a5a63; --ink-3: #62717a;
+  --line: #d5dee4; --grid: #e2e8ec;
+  --gain: #1b7f4b; --loss: #c62828; --warn: #a65b00; --brand: #1565c0; --unknown: #9aa7ae;
+  --tested: #0b6e4f; --context: #2f6fa3; --ai: #7a4fa3;
+  --font-text: "Poppins", "Segoe UI", sans-serif;
+  --font-figures: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #11181c; --surface: #182227; --ink: #e6edf1; --ink-2: #b3c1c8; --ink-3: #93a3ab;
+  --line: #2c3a41; --grid: #26333a; --gain: #4cc38a; --loss: #f07070; --warn: #e3a253; --brand: #6aa9f0;
+  --unknown: #5f6e76; --tested: #4cc3a0; --context: #73aee0; --ai: #b994e0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #11181c; --surface: #182227; --ink: #e6edf1; --ink-2: #b3c1c8; --ink-3: #93a3ab;
+  --line: #2c3a41; --grid: #26333a; --gain: #4cc38a; --loss: #f07070; --warn: #e3a253; --brand: #6aa9f0;
+  --unknown: #5f6e76; --tested: #4cc3a0; --context: #73aee0; --ai: #b994e0; color-scheme: dark }
+body { background: var(--page); color: var(--ink); font-family: var(--font-figures); font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1060px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-text); text-wrap: balance; margin: 0; }
+h1 { font-size: 30px; font-weight: 600; }
+h2 { font-size: 21px; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 600; }
+p, li { line-height: 1.55; max-width: 68ch; }
+p { margin: 0; }
+.lead { color: var(--ink-2); font-size: 15px; }
+.meta { color: var(--ink-3); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+header { display: grid; gap: 10px; }
+.idea { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 22px;
+  display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 26px; align-items: start; }
+.idea > * { min-width: 0; }
+.idea .notes { display: grid; gap: 12px; }
+.idea ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.idea svg { width: 100%; height: auto; display: block; }
+.tagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: 12px; border: 1px solid currentColor; border-radius: 3px; padding: 1px 6px; }
+.t-tested { color: var(--tested); } .t-context { color: var(--context); } .t-ai { color: var(--ai); }
+.rank { font-family: var(--font-text); font-size: 12px; color: var(--brand); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+.rules { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 22px; display: grid; gap: 12px; }
+.rules ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 620px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink-3); font-weight: 600; font-size: 12px; }
+.multi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.multi figure { margin: 0; text-align: center; font-size: 12px; color: var(--ink-2); }
+.foot { color: var(--ink-3); font-size: 12px; }
+.foot a { color: var(--brand); }
+svg text { font-family: var(--font-figures); }
+@media (max-width: 760px) { .idea { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="meta">Stock Screener · ideas for a stock's details · 29 Nov 2026</div>
+  <h1>Stock Wheels: polar charts for one stock</h1>
+  <p class="lead">Six ways to put what the page already knows about a stock on one round chart, ranked by how much they help a decision and how safely they fit the app's rule "tested, or said to be untested". All the mockups use a made-up stock, EXMPL, marked DIP BUY.</p>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--gain)"></i>speaks for it</span>
+    <span><i class="sw" style="background:var(--loss)"></i>speaks against it</span>
+    <span><i class="sw" style="background:var(--unknown)"></i>no data</span>
+    <span class="tag t-tested">Tested</span><span class="tag t-context">Context</span><span class="tag t-ai">AI</span>
+  </div>
+</header>
+
+<section class="idea" aria-labelledby="i1">
+  <div><svg id="wheel" viewBox="-55 0 490 380" role="img" aria-label="Check wheel for EXMPL: ten themes, fifty investor checks"></svg></div>
+  <div class="notes">
+    <div class="rank">1 · Build first</div>
+    <h2 id="i1">The check wheel</h2>
+    <p>Ten wedges, one for each theme the seven investor checklists share: earns a lot on its money, steady record, little debt, reasonable price, keeps growing, fair to shareholders, big company, out of favour, price acting strong, getting better. Each wedge is cut into its own checks, 50 in all, so every cell is one check that passed, failed or could not be made.</p>
+    <ul>
+      <li><b>Data:</b> all there. <code>evaluate()</code> and <code>moreEvaluationsOf()</code> already give a pass, fail or unknown with a value for every check, and <code>THEMES</code> gives the wedges.</li>
+      <li><b>What it shows at a glance:</b> the shape of the business. "Safe but expensive" is a green top half and a red price wedge; "cheap but fragile" is the opposite.</li>
+      <li><b>Tested part:</b> the two checks that passed their tests (Quality, Lynch avoids) sit as badges on the rim, in the Tested colour, apart from the cells.</li>
+      <li><b>No area, no total.</b> The cells are counts you can read one by one, so the order of the wedges cannot make the stock look bigger.</li>
+    </ul>
+    <div class="tagrow"><span class="tag t-context">Context: 50 checks</span><span class="tag t-tested">Tested: 2 badges</span></div>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="i2">
+  <div><svg id="decision" viewBox="0 0 380 380" role="img" aria-label="Decision wheel for EXMPL: every view of the page in four rings"></svg></div>
+  <div class="notes">
+    <div class="rank">2 · The answer to "from all the views"</div>
+    <h2 id="i2">The decision wheel</h2>
+    <p>One ring for each kind of evidence, from the inside out: Tested, Fit with what you own, Context, AI. Each ring is cut into the facts the page already shows in a stock's details, in "Could add" and in the Buy plan, each coloured for or against.</p>
+    <ul>
+      <li><b>Tested ring:</b> dropped, growing, swings, bad case, beyond what the tests saw, losing money, Quality, Lynch avoids (<code>signal.ts</code>, <code>sizing.ts</code>, <code>tested-checks.ts</code>).</li>
+      <li><b>Fit ring:</b> how much it moves with what you own, how much you already hold (<code>scorecard.ts</code>, <code>concentration.ts</code>).</li>
+      <li><b>Context ring:</b> analysts' target and rating, target cut, debt, P/E, holders in profit, 200-day trend, results due (<code>case-against.ts</code>).</li>
+      <li><b>AI ring:</b> BUY SOME, WAIT or AVOID with its reason (<code>claude-view.ts</code>).</li>
+      <li>The rings keep the evidence apart, as the product requires: a red cell in the AI ring never reads like a red cell in the Tested ring.</li>
+    </ul>
+    <div class="tagrow"><span class="tag t-tested">Tested</span><span class="tag t-context">Context</span><span class="tag t-ai">AI</span></div>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="i3">
+  <div><svg id="industry" viewBox="0 0 380 380" role="img" aria-label="EXMPL against its industry on eight figures"></svg></div>
+  <div class="notes">
+    <div class="rank">3 · Cheap to build</div>
+    <h2 id="i3">Against its industry</h2>
+    <p>The data source sends about thirty figures for the company and the same thirty for its industry. The circle is the industry; the line is the stock. Outward is always better, so debt and price figures are turned round.</p>
+    <ul>
+      <li><b>Axes:</b> keeps of its sales (5-year gross margin), profit margin, earns on money invested (5-year), earns on owners' money, sales growth, little debt, can pay its bills, price for its profit.</li>
+      <li><b>Scale:</b> the stock's figure over the industry's, on a log scale from a quarter to four times. Twice as good and half as good sit the same distance from the circle.</li>
+      <li>It extends "Business facts", which already shows two of these figures beside the industry's.</li>
+      <li>A line, not a filled shape: the eye follows each spoke rather than the area.</li>
+    </ul>
+    <div class="tagrow"><span class="tag t-context">Context only</span></div>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="i4">
+  <div><svg id="then" viewBox="0 0 380 380" role="img" aria-label="EXMPL then and now: the day it was bought against today"></svg></div>
+  <div class="notes">
+    <div class="rank">4 · For what you already own</div>
+    <h2 id="i4">Then and now</h2>
+    <p>The same industry wheel, drawn twice: the day the stock was bought (dashed) and today (solid). The question it answers is "is the reason I bought it still there?".</p>
+    <ul>
+      <li><b>Data:</b> the daily log (<code>snapshot-log.ts</code>) keeps a reading for each weekday, and <code>valueBefore()</code> already finds an older one.</li>
+      <li>In the mockup, profit margin and sales growth shrank since the purchase while debt went up. That is a reason to read the details, not a signal to sell: the plan's KEEP still comes from the tests.</li>
+      <li>Fits the "What you own" row details.</li>
+    </ul>
+    <div class="tagrow"><span class="tag t-context">Context only</span></div>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="i5">
+  <div>
+    <div class="multi" id="multi"></div>
+  </div>
+  <div class="notes">
+    <div class="rank">5 · For choosing among the dips</div>
+    <h2 id="i5">Small wheels side by side</h2>
+    <p>In "Could add", the stocks you tick each get a small copy of the same wheel, in the same order and on the same scale, in a row. You asked for a way to compare them; shapes are faster to compare than a table of twenty rows.</p>
+    <ul>
+      <li>Side by side, never laid over each other: three overlapping shapes cannot be read.</li>
+      <li>The row has no order. The ticked stocks stay in the order you ticked them, as the box already requires.</li>
+      <li>The table of facts stays underneath for the figures.</li>
+    </ul>
+    <div class="tagrow"><span class="tag t-context">Context</span><span class="tag t-tested">Tested badges</span></div>
+  </div>
+</section>
+
+<section class="idea" aria-labelledby="i6">
+  <div><svg id="clock" viewBox="0 0 380 380" role="img" aria-label="Price clock for EXMPL: a year of prices against its high"></svg></div>
+  <div class="notes">
+    <div class="rank">6 · Optional</div>
+    <h2 id="i6">The price clock</h2>
+    <p>A year of prices around a dial: the angle is the date (today at the top), the distance from the centre is the price against the year's high. The outer ring is the high, the dashed ring is 15% below it, where DIP BUY starts.</p>
+    <ul>
+      <li>It shows how deep the drop is, how long ago the high was, and whether the fall was sudden or slow.</li>
+      <li>It adds no new fact: the line chart already shows the same prices. Build it only if the round shape helps you read it.</li>
+    </ul>
+    <div class="tagrow"><span class="tag t-tested">Tested: the 15% line</span></div>
+  </div>
+</section>
+
+<section class="rules" aria-labelledby="r">
+  <h2 id="r">Rules every wheel follows</h2>
+  <p>Radar charts mislead in known ways: the filled area grows with the square of the values, and moving the axes round changes the shape without changing the data. These rules close those gaps and keep the app's own principles.</p>
+  <ol>
+    <li><b>One fixed order of axes for every stock.</b> Never sorted per stock, so the same shape means the same thing everywhere.</li>
+    <li><b>No filled area and no total.</b> Cells and lines only. There is no "overall" number, as in <code>case-against.ts</code> today.</li>
+    <li><b>Fixed scales with a meaning:</b> a count of checks, a ratio to the industry, a line from the tests. No percentile of your own list, because the shape would change whenever the list did.</li>
+    <li><b>Every cell says what it rests on</b> (Tested, Context, AI), by colour and by its words, never colour alone.</li>
+    <li><b>"No data" is drawn, not dropped.</b> A grey cell, so a thin wedge is never mistaken for a weak one.</li>
+    <li><b>Every cell has its why</b> under the pointer and the keyboard: the check, the stock's figure and the threshold.</li>
+    <li><b>A wheel never changes the mark, a size or an order.</b> It is a way to read the details, not a new rule. To make one part of it a rule, it needs its own pre-registered test first.</li>
+  </ol>
+</section>
+
+<section class="rules" aria-labelledby="w">
+  <h2 id="w">Where each one goes</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Wheel</th><th>Place on the page</th><th>Stocks</th><th>New code</th></tr></thead>
+    <tbody>
+      <tr><td>Check wheel</td><td>A stock's details on the Watchlist, and /investors</td><td>Every stock with a mark</td><td><code>wheel.ts</code> (pure), one SVG component</td></tr>
+      <tr><td>Decision wheel</td><td>A stock's details, first column</td><td>DIP BUY (the Tested ring); others show it grey</td><td>Reads <code>caseOf()</code>, <code>scoreOf()</code>, the AI view</td></tr>
+      <tr><td>Against its industry</td><td>"Business facts"</td><td>Every company</td><td>Six more fields from <code>Metrics</code></td></tr>
+      <tr><td>Then and now</td><td>Row details of "What you own"</td><td>Held stocks with a logged purchase day</td><td>A reading from the daily log</td></tr>
+      <tr><td>Side by side</td><td>"Could add", the block of ticked stocks</td><td>The ticked stocks</td><td>Reuses the check wheel, small</td></tr>
+      <tr><td>Price clock</td><td>A stock's details, beside the chart</td><td>Every stock with a year of prices</td><td>One SVG</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Drawing:</b> a small SVG component of the app's own, not ApexCharts or Chart.js (both are installed). Their radar and polar charts cannot split a wedge into checks, colour a cell by its source, or give each cell a keyboard stop and a why. The maths (angles, cells, log ratios) goes in a pure TypeScript file with golden tests, as the rest of the page does.</p>
+  <p><b>A test that could follow:</b> the backtests can rebuild most of the wedges on old prices (<code>asTested()</code>). A pre-registered test could ask whether DIP BUYs with full "little debt" and "steady record" wedges fell 30% less often, the same question #11 answered for Buffett and Munger. Until such a test passes, the wheel stays context.</p>
+</section>
+
+<p class="foot">Background: Simply Wall St's "Snowflake" uses five axes of six pass-or-fail checks each and says it is not a buy or sell signal (<a href="https://support.simplywall.st/hc/en-us/articles/360001740916-How-does-the-Snowflake-work">how it works</a>). On the pitfalls of radar charts: <a href="https://observablehq.com/blog/avoid-radar-charts">Observable</a>, <a href="https://blog.scottlogic.com/2011/09/23/a-critique-of-radar-charts">Scott Logic</a>, <a href="https://blog.minitab.com/en/blog/fun-with-statistics/beware-the-radar-chart">Minitab</a>. EXMPL and its figures are made up.</p>
+</div>
+
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  const C = 190;
+  function el(name, attrs, parent, text) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pt(r, a) { return [C + r * Math.sin(a), C - r * Math.cos(a)]; }
+  function arcCell(r0, r1, a0, a1) {
+    const [x0, y0] = pt(r1, a0), [x1, y1] = pt(r1, a1), [x2, y2] = pt(r0, a1), [x3, y3] = pt(r0, a0);
+    const big = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${x0},${y0} A${r1},${r1} 0 ${big} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${big} 0 ${x3},${y3} Z`;
+  }
+  const FILL = {p: 'var(--gain)', f: 'var(--loss)', u: 'var(--unknown)', n: 'var(--ink-3)'};
+  const WORD = {p: 'passes', f: 'fails', u: 'no data', n: 'neutral'};
+  function label(svg, r, a, text, size) {
+    const [x, y] = pt(r, a);
+    const anchor = Math.abs(Math.sin(a)) < 0.2 ? 'middle' : Math.sin(a) > 0 ? 'start' : 'end';
+    el('text', {x, y: y + 4, 'text-anchor': anchor, 'font-size': size || 11, fill: 'var(--ink-2)'}, svg, text);
+  }
+
+  // 1. Check wheel: 10 themes, their real check counts (50), made-up results for EXMPL.
+  const themes = [
+    ['Earns a lot', 'ppppfpup'], ['Steady record', 'ppppfp'], ['Little debt', 'pfpppu'], ['Fair price', 'fffpfff'],
+    ['Growing', 'pppfpp'], ['Fair to owners', 'pupfpp'], ['Big company', 'pp'], ['Out of favour', 'pp'],
+    ['Price strong', 'ff'], ['Getting better', 'pfppf'],
+  ];
+  (function () {
+    const svg = document.getElementById('wheel');
+    const n = themes.length, gap = 0.03, r0 = 38, r1 = 138;
+    themes.forEach(([name, cells], i) => {
+      const a0 = i * 2 * Math.PI / n + gap, a1 = (i + 1) * 2 * Math.PI / n - gap;
+      const k = cells.length, step = (r1 - r0) / k;
+      [...cells].forEach((c, j) => {
+        const p = el('path', {d: arcCell(r0 + j * step + 1, r0 + (j + 1) * step - 1, a0, a1), fill: FILL[c],
+          'fill-opacity': c === 'u' ? 0.45 : 0.85, tabindex: 0}, svg);
+        el('title', {}, p, `${name}: check ${j + 1} of ${k} ${WORD[c]}`);
+      });
+      label(svg, r1 + 14, (a0 + a1) / 2, name, 10.5);
+    });
+    el('circle', {cx: C, cy: C, r: 34, fill: 'var(--surface)', stroke: 'var(--tested)', 'stroke-width': 1.5}, svg);
+    el('text', {x: C, y: C - 2, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: 'var(--tested)'}, svg, 'DIP BUY');
+    el('text', {x: C, y: C + 13, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-2)'}, svg, 'EXMPL');
+    // tested badges on the rim
+    const b = el('g', {}, svg);
+    el('rect', {x: 8, y: 352, width: 150, height: 20, rx: 3, fill: 'none', stroke: 'var(--tested)'}, b);
+    el('text', {x: 83, y: 366, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--tested)'}, b, 'Tested: Quality ✓');
+    el('rect', {x: 222, y: 352, width: 150, height: 20, rx: 3, fill: 'none', stroke: 'var(--line)'}, b);
+    el('text', {x: 297, y: 366, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-3)'}, b, 'Lynch avoids: no');
+  })();
+
+  // 2. Decision wheel: four rings of facts.
+  (function () {
+    const svg = document.getElementById('decision');
+    const rings = [
+      ['Tested', 'var(--tested)', 40, 78, [['Dropped −32%', 'p'], ['Growing: profit +21%', 'p'], ['Swings 48% (volatile)', 'f'], ['Bad case −41%', 'f'], ['Within the tests', 'p'], ['Makes a profit', 'p'], ['Quality', 'p'], ['Lynch avoids: no', 'p']]],
+      ['Fit', 'var(--context)', 82, 104, [['Moves with what you own: 0.62', 'f'], ['Already own: 0%', 'p']]],
+      ['Context', 'var(--context)', 108, 140, [['Target +38%', 'p'], ['Rating 1.9', 'n'], ['Target cut 12%', 'f'], ['Debt 0.4× equity', 'p'], ['P/E 24', 'n'], ['Holders in profit 22%', 'f'], ['Below 200-day average', 'f'], ['Results in 9 days', 'f']]],
+      ['AI', 'var(--ai)', 144, 160, [['AI: WAIT', 'n']]],
+    ];
+    rings.forEach(([ring, colour, r0, r1, cells]) => {
+      const k = cells.length, gap = k > 1 ? 0.025 : 0;
+      cells.forEach(([what, c], j) => {
+        const a0 = j * 2 * Math.PI / k + gap, a1 = (j + 1) * 2 * Math.PI / k - gap;
+        const p = el('path', {d: k === 1 ? arcCell(r0, r1, 0, Math.PI * 1.999) : arcCell(r0, r1, a0, a1),
+          fill: c === 'n' ? 'var(--surface)' : FILL[c], 'fill-opacity': 0.82, stroke: c === 'n' ? colour : 'none', tabindex: 0}, svg);
+        el('title', {}, p, `${ring}: ${what}`);
+      });
+    });
+    el('text', {x: C, y: C + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)'}, svg, 'EXMPL');
+    // ring labels, top left
+    const L = [['Tested (inner)', 'var(--tested)'], ['Fit', 'var(--context)'], ['Context', 'var(--context)'], ['AI (outer)', 'var(--ai)']];
+    L.forEach(([t, col], i) => el('text', {x: 6, y: 16 + i * 15, 'font-size': 11, fill: col}, svg, `${i + 1}. ${t}`));
+    el('text', {x: 374, y: 372, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--ink-3)'}, svg, 'Each cell: one fact, its why on hover');
+  })();
+
+  // 3/4. Industry wheel (log ratio stock ÷ industry, outward = better).
+  const axes = ['Keeps of sales', 'Profit margin', 'Earns on capital', "Earns on owners' money", 'Sales growth', 'Little debt', 'Pays its bills', 'Price for profit'];
+  const now = [1.8, 1.4, 1.6, 1.3, 1.1, 0.7, 1.2, 0.6];
+  const then = [1.8, 2.0, 1.7, 1.5, 1.9, 1.1, 1.3, 0.8];
+  function industry(id, series) {
+    const svg = document.getElementById(id);
+    const R = 120, rOf = v => R / 2 + (Math.log(Math.min(4, Math.max(0.25, v))) / Math.log(4)) * R / 2;
+    [0.25, 0.5, 1, 2, 4].forEach(v => el('circle', {cx: C, cy: C, r: rOf(v), fill: 'none',
+      stroke: v === 1 ? 'var(--ink-3)' : 'var(--grid)', 'stroke-width': v === 1 ? 1.5 : 1}, svg));
+    [['¼×', 0.25], ['½×', 0.5], ['industry', 1], ['2×', 2], ['4×', 4]].forEach(([t, v]) =>
+      el('text', {x: C + 3, y: C - rOf(v) - 2, 'font-size': 9.5, fill: 'var(--ink-3)'}, svg, t));
+    axes.forEach((a, i) => {
+      const ang = i * 2 * Math.PI / axes.length;
+      const [x, y] = pt(R, ang);
+      el('line', {x1: C, y1: C, x2: x, y2: y, stroke: 'var(--grid)'}, svg);
+      label(svg, R + 12, ang, a, 10.5);
+    });
+    series.forEach(({vals, colour, dash, name}) => {
+      const pts = vals.map((v, i) => pt(rOf(v), i * 2 * Math.PI / axes.length));
+      el('polygon', {points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: colour, 'stroke-width': 2, 'stroke-dasharray': dash || ''}, svg);
+      pts.forEach((p, i) => {
+        const d = el('circle', {cx: p[0], cy: p[1], r: 4, fill: vals[i] >= 1 ? 'var(--gain)' : 'var(--loss)', stroke: 'var(--surface)', tabindex: 0}, svg);
+        el('title', {}, d, `${name}: ${axes[i]} ${vals[i]}× the industry`);
+      });
+    });
+  }
+  industry('industry', [{vals: now, colour: 'var(--context)', name: 'EXMPL'}]);
+  industry('then', [{vals: then, colour: 'var(--ink-3)', dash: '5 4', name: 'Bought'}, {vals: now, colour: 'var(--context)', name: 'Today'}]);
+  (function () {
+    const svg = document.getElementById('then');
+    el('line', {x1: 8, y1: 368, x2: 30, y2: 368, stroke: 'var(--ink-3)', 'stroke-width': 2, 'stroke-dasharray': '5 4'}, svg);
+    el('text', {x: 35, y: 372, 'font-size': 11, fill: 'var(--ink-2)'}, svg, 'Day bought, 14 Jul');
+    el('line', {x1: 250, y1: 368, x2: 272, y2: 368, stroke: 'var(--context)', 'stroke-width': 2}, svg);
+    el('text', {x: 277, y: 372, 'font-size': 11, fill: 'var(--ink-2)'}, svg, 'Today');
+  })();
+
+  // 5. Small multiples: three made-up stocks, same theme order.
+  (function () {
+    const box = document.getElementById('multi');
+    const stocks = [['EXMPL', themes.map(t => t[1])], ['SAMPL', ['pppppfpu', 'pppppp', 'pppppp', 'ffpppf', 'fpffpf', 'pppppp', 'pp', 'pf', 'ff', 'ppppp']],
+      ['DEMOX', ['fffuffuf', 'ffuffu', 'fpfuff', 'pppppf', 'pppppp', 'ffufuf', 'ff', 'pp', 'fp', 'fffpf']]];
+    stocks.forEach(([sym, cellsAll]) => {
+      const fig = document.createElement('figure');
+      const svg = el('svg', {viewBox: '0 0 380 380', role: 'img', 'aria-label': `Check wheel for ${sym}`}, fig);
+      const n = cellsAll.length, gap = 0.04, r0 = 50, r1 = 175;
+      cellsAll.forEach((cells, i) => {
+        const a0 = i * 2 * Math.PI / n + gap, a1 = (i + 1) * 2 * Math.PI / n - gap, step = (r1 - r0) / cells.length;
+        [...cells].forEach((c, j) => el('path', {d: arcCell(r0 + j * step + 1.5, r0 + (j + 1) * step - 1.5, a0, a1), fill: FILL[c], 'fill-opacity': c === 'u' ? 0.45 : 0.85}, svg));
+      });
+      el('text', {x: C, y: C + 9, 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 600, fill: 'var(--ink)'}, svg, sym);
+      const cap = document.createElement('figcaption');
+      cap.textContent = sym === 'EXMPL' ? 'strong, priced high' : sym === 'SAMPL' ? 'steady, slowing' : 'growing, fragile';
+      fig.appendChild(cap);
+      box.appendChild(fig);
+    });
+  })();
+
+  // 6. Price clock: a made-up year of prices, today at 12 o'clock going clockwise from a year ago.
+  (function () {
+    const svg = document.getElementById('clock');
+    const days = 250; const prices = [];
+    let p = 80;
+    for (let i = 0; i < days; i++) {
+      const t = i / days;
+      p += (t < 0.55 ? 0.17 : t < 0.8 ? -0.28 : -0.03) + Math.sin(i * 0.7) * 0.6;
+      prices.push(p);
+    }
+    const high = Math.max(...prices), last = prices[prices.length - 1];
+    const R = 140, rOf = v => R * (0.4 + 0.6 * Math.max(0, (v / high - 0.5) / 0.5));
+    [[1, 'high', 'var(--ink-3)', ''], [0.85, '−15%: DIP BUY starts', 'var(--tested)', '5 4'], [0.7, '−30%', 'var(--grid)', '']].forEach(([f, t, col, d]) => {
+      el('circle', {cx: C, cy: C, r: rOf(high * f), fill: 'none', stroke: col, 'stroke-dasharray': d, 'stroke-width': 1.2}, svg);
+      el('text', {x: C + 4, y: C + rOf(high * f) - 3, 'font-size': 10, fill: col === 'var(--grid)' ? 'var(--ink-3)' : col}, svg, t);
+    });
+    const pts = prices.map((v, i) => pt(rOf(v), (i / days) * 2 * Math.PI * 0.985));
+    el('polyline', {points: pts.map(q => q.join(',')).join(' '), fill: 'none', stroke: 'var(--context)', 'stroke-width': 1.8}, svg);
+    const hi = prices.indexOf(high);
+    el('circle', {cx: pts[hi][0], cy: pts[hi][1], r: 4.5, fill: 'var(--gain)'}, svg);
+    el('circle', {cx: pts[days - 1][0], cy: pts[days - 1][1], r: 4.5, fill: 'var(--loss)'}, svg);
+    [['a year ago', 0], ['9 months', Math.PI / 2], ['6 months', Math.PI], ['3 months', 3 * Math.PI / 2]].forEach(([t, a]) => label(svg, R + 18, a, t, 10.5));
+    el('text', {x: C, y: C - 2, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 600, fill: 'var(--loss)'}, svg, `−${Math.round((1 - last / high) * 100)}%`);
+    el('text', {x: C, y: C + 14, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--ink-2)'}, svg, 'below the high');
+    el('text', {x: 374, y: 14, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--ink-3)'}, svg, 'today ends at 12 o’clock');
+  })();
+})();
+</script>

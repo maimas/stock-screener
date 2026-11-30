@@ -1,0 +1,30 @@
+<!-- Drawn, not a library's chart: a library's radar cannot cut a wedge into checks or give each wedge its words and
+     a stop of the keyboard (docs/polar-chart-ideas.html). -->
+<figure class="wheel" *ngIf="wheel" [class.small]="isSmall">
+  <svg [attr.viewBox]="viewBox" [attr.role]="isSmall ? 'img' : 'group'" [attr.tabindex]="isSmall ? 0 : null"
+       [attr.aria-label]="isSmall ? summary : 'Investor checklists by theme, a wedge each'"
+       [matTooltip]="isSmall ? summary : ''" [matTooltipDisabled]="!isSmall" matTooltipClass="multiline-tooltip">
+    <defs>
+      <!-- A failed check is striped as well as red, so that it does not rest on the colour alone. -->
+      <pattern [attr.id]="stripes" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="5" height="5" class="fail-ground"></rect>
+        <rect width="1.6" height="5" class="fail-stripe"></rect>
+      </pattern>
+    </defs>
+    <!-- A wedge a theme. Full size it is a stop of the keyboard, and says its checks; small, it says them at the pointer only. -->
+    <g *ngFor="let wedge of wheel.wedges; let w = index; trackBy: trackByIndex" class="wedge"
+       [attr.tabindex]="isSmall ? null : 0" [attr.role]="isSmall ? null : 'img'" [attr.aria-label]="isSmall ? null : wedge.says"
+       [matTooltip]="wedge.says" matTooltipClass="multiline-tooltip">
+      <path *ngFor="let cell of wedge.cells; let c = index; trackBy: trackByIndex" [attr.d]="path(w, c, wedge.cells.length)"
+            [class]="'cell ' + cell.result" [attr.fill]="cell.result === 'fail' ? 'url(#' + stripes + ')' : null"></path>
+      <text *ngIf="!isSmall" class="name" [attr.x]="label(w).x" [attr.y]="label(w).y" [attr.text-anchor]="label(w).anchor">{{ wedge.short }}</text>
+    </g>
+    <text *ngIf="isSmall && symbol" class="symbol" x="0" y="5" text-anchor="middle" aria-hidden="true">{{ symbol }}</text>
+  </svg>
+  <!-- What the cells mean, drawn as they are. -->
+  <figcaption *ngIf="!isSmall" class="key">
+    <span><svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" class="cell pass"></rect></svg>{{ words.pass }}</span>
+    <span><svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" class="cell fail" [attr.fill]="'url(#' + stripes + ')'"></rect></svg>{{ words.fail }}</span>
+    <span><svg viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" class="cell unknown"></rect></svg>{{ words.unknown }}</span>
+  </figcaption>
+</figure>
