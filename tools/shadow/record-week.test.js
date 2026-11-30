@@ -107,3 +107,53 @@ test('records the Watchlist AI\'s "buy none" as all cash kept', () => {
   assert.deepEqual(none.positions, []);
   assert.equal(none.cash, REFERENCE_CASH);
 });
+
+// The owner, 2026-11-29: "the AI concludes and sizes across portfolios". Each portfolio's book records the newest move
+// of the AI that counted it, asked in the past week, as a rule of its own ("ai-move"): that move's amounts for that
+// portfolio, the rest of its cash kept. The "buy-plan" rule that pre-registered #13 judges is the same with or without it.
+const aiMove = (asked, cash, buys, decision = 'BUY') => ({
+  asked, move: `${cash}|p1:AAA`, decision, idea: 'A made-up idea.', buys, watch: [], sources: [],
+});
+const moves = (...kept) => ({v: 1, answers: {p1: kept}});
+
+test('records the AI\'s move for each portfolio it counted, asked in the past week, as its own rule; #13\'s rule as it was', () => {
+  const plain = week();
+  const books = week({moves: moves(
+    aiMove('2026-04-01T12:00:00.000Z', 'p1=60', [{portfolio: 'p1', symbol: 'BBB', amount: 900, why: 'Old.'}]),
+    aiMove('2026-04-30T12:00:00.000Z', 'p1=60,p2=0', [
+      {portfolio: 'p1', symbol: 'AAA', amount: 1_500, why: 'Calm.'}, {portfolio: 'p1', symbol: 'CCC', amount: 500, why: 'Smaller.'},
+      {portfolio: 'p2', symbol: 'BBB', amount: 300, why: 'Another portfolio.'},
+    ]),
+  )});
+  const rule = (b, book, name) => b.batches.find(x => x.book === book && x.rule === name);
+  for (const book of [REFERENCE, 'p1']) {
+    assert.deepEqual(rule(books, book, 'buy-plan'), rule(plain, book, 'buy-plan'), `${book}: #13's rule is unchanged`);
+  }
+  const move = rule(books, 'p1', 'ai-move');
+  assert.ok(move, 'an ai-move batch for the portfolio the AI counted');
+  assert.deepEqual(move.positions.map(p => [p.symbol, p.dollars]), [['AAA', 1_500], ['CCC', 500]], 'the newest move, its amounts for p1 alone');
+  assert.equal(move.cash, 6_000 - 2_000, 'the rest of the week\'s cash kept');
+  assert.equal(rule(books, REFERENCE, 'ai-move'), undefined, 'the made-up book is never asked about');
+  assert.equal(rule(week({moves: moves(aiMove('2026-04-20T12:00:00.000Z', 'p1=60', [{portfolio: 'p1', symbol: 'AAA', amount: 100, why: '.'}]))}), 'p1', 'ai-move'),
+    undefined, 'a move over a week old');
+  assert.equal(rule(week({moves: moves(aiMove('2026-04-30T12:00:00.000Z', 'p9=60', [{portfolio: 'p9', symbol: 'AAA', amount: 100, why: '.'}]))}), 'p1', 'ai-move'),
+    undefined, 'a move that did not count p1');
+  assert.equal(rule(week({moves: 'damaged'}), 'p1', 'ai-move'), undefined);
+});
+
+test('records the AI\'s "buy nothing" as all the week\'s cash kept, and a move kept under another portfolio shown', () => {
+  const nothing = week({moves: {v: 1, answers: {p2: [aiMove('2026-04-30T12:00:00.000Z', 'p1=60,p2=0', [], 'NOTHING')]}}});
+  const move = nothing.batches.find(b => b.book === 'p1' && b.rule === 'ai-move');
+  assert.ok(move, 'kept under p2, it counted p1 too');
+  assert.deepEqual(move.positions, []);
+  assert.equal(move.cash, 6_000);
+});
+
+test('records an AI move that spends more than the week\'s cash scaled down to that cash, never below no cash', () => {
+  const over = week({moves: moves(aiMove('2026-04-30T12:00:00.000Z', 'p1=90', [
+    {portfolio: 'p1', symbol: 'AAA', amount: 6_000, why: 'Asked when there was more cash.'}, {portfolio: 'p1', symbol: 'BBB', amount: 3_000, why: '.'},
+  ]))});
+  const move = over.batches.find(b => b.book === 'p1' && b.rule === 'ai-move');
+  assert.deepEqual(move.positions.map(p => [p.symbol, p.dollars]), [['AAA', 4_000], ['BBB', 2_000]]);
+  assert.equal(move.cash, 0);
+});

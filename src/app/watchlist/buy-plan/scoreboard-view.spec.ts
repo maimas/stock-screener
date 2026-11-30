@@ -8,6 +8,7 @@ describe('scoreboardOf', () => {
     scoreboard: [
       {rule: 'buy-plan', batches: 2, scored: 0, tooEarly: true, interim: 1},
       {rule: 'ai', batches: 0, scored: 0, tooEarly: true, interim: 0},
+      {rule: 'ai-move', batches: 1, scored: 0, tooEarly: true, interim: 0},
       {rule: 'app-split', batches: 2, scored: 0, tooEarly: true, interim: 1},
       {rule: 'equal', batches: 2, scored: 0, tooEarly: true, interim: 1},
       {rule: 'by-swings', batches: 2, scored: 0, tooEarly: true, interim: 1},
@@ -22,7 +23,7 @@ describe('scoreboardOf', () => {
 
   it('names each rule as the box does, and says "too early" in place of figures', () => {
     const view = scoreboardOf(early)!;
-    expect(view.rows.map(r => r.name)).toEqual(['Buy plan', 'The AI\'s amounts', 'App\'s split', 'Equal dollars', 'By own swings', 'One bet per group', 'The market fund']);
+    expect(view.rows.map(r => r.name)).toEqual(['Buy plan', 'The AI\'s amounts', 'The AI\'s move', 'App\'s split', 'Equal dollars', 'By own swings', 'One bet per group', 'The market fund']);
     const plan = view.rows[0];
     expect(plan.weeks).toBe('2');
     expect(plan.scored).toBe('0');

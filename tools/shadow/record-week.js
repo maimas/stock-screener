@@ -14,6 +14,9 @@
  *   watch-ai   the plan from the Watchlist AI's picks, as the page shows it since 2026-11-29: only the stocks that AI
  *              says buy some of (in a view of the past week), its order kept within a group; all cash when it says buy
  *              some of none. Recorded only once that AI was asked about any of the stocks marked DIP BUY.
+ *   ai-move    for a portfolio the AI's buy move counted, asked in the past week (`buy-move-answers`, whichever
+ *              portfolio was shown): the newest such move's amounts for that portfolio, the rest of its cash kept; all
+ *              cash for "buy nothing". Amounts over the week's cash (asked when there was more) are scaled down to it.
  * The "buy-plan" rule never reads the Watchlist's AI: pre-registered #13 judges the plan without it.
  * A day without a stock marked DIP BUY records nothing: every rule but the market would hold cash.
  */
@@ -102,6 +105,44 @@ function recentReview(reviews, portfolio, day) {
   return fresh.sort((a, b) => Date.parse(b.asked) - Date.parse(a.asked))[0];
 }
 
+/** Whether a kept move counted a portfolio: its fingerprint starts with each portfolio's id and cash ("p1=60,p2=15|..."). */
+function countedIn(move, portfolio) {
+  return typeof move?.move === 'string' && move.move.split('|')[0].split(',').some(part => part.split('=')[0] === portfolio);
+}
+
+/**
+ * The newest move of the AI asked in the week before the day that counted the portfolio, from the kept
+ * `buy-move-answers` (kept under the portfolio shown when it was asked, which may be another); none else.
+ */
+function recentMove(moves, portfolio, day) {
+  const answers = moves?.answers;
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return undefined;
+  const end = Date.parse(`${day}T23:59:59Z`);
+  const fresh = Object.values(answers).filter(Array.isArray).flat().filter(m => {
+    const asked = Date.parse(m?.asked);
+    return (m?.decision === 'BUY' || m?.decision === 'NOTHING') && Array.isArray(m.buys) && countedIn(m, portfolio) &&
+      asked <= end && end - asked <= REVIEW_DAYS * 86_400_000;
+  });
+  return fresh.sort((a, b) => Date.parse(b.asked) - Date.parse(a.asked))[0];
+}
+
+/** A move's amounts for one portfolio, by symbol, at most the week's cash: scaled down to it when they spend more. */
+function moveAmounts(move, portfolio, cash) {
+  const amounts = {};
+  if (move.decision === 'BUY') {
+    for (const b of move.buys) {
+      if (b?.portfolio === portfolio && typeof b.symbol === 'string' && Number.isFinite(b.amount) && b.amount > 0) {
+        amounts[b.symbol] = (amounts[b.symbol] ?? 0) + b.amount;
+      }
+    }
+  }
+  const spent = Object.values(amounts).reduce((sum, a) => sum + a, 0);
+  if (spent > cash && spent > 0) {
+    for (const symbol of Object.keys(amounts)) amounts[symbol] = Math.floor(amounts[symbol] * cash / spent);
+  }
+  return amounts;
+}
+
 /**
  * Records the week for every book that is due.
  * @param o.books     the shadow books so far
@@ -112,8 +153,9 @@ function recentReview(reviews, portfolio, day) {
  * @param o.dipBuys   which stocks are marked DIP BUY (the page's own rule unless a test gives one)
  * @param o.reviews   the kept AI reviews of the Buy plan (`buy-plan-reviews`), or none
  * @param o.views     what the Watchlist's AI said, as kept under `claude-views`, or none
+ * @param o.moves     the kept AI buy moves (`buy-move-answers`), or none
  */
-function recordWeek({books, day, stocks, spy, portfolios, reviews, views, engine = loadEngine(), dipBuys = dipBuysWith(engine)}) {
+function recordWeek({books, day, stocks, spy, portfolios, reviews, views, moves, engine = loadEngine(), dipBuys = dipBuysWith(engine)}) {
   const said = views ? engine.parseViews(views) : undefined;
   const bySymbol = new Map(stocks.filter(s => s.quote?.symbol).map(s => [s.quote.symbol, s]));
   const prices = Object.fromEntries([...bySymbol].map(([symbol, s]) => [symbol, s.quote.price]));
@@ -149,6 +191,8 @@ function recordWeek({books, day, stocks, spy, portfolios, reviews, views, engine
     if (!bought) continue;
     const review = recentReview(reviews, portfolio.id, day);
     if (review) bought.rules.ai = engine.aiAmountsOf(bought.plan, review);
+    const move = recentMove(moves, portfolio.id, day);
+    if (move) bought.rules['ai-move'] = moveAmounts(move, portfolio.id, bought.cashToUse);
     add(portfolio.id, bought.cashToUse, bought.rules);
   }
   return books;

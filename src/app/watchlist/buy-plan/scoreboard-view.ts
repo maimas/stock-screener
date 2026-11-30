@@ -26,7 +26,7 @@ export type ScoreboardRow = {
 export type ScoreboardView = { rows: ScoreboardRow[], note: string, since?: string };
 
 const NAMES: Record<string, string> = {
-  'buy-plan': 'Buy plan', 'watch-ai': 'From the Watchlist AI\'s picks', 'ai': 'The AI\'s amounts', 'app-split': 'App\'s split', 'equal': 'Equal dollars',
+  'buy-plan': 'Buy plan', 'watch-ai': 'From the Watchlist AI\'s picks', 'ai': 'The AI\'s amounts', 'ai-move': 'The AI\'s move', 'app-split': 'App\'s split', 'equal': 'Equal dollars',
   'by-swings': 'By own swings', 'one-bet': 'One bet per group', 'market': 'The market fund',
 };
 
