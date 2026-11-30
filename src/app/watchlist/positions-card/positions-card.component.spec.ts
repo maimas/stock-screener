@@ -16,7 +16,8 @@ import {HttpTestingController, provideHttpClientTesting} from "@angular/common/h
 import {of} from "rxjs";
 import {MicrosoftMoneyService, Stock} from "../../api/microsoft-money.service";
 import {PortfolioAiService} from "../portfolio-ai.service";
-import {NO_AI_STATE, Reading, STANDS_TITLE} from "../portfolio-ai";
+import {AI_COLUMN, NO_AI_STATE, Reading, STANDS_TITLE} from "../portfolio-ai";
+import {NO_GROUPS, TiedGroups} from "../tied-groups";
 import {makeStock, reportedQuarters, weeklyPattern} from "../testing/fixtures";
 
 /** The AI's service as the page has it, with no network: the test answers what it asks. */
@@ -92,9 +93,27 @@ describe('PositionsCardComponent, in everyday words', () => {
   // NVDA: 60 shares, worth 5,400 (cost 6,000). AMD: 10 shares, worth 900 (cost 1,000).
   const nvda = row('NVDA', {shares: 60}), amd = row('AMD');
 
+  const pairs = (facts: { label: string, value: string }[]) => facts.map(it => [it.label, it.value]);
+
   it('sums the portfolio up: how many stocks, what they are worth and the result since they were bought', () => {
-    expect(cardWith([nvda, amd]).headline).toBe('2 stocks · worth $6,300 · −$700 (−10.0%) since bought');
-    expect(cardWith([amd]).headline).toBe('1 stock · worth $900 · −$100 (−10.0%) since bought');
+    expect(pairs(cardWith([nvda, amd]).worthFacts)).toEqual([['2 stocks', '$6,300'], ['Since bought', '−$700 (−10.0%)']]);
+    expect(pairs(cardWith([amd]).worthFacts)).toEqual([['1 stock', '$900'], ['Since bought', '−$100 (−10.0%)']]);
+  });
+
+  // The portfolio was said twice with two worths: "worth $15,000" beside "What you own" and "Worth with cash $20,000"
+  // under the fields (the owner's picture, 2026-11-29). Once now: what it is all worth, then its two parts.
+  it('says the worth once, with the cash: the whole, then the stocks and the cash as parts of it', () => {
+    const card = cardWith([nvda, amd], {cash: 500});
+    expect(pairs(card.worthFacts)).toEqual([
+      ['Worth', '$40,000'], ['2 stocks', '$6,300 (16%)'], ['Cash', '$500 (1%)'], ['Since bought', '−$700 (−10.0%)'],
+    ]);
+    expect(card.worthFacts[0].tip).toBe(card.cashText);
+    expect(card.worthFacts.find(it => it.label === 'Since bought')!.tone).toBe('loss');
+    // The same split drawn as a thin bar beside the figures: the stocks' part, then the cash's.
+    expect(card.split).toEqual({stocks: 6300 / 40000 * 100, cash: 500 / 40000 * 100});
+    expect(cardWith([nvda, amd]).split).withContext('no cash: nothing to split').toBeUndefined();
+    card.unvalued = true;
+    expect(pairs(card.worthFacts)).withContext('no price arrived: only how many').toEqual([]);
   });
 
   // The one figure that says whether owning these stocks paid more than simply owning the market. The sentences
@@ -102,7 +121,7 @@ describe('PositionsCardComponent, in everyday words', () => {
   it('says what the same money would have made in the market on the same days, and how far the stocks are from it', () => {
     // Each: 10 shares bought at 100 on Aug 13 (100 days ago), at 90 now: −$100. The market went from 500 to 520: +$40.
     const card = cardWith([dated('NVDA'), dated('AMD')]);
-    expect(card.headline).toBe('2 stocks · worth $1,800 · −$200 (−10.0%) since bought');
+    expect(pairs(card.worthFacts)).toEqual([['2 stocks', '$1,800'], ['Since bought', '−$200 (−10.0%)']]);
     expect(card.marketLines).toEqual([
       'The same money in the market on the same days: +$80 (+4.0%). Your stocks are $280 behind it.',
       'Too early to tell: on average this money has been in for 14 weeks. The tests looked at 6 months.',
@@ -151,13 +170,11 @@ describe('PositionsCardComponent, in everyday words', () => {
     expect(cardWith([row('SPCX', {marked: false})]).totals).toBeUndefined();
   });
 
-  it('gives what the entries come to as figures under the fields: the worth with cash, the cash share, the limit in dollars', () => {
+  // The worth with its cash is said once, beside "What you own" (above); under the fields, what they come to.
+  it('gives what the entries come to as figures under the fields: the limit in dollars', () => {
     const card = cardWith([row('NVDA', {shares: 60})], {cash: 500});
-    const share = /the cash is ([\d.]+%) of it/.exec(card.cashText)![1];
-    expect(card.settingFacts.map(it => [it.label, it.value])).toEqual([
-      ['Worth with cash', '$40,000'], ['In cash', share], ['Most I can lose on one stock', '$800'],
-    ]);
-    expect(card.settingFacts.map(it => it.tip)).toEqual([card.cashText, card.cashText, card.limitText]);
+    expect(card.settingFacts.map(it => [it.label, it.value])).toEqual([['Most I can lose on one stock', '$800']]);
+    expect(card.settingFacts.map(it => it.tip)).toEqual([card.limitText]);
     expect(cardWith([row('NVDA', {shares: 60})], {cash: 500, starting: true}).settingFacts.map(it => it.value))
       .withContext('a limit the user did not set is named as the starting value').toContain('$800 (starting value, 2%)');
     expect(cardWith([row('NVDA', {shares: 60})]).settingFacts.map(it => it.label)).withContext('no cash entered').toEqual(['Most I can lose on one stock']);
@@ -306,10 +323,11 @@ describe('PositionsCardComponent, in everyday words', () => {
     expect(card.badCaseTooltip(nvda)).withContext('nothing about the limit').toBe(
       'In tests, 1 in 10 stocks like this lost 41% or more after 6 months. Here that would be the amount shown (5.5% of this portfolio).');
     const values = new Map(card.settingFacts.map(it => [it.label, it.value]));
-    expect(values.get('Worth with cash')).toMatch(/^\$[\d,]+ \(without AMZN\)$/);
-    expect(values.get('In cash')).withContext('a share of the same worth').toMatch(/^\d+\.\d% \(without AMZN\)$/);
-    expect(card.headline).withContext('the worth at the top too').toMatch(/ · worth \$[\d,]+ \(without AMZN\) · /);
-    expect(cardWith([nvda], {cash: 500}).headline).not.toContain('without');
+    const worth = new Map(card.worthFacts.map(it => [it.label, it.value]));
+    expect(worth.get('Worth')).toMatch(/^\$[\d,]+ \(without AMZN\)$/);
+    expect(worth.get('2 stocks')).withContext('a part of the same worth').toMatch(/^\$[\d,]+ \(\d+%, without AMZN\)$/);
+    expect(worth.get('Cash')).withContext('a part of the same worth').toMatch(/^\$500 \(\d+%, without AMZN\)$/);
+    expect(cardWith([nvda], {cash: 500}).worthFacts.some(it => it.value.includes('without'))).toBeFalse();
     expect(values.get('Most I can lose on one stock')).toBe('$800 (without AMZN)');
     expect(cardWith([nvda, waiting('AMZN')], {cash: 500, starting: true}).settingFacts.find(it => it.label === 'Most I can lose on one stock')!.value)
       .toBe('$800 (starting value, 2%; without AMZN)');
@@ -546,7 +564,7 @@ describe('PositionsCardComponent: what the plan says about each stock', () => {
   template: `
     <app-positions-card [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="plan" [toDo]="toDo" [savedIn]="savedIn"
                         [loading]="loading"
-                        [allColumns]="allColumns" [names]="names" [stocks]="stocks" (allColumnsChange)="asked.push($event)"
+                        [allColumns]="allColumns" [names]="names" [stocks]="stocks" [tied]="tied" (allColumnsChange)="asked.push($event)"
                         [notice]="notice" (remove)="removed.push($event)" (undo)="undone = undone + 1">
       <p class="lines">The plan's lines.</p>
     </app-positions-card>`,
@@ -567,6 +585,8 @@ class PageWithTheBox {
   names: Record<string, string> = {};
   /** The page's stocks by symbol: none unless a test hands some in. */
   stocks: ReadonlyMap<string, Stock> = new Map();
+  /** Which stocks moved together: none unless a test hands some in. */
+  tied: TiedGroups = NO_GROUPS;
   /** What the box asked for with its choice of columns. */
   asked: boolean[] = [];
   /** The page's notice of the last change, and what the box asked to remove or undo. */
@@ -613,11 +633,20 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     expect(names(shown(page => page.book = {...page.book, active: 'p1'}))).toEqual(['Brokerage', 'Retirement · to do: BUY']);
   });
 
-  it('sums the holdings up beside "What you own", not beside the box\'s title', () => {
+  const figuresOf = (el: Element | null | undefined) =>
+    Array.from(el?.querySelectorAll('dl.facts > div') ?? []).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
+
+  it('sums the holdings up beside "What you own", not beside the box\'s title: the worth once, with its two parts', () => {
     const el = shown();
     const own = el.querySelector('h3')?.parentElement;
-    expect(text(own?.querySelector('.headline'))).toBe('2 stocks · worth $1,800 · −$200 (−10.0%) since bought');
-    expect(el.querySelector('h2')?.parentElement?.querySelector('.headline')).toBeNull();
+    expect(figuresOf(own).slice(0, 4)).toEqual([['Worth', '$40,000'], ['2 stocks', '$1,800 (5%)'], ['Cash', '$500 (1%)'], ['Since bought', '−$200 (−10.0%)']]);
+    expect(el.querySelector('h2')?.parentElement?.querySelector('.own-facts')).toBeNull();
+    // The split drawn beside them: two parts as wide as their shares, each with its swatch on its figure's name.
+    const parts = Array.from(own!.querySelectorAll<HTMLElement>('.split > i'));
+    expect(parts.map(it => it.className)).toEqual(['stocks', 'cash']);
+    expect(own!.querySelector('.split')!.getAttribute('aria-hidden')).withContext('the figures say it in words').toBe('true');
+    expect(Array.from(own!.querySelectorAll('dt .swatch')).map(it => Array.from(it.classList).filter(name => name !== 'swatch'))).toEqual([['stocks'], ['cash']]);
+    expect(shown(page => page.card = cardWith([row('AMD')])).querySelector('.split')).withContext('no cash').toBeNull();
   });
 
   describe('an entry in the cash or the limit field', () => {
@@ -851,10 +880,10 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     });
   });
 
-  // What the stocks are worth and the result so far are what the eye looks for in that sentence.
-  it('sets the headline\'s two figures stronger than its words, the result in the colour of a gain or a loss', () => {
-    const figures = Array.from(shown().querySelectorAll('.headline strong')).map(it => [text(it), it.className]);
-    expect(figures).toEqual([['$1,800', ''], ['−$200 (−10.0%)', 'loss']]);
+  // What the stocks are worth and the result so far are what the eye looks for there.
+  it('sets the result in the colour of a gain or a loss', () => {
+    const since = Array.from(shown().querySelectorAll('.own-facts > div')).find(it => text(it.querySelector('dt')) === 'Since bought')!;
+    expect(since.querySelector('dd')!.classList).toContain('loss');
   });
 
   // On a day no price arrives the holdings are listed from what is recorded. The cash alone must not be called
@@ -874,21 +903,68 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     expect(Array.from(today.children).map(part => part.className)).toEqual(['plan-lines', 'figures']);
     expect(today.querySelector('.plan-lines .lines')).withContext('the lines handed in by the page').not.toBeNull();
     expect(Array.from(today.querySelectorAll('.figures dl.facts dt')).map(text)).withContext('what the entries come to stays with the fields, as figures')
-      .toEqual(['Worth with cash', 'In cash', 'Most I can lose on one stock']);
+      .toEqual(['Most I can lose on one stock']);
     expect(today.querySelector('.figures p.budget')).withContext('and no sentence under the fields').toBeNull();
   });
 
   it('puts the comparison with the market beside that headline as figures, and its sentences with the explanations', () => {
     const el = shown(page => page.card = cardWith([dated('AMD'), dated('AMZN')]));
-    const figures = Array.from(el.querySelectorAll('.own dl.facts > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
-    expect(figures).toEqual([['Behind the market', '$280'], ['Held', '14 weeks: too early to tell']]);
+    expect(figuresOf(el.querySelector('.own'))).toEqual([
+      ['2 stocks', '$1,800'], ['Since bought', '−$200 (−10.0%)'], ['Behind the market', '$280'], ['Held', '14 weeks: too early to tell'],
+    ]);
     const lines = Array.from(el.querySelectorAll('p.market'));
     expect(lines.map(text)).toEqual([
       'The same money in the market on the same days: +$80 (+4.0%). Your stocks are $280 behind it.',
       'Too early to tell: on average this money has been in for 14 weeks. The tests looked at 6 months.',
     ]);
     expect(lines.every(line => !!line.closest('.about-body'))).withContext('the sentences are behind the one control').toBeTrue();
-    expect(Array.from(shown().querySelectorAll('.own dl.facts dd')).map(text)).withContext('these two have no purchase date').toEqual(['needs a purchase date']);
+    expect(Array.from(shown().querySelectorAll('.own dl.facts dd')).map(text).pop()).withContext('these two have no purchase date').toBe('needs a purchase date');
+  });
+
+  // The picture the owner sent (2026-11-29): nine stocks bought the same day, all in group A, the same "week 1 of 26"
+  // and the same "+1.3%" in nine rows. A column that says the same in every row is said once, over the table.
+  describe('a column that says the same in every row', () => {
+    const together: TiedGroups = {groups: [{letter: 'A', index: 0, symbols: ['AMD', 'AMZN', 'NVDA'], level: 0.8, sector: ''} as any], alone: [], unknown: []};
+    const headings = (el: HTMLElement) => Array.from(el.querySelectorAll('thead th')).map(text);
+    /** Bought the same day as `dated`, and marked DIP BUY: the table has its foot. */
+    const datedMarked = (symbol: string): PositionRow => {
+      const it = dated(symbol);
+      return {...it, verdict: 'DIP BUY', cases: VOLATILE, risk: riskOf(it.view, VOLATILE, LIMIT, PORTFOLIO)};
+    };
+
+    it('steps out of the table and is said once over it, under the name of its column', () => {
+      const el = shown(page => {
+        page.card = cardWith([datedMarked('AMD'), datedMarked('AMZN'), datedMarked('NVDA')]);
+        page.tied = together;
+      });
+      expect(headings(el)).not.toContain('Group');
+      expect(headings(el)).not.toContain('Held');
+      expect(headings(el)).not.toContain('Market since');
+      const same = el.querySelector('.same')!;
+      expect(text(same.querySelector('.same-title'))).toBe('The same for every stock');
+      // "Held" is beside "What you own" already, while it is early: not said twice.
+      expect(figuresOf(same)).toEqual([['Group', 'A'], ['Market since', '+4.0%']]);
+      expect(same.nextElementSibling?.classList).withContext('right over the table').toContain('table-scroll');
+      const foot = el.querySelector('tfoot tr');
+      const spans = Array.from(foot!.children).reduce((sum, cell) => sum + Number(cell.getAttribute('colspan') ?? 1), 0);
+      expect(spans).withContext('the foot still as wide as the table').toBe(headings(el).length);
+    });
+
+    it('stays a column where one row differs, and with a single holding', () => {
+      const el = shown(page => {
+        page.card = cardWith([dated('AMD'), row('AMZN', {day: '2026-10-15'})]);
+        page.tied = together;
+      });
+      expect(headings(el)).toContain('Held');
+      expect(headings(el)).toContain('Market since');
+      expect(figuresOf(el.querySelector('.same'))).toEqual([['Group', 'A']]);
+      const one = shown(page => {
+        page.card = cardWith([dated('AMD')]);
+        page.tied = together;
+      });
+      expect(headings(one)).toContain('Group');
+      expect(one.querySelector('.same')).toBeNull();
+    });
   });
 
   // The owner: "too much text and not much signal". The box had three sentences under its fields, three under the
@@ -1650,6 +1726,62 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     expect(text(t.el.querySelector('.ai-stands h3'))).toBe(`${STANDS_TITLE} · not tested · asked Nov 21`);
     expect(t.el.querySelector('.ai-stands .ai-old')).toBeNull();
     expect(text(t.el.querySelector('.ai-stands button.ai-ask'))).toBe('Ask again');
+  });
+
+  // The owner, 2026-11-29: the portfolio section "needs to be AI native". Before it has read the portfolio, the AI's
+  // part says what it would give; then its word on each stock held is a column of the table, and a tally beside
+  // what the portfolio leans on.
+  describe('AI native: its word on each stock held', () => {
+    const HELD_READ: Reading = {...READ, held: {
+      AMZN: {word: 'WATCH', short: 'Results in two days', why: 'Its results are due Dec 1.'},
+      AMD: {word: 'FINE', short: 'Moves apart from AMZN', why: 'It balances the shop.'},
+    }};
+
+    it('says what asking gives before it has read the portfolio, with the button', () => {
+      const t = shown(new Map());
+      t.ai.offer('p2', () => of({portfolio: 'p2', holdings: [], candidates: [], cashShare: 5}));
+      t.fixture.detectChanges();
+      expect(text(t.el.querySelector('.ai-stands p.ai-invite'))).toBe('What the portfolio leans on and lacks, and a word on each stock you hold.');
+      expect(t.el.querySelector('.ai-stands button.ai-ask')!.classList).withContext('a button, not a link').toContain('mat-mdc-outlined-button');
+      t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': HELD_READ}}});
+      t.fixture.detectChanges();
+      expect(t.el.querySelector('.ai-stands p.ai-invite')).withContext('once it has answered').toBeNull();
+    });
+
+    it('is a column of its own, the last, once the AI has said a word on the stocks held', () => {
+      const t = shown(new Map());
+      expect(t.headings()).not.toContain(AI_COLUMN);
+      t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': READ}}});
+      t.fixture.detectChanges();
+      expect(t.headings()).withContext('a reading kept before it had words on the stocks held').not.toContain(AI_COLUMN);
+      t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': HELD_READ}}});
+      t.fixture.detectChanges();
+      const headings = t.headings();
+      expect(headings[headings.length - 1]).toBe(AI_COLUMN);
+      expect(t.cell('AMZN', 'td.ai-cell')).toBe('AI: watch Results in two days. Its results are due Dec 1.');
+      expect(t.cell('AMD', 'td.ai-cell .ai-word')).toBe('AI: fine');
+      const rows = Array.from(t.el.querySelectorAll('.ai-stands dl > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
+      expect(rows).toEqual([['Leans on', 'Chips and shops'], ['Lacks', 'Anything defensive'], ['Your stocks', '1 watch · 1 fine']]);
+    });
+
+    it('orders the rows by it, the words that ask for attention first', () => {
+      const t = shown(new Map());
+      t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': HELD_READ}}});
+      t.fixture.detectChanges();
+      const head = Array.from(t.el.querySelectorAll<HTMLElement>('thead th')).find(th => text(th) === AI_COLUMN)!;
+      head.querySelector('button')!.click();
+      t.fixture.detectChanges();
+      const symbols = Array.from(t.el.querySelectorAll('tbody th[scope="row"] .symbol')).map(text);
+      expect(symbols).toEqual(['AMZN', 'AMD']);
+      expect(head.getAttribute('aria-sort')).toBe('descending');
+    });
+
+    it('greys its words when it was asked of other stocks', () => {
+      const t = shown(new Map());
+      t.ai.state$.next({...NO_AI_STATE, readings: {p2: {'2026-11-21': {...HELD_READ, holdings: ['AMD', 'NVDA']}}}});
+      t.fixture.detectChanges();
+      expect(t.el.querySelector('tbody td.ai-cell')!.classList).toContain('old');
+    });
   });
 
   it('says when the AI was asked while the portfolio held other stocks', () => {

@@ -2353,6 +2353,26 @@ describe('CouldAddComponent, with the Portfolio view\'s own AI (told what this p
     expect(ai.canAsk('p2')).toBeTrue();
   });
 
+  // The owner, 2026-11-29: the portfolio section "needs to be AI native". A portfolio whose stocks all stand where
+  // nothing is to be added can still be read: what it leans on, and a word on each stock it holds.
+  it('offers the question about a portfolio that holds stocks even with nothing to add', (done) => {
+    create({stocks: STOCKS, portfolioId: 'p1', positions: HELD, recommendations: [], marked: 0});
+    kept();
+    const ai = TestBed.inject(PortfolioAiService);
+    expect(ai.canAsk('p1')).toBeTrue();
+    ai.askAbout('p1').subscribe(() => done());
+    const sent = TestBed.inject(HttpTestingController).expectOne('/claude/portfolio/stands');
+    expect(sent.request.body.candidates).toEqual([]);
+    expect(sent.request.body.holdings.map((it: { symbol: string }) => it.symbol)).toEqual(['AAA', 'BBB', 'CCC']);
+    sent.flush({store: 'watchlist', state: 'busy'}, {status: 429, statusText: 'Busy'});
+  });
+
+  it('offers no question about an empty portfolio with nothing to add', () => {
+    create({stocks: STOCKS, portfolioId: 'p1', positions: {}, recommendations: [], marked: 0, sizing: {...BROKERAGE, holdings: []}});
+    kept();
+    expect(TestBed.inject(PortfolioAiService).canAsk('p1')).toBeFalse();
+  });
+
   it('offers no question before the page has handed in what it knows of the stocks: it would be empty', () => {
     create({portfolioId: 'p1'});
     kept();

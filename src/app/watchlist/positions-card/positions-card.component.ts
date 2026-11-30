@@ -30,8 +30,8 @@ import {loadLog} from "../snapshot-log";
 import {localDay} from "../claude-view";
 import {AiStep, PortfolioAiService} from "../portfolio-ai.service";
 import {
-  aiFailureText, askedOn, aiWaiting, ASK_STANDS, ASK_STANDS_TIP, ASKING_STANDS, newestReading, NO_AI_STATE, NOT_TESTED,
-  oldReadingNote, PortfolioAiState, Reading, STANDS_TITLE, standsFacts,
+  AI_COLUMN, AiCell, aiFailureText, askedOn, aiWaiting, ASK_STANDS, ASK_STANDS_TIP, ASKING_STANDS, HELD_COLUMN_HELP, heldCellOf, heldRank,
+  heldTally, newestReading, NO_AI_STATE, NOT_TESTED, oldReadingNote, PortfolioAiState, Reading, readingIsOld, STANDS_TITLE, standsFacts,
 } from "../portfolio-ai";
 
 /**
@@ -48,8 +48,15 @@ export type SavedIn = 'checking' | 'database' | 'memory' | 'browser';
 export type BookNotice = { text: string, undo?: PortfolioBook };
 /** A word of the "Plan" column with the plan's sentence for it. */
 export type PlanWord = { kind: StepKind, verb: string, text: string };
-/** A column the rows of "What you own" can follow: the plan's, the group's, and the two of a stock's case. */
-export type OwnColumn = SortColumn | 'group' | 'swings' | 'against';
+/** A column the rows of "What you own" can follow: the plan's, the group's, the two of a stock's case, and the AI's word. */
+export type OwnColumn = SortColumn | 'group' | 'swings' | 'against' | 'ai';
+/**
+ * A figure beside "What you own": with the colour of a gain or a loss where it is a result, and the swatch of its
+ * part of the split bar where it is one of the two parts (the stocks, the cash).
+ */
+export type OwnFact = Fact & { tone?: string, swatch?: 'stocks' | 'cash' };
+/** Columns that are said once over the table when every row says the same in them. */
+type SameColumn = 'group' | 'held' | 'market';
 
 /**
  * The first box on the page, "Your plan today": everything about the portfolio being shown, read top to bottom.
@@ -65,6 +72,8 @@ export type OwnColumn = SortColumn | 'group' | 'swings' | 'against';
  */
 /** From this share of the portfolio a limit reads like dollars typed into the field: the box says what it comes to. */
 export const WIDE_LIMIT = 25;
+/** What "Market since" is: in its heading, and where the line over the table says it once for every stock. */
+export const MARKET_SINCE_HELP = 'What the market (the S&P 500, an index of 500 large US companies) did since you bought.';
 
 @Component({
   selector: "app-positions-card",
@@ -229,10 +238,18 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     return this.book ? newestReading(this.aiState, this.book.active) : undefined;
   }
 
+  /** What it leans on and lacks, then its words on the stocks held counted ("1 watch · 8 fine"): their rows are in the table. */
   get standsFigures() {
     const reading = this.standsReading;
-    return reading ? standsFacts(reading) : [];
+    if (!reading) {
+      return [];
+    }
+    const tally = heldTally(reading, this.view?.rows.map(row => row.symbol) ?? []);
+    return [...standsFacts(reading), ...(tally ? [{label: 'Your stocks', value: tally}] : [])];
   }
+
+  /** Before the AI has read the portfolio: what asking it gives, beside the button. */
+  readonly standsInvite = 'What the portfolio leans on and lacks, and a word on each stock you hold.';
 
   get standsAsked(): string {
     const reading = this.standsReading;
@@ -371,7 +388,10 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   orders: RowOrder<OwnColumn>[] = [DEFAULT_SORT];
   private every = false;
   /** The rows as last ordered, with what they were ordered from, so the table is not sorted again on every look at it. */
-  private ordered?: { from: PositionRow[], orders: RowOrder<OwnColumn>[], plans: Map<string, HoldingPlan>, groups: TiedGroups, cases: Map<string, StockCase>, rows: PositionRow[] };
+  private ordered?: {
+    from: PositionRow[], orders: RowOrder<OwnColumn>[], plans: Map<string, HoldingPlan>, groups: TiedGroups, cases: Map<string, StockCase>,
+    reading?: Reading, rows: PositionRow[],
+  };
 
   readonly money = money;
   readonly signedMoney = signedMoney;
@@ -432,9 +452,10 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
 
   /** The holdings in the order the table shows them: by the column chosen, the biggest holding first to start with. */
   get rows(): PositionRow[] {
-    const from = this.view.rows, {orders, plans, groups} = this, cases = this.caseMap;
-    if (this.ordered?.from !== from || this.ordered.orders !== orders || this.ordered.plans !== plans || this.ordered.groups !== groups || this.ordered.cases !== cases) {
-      this.ordered = {from, orders, plans, groups, cases, rows: this.inOrder(from)};
+    const from = this.view.rows, {orders, plans, groups} = this, cases = this.caseMap, reading = this.standsReading;
+    if (this.ordered?.from !== from || this.ordered.orders !== orders || this.ordered.plans !== plans || this.ordered.groups !== groups
+      || this.ordered.cases !== cases || this.ordered.reading !== reading) {
+      this.ordered = {from, orders, plans, groups, cases, reading, rows: this.inOrder(from)};
     }
     return this.ordered.rows;
   }
@@ -446,7 +467,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
       // By group alone: the holdings that move together side by side (those in no group go to the top when turned round).
       return byGroup(from, row => row.symbol, this.groups, first.direction);
     }
-    if (orders.length === 1 && first.column !== 'swings' && first.column !== 'against') {
+    if (orders.length === 1 && first.column !== 'swings' && first.column !== 'against' && first.column !== 'ai') {
       return sortedRows(from, first as RowSort, plans);
     }
     // Several columns. A holding in no group has nothing in "Group" and comes last in it, as in every other column.
@@ -456,6 +477,8 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
         // How much the price swings, and how many things speak against the stock: the most first.
         : order.column === 'swings' ? (row: PositionRow) => this.caseMap.get(row.symbol)?.volatility
         : order.column === 'against' ? (row: PositionRow) => this.caseMap.get(row.symbol)?.against.length
+        // The AI's word: the one that asks for attention first ("rethink", then "watch", then "fine").
+        : order.column === 'ai' ? (row: PositionRow) => heldRank(this.standsReading, row.symbol)
         : (row: PositionRow) => positionKey(row, order.column as SortColumn, plans),
       direction: order.direction,
     })), row => row.symbol);
@@ -466,7 +489,9 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    * key held the column is added to the order instead: rows level in the columns before it follow this one.
    */
   sortBy(column: OwnColumn, event?: { shiftKey?: boolean }): void {
-    const fromTheTop = column === 'group' || (column !== 'swings' && column !== 'against' && readsFromTheTop(column));
+    // The two of a stock's case, and the AI's word, start with the most: the most swings, the most against it, the
+    // words that ask for attention first.
+    const fromTheTop = column === 'group' || (column !== 'swings' && column !== 'against' && column !== 'ai' && readsFromTheTop(column));
     this.orders = ordersAfterClick(this.orders, column, fromTheTop, !!event?.shiftKey);
   }
 
@@ -527,7 +552,9 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     }
     const cases = row.risk && row.cases
       ? [`Bad case: ${this.badCaseTooltip(row)}`, `Typical: ${this.typicalCaseTooltip(row)}`, `Good case: ${this.goodCaseTooltip(row)}`] : [];
-    return [name, this.planTooltip(row), ...cases].filter(Boolean).join('\n');
+    // The AI's word last, under its own name: it is not one of the tested figures before it.
+    const ai = this.hasHeldAi && this.heldCell(row.symbol) ? [`${STANDS_TITLE} (${NOT_TESTED}): ${this.aiTip(row.symbol)}`] : [];
+    return [name, this.planTooltip(row), ...cases, ...ai].filter(Boolean).join('\n');
   }
 
   /** What a column heading tells a screen reader: which way its column is sorted, or nothing while the rows follow another. */
@@ -613,16 +640,47 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
     this.removePortfolio.emit();
   }
 
-  /** "3 stocks · worth $12,450 · −$540 (−4.2%) since bought", and what the worth leaves out ("without AMZN"). */
-  get headline(): string {
-    const s = this.summary;
-    return s.worth === undefined ? s.count : `${s.count} · worth ${s.worth}${this.worthLeavesOut} · ${s.result} since bought`;
+  /**
+   * The portfolio summed up beside "What you own", once: what it is all worth with its cash, then its two parts (the
+   * stocks, the cash) with their shares, then the result since bought. It was said twice, with two different worths
+   * ("worth $15,000" here and "Worth with cash $20,000" under the fields; figures made up, the case of the owner's picture of 2026-11-29). Without
+   * cash the stocks are the whole: no "Worth" and no "Cash". Nothing without prices: the headline says how many then.
+   */
+  get worthFacts(): OwnFact[] {
+    const s = this.view.summary, cash = this.portfolio.cash ?? 0, total = this.view.portfolioValue;
+    if (this.loading || this.unvalued || s.value === undefined) {
+      return [];
+    }
+    const without = this.without;
+    const part = (amount: number) => {
+      const share = total && total > 0 ? amount * 100 / total : undefined;
+      const said = share === undefined ? '' : share > 0 && share < 0.5 ? 'under 1%' : `${Math.round(share)}%`;
+      const parts = [said, without].filter(Boolean).join(', ');
+      return money(amount) + (parts ? ` (${parts})` : '');
+    };
+    const count = this.summary.count;
+    const since: OwnFact = {label: 'Since bought', value: `${signedMoney(s.gain)} (${signedPercent(s.gainPercent)})`, tone: this.gainClass(s.gainPercent)};
+    if (!(cash > 0) || total === undefined) {
+      return [{label: count, value: money(s.value) + (without ? ` (${without})` : '')}, since];
+    }
+    return [
+      {label: 'Worth', value: money(total) + (without ? ` (${without})` : ''), tip: this.cashText},
+      {label: count, value: part(s.value), swatch: 'stocks'},
+      {label: 'Cash', value: part(cash), swatch: 'cash'},
+      since,
+    ];
   }
 
-  /** " (without AMZN, MSFT)" beside the headline's worth while a holding has no price: a review took it for the whole. */
-  get worthLeavesOut(): string {
-    return this.without ? ` (${this.without})` : '';
+  /** The split of the worth into the stocks and the cash, as shares of it, for the thin bar beside the figures. */
+  get split(): { stocks: number, cash: number } | undefined {
+    const s = this.view.summary, cash = this.portfolio.cash ?? 0, total = this.view.portfolioValue;
+    if (this.loading || this.unvalued || s.value === undefined || !(cash > 0) || !total || !(total > 0)) {
+      return undefined;
+    }
+    return {stocks: s.value / total * 100, cash: cash / total * 100};
   }
+
+  readonly marketSinceHelp = MARKET_SINCE_HELP;
 
   /**
    * The headline's parts, for the page to set its two figures stronger than the words around them: how many
@@ -685,11 +743,89 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
 
   /** How many columns stand before the two "case" columns, and after them when every column is shown. */
   get totalsSpan(): number {
-    return 5 + (this.hasGroups ? 1 : 0) + (this.hasDates ? 2 : 0) + (this.hasStockCases ? 1 : 0);
+    return 5 + (this.showGroup ? 1 : 0) + (this.showHeld ? 1 : 0) + (this.showMarket ? 1 : 0) + (this.hasStockCases ? 1 : 0);
   }
 
   get totalsRest(): number {
-    return (this.hasStockCases ? 1 : 0) + (this.allColumns ? 4 + (this.hasDates ? 1 : 0) : 0);
+    return (this.hasStockCases ? 1 : 0) + (this.allColumns ? 4 + (this.hasDates ? 1 : 0) : 0) + (this.hasHeldAi ? 1 : 0);
+  }
+
+  // ---- A column that says the same in every row is said once, over the table ----
+
+  /**
+   * What a column says in every row, when it says the same in all of them: the owner's picture (2026-11-29) had nine
+   * stocks bought the same day, with "A", "week 1 of 26" and "+1.3%" in each of the nine rows. One row alone keeps its
+   * columns: a table of one says everything once already.
+   */
+  private sameIn(column: SameColumn): string | undefined {
+    const rows = this.view.rows;
+    if (rows.length < 2) {
+      return undefined;
+    }
+    const said = rows.map(row => column === 'group' ? this.groupOf.get(row.symbol)?.letter
+      : column === 'held' ? (row.view.position.day && !this.heldNote(row) ? this.held(row) : undefined)
+        : row.view.indexPercent === undefined ? undefined : this.signedPercent(row.view.indexPercent));
+    return said[0] !== undefined && said.every(it => it === said[0]) ? said[0] : undefined;
+  }
+
+  get showGroup(): boolean {
+    return this.hasGroups && this.sameIn('group') === undefined;
+  }
+
+  get showHeld(): boolean {
+    return this.hasDates && this.sameIn('held') === undefined;
+  }
+
+  get showMarket(): boolean {
+    return this.hasDates && this.sameIn('market') === undefined;
+  }
+
+  /**
+   * The line over the table: each column said once, under its own name and with its own explanation. "Held" is left
+   * out while the figures beside "What you own" say how long the money has been in (it is early): it would be said twice.
+   */
+  get sameFacts(): Fact[] {
+    if (this.loading) {
+      return [];
+    }
+    const group = this.sameIn('group'), held = this.sameIn('held'), market = this.sameIn('market');
+    const heldSaid = this.ownFacts.some(it => it.label === 'Held');
+    return [
+      ...(group ? [{label: 'Group', value: group, tip: this.groupTipOf(this.view.rows[0].symbol)}] : []),
+      ...(held && !heldSaid ? [{label: 'Held', value: held, tip: this.heldColumnTooltip}] : []),
+      ...(market ? [{label: 'Market since', value: market, tip: MARKET_SINCE_HELP}] : []),
+    ];
+  }
+
+  // ---- The AI's word on each stock held: a column of its own ("AI native", the owner, 2026-11-29) ----
+
+  readonly aiColumn = AI_COLUMN;
+  readonly aiColumnHeading = AI_COLUMN.replace('not tested', 'not tested');
+  readonly heldColumnHelp = HELD_COLUMN_HELP;
+
+  /** The column is there once the AI has said a word on a stock this portfolio holds. */
+  get hasHeldAi(): boolean {
+    const held = this.standsReading?.held;
+    return !this.loading && !!held && this.view.rows.some(row => !!held[row.symbol]);
+  }
+
+  heldCell(symbol: string): AiCell | undefined {
+    return heldCellOf(this.standsReading, symbol);
+  }
+
+  /** Asked of other holdings: its words are grey and struck through, and the pointer says why. */
+  get heldAiOld(): boolean {
+    const reading = this.standsReading;
+    return !!reading && readingIsOld(reading, this.view.rows.map(row => row.symbol));
+  }
+
+  /** At the pointer on a row's word: its sentence, and that it was asked of other stocks when it was. */
+  aiTip(symbol: string): string {
+    const cell = this.heldCell(symbol);
+    if (!cell) {
+      return 'Not asked about this stock yet. "Ask again" above has it read with the others.';
+    }
+    return (this.heldAiOld ? `${this.standsOld}: this word was for those. ` : '') + `${cell.said}. ${cell.tip}`;
   }
 
   /** Under the table, in sight: when the three cases were tested, and that it can be worse. */
@@ -710,12 +846,8 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    * dollars with whether the cash covers it, and both sides of the level picked for taking a profit in its test.
    */
   get settingFacts(): Fact[] {
+    // The worth with its cash and the cash's share are said once, beside "What you own" (`worthFacts`).
     const facts: Fact[] = [];
-    const cash = this.cashText, total = this.view.portfolioValue;
-    if (cash && total !== undefined) {
-      facts.push({label: 'Worth with cash', value: money(total) + (this.without ? ` (${this.without})` : ''), tip: cash},
-        {label: 'In cash', value: `${((this.portfolio.cash ?? 0) / total * 100).toFixed(1)}%` + (this.without ? ` (${this.without})` : ''), tip: cash});
-    }
     const limit = this.limitText;
     if (limit) {
       // Under the name of its field: "Limit on one stock" beside sizes that are larger read as a cap on what goes in.

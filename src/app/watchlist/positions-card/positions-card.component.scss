@@ -24,7 +24,13 @@ mat-card-content {
   color: var(--ink);
 }
 
-// Today for the portfolio chosen. In a box too narrow for two columns: its cash and limit, then the plan.
+// What the AI says has a colour of its own, the muted violet of "Could add": its reading, its column, its button.
+:host {
+  --ai-ink: #6b4fa0;
+}
+
+// Today for the portfolio chosen. In a box too narrow for columns, one under the other in the order they are read:
+// the plan, the AI's reading of the portfolio, the numbers the plan works from.
 .today {
   margin-top: 12px;
 }
@@ -33,50 +39,93 @@ mat-card-content {
   margin-top: 14px;
 }
 
-// In a narrow box the numbers stand under the plan, a step apart from its last line.
+// The numbers: entered once and seldom changed, a hairline apart from what is read above them.
 .today > .figures {
   margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
-// In a wide box the plan comes first, on the left, right under the portfolio's name: it is what the box is opened
-// for. The two numbers it works from are entered once and seldom changed, so they stand beside it, in a column of
-// their own, with what the limit comes to under them. The order in the page (and for the Tab key and a screen
-// reader) is the one seen: portfolio, the plan, its numbers.
-// The plan's lines are no wider than a sentence reads well with its verb in front, and the numbers stand right
-// beside them, a fixed gap away, however wide the box is. They used to keep to the box's right edge: in a box as
-// wide as a 1920 or a 2200 window that left them 700px from the lines they belong to, across an empty band.
-// The column of the numbers is wide enough for its four fields on one line (cash, the limit, the share kept outside
-// stocks, the level at which to take a profit), with what each comes to in sentences under them.
-@media (min-width: 1200px) {
+// In a wide box (2026-11-29, "AI native"): the plan on the left, right under the portfolio's name, with the numbers
+// it works from under it; beside them, over their whole height, the AI's reading of the portfolio, behind a
+// hairline. The plan has its width first (no wider than a sentence reads well with its verb in front); the AI's
+// column takes what is left, at least enough for its sentence. (The AI over the numbers in the right column was
+// tried: it left a block empty under the plan's few lines, at 1,280 and 1,440.) Without the AI (nothing to ask with
+// yet) the numbers stand beside the plan, as before.
+@container (min-width: 1100px) {
   .today {
     display: grid;
-    grid-template-columns: minmax(0, 820px) minmax(300px, 580px);
+    grid-template-columns: minmax(440px, 820px) minmax(360px, 1fr);
+    grid-template-areas: "plan ai" "numbers ai";
     grid-template-rows: auto 1fr;
-    justify-content: start;
-    column-gap: 64px;
+    column-gap: 56px;
     align-items: start;
     margin-top: 14px;
   }
 
-  .today > .figures {
-    grid-column: 2;
-    grid-row: 1;
-    margin-top: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+  .today:not(:has(> .ai-stands)) {
+    grid-template-areas: "plan numbers";
+    grid-template-rows: auto;
   }
 
-  // The plan's lines over both rows: the second row (the AI's reading of the portfolio) then starts right under the
-  // numbers, not under the plan's last line, which left 300px empty between them at 1440 and 1707.
   .today > .plan-lines {
-    grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-area: plan;
     margin-top: 0;
+  }
+
+  .today > .ai-stands {
+    grid-area: ai;
+    align-self: stretch;
+    margin-top: 0;
+    padding: 0 0 4px 28px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  // One under the other, never side by side: stretched to a row's height, a wrapping column put the warning beside
+  // the fields and past the box's edge (341px of sideways scroll at 2,560).
+  .today > .figures {
+    grid-area: numbers;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  // Their "a line of its own" (flex-basis 100%) is, in a column, the column's whole height: in the third column it
+  // pushed the figures under them to its foot.
+  .today > .figures > .limit-warning,
+  .today > .figures > .problem {
+    flex-basis: auto;
+  }
+
+  .today:not(:has(> .ai-stands)) > .figures {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .today .budget {
     padding-bottom: 0;
+  }
+}
+
+// In a box as wide as a 2,560 window the numbers take a third column, in the room that stood empty at the right;
+// the plan keeps its 820px.
+@container (min-width: 2100px) {
+  .today {
+    grid-template-columns: minmax(0, 820px) minmax(360px, 640px) minmax(300px, 640px);
+    grid-template-areas: "plan ai numbers";
+    grid-template-rows: auto;
+    justify-content: start;
+  }
+
+  .today > .figures {
+    align-self: stretch;
+    margin-top: 0;
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
   }
 }
 
@@ -116,25 +165,72 @@ mat-card-content {
   line-height: 30px;
 }
 
-// One sentence. Its two figures (what the stocks are worth, and the result so far) are what the eye is looking
-// for, so they are set stronger than the words between them; the result is in the colour of a gain or a loss.
+// While prices are arriving (or none came): how many stocks, beside the heading.
 .headline {
   font-size: var(--text-body);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
-.headline strong {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.headline strong.gain {
+// The result since bought, in the colour of a gain or a loss.
+.own-facts dd.gain {
   color: var(--gain);
 }
 
-.headline strong.loss {
+.own-facts dd.loss {
   color: var(--loss);
+}
+
+// The worth's split into the stocks and the cash: a thin bar after the whole, its two parts as wide as their shares,
+// 2px apart; the figures beside it carry the amounts, each name with the swatch of its part (dataviz: a thin
+// segmented bar beside its figures has no text of its own). The cash is the quiet grey: the stocks are the part at risk.
+.split {
+  display: inline-flex;
+  gap: 2px;
+  width: 96px;
+  height: 6px;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
+.split > i,
+.swatch {
+  border-radius: 2px;
+}
+
+.split > i {
+  min-width: 2px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+}
+
+.split > .stocks,
+.swatch.stocks {
+  background: var(--brand);
+}
+
+.split > .cash,
+.swatch.cash {
+  background: #7a8b96;
+}
+
+// A column that says the same in every row, said once over the table: its name quiet, then the figures.
+.same {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 18px;
+  margin-top: 10px;
+}
+
+.same-title {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
 }
 
 // What the same money would have made in the market, right under the headline it is compared with: the two are
@@ -1040,21 +1136,23 @@ td.against .count {
 }
 
 // ---- The AI's reading of the portfolio as it stands: not tested ----
-// Beside the plan and its numbers, a part of its own with a hairline over it where it stands under them. Its
-// heading is quiet: it is not the plan.
+// Beside the plan, a part of its own (2026-11-29, "AI native": it was a small link under the fields): a hairline
+// over it where it stands under the plan, beside it where the box is wide.
 .ai-stands {
-  margin-top: 16px;
-  padding-top: 10px;
+  margin-top: 18px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
-  max-width: 580px;
+  max-width: 640px;
 }
 
-// In the AI's own colour, the muted violet of "Could add": what the AI says is set apart from the plan.
+// In the AI's own colour, the muted violet of "Could add": what the AI says is set apart from the plan. At the size
+// of a sentence: a part of its own, a step under the box's headings.
 .ai-stands-title {
-  margin: 0 0 4px;
-  font-size: var(--text-meta);
+  margin: 0 0 6px;
+  font-size: var(--text-body);
   font-weight: 600;
-  color: #6b4fa0;
+  line-height: 1.4;
+  color: var(--ai-ink);
 }
 
 // Its ring is the page's own (`:focus-visible`, styles.scss), shown only when the keyboard brought it here.
@@ -1063,6 +1161,7 @@ td.against .count {
 }
 
 .ai-stands-title .quiet {
+  font-size: var(--text-meta);
   font-weight: 400;
 }
 
@@ -1070,7 +1169,6 @@ td.against .count {
   font-size: var(--text-body);
 }
 
-.ai-why,
 .ai-old,
 .ai-note,
 .ai-asking {
@@ -1080,10 +1178,28 @@ td.against .count {
   color: var(--ink-2);
 }
 
+// The AI's conclusion leads, in the ink and size of a sentence; what it leans on and lacks name its parts under it.
+.ai-why {
+  margin: 0 0 8px;
+  max-width: var(--measure);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+// Before it has read the portfolio: what asking gives, then the button.
+.ai-invite {
+  margin: 0 0 10px;
+  max-width: var(--measure);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
 // A reading asked of other holdings says so first, in the AI's colour, with a capital.
 .ai-stands p.ai-old {
   margin: 0 0 4px;
-  color: #6b4fa0;
+  color: var(--ai-ink);
   font-weight: 500;
 }
 
@@ -1092,8 +1208,20 @@ td.against .count {
 }
 
 .ai-ask {
-  margin-top: 4px;
+  margin-top: 6px;
   font-size: var(--text-meta);
+}
+
+// The first question, as a button in the AI's colour, as compact as the page's other controls.
+.ai-ask.first {
+  height: 32px;
+  margin-top: 0;
+  font-size: var(--text-data);
+}
+
+.ai-ask.first:not(:disabled) {
+  color: var(--ai-ink);
+  border-color: #c9bde3;
 }
 
 // Waiting while the AI answers another question (one at a time): grey and without the hand, and the line under it
@@ -1113,32 +1241,72 @@ td.against .count {
   color: var(--ink-2);
 }
 
-// In a wide box it stands under the numbers, in their column.
-@media (min-width: 1200px) {
-  .today > .ai-stands {
-    grid-column: 2;
-    grid-row: 2;
-    align-self: start;
+// ---- The AI's word on each stock held: the table's last column ----
+// As in "Could add": the word in the table's weight and the AI's colour (a bold word read as the row's verdict),
+// its few words quieter after it where the box has the room, whole at the pointer with the sentence.
+td.ai-cell {
+  white-space: nowrap;
+}
+
+.ai-word {
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--ai-ink);
+}
+
+thead th.ai-head .sort,
+thead th.ai-head[aria-sort] .sort {
+  color: var(--ai-ink);
+}
+
+.ai-short {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// The key columns leave room for the few words from a box of 1,600px (a 1,707 window); every column, from 2,100px.
+@container (min-width: 1600px) {
+  table.key .ai-short {
+    position: static;
+    display: inline-block;
+    width: auto;
+    height: auto;
+    max-width: 40ch;
+    overflow: hidden;
+    clip: auto;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    color: var(--ink-2);
   }
 }
 
-// In a box wide enough for a third column it stands beside the numbers, in the room the box had empty at the right.
-// From 2,100px: at 1,800 (a 1,920 window) the third column squeezed the plan's lines to 600px, with an empty block
-// under the numbers (two reviews); there it stands under the numbers, as at 1,440, and the plan has its 820px.
 @container (min-width: 2100px) {
-  .today {
-    grid-template-columns: minmax(0, 820px) minmax(300px, 580px) minmax(300px, 520px);
+  table.every .ai-short {
+    position: static;
+    display: inline-block;
+    width: auto;
+    height: auto;
+    max-width: 40ch;
+    overflow: hidden;
+    clip: auto;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    color: var(--ink-2);
   }
+}
 
-  .today > .ai-stands {
-    grid-column: 3;
-    grid-row: 1;
-    margin-top: 0;
-    padding-top: 0;
-    padding-left: 24px;
-    border-top: 0;
-    border-left: 1px solid var(--line);
-  }
+// Asked of other holdings: the word is grey and struck through, and the pointer says why.
+td.ai-cell.old .ai-word {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.ai-none {
+  color: var(--ink-3);
 }
 
 // While the AI works: a dot that pulses before the sentence, so a wait of minutes does not look stuck (five reviews
@@ -1151,7 +1319,7 @@ td.against .count {
   height: 8px;
   margin-right: 6px;
   border-radius: 50%;
-  background: #6b4fa0;
+  background: var(--ai-ink);
   vertical-align: middle;
   animation: ai-working 1.2s ease-in-out infinite;
 }

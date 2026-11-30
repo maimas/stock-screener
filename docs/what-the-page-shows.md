@@ -23,9 +23,9 @@ Watchlist and opens that stock's details there.
 
 ## What the page shows first: your plan today
 
-The first box is about one portfolio, read top to bottom: which portfolio (a button each), its cash and your limit
-for a loss on one stock, the tested plan for it as a few lines, and then "What you own", a table with a row for
-each stock. Each line is a verb, the stocks with their dollar amounts, and one short sentence written for someone
+The first box is about one portfolio, read top to bottom: which portfolio (a button each), the tested plan for it as
+a few lines with the AI's reading of the portfolio beside them (asked by a button, not tested), its cash and your
+limit for a loss on one stock, and then "What you own", a table with a row for each stock. Each line is a verb, the stocks with their dollar amounts, and one short sentence written for someone
 new to investing. Nothing in the box opens or expands.
 
 | Step | Meaning |
@@ -436,13 +436,28 @@ The page is made for a browser window that fills a large monitor, and still work
   two marked stocks on. A stock without a purchase date says "add date" where its weeks would stand. Under the
   table one line says how a purchase or a sale is told to the page ("Bought or sold? Click the stock's symbol
   here to record it; a first purchase is recorded with "Add" in "Could add"."). Under the fields stand figures
-  with their names, for what the fields
-  do not show: what the portfolio is worth with its cash and how much of it is cash, the limit in dollars, the
-  share kept outside stocks in dollars with whether the cash covers it, and, with a level picked for taking a
-  profit, both sides of that level in its test. Beside the headline of "What you own" the comparison with the
-  market is two such figures ("Ahead of the market  $383" or "Behind the market", in whole dollars, and "Held
-  18 weeks: too early to tell"); while no stock has a purchase date the first is "Compared with the market  needs
-  a purchase date".
+  with their names, for what the fields do not show: the limit in dollars, the share kept outside stocks in
+  dollars with whether the cash covers it, and, with a level picked for taking a profit, both sides of that level
+  in its test. Beside the heading of "What you own" the portfolio is summed up once, as figures (2026-11-29; the
+  worth stood twice before, in a sentence and under the fields): "Worth  $20,000" with a thin bar of its split,
+  "4 stocks  $15,000 (75%)" and "Cash  $5,000 (25%)", each name with its part's colour, and "Since bought  +$600
+  (+4.2%)" in the colour of a gain or a loss; without cash, the stocks' worth alone. Then the comparison with the
+  market ("Ahead of the market  $383" or "Behind the market", in whole dollars, and "Held 18 weeks: too early to
+  tell"; while no stock has a purchase date, "Compared with the market  needs a purchase date"). A column that
+  would say the same in every row (all bought the same day, all in one group) steps out of the table and is said
+  once over it, after "The same for every stock" ("Group  A", "Market since  +1.3%"), with its explanation where
+  the pointer rests.
+- **The AI on the portfolio, beside the plan** (the owner, 2026-11-29: the box "needs to be AI native"). "AI on
+  this portfolio · not tested", in the AI's violet, stands beside the plan's lines in a wide box and under them in
+  a narrow one. Before it is asked it says what asking gives ("What the portfolio leans on and lacks, and a word on
+  each stock you hold.") over a button, "Ask AI about Practice"; it runs only on that button (one to three minutes).
+  The answer leads with its sentence, then "Leans on", "Lacks" and "Your stocks" ("1 rethink · 1 watch · 2 fine").
+  Each stock held gets its word in the last column of "What you own" ("AI: fine", "AI: watch" or "AI: rethink",
+  with a few words where the box has the room and its sentence where the pointer rests), sorted like any column,
+  rethink first. The AI is told the holdings as shares and gains in percent, never dollars or the portfolio's
+  name, and may be asked with nothing to add; its words change no step, size or mark of the plan. The column
+  shows once a reading holds words on the stocks held; words asked of other holdings are struck through until it
+  is asked again.
 - **A list shows what a mark rests on, a line a stock**: Stock, Group, Mark · dropped, "AI · not tested" (beside
   the mark at the owner's word, its word set small and quiet so that it does not read as a second mark), Price,
   Growing, Next results, Swings, Past year. (One fact has one name on the page: "Dropped",

@@ -1,7 +1,8 @@
 import {makeStock, NOW} from "./testing/fixtures";
 import {
   aiCellOf, candidateAsked, mixFor, MOST_CANDIDATES, newestReading, oldReadingNote, parseAiState, portfolioAsked, readingIsOld,
-  standsFacts, Reading, MixReading, aiFailureText, AI_COLUMN, AI_COLUMN_HELP, askedOn,
+  standsFacts, Reading, MixReading, aiFailureText, AI_COLUMN, AI_COLUMN_HELP, askedOn, ASK_STANDS_TIP, heldCellOf, heldRank,
+  heldTally, HELD_COLUMN_HELP,
 } from "./portfolio-ai";
 import {NO_GROUPS, TiedGroups} from "./tied-groups";
 import {Stock} from "../api/microsoft-money.service";
@@ -177,6 +178,57 @@ describe('portfolio-ai', () => {
       expect(words).toEqual(['AI: fits', 'AI: wait', 'AI: skip']);
       expect(words.some(word => /\badd\b/i.test(word))).toBeFalse();
       expect(AI_COLUMN_HELP).toContain('fits, wait or skip');
+    });
+
+    // The owner, 2026-11-29: the portfolio section "needs to be AI native". The same run says a word on each stock
+    // held, in the table of "What you own"; never a word of the tested plan (KEEP, NO OPINION) and never "sell".
+    describe('its word on each stock held', () => {
+      const withHeld = reading({held: {
+        AAA: {word: 'WATCH', short: 'Watch: results in two days', why: 'Its results are due Dec 1.'},
+        BBB: {word: 'FINE', short: 'Moves apart from AAA', why: 'It balances the chip makers.'},
+        GONE: {word: 'RETHINK', short: 'Sold since', why: 'Not held now.'},
+      }});
+
+      it('is read from what the server keeps; a word that is not one of the three is passed over', () => {
+        const state = parseAiState({readings: {p1: {'2026-11-21': {...withHeld, held: {...withHeld.held, BBB: {word: 'KEEP', short: 'x', why: 'y'}}}}}});
+        const kept = newestReading(state, 'p1')!;
+        expect(Object.keys(kept.held!)).toEqual(['AAA', 'GONE']);
+        expect(kept.held!['AAA']).toEqual({word: 'WATCH', short: 'Watch: results in two days', why: 'Its results are due Dec 1.'});
+      });
+
+      it('a reading kept before it was asked for has none', () => {
+        const kept = newestReading(parseAiState({readings: {p1: {'2026-11-21': reading()}}}), 'p1')!;
+        expect(kept.held).toEqual({});
+        expect(heldCellOf(kept, 'AAA')).toBeUndefined();
+        expect(heldTally(kept, ['AAA', 'BBB'])).toBe('');
+      });
+
+      it('a row: the AI\'s word in plain case, its few words without the word, the sentence at the pointer', () => {
+        expect(heldCellOf(withHeld, 'AAA')).toEqual({word: 'AI: watch', short: 'results in two days', said: 'Watch: results in two days', tip: 'Its results are due Dec 1.'});
+        expect(heldCellOf(withHeld, 'BBB')!.word).toBe('AI: fine');
+        expect(heldCellOf(withHeld, 'CCC')).toBeUndefined();
+        expect(heldCellOf(undefined, 'AAA')).toBeUndefined();
+        const words = (['FINE', 'WATCH', 'RETHINK'] as const).map(word => heldCellOf(reading({held: {AAA: {word, short: 'x', why: 'y'}}}), 'AAA')!.word);
+        expect(words).toEqual(['AI: fine', 'AI: watch', 'AI: rethink']);
+        expect(words.some(word => /keep|sell|opinion|buy/i.test(word))).withContext('no word of the tested plan').toBeFalse();
+      });
+
+      it('counts its words on the stocks held now, the ones that ask for attention first', () => {
+        expect(heldTally(withHeld, ['AAA', 'BBB'])).toBe('1 watch · 1 fine');
+        expect(heldTally(withHeld, ['AAA', 'BBB', 'GONE'])).toBe('1 rethink · 1 watch · 1 fine');
+        expect(heldTally(reading({held: {AAA: {word: 'FINE', short: 'x', why: 'y'}, BBB: {word: 'FINE', short: 'x', why: 'y'}}}), ['AAA', 'BBB'])).toBe('2 fine');
+        expect(heldRank(withHeld, 'GONE')).toBeGreaterThan(heldRank(withHeld, 'AAA')!);
+        expect(heldRank(withHeld, 'AAA')).toBeGreaterThan(heldRank(withHeld, 'BBB')!);
+        expect(heldRank(withHeld, 'CCC')).toBeUndefined();
+      });
+
+      it('its column says it is the AI\'s and not tested, and what the words are', () => {
+        expect(HELD_COLUMN_HELP).toContain('fine, watch or rethink');
+        expect(HELD_COLUMN_HELP).toContain('Not tested');
+        expect(HELD_COLUMN_HELP.split(/\s+/).length).toBeLessThanOrEqual(50);
+        expect(ASK_STANDS_TIP).toContain('each stock you hold');
+        expect(ASK_STANDS_TIP.split(/\s+/).length).toBeLessThanOrEqual(50);
+      });
     });
 
     it('says the day it was asked', () => {

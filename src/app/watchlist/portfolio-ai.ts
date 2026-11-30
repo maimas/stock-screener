@@ -28,6 +28,14 @@ export type AiSource = { title: string, url: string };
 export type Stands = { leans: string, lacks: string, why: string };
 /** One stock to add, against this portfolio. */
 export type RowAi = { word: AiWord, short: string, why: string };
+/**
+ * The AI's word on a stock already held (the owner, 2026-11-29: the portfolio section "needs to be AI native"):
+ * none of them a word of the tested plan (KEEP, NO OPINION), none an amount.
+ */
+export type HeldWord = 'FINE' | 'WATCH' | 'RETHINK';
+export const HELD_WORDS: readonly HeldWord[] = ['FINE', 'WATCH', 'RETHINK'];
+/** One stock held, in this portfolio. */
+export type HeldAi = { word: HeldWord, short: string, why: string };
 /** One run of the first question: the portfolio as it stands and each stock that could be added. */
 export type Reading = {
   asked: string
@@ -36,6 +44,8 @@ export type Reading = {
   candidates: string[]
   stands: Stands
   rows: Record<string, RowAi>
+  /** Its word on each stock held, by symbol: empty in a reading kept before it was asked for (2026-11-29). */
+  held?: Record<string, HeldAi>
   sources: AiSource[]
   model?: string
 };
@@ -162,9 +172,15 @@ function readingOf(value: unknown): Reading | undefined {
       rows[symbol] = {word: row['word'], short: row['short'], why: row['why']};
     }
   });
+  const held: Record<string, HeldAi> = {};
+  Object.entries(isObject(value['held']) ? value['held'] : {}).forEach(([symbol, row]) => {
+    if (isObject(row) && HELD_WORDS.includes(row['word']) && isText(row['short']) && isText(row['why'])) {
+      held[symbol] = {word: row['word'], short: row['short'], why: row['why']};
+    }
+  });
   return {
     asked: value['asked'], holdings: value['holdings'], candidates: value['candidates'],
-    stands: {leans: stands['leans'], lacks: stands['lacks'], why: stands['why']}, rows, sources: sourcesOf(value['sources']),
+    stands: {leans: stands['leans'], lacks: stands['lacks'], why: stands['why']}, rows, held, sources: sourcesOf(value['sources']),
     ...(isText(value['model']) ? {model: value['model']} : {}),
   };
 }
@@ -308,6 +324,36 @@ export function aiCellOf(reading: Reading | undefined, symbol: string): AiCell |
   };
 }
 
+/** The AI's word on a stock held, as a row says it: that it is the AI's, in plain case. */
+export const HELD_SAID: Record<HeldWord, string> = {FINE: 'AI: fine', WATCH: 'AI: watch', RETHINK: 'AI: rethink'};
+const HELD_WRITTEN: Record<HeldWord, string> = {FINE: 'Fine', WATCH: 'Watch', RETHINK: 'Rethink'};
+/** The words that ask for attention first: in the tally, and when the column orders the rows. */
+const HELD_ORDER: readonly HeldWord[] = ['RETHINK', 'WATCH', 'FINE'];
+
+/** A held stock's cell: the AI's word, its few words and the sentence at the pointer. */
+export function heldCellOf(reading: Reading | undefined, symbol: string): AiCell | undefined {
+  const row = reading?.held?.[symbol];
+  if (!row) {
+    return undefined;
+  }
+  return {word: HELD_SAID[row.word], short: withoutWord(row.short, HELD_WRITTEN[row.word]), said: row.short, tip: row.why};
+}
+
+/** "1 rethink · 3 watch · 5 fine": the AI's words on the stocks held now, the ones that ask for attention first. */
+export function heldTally(reading: Reading | undefined, heldNow: string[]): string {
+  const words = heldNow.map(symbol => reading?.held?.[symbol]?.word).filter((word): word is HeldWord => !!word);
+  return HELD_ORDER.map(word => [word, words.filter(it => it === word).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([word, count]) => `${count} ${HELD_WRITTEN[word].toLowerCase()}`)
+    .join(' · ');
+}
+
+/** For ordering the rows by the AI's word: the more it asks for attention, the higher; nothing without a word. */
+export function heldRank(reading: Reading | undefined, symbol: string): number | undefined {
+  const word = reading?.held?.[symbol]?.word;
+  return word ? HELD_ORDER.length - HELD_ORDER.indexOf(word) : undefined;
+}
+
 /** The portfolio as it stands, as figures with their names; the sentence is at the pointer on each. */
 export function standsFacts(reading: Reading): Fact[] {
   return [
@@ -334,10 +380,13 @@ export const AI_COLUMN = `${STANDS_TITLE} · ${NOT_TESTED}`;
 export const AI_COLUMN_HELP = 'The AI\'s own word on adding this stock to this portfolio, told what the portfolio holds: fits, wait or ' +
   'skip, with its reason where you point. Not tested: it changes no size, no mark and no step of the plan. (The Watchlist\'s AI ' +
   'is another: it sees a stock alone, never a portfolio.)';
+/** What the column of the AI's words in "What you own" is, where its heading is pointed at or reached. */
+export const HELD_COLUMN_HELP = 'The AI\'s own word on each stock you hold, told what the portfolio holds: fine, watch or rethink, ' +
+  'with its reason where you point. Not tested: it changes no step of the plan, no size and no mark.';
 export const ASK_STANDS = (portfolio: string): string => `Ask AI about ${portfolio}`;
 export const ASK_STANDS_TIP = 'The AI (Claude Code on this computer) is told what this portfolio holds, as shares of it (no amounts, no ' +
-  'name), and the figures of each stock in "Could add". It says what the portfolio leans on and lacks, and fits, wait or skip ' +
-  'for each stock. Not tested.';
+  'name), and the stocks in "Could add". It says what the portfolio leans on and lacks, with a word on each stock you hold ' +
+  'and each to add. Not tested.';
 /**
  * Under an AI button that waits while the AI answers another question (it answers one at a time): what it waits for.
  * Review N found the button in the link's blue for minutes, a click doing nothing. Nothing while the button's own
@@ -354,7 +403,7 @@ export function aiWaiting(asking: AskingNow | undefined, portfolio: string | und
 export const ASK_MIX = (count: number): string => `Ask AI about these ${count}`;
 export const ASK_MIX_TIP = 'The AI is told what this portfolio holds and the ticked stocks\' figures, and says which one it would add ' +
   'first. Not tested; it changes no amount.';
-export const ASKING_STANDS = 'Reading this portfolio and the stocks that could be added: one to three minutes, at most five.';
+export const ASKING_STANDS = 'Reading this portfolio, each stock in it and the stocks that could be added: one to three minutes, at most five.';
 export const ASKING_MIX = 'Reading the ticked stocks against this portfolio: up to three minutes.';
 export const OLD_READING = 'asked when it held other stocks';
 

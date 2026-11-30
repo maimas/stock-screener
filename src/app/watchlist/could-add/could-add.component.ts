@@ -693,10 +693,11 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
 
   /**
    * Offers the plan's box the question about this portfolio, for the portfolio shown now: once there are stocks to
-   * ask about and the page has handed in what it knows of them (before that the question would be empty).
+   * ask about and the page has handed in what it knows of them (before that the question would be empty). Stocks to
+   * ask about are the rows, or the stocks held: the AI says a word on each of those too (2026-11-29, "AI native").
    */
   private offerQuestion(): void {
-    const can = !!this.portfolioId && this.stocks.size > 0 && this.rows.length > 0;
+    const can = !!this.portfolioId && this.stocks.size > 0 && (this.rows.length > 0 || this.heldWeighted().length > 0);
     if (can && this.offered?.portfolio === this.portfolioId) {
       return;
     }
@@ -753,8 +754,8 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
     const symbols = [...this.newRows, ...this.ownedRows].map(row => row.symbol).slice(0, MOST_CANDIDATES);
     return this.ai.context().pipe(map(context => {
       const now = new Date();
-      const candidates = this.candidates(symbols, now, context);
-      return candidates.length ? {...this.portfolioPart(now, context), candidates} : undefined;
+      const candidates = this.candidates(symbols, now, context), part = this.portfolioPart(now, context);
+      return candidates.length || part.holdings.length ? {...part, candidates} : undefined;
     }));
   }
 

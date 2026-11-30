@@ -3,7 +3,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  standsRecipe, mixRecipe, WORDS, SECTORS, MAX_QUESTION, standsRequestFrom, mixRequestFrom, standsPrompt, mixPrompt, standsFrom, mixFrom,
+  standsRecipe, mixRecipe, WORDS, HELD_WORDS, SECTORS, MAX_QUESTION, standsRequestFrom, mixRequestFrom, standsPrompt, mixPrompt, standsFrom, mixFrom,
 } = require('./portfolio-ai');
 const {FACT_FIELDS} = require('./claude-view');
 
@@ -37,6 +37,12 @@ test('the two recipes may only search the web, think hard, and keep to their tim
   assert.equal(mixRecipe.maxUsd, 1);
   assert.deepEqual(standsRecipe.schema.properties.rows.items.properties.word.enum, WORDS);
   assert.deepEqual(WORDS, ['ADD', 'WAIT', 'SKIP']);
+  // A word on each stock held (the owner, 2026-11-29: the portfolio section "needs to be AI native"): none of them
+  // a word of the tested plan (KEEP), and none an amount.
+  assert.deepEqual(standsRecipe.schema.properties.held.items.properties.word.enum, HELD_WORDS);
+  assert.deepEqual(HELD_WORDS, ['FINE', 'WATCH', 'RETHINK']);
+  assert.ok(standsRecipe.schema.required.includes('held'));
+  assert.match(standsRecipe.system, /- held: one for each stock the portfolio holds/);
 });
 
 test('a request about a portfolio is checked: its id, its holdings, its cash share and the stocks it could add', () => {
@@ -60,7 +66,9 @@ test('a request about a portfolio is checked: its id, its holdings, its cash sha
   assert.equal(refused({holdings: [holding('aaa; rm', 40)]}), false);
   assert.equal(refused({holdings: [holding('AAA', 40, {facts: {mark: 'DIP BUY', whatever: 1}})]}), false);
   assert.equal(refused({holdings: [holding('AAA', 40, {gain: 'lots'})]}), false);
-  assert.equal(refused({candidates: []}), false);
+  assert.equal(refused({candidates: []}), true, 'a portfolio that holds stocks can be read with nothing to add');
+  assert.equal(refused({holdings: [], bets: undefined, candidates: []}), false, 'nothing held and nothing to add: nothing to read');
+  assert.equal(refused({candidates: undefined}), false);
   assert.equal(refused({candidates: Array.from({length: 21}, (_, i) => candidate(`C${i}`))}), false);
   assert.equal(refused({candidates: [candidate('CCC', {facts: {swings: 9000}})]}), false);
 });
@@ -111,6 +119,14 @@ test('the question says what is held as a share of the portfolio, and never an a
   assert.match(question, /\(T\)/);
   assert.doesNotMatch(question, /\$/);
   assert.doesNotMatch(question, /account-7|p1/);
+});
+
+test('the question asks for a word on each stock held, and says when there is nothing to add', () => {
+  const {request} = standsRequestFrom(standsBody({candidates: []}));
+  const question = standsPrompt(request, '');
+  assert.match(question, /each stock it holds/);
+  assert.match(question, /Stocks the page could add: none today\./);
+  assert.match(standsPrompt(standsRequestFrom(standsBody()).request, ''), /each stock it holds/);
 });
 
 test('a stock to add that is already held says so', () => {
@@ -178,6 +194,38 @@ test('the reading of a portfolio keeps the rows of the stocks asked about, each 
   assert.equal(reading.rows.DDD.short, 'Same bet as AAA', 'no mark where nothing was cut');
   assert.equal(reading.rows.DDD.word, 'SKIP');
   assert.deepEqual(reading.sources, [{title: page.title, url: page.url}]);
+});
+
+test('the reading keeps a word on each stock held, for the stocks held only, each to its limit', () => {
+  const {request} = standsRequestFrom(standsBody());
+  const stands = {leans: 'One bet', lacks: 'Defence', why: 'It leans on one bet.'};
+  const made = standsFrom({
+    stands, rows: [{symbol: 'CCC', word: 'ADD', short: 'Fills a gap', why: 'It fills a gap.'}],
+    held: [
+      {symbol: 'AAA', word: 'WATCH', short: 'Results in two days could swing it', why: 'Its results are due soon'},
+      {symbol: 'BBB', word: 'FINE', short: 'Holds up on its own', why: 'It moves apart from AAA.'},
+      {symbol: 'CCC', word: 'FINE', short: 'Not held', why: 'Not held.'},
+      {symbol: 'AAA', word: 'RETHINK', short: 'Twice', why: 'Twice.'},
+      {symbol: 'BBB', word: 'KEEP', short: 'A word of the plan', why: 'Not one of the words.'},
+    ],
+    sources: [],
+  }, [], request, NOW);
+  assert.equal(made.ok, true);
+  assert.deepEqual(Object.keys(made.reading.held), ['AAA', 'BBB']);
+  assert.deepEqual(made.reading.held.AAA, {word: 'WATCH', short: 'Results in two days could swing…', why: 'Its results are due soon.'});
+  assert.equal(made.reading.held.BBB.word, 'FINE');
+});
+
+test('a reading of a portfolio with nothing to add is kept on its words on the stocks held', () => {
+  const {request} = standsRequestFrom(standsBody({candidates: []}));
+  const stands = {leans: 'One bet', lacks: 'Defence', why: 'It leans on one bet.'};
+  const held = [{symbol: 'AAA', word: 'RETHINK', short: 'Most of the portfolio', why: 'Two in five dollars ride on it.'}];
+  const made = standsFrom({stands, rows: [], held, sources: []}, [], request, NOW);
+  assert.equal(made.ok, true);
+  assert.deepEqual(made.reading.candidates, []);
+  assert.deepEqual(made.reading.rows, {});
+  assert.equal(made.reading.held.AAA.word, 'RETHINK');
+  assert.equal(standsFrom({stands, rows: [], held: [], sources: []}, [], request, NOW).ok, false, 'no row and no word: not kept');
 });
 
 test('a reading without what the portfolio leans on, or without a single usable row, is not kept', () => {

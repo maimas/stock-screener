@@ -4,8 +4,9 @@
  * serves them).
  *
  *  - "stands" (one button by the portfolio): each stock the page could add, judged against what this portfolio
- *    holds (ADD / WAIT / SKIP with a few words and a sentence), and the portfolio as it stands (what it leans on,
- *    what it lacks).
+ *    holds (ADD / WAIT / SKIP with a few words and a sentence), each stock it holds (FINE / WATCH / RETHINK, the same
+ *    way: the owner asked on 2026-11-29 for the portfolio section to be "AI native"), and the portfolio as it stands
+ *    (what it leans on, what it lacks).
  *  - "mix" (one button in "Your mix"): the stocks the reader ticked to add together, and which of them it would add
  *    first.
  *
@@ -25,6 +26,8 @@ const {FACT_FIELDS, SYMBOL, factsFrom} = require('./claude-view');
 const {oneLine, plainName, returnedSources, sentenceOf} = require('./why-it-dropped');
 
 const WORDS = ['ADD', 'WAIT', 'SKIP'];
+/** The AI's word on a stock already held: never one of the tested plan's words (KEEP), never an amount. */
+const HELD_WORDS = ['FINE', 'WATCH', 'RETHINK'];
 /** The sector names data providers use (the page shows them under "Sector (you own)"). Anything else is left out. */
 const SECTORS = [
   'Basic Materials', 'Materials', 'Communication Services', 'Telecommunication Services', 'Telecommunications Services',
@@ -84,11 +87,17 @@ const standsRecipe = {
     '8 plain words. why: one sentence of at most 25 words.',
     '- rows: one for each stock to add, with its symbol exactly as given. word: "ADD" when you would add some of it to this ' +
     'portfolio now, "WAIT" when you would wait for something you name, "SKIP" when it overlaps what is held or you would stay ' +
-    'away. short: the main reason in at most 6 plain words a beginner knows. why: one sentence of at most 25 words.',
+    'away. short: the main reason in at most 6 plain words a beginner knows. why: one sentence of at most 25 words. Empty when ' +
+    'there is no stock to add.',
+    '- held: one for each stock the portfolio holds, with its symbol exactly as given. word: "FINE" when it does its part in this ' +
+    'portfolio as it is, "WATCH" when something you name needs watching (results soon, news, a large share, a close tie to ' +
+    'another holding), "RETHINK" when you would reconsider holding it (it repeats another holding, the business has turned, it ' +
+    'is too much of the portfolio for its risk). short: the main reason in at most 6 plain words a beginner knows. why: one ' +
+    'sentence of at most 25 words.',
     SOURCES_RULE,
   ].join('\n'),
   schema: {
-    type: 'object', additionalProperties: false, required: ['stands', 'rows', 'sources'],
+    type: 'object', additionalProperties: false, required: ['stands', 'rows', 'held', 'sources'],
     properties: {
       stands: {
         type: 'object', additionalProperties: false, required: ['leans', 'lacks', 'why'],
@@ -99,6 +108,13 @@ const standsRecipe = {
         items: {
           type: 'object', additionalProperties: false, required: ['symbol', 'word', 'short', 'why'],
           properties: {symbol: {type: 'string'}, word: {type: 'string', enum: WORDS}, short: {type: 'string'}, why: {type: 'string'}},
+        },
+      },
+      held: {
+        type: 'array', maxItems: MAX_HOLDINGS,
+        items: {
+          type: 'object', additionalProperties: false, required: ['symbol', 'word', 'short', 'why'],
+          properties: {symbol: {type: 'string'}, word: {type: 'string', enum: HELD_WORDS}, short: {type: 'string'}, why: {type: 'string'}},
         },
       },
       sources: sourcesSchema,
@@ -238,13 +254,16 @@ function stocksFrom(items, request, least, most) {
   return {ok: true, stocks};
 }
 
-/** A request about a portfolio as it stands and the stocks it could add (1 to 20), checked. */
+/**
+ * A request about a portfolio as it stands and the stocks it could add (up to 20), checked. A portfolio that holds
+ * stocks can be read with nothing to add; an empty one only about what to add.
+ */
 function standsRequestFrom(body) {
   const base = portfolioFrom(body);
   if (!base.ok) {
     return base;
   }
-  const candidates = stocksFrom(body.candidates, base.request, 1, MAX_CANDIDATES);
+  const candidates = stocksFrom(body.candidates, base.request, base.request.holdings.length ? 0 : 1, MAX_CANDIDATES);
   return candidates.ok ? {ok: true, request: {...base.request, candidates: candidates.stocks}} : candidates;
 }
 
@@ -393,11 +412,12 @@ function fitted(request, others, othersTitle, ask, headline) {
   return question;
 }
 
-/** The question about a portfolio as it stands and each stock it could add. */
+/** The question about a portfolio as it stands, each stock it holds and each stock it could add. */
 function standsPrompt(request, headline) {
-  return fitted(request, request.candidates, 'Stocks the page could add (each marked DIP BUY by its tested rule):',
-    'Search the recent news where it could change your judgment, then judge each stock to add against this portfolio, and the ' +
-    'portfolio as it stands.', headline);
+  return fitted(request, request.candidates, request.candidates.length
+      ? 'Stocks the page could add (each marked DIP BUY by its tested rule):' : 'Stocks the page could add: none today.',
+    'Search the recent news where it could change your judgment, then judge each stock to add against this portfolio, each stock ' +
+    'it holds, and the portfolio as it stands.', headline);
 }
 
 /** The question about the stocks the reader ticked to add together. */
@@ -427,10 +447,25 @@ function sentence(text) {
   return hasLink(said) ? '' : said;
 }
 
+/** The rows of an answer for the symbols asked about, the first one for each, with a word of `allowed`. */
+function rowsFrom(items, symbols, allowed) {
+  const rows = {};
+  for (const row of Array.isArray(items) ? items : []) {
+    if (!isObject(row) || !symbols.includes(row.symbol) || Object.hasOwn(rows, row.symbol) || !allowed.includes(row.word)) {
+      continue;
+    }
+    const short = words(row.short, MAX_SHORT_WORDS), why = sentence(row.why);
+    if (short && why) {
+      rows[row.symbol] = {word: row.word, short, why};
+    }
+  }
+  return rows;
+}
+
 /**
- * The reading the page shows, from Claude's answer and the pages its searches returned: the portfolio as it stands
- * and a row for each stock that was asked about (once, the first answer for it). `no-answer` when what the
- * portfolio leans on is missing or not one row is usable.
+ * The reading the page shows, from Claude's answer and the pages its searches returned: the portfolio as it stands,
+ * a row for each stock to add that was asked about and a word on each stock held (once, the first answer for each).
+ * `no-answer` when what the portfolio leans on is missing, or not one row and not one word on a holding is usable.
  */
 function standsFrom(output, links, request, now) {
   if (!isObject(output) || !isObject(output.stands)) {
@@ -440,24 +475,16 @@ function standsFrom(output, links, request, now) {
   if (!stands.leans || !stands.lacks || !stands.why) {
     return {ok: false, reason: 'no-answer'};
   }
-  const asked = request.candidates.map(it => it.symbol);
-  const rows = {};
-  for (const row of Array.isArray(output.rows) ? output.rows : []) {
-    if (!isObject(row) || !asked.includes(row.symbol) || Object.hasOwn(rows, row.symbol) || !WORDS.includes(row.word)) {
-      continue;
-    }
-    const short = words(row.short, MAX_SHORT_WORDS), why = sentence(row.why);
-    if (short && why) {
-      rows[row.symbol] = {word: row.word, short, why};
-    }
-  }
-  if (!Object.keys(rows).length) {
+  const asked = request.candidates.map(it => it.symbol), holdings = request.holdings.map(it => it.symbol);
+  const rows = rowsFrom(output.rows, asked, WORDS);
+  const held = rowsFrom(output.held, holdings, HELD_WORDS);
+  if (!Object.keys(rows).length && !Object.keys(held).length) {
     return {ok: false, reason: 'no-answer'};
   }
   return {
     ok: true,
     reading: {
-      asked: now.toISOString(), holdings: request.holdings.map(it => it.symbol), candidates: asked, stands, rows,
+      asked: now.toISOString(), holdings, candidates: asked, stands, rows, held,
       sources: returnedSources(output.sources, links),
     },
   };
@@ -483,6 +510,6 @@ function mixFrom(output, links, request, now) {
 }
 
 module.exports = {
-  standsRecipe, mixRecipe, WORDS, SECTORS, MAX_QUESTION, MAX_HOLDINGS, MAX_CANDIDATES, MIN_TICKED, MAX_TICKED,
+  standsRecipe, mixRecipe, WORDS, HELD_WORDS, SECTORS, MAX_QUESTION, MAX_HOLDINGS, MAX_CANDIDATES, MIN_TICKED, MAX_TICKED,
   standsRequestFrom, mixRequestFrom, standsPrompt, mixPrompt, standsFrom, mixFrom,
 };

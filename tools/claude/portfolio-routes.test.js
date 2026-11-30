@@ -177,7 +177,7 @@ test('while Claude is busy with something else the question waits and is asked a
 test('requests that are not right are refused before anything is asked', async () => {
   assert.equal((await post('stands', {...standsBody(), portfolio: 'Joe\'s IRA'})).status, 400);
   assert.equal((await post('mix', {...mixBody(), ticked: [candidate('CCC')]})).status, 400);
-  assert.equal((await post('stands', {...standsBody(), candidates: []})).status, 400);
+  assert.equal((await post('stands', {...standsBody(), holdings: [], candidates: []})).status, 400);
   installed = false;
   const missing = await post('stands', standsBody());
   assert.equal(missing.status, 503);
