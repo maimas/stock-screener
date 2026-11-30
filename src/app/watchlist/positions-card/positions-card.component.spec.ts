@@ -489,7 +489,7 @@ describe('PositionsCardComponent: what the plan says about each stock', () => {
     // The line about buying lists no stock: one that is not owned is a row of "Could add", and what can be added to
     // one that is owned is said in that stock's own row here.
     {
-      kind: 'buy', verb: 'BUY', text: '1 stock could be added: see "Could add" for its size.', why: 'Why.', items: [],
+      kind: 'buy', verb: 'BUY', text: '1 stock could be added: see "This week\'s buy".', why: 'Why.', items: [],
       inRows: [{symbol: 'AMD', label: 'add 2.6% ($1,051)'}],
     },
     step('hold', 'KEEP', 'Keep this one for 6 months. In tests, selling early, up or down, paid less.', [{symbol: 'AMD'}]),
@@ -588,7 +588,7 @@ class PageWithTheBox {
   removed: string[] = [];
   undone = 0;
   plan: PlanStep[] = [
-    {kind: 'buy', verb: 'BUY', text: '1 stock could be added: see "Could add" for its size.', why: 'Why.', items: []},
+    {kind: 'buy', verb: 'BUY', text: '1 stock could be added: see "This week\'s buy".', why: 'Why.', items: []},
     {kind: 'hold', verb: 'KEEP', text: 'Keep this one for 6 months. In tests, selling early, up or down, paid less.', why: 'Why.', items: [{symbol: 'AMD'}]},
     {kind: 'outside', verb: 'NO OPINION', text: 'The plan does not cover this stock.', why: 'Why.', items: [{symbol: 'AMZN'}]},
   ];
@@ -1622,7 +1622,7 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     expect(gap).toBeGreaterThanOrEqual(12);
   });
 
-  it('shows how much each holding swings and what speaks against it, as "Could add" does, once the page knows the stocks', () => {
+  it('shows how much each holding swings and what speaks against it, as "This week\'s buy" does, once the page knows the stocks', () => {
     const none = shown(new Map());
     expect(none.headings()).not.toContain('Swings');
     const t = shown(new Map([['AMD', swinging('AMD')]]));
@@ -1693,7 +1693,7 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     expect(t.el.querySelector('.ai-stands .ai-waiting')).toBeNull();
   });
 
-  it('offers to ask the AI about the portfolio once "Could add" has stocks to ask with, and shows what it said', () => {
+  it('offers to ask the AI about the portfolio once "This week\'s buy" has stocks to ask with, and shows what it said', () => {
     const t = shown(new Map());
     expect(t.el.querySelector('.ai-stands')).withContext('nothing to ask with yet').toBeNull();
     t.ai.offer('p2', () => of({portfolio: 'p2', holdings: [], candidates: [], cashShare: 5}));

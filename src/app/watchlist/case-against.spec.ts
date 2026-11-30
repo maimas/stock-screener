@@ -1,13 +1,12 @@
 import {Stock} from "../api/microsoft-money.service";
-import {againstCell, CASE_COLUMNS, CASE_HELP, caseOf, COMPARE_NOTE, FactCell, FactKey, sideBySide, StockCase} from "./case-against";
+import {againstCell, CASE_COLUMNS, CASE_HELP, caseOf, FactKey, StockCase} from "./case-against";
 import {EVIDENCE, inTen, VOLATILITY_COLUMN_NOTE, VOLATILITY_GROUPS_NOTE, volatilityNote} from "./evidence";
-import {signedPercent, signedWholePercent} from "./format";
+import {signedWholePercent} from "./format";
 import {trendFor} from "./market-math";
 import {computeSignal, TESTED_DEPTH_P95, TESTED_VOL_P95} from "./signal";
 import {resultsSoonLine} from "./results-soon";
 import {SnapshotLog} from "./snapshot-log";
-import {COLUMNS} from "./recommendations";
-import {FACT_COLUMNS, FACT_HELP, factsOf} from "./stock-facts";
+import {factsOf} from "./stock-facts";
 import {flatCloses, makeStock, NOW, reportedQuarters, StockSpec, weeklyPattern} from "./testing/fixtures";
 
 // The owner of the page, of "Could add": "I need the risk analysis to be surfaced so that I can pick the risky
@@ -52,7 +51,7 @@ function reportsIn(stock: Stock, days: number): Stock {
   return stock;
 }
 
-describe('caseOf (a stock\'s risk, for a row of "Could add")', () => {
+describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
   describe('how much the price swings', () => {
     it('is a whole percent, with the group it puts a stock marked DIP BUY in', () => {
       const volatile = caseAt(marked({swings: SWINGS_69}));
@@ -198,25 +197,6 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     expect(facts.beyond).toBeUndefined();
   });
 
-  // "The business" of a stock's details (the owner's ask), carried into the block: its two figures beside its industry's.
-  it("says the business's two figures beside its industry's, as a stock's details do, and nothing where the source has none", () => {
-    const stock = marked() as any;
-    stock.equity.analysis.companyMetrics = {...stock.equity.analysis.companyMetrics, averageGrossMargin5Year: 62.4, returnOnCapital5YearAverage: 18.6};
-    stock.equity.analysis.industryMetrics = {averageGrossMargin5Year: 48.1};
-    const facts = caseAt(stock).facts;
-    expect(facts.keeps?.value).toBe('62% · its industry 48%');
-    expect(facts.earns?.value).withContext("no figure of the industry: the company's alone").toBe('19%');
-    expect(caseAt(marked()).facts.keeps).withContext('nothing from the source').toBeUndefined();
-    const parts = sideBySide([{symbol: 'AAA', case: caseAt(stock)}, {symbol: 'BBB', case: caseAt(marked())}])!.parts;
-    const business = parts.find(part => part.title === 'The business')!;
-    expect(business.note).toBe('context, not part of the mark');
-    expect(business.rows.map(row => [row.label, row.cells.map(cell => cell.value)])).toEqual([
-      ['Keeps of its sales', ['62% · its industry 48%', '—']], ['Earns on money invested', ['19%', '—']],
-    ]);
-    expect(business.rows.flatMap(row => row.cells).some(cell => cell.best)).withContext('no best: no colour here').toBeFalse();
-    expect(parts.map(part => part.title)).toEqual(['Tested', 'Context', 'The business', 'Why it dropped']);
-  });
-
   it('has no "fell further" figure for a stock between calm and volatile: the tests have none', () => {
     const facts = caseAt(marked({swings: SWINGS_40})).facts;
     expect(facts.swings?.value).toBe('40% a year · between');
@@ -313,7 +293,7 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     unknown.forEach(key => expect(facts[key]).withContext(key).toBeUndefined());
   });
 
-  it('says how many of its owners are in profit, as "Could add" does', () => {
+  it('says how many of its owners are in profit, as "This week\'s buy" does', () => {
     const traded = marked({closes: [...flatCloses(200, 100), ...flatCloses(50, 80)]});
     Object.assign(traded.equity!.analysis!.shareStatistics!, {sharesOutstanding: 50_000_000});
     const known = factsOf(traded, computeSignal(traded, NOW))!;
@@ -350,147 +330,5 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     const when = new Date(fell.chart!.timeStamps[200]).toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
     expect(caseAt(fell).facts.bigDay?.value).toBe(`−12.0% on ${when}`);
     expect(caseAt(marked()).facts.bigDay?.value).toBe('none: a slide');
-  });
-});
-
-describe('sideBySide (the ticked stocks of "Could add", a row a fact)', () => {
-  /** A case that says only these facts: a word, or a whole cell (its figure, a word against it). */
-  function saying(facts: Partial<Record<FactKey, string | FactCell>>): StockCase {
-    return {
-      swings: '', beyondTests: false, swingsTip: '', against: [], againstTip: '',
-      facts: Object.fromEntries(Object.entries(facts).map(([key, said]) => [key, typeof said === 'string' ? {value: said} : said!])),
-    };
-  }
-
-  /** What each stock says for one fact, as figures, set side by side: which of them are marked as the best. */
-  function bestOf(key: FactKey, ...figures: (number | FactCell | undefined)[]): boolean[] {
-    const cell = (it: number | FactCell | undefined) => typeof it === 'number' ? {value: String(it), n: it} : it;
-    const shown = sideBySide(figures.map((it, i) => ({symbol: `S${i}`, case: saying(cell(it) ? {[key]: cell(it)} : {})})))!;
-    return shown.parts.flatMap(part => part.rows).find(row => row.key === key)!.cells.map(it => !!it.best);
-  }
-
-  const one = saying({dropped: '−38%', swings: '47% a year · volatile', profit: 'yes', bigDay: '−10.9% on Mar 20'});
-  const other = saying({dropped: '−48%', swings: '60% a year · volatile', profit: 'no', debt: '3.0 times · high', bigDay: 'none: a slide'});
-
-  it('is nothing while no stock is ticked', () => {
-    expect(sideBySide([])).toBeUndefined();
-  });
-
-  it('is nothing while the page knows no fact of the ticked stocks: a title over an empty table says nothing', () => {
-    expect(sideBySide([{symbol: 'AAA', case: undefined}, {symbol: 'BBB', case: saying({})}])).toBeUndefined();
-  });
-
-  it('has a column a stock, in the order given, under a title that counts them', () => {
-    const two = sideBySide([{symbol: 'AAA', case: one}, {symbol: 'BBB', case: other}])!;
-    expect(two.symbols).toEqual(['AAA', 'BBB']);
-    expect(two.title).toBe('2 ticked stocks, side by side');
-    expect(sideBySide([{symbol: 'AAA', case: one}])!.title).toBe('AAA, fact by fact');
-  });
-
-  it('keeps what was tested apart from what was not, and from why the price dropped', () => {
-    const parts = sideBySide([{symbol: 'AAA', case: one}, {symbol: 'BBB', case: other}])!.parts;
-    // "Context", as a stock's details call it, not "Not tested": some of it was tested and made no difference.
-    expect(parts.map(part => part.title)).toEqual(['Tested', 'Context', 'Why it dropped']);
-    expect(parts.map(part => part.rows.map(row => row.key))).toEqual([['dropped', 'swings'], ['profit', 'debt'], ['bigDay']]);
-    expect(parts[1].note).toBe('not part of the mark: no test could use it, or it made no difference');
-  });
-
-  it('prints each stock\'s value in its column, and a dash where the page does not know it', () => {
-    const rows = sideBySide([{symbol: 'AAA', case: one}, {symbol: 'BBB', case: other}])!.parts.flatMap(part => part.rows);
-    expect(rows.find(row => row.key === 'dropped')!.cells.map(cell => cell.value)).toEqual(['−38%', '−48%']);
-    expect(rows.find(row => row.key === 'debt')!.cells.map(cell => cell.value)).toEqual(['—', '3.0 times · high']);
-  });
-
-  it('names each row and says what it is, in the words "Could add" uses for the same fact', () => {
-    const rows = sideBySide([{symbol: 'AAA', case: saying({dropped: '−38%', target: '+47%', owners: '1%'})}])!.parts.flatMap(part => part.rows);
-    expect(rows.map(row => [row.label, row.help])).toEqual([
-      [FACT_COLUMNS.dropped, FACT_HELP.dropped], [FACT_COLUMNS.target, FACT_HELP.target], [FACT_COLUMNS.holders, FACT_HELP.holders],
-    ]);
-    // One name a fact on the page: the swing and the two cases are named as the columns of the table above the block.
-    // No typical result between the cases (the owner, 2026-11-29: "worst and best case should be sufficient").
-    const cases = sideBySide([{symbol: 'AAA', case: saying({swings: '47% a year', bad: '−41%', good: '+85%'})}])!;
-    expect(cases.parts[0].rows.map(row => row.label)).toEqual([CASE_COLUMNS.swings, COLUMNS.bad, COLUMNS.good]);
-    expect(cases.parts[0].rows.map(row => row.label)).toEqual(['Swings', 'Bad case', 'Good case']);
-  });
-
-  it('leaves out a row no stock has a value for, and a part without rows', () => {
-    const only = sideBySide([{symbol: 'AAA', case: saying({dropped: '−38%'})}, {symbol: 'BBB', case: undefined}])!;
-    expect(only.parts.map(part => part.title)).withContext('no row of context, none about the fall').toEqual(['Tested']);
-    expect(only.parts[0].rows.map(row => row.cells.map(cell => cell.value))).toEqual([['−38%', '—']]);
-  });
-
-  // The owner, of the block: "highlight the winers so that it's easy to pick". Asked which rows, with what the tests
-  // found for each, they chose: the rows where the tests say which way is better, and the rows where the reading is
-  // plain though untested (debt, analysts' target and rating); no others, and no count of wins a stock.
-  describe('the best of the ticked stocks in a row', () => {
-    it('is the lowest swing, the fewest that fell further and the mildest bad case: the tests say lower is better', () => {
-      expect(bestOf('swings', 69, 88, 47)).toEqual([false, false, true]);
-      expect(bestOf('fell', 4, 2, 4)).toEqual([false, true, false]);
-      expect(bestOf('bad', 41, 23, 31)).toEqual([false, true, false]);
-    });
-
-    it('is the highest good case', () => {
-      expect(bestOf('good', 85, 41, 56)).toEqual([true, false, false]);
-    });
-
-    it('is, in the context, the least debt, the highest target and the strongest rating (the lowest figure)', () => {
-      expect(bestOf('debt', 0.1, 0.6, 1.1)).toEqual([true, false, false]);
-      expect(bestOf('target', 60, 175, 74)).toEqual([false, true, false]);
-      expect(bestOf('rating', 1.33, 1.93, 1.28)).toEqual([false, false, true]);
-    });
-
-    it('is every stock that shares the best figure, as printed', () => {
-      expect(bestOf('debt', 0, 0.6, 0)).toEqual([true, false, true]);
-    });
-
-    it('is none where all say the same, and none for one stock alone: there is nothing to be better than', () => {
-      expect(bestOf('swings', 47, 47, 47)).toEqual([false, false, false]);
-      expect(bestOf('swings', 47)).toEqual([false]);
-    });
-
-    it('is none in a row the tests gave no direction: a cheaper price for the profit did worse in them', () => {
-      expect(bestOf('pe', 8, 89, 38)).toEqual([false, false, false]);
-      expect(bestOf('dropped', 38, 64, 72)).toEqual([false, false, false]);
-      expect(bestOf('owners', 11, 3, 18)).toEqual([false, false, false]);
-    });
-
-    it('is never a figure that speaks against the stock, and an unknown one neither wins nor is won against', () => {
-      expect(bestOf('target', {value: '−5%', n: -5, against: true}, {value: '−12%', n: -12, against: true})).toEqual([false, false]);
-      expect(bestOf('debt', 0.3, undefined)).withContext('one known figure').toEqual([false, false]);
-      expect(bestOf('debt', 0.3, undefined, 0.8)).toEqual([true, false, false]);
-    });
-
-    it('is worked out for the block and not written into the stock\'s own facts', () => {
-      const calm = saying({swings: {value: '33%', n: 33}}), wild = saying({swings: {value: '88%', n: 88}});
-      const shown = sideBySide([{symbol: 'AAA', case: calm}, {symbol: 'BBB', case: wild}])!;
-      expect(shown.parts[0].rows[0].cells.map(it => it.best)).toEqual([true, undefined]);
-      expect(calm.facts.swings!.best).withContext('alone, or beside a calmer one, it is not the best').toBeUndefined();
-    });
-
-    it('says on the row\'s name what is in green, and for the context that no test backs it', () => {
-      const rows = sideBySide([
-        {symbol: 'AAA', case: saying({swings: {value: '33%', n: 33}, debt: {value: '0.1 times', n: 0.1}, pe: '20'})},
-        {symbol: 'BBB', case: saying({swings: {value: '88%', n: 88}, debt: {value: '0.6 times', n: 0.6}, pe: '40'})},
-      ])!.parts.flatMap(part => part.rows);
-      expect(rows[0].help).toBe(`${VOLATILITY_COLUMN_NOTE} In green: the lowest of the ticked stocks.`);
-      expect(rows[1].help.endsWith(' In green: the least of the ticked stocks; no test says that it is a reason to pick one.')).toBeTrue();
-      expect(rows[2].help).withContext('a row without a best value says nothing of green').not.toContain('green');
-    });
-  });
-
-  it('has one sentence for the box\'s explanations that says what green and red are, and that neither is counted', () => {
-    expect(COMPARE_NOTE).toBe(
-      'Where ticked stocks stand side by side, a figure in green is the best of them in its row: in the rows where the tests say ' +
-      'which way is better ("Swings", "Fell a further 20%", the three cases) and in three rows of context where the reading is ' +
-      'plain though no test backs it ("Debt", "Analyst target", "Analyst rating"). A figure in red speaks against the stock. ' +
-      'The page counts neither and names no pick.');
-  });
-
-  it('marks a row in which every stock says the same, so that what differs stands out', () => {
-    const alike = saying({dropped: '−38%', swings: '60% a year · volatile', profit: 'no'});
-    const rows = sideBySide([{symbol: 'AAA', case: alike}, {symbol: 'BBB', case: other}])!.parts.flatMap(part => part.rows);
-    expect(rows.filter(row => row.same).map(row => row.key)).toEqual(['swings', 'profit']);
-    const alone = sideBySide([{symbol: 'AAA', case: alike}])!.parts.flatMap(part => part.rows);
-    expect(alone.some(row => row.same)).withContext('one stock: nothing to be the same as').toBeFalse();
   });
 });

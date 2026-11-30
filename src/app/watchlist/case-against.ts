@@ -1,7 +1,7 @@
 import {Stock} from "../api/microsoft-money.service";
 import {biggestDropSinceHigh} from "./drop-news";
 import {EVIDENCE, inTen, VOLATILITY_COLUMN_NOTE, VOLATILITY_GROUPS_NOTE, volatilityNote} from "./evidence";
-import {signedPercent, signedWholePercent} from "./format";
+import {signedWholePercent} from "./format";
 import {trendFor} from "./market-math";
 import {daysUntilEarnings, debtToEquity, peFiveYearRange, Signal, signalFor, SignalResult, TARGET_CONTEXT, TESTED_DEPTH_P95, TESTED_VOL_P95} from "./signal";
 import {COLUMNS} from "./recommendations";
@@ -9,7 +9,7 @@ import {earningsWhen, resultsSoonLine} from "./results-soon";
 import {casesFor, VolatilityGroup, volatilityGroup} from "./sizing";
 import {SnapshotLog, valueBefore} from "./snapshot-log";
 import {FACT_COLUMNS, FACT_HELP, factsOf} from "./stock-facts";
-import {BUSINESS_FIGURES, BUSINESS_NOTE, businessOf} from "./business-facts/business";
+import {BUSINESS_FIGURES, businessOf} from "./business-facts/business";
 
 /**
  * The case against a stock, where the reader chooses what to buy.
@@ -271,20 +271,6 @@ function factsFor(stock: Stock, signal: SignalResult, group: VolatilityGroup | u
   return facts;
 }
 
-/** A row of the block: one fact, and what each of the stocks says for it. */
-export type CompareRow = {
-  key: FactKey
-  label: string
-  /** What the fact is, said when its name is pointed at or reached with the keyboard. */
-  help: string
-  /** A cell a stock, in the order of the stocks; a dash where the page does not know the fact of that one. */
-  cells: FactCell[]
-  /** Every stock says the same: the row can step back, so that what differs stands out. */
-  same: boolean
-};
-export type ComparePart = { title: string, note: string, rows: CompareRow[] };
-export type Comparison = { symbols: string[], title: string, parts: ComparePart[] };
-
 /**
  * The name of each row and what it is. Where "Could add" has a column for the same fact, the row has that column's
  * name: one name a fact on the page. (In the table the three cases are dollars for the row's size; here they are
@@ -336,16 +322,6 @@ export function factName(key: FactKey): { label: string, help: string } {
   return ROWS[key];
 }
 
-/** The parts of the block and the rows of each, in order. "Context" is the word a stock's details use for the second. */
-const PARTS: { title: string, note: string, rows: FactKey[] }[] = [
-  {title: 'Tested', note: 'what the mark rests on, and what stocks that swing like it did in tests', rows: ['dropped', 'growing', 'swings', 'fell', 'bad', 'good', 'beyond']},
-  {title: 'Context', note: 'not part of the mark: no test could use it, or it made no difference', rows: ['profit', 'debt', 'pe', 'target', 'rating', 'targetChange', 'owners', 'trend', 'results']},
-  // "The business" of a stock's details, the owner's ask, beside the other ticked stocks: two figures beside the
-  // industry's, no colour and no best (the limits the owner approved it with).
-  {title: 'The business', note: BUSINESS_NOTE, rows: ['keeps', 'earns']},
-  {title: 'Why it dropped', note: '', rows: ['bigDay']},
-];
-
 /**
  * The rows that have a best value among the ticked stocks: which way is better, and the word for it.
  *
@@ -368,62 +344,6 @@ const BEST: Partial<Record<FactKey, { lower: boolean, word: string, tested: bool
   target: {lower: false, word: 'highest', tested: false},
   rating: {lower: true, word: 'strongest', tested: false},
 };
-
-/**
- * For the explanations of the box the block stands in ("How to read this table"): what green and red are in the
- * block, and that the page counts neither. The names are the rows' own.
- */
-export const COMPARE_NOTE = 'Where ticked stocks stand side by side, a figure in green is the best of them in its row: in the rows ' +
-  `where the tests say which way is better ("${CASE_COLUMNS.swings}", "Fell a further 20%", the three cases) and in three rows of ` +
-  `context where the reading is plain though no test backs it ("Debt", "${FACT_COLUMNS.target}", "Analyst rating"). ` +
-  'A figure in red speaks against the stock. The page counts neither and names no pick.';
-
-/** Said on the name of a context row that has a best value: the green is the row's best, not a tested reason. */
-const UNTESTED_BEST = '; no test says that it is a reason to pick one.';
-
-/**
- * The cells of a row with the best of them marked: every stock that shares the best figure as printed. None where
- * fewer than two figures are known or all are the same (there is nothing to be better than), and never a figure
- * that speaks against the stock. The stocks' own cells are left as they are: a marked cell is a copy.
- */
-function withBest(cells: FactCell[], lower: boolean): FactCell[] {
-  const figures = cells.flatMap(cell => cell.n === undefined ? [] : [cell.n]);
-  if (figures.length < 2 || figures.every(n => n === figures[0])) {
-    return cells;
-  }
-  const best = lower ? Math.min(...figures) : Math.max(...figures);
-  return cells.map(cell => cell.n === best && !cell.against ? {...cell, best: true} : cell);
-}
-
-/**
- * The ticked stocks side by side: a column a stock in the order given, a row a fact, what was tested apart from
- * the context and from why the price dropped. A row no stock has a value for is left out, and so is a part
- * without rows. Nothing while no stock is ticked, or while the page knows no fact of the ticked ones.
- */
-export function sideBySide(stocks: { symbol: string, case: StockCase | undefined }[]): Comparison | undefined {
-  if (stocks.length === 0) {
-    return undefined;
-  }
-  const several = stocks.length > 1;
-  const parts = PARTS.map(part => ({
-    title: part.title, note: part.note,
-    rows: part.rows.filter(key => stocks.some(it => it.case?.facts[key])).map(key => {
-      const said = stocks.map(it => it.case?.facts[key] ?? {value: '—'});
-      const rule = BEST[key];
-      const cells = rule ? withBest(said, rule.lower) : said;
-      const help = rule && several ? `${ROWS[key].help} In green: the ${rule.word} of the ticked stocks${rule.tested ? '.' : UNTESTED_BEST}` : ROWS[key].help;
-      return {key, label: ROWS[key].label, help, cells, same: several && cells.every(cell => cell.value === cells[0].value)};
-    }),
-  })).filter(part => part.rows.length > 0);
-  if (parts.length === 0) {
-    return undefined;
-  }
-  return {
-    symbols: stocks.map(it => it.symbol),
-    title: stocks.length === 1 ? `${stocks[0].symbol}, fact by fact` : `${stocks.length} ticked stocks, side by side`,
-    parts,
-  };
-}
 
 function isNum(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);

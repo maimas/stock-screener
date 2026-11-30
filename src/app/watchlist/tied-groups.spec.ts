@@ -1,5 +1,5 @@
 import {makeStock} from "./testing/fixtures";
-import {byGroup, GROUPS_STORAGE_KEY, groupBrief, groupBySymbol, groupsAmong, groupTip, keepGroups, keepLetters, keptGroups, tickedTogether, TiedGroup, TiedGroups, tiedGroups} from "./tied-groups";
+import {byGroup, GROUPS_STORAGE_KEY, groupBrief, groupBySymbol, groupsAmong, groupTip, keepGroups, keepLetters, keptGroups, TiedGroup, TiedGroups, tiedGroups} from "./tied-groups";
 
 // The owner, of the sentence "owning all 9 is nearer to one big bet than to 9 separate ones": "this is good info
 // but I can't leverage it since I don't know what stocks move together - maybe we can add something to show the
@@ -64,17 +64,6 @@ describe('tiedGroups (which of the stocks moved together over the past year)', (
   it('has nothing to say of fewer than two stocks, or of stocks without prices', () => {
     expect(tiedGroups([])).toEqual({groups: [], alone: [], unknown: []});
     expect(tiedGroups([makeStock({symbol: 'ACME'})])).toEqual({groups: [], alone: [], unknown: ['ACME']});
-  });
-
-  it('says of the stocks a reader ticked which are in one group, or that none moved with another', () => {
-    const tied = tiedGroups(STOCKS);
-    expect(tickedTogether(['ACME', 'BOLT'], tied)).toBe('ACME and BOLT are both in group A: over the past year they moved closely together.');
-    expect(tickedTogether(['ACME', 'BOLT', 'CHIP', 'SOLO'], tied)).toBe('ACME, BOLT and CHIP are all in group A: over the past year they moved closely together.');
-    expect(tickedTogether(['ACME', 'BOLT', 'YARN', 'ZED'], tied)).toBe(
-      'ACME and BOLT are both in group A; YARN and ZED are both in group B: over the past year they moved closely together.');
-    expect(tickedTogether(['ACME', 'ZED', 'SOLO'], tied)).toBe('None of the 3 you ticked moved closely with another of them over the past year.');
-    expect(tickedTogether(['ACME'], tied)).withContext('one stock has no other to move with').toBe('');
-    expect(tickedTogether(['ACME', 'BOLT'], {groups: [], alone: ['ACME', 'BOLT'], unknown: []})).withContext('no groups on the page').toBe('');
   });
 
   // The owner: "add the group everywhere so that I can see". One grouping for the page; each table shows its own

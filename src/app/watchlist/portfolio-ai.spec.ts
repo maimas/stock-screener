@@ -1,7 +1,7 @@
 import {makeStock, NOW} from "./testing/fixtures";
 import {
-  aiCellOf, candidateAsked, mixFor, MOST_CANDIDATES, newestReading, oldReadingNote, parseAiState, portfolioAsked, readingIsOld,
-  standsFacts, Reading, MixReading, aiFailureText, AI_COLUMN, AI_COLUMN_HELP, askedOn, ASK_STANDS_TIP, heldCellOf, heldRank,
+  newestReading, oldReadingNote, parseAiState, portfolioAsked, readingIsOld,
+  standsFacts, Reading, MixReading, aiFailureText, askedOn, ASK_STANDS_TIP, heldCellOf, heldRank,
   heldTally, HELD_COLUMN_HELP,
 } from "./portfolio-ai";
 import {NO_GROUPS, TiedGroups} from "./tied-groups";
@@ -66,19 +66,6 @@ describe('portfolio-ai', () => {
       expect(asked.cashShare).toBe(0);
     });
 
-    it('names, for a stock to add, the holdings it moved closely with over the past year', () => {
-      const twin = makeStock({symbol: 'CCC', closes: path(A)});
-      const apart = makeStock({symbol: 'DDD', closes: path(B, 50)});
-      const all = new Map(stocks).set('CCC', twin).set('DDD', apart);
-      const held = [stocks.get('AAA')!, stocks.get('BBB')!];
-      expect(candidateAsked('CCC', {stocks: all, held, tied: NO_GROUPS, now: NOW, context: {}})!.movesWith).toEqual(['AAA']);
-      expect(candidateAsked('DDD', {stocks: all, held, tied: NO_GROUPS, now: NOW, context: {}})!.movesWith).toEqual(['BBB']);
-      expect(candidateAsked('MISSING', {stocks: all, held, tied: NO_GROUPS, now: NOW, context: {}})).toBeUndefined();
-    });
-
-    it('sends at most as many stocks to add as the server takes', () => {
-      expect(MOST_CANDIDATES).toBe(20);
-    });
   });
 
   describe('what the server keeps', () => {
@@ -106,44 +93,23 @@ describe('portfolio-ai', () => {
     // The owner (2026-11-29) found "the typical one" made no sense, and then met it again in an AI's answer: the AIs
     // were told a typical case and wrote about it. A kept answer that speaks of one is not shown; "typically" is a
     // different word and stays.
-    it('passes over a reading or a mix that speaks of a typical result, which the page no longer shows', () => {
+    it('passes over a reading that speaks of a typical result, which the page no longer shows', () => {
       const typical = 'Bad case -23%, typical +4.3%.';
       const state = parseAiState({
         readings: {
           p1: {
             '2026-11-19': reading({asked: '2026-11-19T10:00:00.000Z', stands: {leans: 'Chips', lacks: 'Utilities', why: 'It typically moves with chips.'}}),
-            '2026-11-20': reading({asked: '2026-11-20T10:00:00.000Z', rows: {CCC: {word: 'ADD', short: 'Fills the gap', why: typical}}}),
             '2026-11-21': reading({stands: {leans: 'Chip makers', lacks: 'Anything defensive', why: `The TYPICAL case: ${typical}`}}),
           },
           p2: {'2026-11-21': reading({held: {AAA: {word: 'FINE', short: 'Does its part', why: typical}}})},
         },
-        mixes: {p1: {'2026-11-21': [mix({why: typical}), mix({symbols: ['CCC', 'EEE'], first: 'EEE'}), mix({symbols: ['CCC', 'FFF'], short: 'Typical upside'})]}},
       });
       expect(newestReading(state, 'p1')!.asked).withContext('the newest reading that does not').toBe('2026-11-19T10:00:00.000Z');
       expect(newestReading(state, 'p2')).withContext('its word on a stock held').toBeUndefined();
-      expect(mixFor(state, 'p1', ['CCC', 'DDD'])).toBeUndefined();
-      expect(mixFor(state, 'p1', ['CCC', 'FFF'])).toBeUndefined();
-      expect(mixFor(state, 'p1', ['CCC', 'EEE'])!.first).toBe('EEE');
-    });
-
-    it('finds the reading of a set of ticked stocks whatever their order, the newest first', () => {
-      const state = parseAiState({mixes: {p1: {
-        '2026-11-20': [mix({first: 'DDD', asked: '2026-11-20T09:00:00.000Z'})],
-        '2026-11-21': [mix({symbols: ['DDD', 'CCC']}), mix({symbols: ['CCC', 'EEE'], first: 'EEE'})],
-      }}});
-      expect(mixFor(state, 'p1', ['CCC', 'DDD'])!.first).toBe('CCC');
-      expect(mixFor(state, 'p1', ['EEE', 'CCC'])!.first).toBe('EEE');
-      expect(mixFor(state, 'p1', ['CCC'])).toBeUndefined();
-      expect(mixFor(state, 'p2', ['CCC', 'DDD'])).toBeUndefined();
     });
   });
 
   describe('what the page shows', () => {
-    it('a row: the word in plain case, its few words and the sentence at the pointer', () => {
-      expect(aiCellOf(reading(), 'CCC')).toEqual({word: 'AI: fits', short: 'Fills the gap', said: 'Fills the gap', tip: 'A utility that moves on its own.'});
-      expect(aiCellOf(reading(), 'ZZZ')).toBeUndefined();
-      expect(aiCellOf(undefined, 'CCC')).toBeUndefined();
-    });
 
     it('the portfolio as it stands: what it leans on and what it lacks, each with the sentence', () => {
       expect(standsFacts(reading())).toEqual([
@@ -167,40 +133,6 @@ describe('portfolio-ai', () => {
       expect(oldReadingNote(reading(), ['AAA', 'BBB', 'C1', 'C2', 'C3', 'C4'])).toBe('asked without 4 of its stocks');
       expect(oldReadingNote(reading(), ['AAA'])).toBe('asked when it held other stocks');
       expect(oldReadingNote(reading(), ['AAA', 'NEW'])).withContext('one sold, one new').toBe('asked when it held other stocks');
-    });
-
-    // "AI · this portfolio" said "not tested" only at the pointer, and a review read the column's word as the page's
-    // advice. Then "AI · not tested", the Watchlist's own name: a review found "Wait" under that name in a stock's
-    // details beside this column's "skip". It is named as the plan box's part is, "not tested" in sight; its dark gold
-    // is the Portfolio AI's own, which the Watchlist's AI does not have.
-    it('names its column so that it cannot be taken for the tested mark or for the Watchlist\'s AI', () => {
-      expect(AI_COLUMN).toBe('AI on this portfolio · not tested');
-      expect(AI_COLUMN_HELP).toContain('told what the portfolio holds');
-      expect(AI_COLUMN_HELP).toContain('The Watchlist\'s AI is another');
-    });
-
-    // A review saw "Wait  Wait for results" in a row: the AI at times begins its few words with its own word, and the
-    // cell shows the word and then them. The cell leaves the word out of them, as the Watchlist's column does
-    // ("Wait" + "for results"); the help at the pointer keeps them whole. "Adds a new sector" stays as it is.
-    it('says its word once in a row, where its few words begin with it', () => {
-      const row = (word: 'ADD' | 'WAIT' | 'SKIP', short: string) =>
-        aiCellOf(reading({rows: {CCC: {word, short, why: 'Why.'}}}), 'CCC')!;
-      expect(row('WAIT', 'Wait for results')).toEqual(jasmine.objectContaining({word: 'AI: wait', short: 'for results', said: 'Wait for results'}));
-      expect(row('ADD', 'Add: fills a gap').short).withContext('its own word, whatever the row shows for it').toBe('fills a gap');
-      expect(row('WAIT', 'wait: results due in December').short).toBe('results due in December');
-      expect(row('SKIP', 'Skip — same bet as AAA').short).toBe('same bet as AAA');
-      expect(row('ADD', 'Adds a new sector').short).toBe('Adds a new sector');
-      expect(row('WAIT', 'Waiting on the results').short).toBe('Waiting on the results');
-      expect(row('ADD', 'Add').short).withContext('nothing but the word: nothing more to show').toBe('');
-    });
-
-    // A review read a row's "Add" as the page's own word once the heading had scrolled away, the same word as the
-    // row's button that records a purchase. Each row's word says it is the AI's, and none is the button's word.
-    it("says in every row that the word is the AI's, and never uses the word of the row's button", () => {
-      const words = (['ADD', 'WAIT', 'SKIP'] as const).map(word => aiCellOf(reading({rows: {CCC: {word, short: 'x', why: 'y'}}}), 'CCC')!.word);
-      expect(words).toEqual(['AI: fits', 'AI: wait', 'AI: skip']);
-      expect(words.some(word => /\badd\b/i.test(word))).toBeFalse();
-      expect(AI_COLUMN_HELP).toContain('fits, wait or skip');
     });
 
     // The owner, 2026-11-29: the portfolio section "needs to be AI native". The same run says a word on each stock

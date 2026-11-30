@@ -229,26 +229,6 @@ export function groupTip(symbol: string, tied: TiedGroups): string {
     : 'Over the past year it moved closely with none of the others.';
 }
 
-/**
- * What the stocks a reader ticked have to do with one another, once two or more are ticked: which of them are in
- * one group ("ARM and TSM are both in group A: over the past year they moved closely together."), or that none of
- * them moved closely with another. Empty for fewer than two, and when no stock on the page is in a group. A fact
- * about the past year: it says nothing of which to pick.
- */
-export function tickedTogether(ticked: string[], tied: TiedGroups): string {
-  if (ticked.length < 2 || tied.groups.length === 0) {
-    return '';
-  }
-  const shared = tied.groups.map(group => ({group, symbols: group.symbols.filter(symbol => ticked.includes(symbol))}))
-    .filter(it => it.symbols.length > 1);
-  if (shared.length === 0) {
-    return `None of the ${ticked.length} you ticked moved closely with another of them over the past year.`;
-  }
-  const said = shared.map(({group, symbols}) =>
-    `${listed(symbols)} are ${symbols.length === 2 ? 'both' : 'all'} in group ${group.letter}`);
-  return `${said.join('; ')}: over the past year they moved closely together.`;
-}
-
 /** "3 stocks, all Technology", under a group's stocks in the list of groups. */
 export function groupBrief(group: TiedGroup): string {
   const here = group.symbols.length, all = group.size ?? here;

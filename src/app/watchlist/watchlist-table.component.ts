@@ -76,7 +76,6 @@ import {
   swingTier,
   whyNoVerdict
 } from "./signal";
-import {factsOf, StockFacts} from "./stock-facts";
 import {caseOf, StockCase} from "./case-against";
 import {alsoFits, Findable, findMatches, notFound} from "./find-stock";
 import {costDistributionFor, trendFor, volatilityFor} from "./market-math";

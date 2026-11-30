@@ -1,16 +1,6 @@
 import {buildBuyPlan, BuyPlanInput, evaluateAmounts, money, PlanCandidate, signedMoney} from './buy-plan';
-import {BUY_PLAN, exposuresOf, lessThanAShare, viewOf} from './buy-plan-view';
+import {exposuresOf, viewOf} from './buy-plan-view';
 import {lookThrough} from './look-through';
-
-// What the Buy plan box prints: figures with their names and tags, the picks as rows, and a reason under the pointer
-// for every number. Made-up symbols and amounts.
-// The box's name lives in this pure module, so a pure module elsewhere (the plan card's steps) can name the box
-// without pulling in the component and its services; the component hands on the same name.
-describe("the Buy plan box's name", () => {
-  it('is "Buy plan"', () => {
-    expect(BUY_PLAN).toBe('Buy plan');
-  });
-});
 
 describe('viewOf', () => {
   const candidates: PlanCandidate[] = [
@@ -213,16 +203,6 @@ describe('viewOf', () => {
     expect(viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)}).riskBars).toBeTrue();
   });
 
-  // A review found $271 of a $735 share in the plan, and "Add these" filling in 0.3685 shares, with nothing said.
-  it('says which amounts are less than one share, and that they need a broker selling parts of a share', () => {
-    expect(lessThanAShare({AAA: 271, BBB: 2_000, CCC: 0}, {AAA: 735.31, BBB: 50}))
-      .toBe('Less than one share: AAA $271 (a share is $735). Buying it takes a broker that sells parts of a share.');
-    expect(lessThanAShare({AAA: 271, BBB: 40}, {AAA: 735.31, BBB: 50}))
-      .toBe('Less than one share: AAA $271 (a share is $735), BBB $40 (a share is $50). Buying them takes a broker that sells parts of a share.');
-    expect(lessThanAShare({AAA: 2_000}, {AAA: 735.31})).toBeUndefined();
-    expect(lessThanAShare({AAA: 200}, {})).toBeUndefined();
-  });
-
   it('lists what was left out with its reason, and the other ways to split the same money', () => {
     const view = viewOf(plan);
     expect(view.leftOut.length).toBe(plan.leftOut.length);
@@ -239,7 +219,6 @@ describe('viewOf', () => {
     expect(mine.plainBad).toBe('−$2,390');
     expect(view.lines.find(l => l.key === 'risk')!.tip).toContain('your amounts');
   });
-
 
   it('says why there is no plan', () => {
     const empty = viewOf(buildBuyPlan({...input, candidates: []}));

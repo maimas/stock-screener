@@ -1,11 +1,11 @@
 import {costDistributionFor} from "./market-math";
 import {computeSignal} from "./signal";
-import {FACT_COLUMNS, FACT_HELP, FACTS_NOTE, factsOf} from "./stock-facts";
+import {FACT_COLUMNS, FACT_HELP, factsOf} from "./stock-facts";
 import {flatCloses, makeStock, NOW, reportedQuarters, weeklyPattern} from "./testing/fixtures";
 
 // The owner of the page asked to see, in "Could add", how far each stock dropped, how it grows, what analysts
 // expect and how many of its owners are in profit. Each is a short cell; its sentence shows under the pointer.
-describe('factsOf (what a row of "Could add" says about the stock itself)', () => {
+describe('factsOf (what a row of "This week\'s buy" says about the stock itself)', () => {
   /** A made-up company: sales up 20% on a year ago, the price 20% below its highest, analysts' middle target at 120. */
   const stock = makeStock({
     symbol: 'ACME', price: 80, high52: 100, medianTarget: 120,
@@ -69,13 +69,6 @@ describe('factsOf (what a row of "Could add" says about the stock itself)', () =
     expect(FACT_HELP.dropped).toBe('How far the price is below its highest of the past year. A stock is marked DIP BUY from 15% down.');
     expect(FACT_HELP.target).toContain('Context only');
     expect(FACT_HELP.holders).toContain('Context only: it made no difference in tests.');
-  });
-
-  // Principle of the page: tested, or said to be untested. Two of the four are context, and the box says so.
-  it('says under the table which two the mark rests on, and that the other two are no reason to pick', () => {
-    expect(FACTS_NOTE).toBe(
-      '"Dropped" and "Growing" are what the DIP BUY mark rests on. "Analyst target" cannot be tested yet and ' +
-      '"Holders in profit" made no difference in tests: they are context, not a tested reason to pick one.');
   });
 
   function specOf(medianTarget: number) {

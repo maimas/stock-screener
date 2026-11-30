@@ -42,11 +42,6 @@ export const FACT_HELP = {
     'price. Context only: it made no difference in tests.',
 } as const;
 
-/** Under the table: which of the four the mark rests on, and that the other two are no reason to pick. */
-export const FACTS_NOTE = `"${FACT_COLUMNS.dropped}" and "${FACT_COLUMNS.growing}" are what the DIP BUY mark rests on. ` +
-  `"${FACT_COLUMNS.target}" cannot be tested yet and "${FACT_COLUMNS.holders}" made no difference in tests: ` +
-  'they are context, not a tested reason to pick one.';
-
 /**
  * The four facts of a stock, or nothing for a stock the page cannot judge (a fund, a company with too little
  * history): such a stock has no mark and is never in the box.

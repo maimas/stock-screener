@@ -57,15 +57,15 @@ describe('PortfolioAiService', () => {
 
   it('says "busy" and "not installed" as the server says them', () => {
     const steps: string[] = [];
-    service.askMix({...ASKED, ticked: []}).subscribe(step => steps.push(step));
-    http.expectOne('/claude/portfolio/mix').flush({store: 'watchlist', state: 'busy'}, {status: 429, statusText: 'Busy'});
+    service.askStands(ASKED).subscribe(step => steps.push(step));
+    http.expectOne('/claude/portfolio/stands').flush({store: 'watchlist', state: 'busy'}, {status: 429, statusText: 'Busy'});
     service.askStands(ASKED).subscribe(step => steps.push(step));
     http.expectOne('/claude/portfolio/stands').flush({store: 'watchlist', state: 'failed', reason: 'not-installed'}, {status: 503, statusText: 'No'});
     expect(steps).toEqual(['busy', 'not-installed']);
   });
 });
 
-describe('PortfolioAiService, the question "Could add" offers', () => {
+describe('PortfolioAiService, the question "What you own" offers', () => {
   it('asks with the question offered for that portfolio, and with none when none was offered', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), {provide: MicrosoftMoneyService, useValue: {getMarket: () => of({})}}],

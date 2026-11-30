@@ -5,7 +5,7 @@ import {FROM_PLAN_INTRO, PurchaseLine, PurchasesFormComponent} from "./purchases
 
 // The reader ticks the stocks they are thinking of buying, the box splits the cash, they buy at their broker: and
 // then each purchase had to be recorded in a form of its own. One form takes them all.
-describe('PurchasesFormComponent (the ticked stocks of "Could add", recorded in one step)', () => {
+describe('PurchasesFormComponent (the picks of "This week\'s buy", recorded in one step)', () => {
   /** Two made-up stocks ticked in a portfolio with $5,000 of cash: ACME is new, ZED is held. */
   const LINES: PurchaseLine[] = [
     {symbol: 'ACME', price: 50, dollars: 2000},

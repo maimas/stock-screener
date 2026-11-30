@@ -139,7 +139,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       'one stock whose price swings a lot. In tests, three stocks held together had a milder bad half-year than one alone ' +
       '(1 in 10 lost 22% or more, against 33%). To change it, enter your own number in the bar at the top of the Portfolio view, under ' +
       '"Most I can lose on one stock".');
-    expect(step(list, 'buy').items).withContext('the stocks and their sizes are in "Could add"').toEqual([]);
+    expect(step(list, 'buy').items).withContext('the stocks and their sizes are in "This week\'s buy"').toEqual([]);
   });
 
   it('says nothing about the limit once it is the user\'s own', () => {

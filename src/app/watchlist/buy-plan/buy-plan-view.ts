@@ -8,9 +8,6 @@ import {BuyPlan, LeftOut, money, Pick, PlanFigure, PlanMix, signedMoney, watchIn
 import {Score, WEIGHTS} from './scorecard';
 import {afterPurchase, LookThrough} from './look-through';
 
-/** The box's name. Kept here, with no Angular, so a pure module (the plan card's steps) can name the box. */
-export const BUY_PLAN = 'Buy plan';
-
 export type FigureView = { key: string, label: string, value: string, tag: Tag, tip: string, tone?: 'loss' | 'gain' };
 
 export type PickRow = {
@@ -346,14 +343,4 @@ export function exposuresOf(seen: LookThrough, amounts: Record<string, number>, 
 /** A share of the portfolio to one decimal, without a trailing ".0": "17.5%", "15%". */
 function share(x: number): string {
   return `${Math.round(x * 1000) / 10}%`;
-}
-
-/** The amounts that buy less than one share, and what that takes; none when every amount buys a whole share. */
-export function lessThanAShare(amounts: Record<string, number>, prices: Record<string, number>): string | undefined {
-  const small = Object.entries(amounts).filter(([s, a]) => a > 0 && prices[s] > 0 && a < prices[s]);
-  if (!small.length) {
-    return undefined;
-  }
-  const list = small.map(([s, a]) => `${s} ${money(a)} (a share is ${money(prices[s])})`).join(', ');
-  return `Less than one share: ${list}. Buying ${small.length === 1 ? 'it' : 'them'} takes a broker that sells parts of a share.`;
 }

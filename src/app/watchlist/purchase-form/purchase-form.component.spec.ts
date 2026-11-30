@@ -6,7 +6,7 @@ import {PurchaseFormComponent} from "./purchase-form.component";
 
 // The owner of the page asked to add a stock straight from "Could add", "default position values are the
 // recommended ones": the form arrives filled in with the amount of the row at today's price.
-describe('PurchaseFormComponent (a purchase recorded in a row of "Could add")', () => {
+describe('PurchaseFormComponent (a purchase recorded in a row of "This week\'s buy")', () => {
   type Inputs = Partial<Pick<PurchaseFormComponent, 'symbol' | 'held' | 'price' | 'dollars' | 'today' | 'cash' | 'keep'>>;
 
   /** A made-up row: ACME at 50.00 today, sized $2,013 for a portfolio with $5,000 of cash. */
