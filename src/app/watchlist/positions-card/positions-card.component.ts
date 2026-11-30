@@ -29,6 +29,7 @@ import {againstCell, CASE_COLUMNS, CASE_HELP, caseOf, StockCase} from "../case-a
 import {loadLog} from "../snapshot-log";
 import {localDay} from "../claude-view";
 import {AiStep, PortfolioAiService} from "../portfolio-ai.service";
+import {MOVE_TITLE} from "../buy-move/move-view";
 import {
   AI_COLUMN, AiCell, aiFailureText, askedOn, aiWaiting, ASK_STANDS, ASK_STANDS_TIP, ASKING_STANDS, HELD_COLUMN_HELP, heldCellOf, heldRank,
   heldTally, newestReading, NO_AI_STATE, NOT_TESTED, oldReadingNote, PortfolioAiState, Reading, readingIsOld, STANDS_TITLE, standsFacts,
@@ -421,8 +422,9 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   readonly limitPlaceholder = 'not set';
   readonly limitTooltip = 'The most you are willing to lose on one stock in a bad half-year, as a share of this portfolio. ' +
     `Until you enter your own number the plan starts from ${DEFAULT_LIMIT_PERCENT}. ` +
-    // Blind review 62 found the Buy plan's own loss setting beside this one with nothing to tell them apart.
-    'The Buy plan\'s "Loss budget for this purchase" is another: what its picks together may lose.';
+    // Blind review 62 found the Buy plan's own loss setting beside this one with nothing to tell them apart; since
+    // 2026-11-29 that setting is in "This week's buy", named "Loss budget" there.
+    `"${MOVE_TITLE}" has its own "Loss budget": what its picks together may lose.`;
   /** What "Held" counts against: the plan keeps a stock for the 26 weeks the tests followed. */
   readonly heldColumnTooltip = 'How long you have held it. The tests followed each stock for 26 weeks (6 months), ' +
     'so the plan keeps it that long.';
