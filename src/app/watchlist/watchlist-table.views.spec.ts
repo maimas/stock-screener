@@ -939,13 +939,12 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(box().portfolios.map(p => [p.id, p.cash])).withContext('the shown one first').toEqual([[second, 700], [first, 5000]]);
     // A setting of the other portfolio is kept with that one, not with the one shown.
     page.saveMoveSettings({id: first, planBudgetPercent: 4});
-    page.saveMoveSettings({id: first, wholeShares: true});
     fixture.detectChanges();
     const other = page.book.portfolios.find(p => p.id === first)!;
     expect(other.planBudgetPercent).toBe(4);
-    expect(other.wholeShares).toBeTrue();
     expect(page.portfolio.planBudgetPercent).toBeUndefined();
-    expect(box().portfolios[1]).toEqual(jasmine.objectContaining({budgetPercent: 4, wholeShares: true}));
+    expect(box().portfolios[1]).toEqual(jasmine.objectContaining({budgetPercent: 4}));
+    expect(Object.keys(box().portfolios[1])).not.toContain('wholeShares');
     // A change of the plan box's own settings keeps the move's.
     page.saveSettings({cash: 800});
     expect(page.portfolio.countWith).toEqual([first]);

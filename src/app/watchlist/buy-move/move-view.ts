@@ -50,7 +50,6 @@ export type AccountView = {
   within: boolean
   riskTip: string
   budgetPercent: number
-  wholeShares: boolean
   rows: LineRow[]
   none?: string
   notBought: string[]
@@ -167,9 +166,8 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
       amountText: money(l.amount),
       sharesText: sharesText(l.shares, a.wholeShares),
       sharesTip: l.price ? `${sharesText(l.shares, a.wholeShares)} ${l.shares === 1 ? 'share' : 'shares'} at today's ` +
-        `${money(l.price)}${a.wholeShares ? ', whole shares only' : ''}.` +
-        (l.partShare ? ' Less than one share: it takes a broker that sells parts of a share; if yours does not, tick ' +
-          '"Whole shares only" for this portfolio.' : '') : 'No price today.',
+        `${money(l.price)}.` + (l.partShare ? ' Less than one share: it takes a broker that sells parts of a share.' : '')
+        : 'No price today.',
       partShare: !!l.partShare,
       // The bad and good case only: the owner found the typical one meaningless (2026-11-29, "worst and best case
       // should be sufficient"). The engine still counts it.
@@ -213,7 +211,6 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
       `bad case, combined by how they moved together over the past year. Its loss budget for this purchase is ` +
       `${a.budgetPercent}% of ${a.name}, ${money(a.budget)}: yours to change here.`,
     budgetPercent: a.budgetPercent,
-    wholeShares: a.wholeShares,
     rows,
     ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
     notBought: a.notBought.map(n => n.why),

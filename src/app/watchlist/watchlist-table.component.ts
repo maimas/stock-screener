@@ -1467,7 +1467,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.updateBook(withActive(this.book, ids.length ? {...rest, countWith: ids} : rest));
   }
 
-  /** A setting of one portfolio's part of "This week's buy" (its loss budget, whole shares only): kept with that portfolio. */
+  /** A setting of one portfolio's part of "This week's buy" (its loss budget): kept with that portfolio. */
   saveMoveSettings(settings: MoveSettings): void {
     const {id, ...rest} = settings;
     this.updateBook(withSettings(this.book, id, rest));
@@ -1669,7 +1669,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.movePortfolios = moving.map(it => ({
       id: it.portfolio.id, name: it.portfolio.name, cash: it.portfolio.cash, keep: it.plan.view.reserve?.dollars ?? null,
       ...(it.portfolio.planBudgetPercent !== undefined ? {budgetPercent: it.portfolio.planBudgetPercent} : {}),
-      ...(it.portfolio.wholeShares ? {wholeShares: true} : {}),
       ...(it.plan.sizing ? {sizing: it.plan.sizing} : {}),
       recommendations: it.plan.recommendations,
     }));

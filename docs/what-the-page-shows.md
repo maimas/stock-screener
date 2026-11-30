@@ -198,9 +198,9 @@ its limits: [This week's buy](buy-plan.md).
 - Amounts the AI gives, or the owner types, that break a portfolio's cash, its limit for one stock, its loss budget
   or one share, are said in red ("Practice: $9,000 is $5,000 more than its $4,000 of cash to use."), never changed.
 - A part per portfolio: Cash to use, Buy, Cash kept, Bad case "of" its loss budget (Estimate), Loss budget (a field,
-  % of that portfolio), "Whole shares only" (a tick, kept with the portfolio: amounts rounded down to whole shares, a
-  pick under one share not bought, with its reason) and "Add these to Practice" (the form for several purchases,
-  filled in: it records what you bought at your broker; nothing is bought here).
+  % of that portfolio) and "Add these to Practice" (the form for several purchases, filled in: it records what you
+  bought at your broker; nothing is bought here). No "Whole shares only": the owner found it not needed there
+  (2026-11-29); an amount under one share says at the pointer that it takes a broker selling parts of a share.
 - A row a pick in that part: the stock (its name at the pointer), Buy (a field: typing an amount works out the
   figures of your own amounts; "Back to the AI's move" or "Back to the engine's split" undoes it), the other move's
   amount once the AI answered, Shares, Why (one short reason, "more" for the rest), Against (what speaks against
@@ -220,7 +220,7 @@ Where the move and the tested plan disagree, "What you own" says so in the stock
 this week"), the move's reason in its tooltip. The BUY line of "Your plan today" names this box ("15 stocks could be
 added: "Could add" sizes each, "This week's buy" picks.").
 
-Kept with each portfolio: its loss budget, "Whole shares only" and the portfolios ticked to count. Not saved: the
+Kept with each portfolio: its loss budget and the portfolios ticked to count. Not saved: the
 stocks left out, the amounts typed and which move is in use; the AI's answers are kept on the server (below).
 
 ## What could be added: every marked stock, sized for the portfolio

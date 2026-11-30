@@ -60,6 +60,14 @@ describe('moveViewOf', () => {
     });
   });
 
+  // No "Whole shares only" on the page (the owner, 2026-11-29): a part of a share is said at the pointer, with nothing to tick.
+  it('says at the pointer that less than one share takes a broker selling parts of a share, and asks for no tick', () => {
+    const rows = moveViewOf(buildMove(input({accounts: [{...one, cashToUse: 600}]})), {flags: []}).accounts[0].rows;
+    const part = rows.find(r => r.partShare)!;
+    expect(part).withContext(rows.map(r => r.sharesText).join(', ')).toBeDefined();
+    expect(part.sharesTip).toMatch(/^0\.\d\d shares at today's \$[\d,]+\. Less than one share: it takes a broker that sells parts of a share\.$/);
+  });
+
   it('says "Buy nothing this week" with its reason', () => {
     const watched = candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: 'too early', day: '2026-11-27'}}));
     const view = moveViewOf(buildMove(input({candidates: watched})), {flags: []});

@@ -113,8 +113,9 @@ shown; a pretend portfolio is simply not ticked).
    portfolio already holds is added to there while it has room; bought elsewhere, the reason names the holder.
 3. **Size each portfolio's picks** with the engine, within its own cash, its "Most I can lose on one stock" and its
    loss budget. With one portfolio counted this is exactly the old Buy plan.
-4. **Whole shares**, when that portfolio has "Whole shares only" ticked: each amount rounded down to whole shares at
-   today's price; a pick under one share is not bought, with its reason.
+4. **Shares** at today's price, to two decimals: an amount under one share says, at the pointer, that it takes a broker
+   that sells parts of a share. The page had a "Whole shares only" tick per portfolio until the owner found it not
+   needed there (2026-11-29); the engine can still round down to whole shares, but nothing on the page asks it to.
 
 A stock is bought in one portfolio only (a first design split the last pick between two nearly every time, so it
 was dropped). Nothing worth buying, no cash, or no room under the budgets: "Buy nothing this week" with its reason.
@@ -141,7 +142,7 @@ this way, a sector fund more.
 "Ask the AI" in the box asks the AI for the move, through the installed Claude Code like the app's other AI
 questions (a recipe of the reader service: web search only, no files, at most $3 and seven minutes a run; never an
 API key). It is sent the counted portfolios by id, never by name, each with its value, cash to use, loss budget,
-limit for one stock, "Whole shares only" and holdings; and each candidate with its figures, each marked tested or not
+limit for one stock and holdings; and each candidate with its figures, each marked tested or not
 ("(T)"), its cases and swings, its group, its score and the Watchlist AI's word. It answers with the idea in a few
 sentences, BUY or NOTHING, and an amount per portfolio per stock with one reason each; it may buy fewer stocks and
 keep more cash, or buy nothing. It runs in the background; the answer is kept under `buy-move-answers`, per portfolio

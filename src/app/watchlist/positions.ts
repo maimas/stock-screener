@@ -33,11 +33,6 @@ export type Portfolio = {
   planBudgetPercent?: number
   /** The ids of the owner's other portfolios whose holdings the Buy plan counts as owned too. None until ticked. */
   countWith?: string[]
-  /**
-   * The broker of this portfolio sells whole shares only: the buy move rounds its amounts down to whole shares and buys
-   * nothing under one share here. None until the owner sets it.
-   */
-  wholeShares?: boolean
   /** Only in files written before portfolios had names; the save time now belongs to the whole book. */
   savedAt?: string
   positions: Record<string, Position>
@@ -239,9 +234,7 @@ export function parsePortfolio(text: string): Portfolio | undefined {
       portfolio.countWith = [...new Set(ids)];
     }
   }
-  if (raw.wholeShares === true) {
-    portfolio.wholeShares = true;
-  }
+  // "Whole shares only" was kept here until the owner found it not needed (2026-11-29): a file with it is read without it.
   if (typeof raw.savedAt === 'string' && !isNaN(Date.parse(raw.savedAt))) {
     portfolio.savedAt = raw.savedAt;
   }

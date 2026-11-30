@@ -70,7 +70,6 @@
                     (change)="setBudget(a, $event)" [attr.aria-describedby]="'move-budget-why-' + a.id"><span class="unit">%</span>
                     <span class="visually-hidden" [id]="'move-budget-why-' + a.id">Loss budget for this purchase, in % of {{ a.name }}: the most its stocks should lose in a bad half-year.</span></dd></div>
               </dl>
-              <label class="whole"><input type="checkbox" [checked]="a.wholeShares" (change)="setWhole(a, $event)">Whole shares only</label>
               <button type="button" class="add-these" *ngIf="a.rows.length && recording?.id !== a.id" (click)="record(a)">Add these to {{ a.name }}</button>
             </div>
             <p class="budget-note" role="status" *ngIf="budgetNote?.id === a.id">{{ budgetNote?.text }}</p>

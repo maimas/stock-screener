@@ -19,7 +19,6 @@ export type MovePortfolio = {
   keep?: number | null
   /** "Loss budget for this purchase", in %; the Buy plan's default until the owner sets one. */
   budgetPercent?: number
-  wholeShares?: boolean
   /** None while the portfolio is worth nothing. */
   sizing?: SizingInput
   /** The stocks marked DIP BUY it does not hold. */
@@ -94,8 +93,8 @@ export function moveInputFor(s: MoveSources): MoveInput {
         cashToUse: Math.max(0, (p.cash ?? 0) - keep),
         ...(keep > 0 ? {keep} : {}),
         budgetPercent: p.budgetPercent ?? DEFAULT_BUDGET_PERCENT,
+        // Parts of a share everywhere: "Whole shares only" is not needed here (the owner, 2026-11-29).
         limitPercent: p.sizing.limitPercent,
-        ...(p.wholeShares ? {wholeShares: true} : {}),
         held: Object.fromEntries(p.sizing.holdings.map(h => [h.symbol, h.value])),
       };
     }),

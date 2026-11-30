@@ -80,10 +80,6 @@ describe('withActive', () => {
     expect(activeOf(plan).countWith).toEqual(['p2']);
     expect(activeOf(withActive(plan, {v: 1, positions: {NVDA}})).planBudgetPercent).toBeUndefined();
     expect(activeOf(withActive(plan, {v: 1, positions: {NVDA}})).countWith).toBeUndefined();
-    // And "whole shares only".
-    const whole = withActive(before, {v: 1, wholeShares: true, positions: {NVDA}});
-    expect(activeOf(whole).wholeShares).toBe(true);
-    expect(activeOf(withActive(whole, {v: 1, positions: {NVDA}})).wholeShares).toBeUndefined();
   });
 });
 
@@ -93,18 +89,15 @@ describe('withSettings', () => {
   const [first, second] = book.portfolios;
 
   it('changes the move\'s settings of any portfolio, leaving the others and the one shown as they were', () => {
-    const after = withSettings(book, first.id, {wholeShares: true, planBudgetPercent: 3});
-    expect(after.portfolios[0].wholeShares).toBe(true);
+    const after = withSettings(book, first.id, {planBudgetPercent: 3});
     expect(after.portfolios[0].planBudgetPercent).toBe(3);
     expect(after.portfolios[0].positions).toEqual(first.positions);
     expect(after.portfolios[1]).toBe(second);
     expect(after.active).toBe(book.active);
   });
 
-  it('takes a setting away when it is set back, and changes nothing for an id it does not know', () => {
-    const on = withSettings(book, second.id, {wholeShares: true});
-    expect(withSettings(on, second.id, {wholeShares: false}).portfolios[1].wholeShares).toBeUndefined();
-    expect(withSettings(book, 'nope', {wholeShares: true})).toBe(book);
+  it('changes nothing for an id it does not know', () => {
+    expect(withSettings(book, 'nope', {planBudgetPercent: 3})).toBe(book);
   });
 });
 

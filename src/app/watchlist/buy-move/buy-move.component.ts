@@ -38,7 +38,7 @@ type Column = 'symbol' | 'amount' | 'beside' | 'shares' | 'watch' | 'bad' | 'goo
 const FROM_THE_TOP = new Set<Column>(['symbol', 'watch', 'group']);
 
 /** A setting of one portfolio's part of the move, changed in the box: the page keeps it with that portfolio. */
-export type MoveSettings = { id: string, wholeShares?: boolean, planBudgetPercent?: number };
+export type MoveSettings = { id: string, planBudgetPercent?: number };
 
 /** What the box says about itself, behind its one "How to read this". */
 export const MOVE_ABOUT = 'One buy across the portfolios you count. The picks come from the stocks marked DIP BUY that the ' +
@@ -224,11 +224,6 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     field.value = String(percent);
     this.own = undefined;
     this.settings.emit({id: a.id, planBudgetPercent: percent});
-  }
-
-  setWhole(a: AccountView, event: Event): void {
-    this.own = undefined;
-    this.settings.emit({id: a.id, wholeShares: (event.target as HTMLInputElement).checked});
   }
 
   /** One amount typed over: every other line keeps the amount it shows; the engine checks them all. */

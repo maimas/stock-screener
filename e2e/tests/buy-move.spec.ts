@@ -291,7 +291,7 @@ for (const width of [2560, 1920, 1440, 1366, 1280, 1100, 1024, 768, 390].flatMap
   });
 }
 
-/** Two made-up portfolios, each with cash: the one shown counts the other, which buys whole shares only. */
+/** Two made-up portfolios, each with cash: the one shown counts the other. */
 const TWO: Book = {
   v: 2, active: 'e2e-1',
   portfolios: [
@@ -341,23 +341,19 @@ test.describe('with two portfolios', () => {
     }
   });
 
-  test('"Whole shares only" and the loss budget are kept with each portfolio, and come back on a reload', async ({page}) => {
+  // No "Whole shares only" (the owner, 2026-11-29: "not needed there").
+  test('the loss budget is kept with each portfolio and comes back on a reload; no "Whole shares only"', async ({page}) => {
     const kept = await keepWrites(page);
     const box = await moveOrSkip(page);
     const savings = box.locator('section.account[data-account="e2e-2"]');
-    await savings.getByRole('checkbox', {name: 'Whole shares only'}).check();
-    await expect.poll(() => JSON.stringify(kept().portfolios[1])).toContain('"wholeShares":true');
-    for (const shares of await savings.locator('td.shares span').allInnerTexts()) {
-      expect(shares.trim()).toMatch(/^\d+$/);
-    }
+    await expect(box.getByRole('checkbox', {name: 'Whole shares only'})).toHaveCount(0);
     const budget = savings.locator('.budget input');
     await budget.fill('4');
     await budget.press('Tab');
     await expect.poll(() => JSON.stringify(kept().portfolios[1])).toContain('"planBudgetPercent":4');
-    expect(JSON.stringify(kept().portfolios[0])).not.toContain('wholeShares');
+    expect(JSON.stringify(kept().portfolios)).not.toContain('wholeShares');
     await page.reload();
     await openPortfolio(page);
-    await expect(page.locator('app-buy-move section.account[data-account="e2e-2"]').getByRole('checkbox', {name: 'Whole shares only'})).toBeChecked();
     await expect(page.locator('app-buy-move section.account[data-account="e2e-2"] .budget input')).toHaveValue('4');
     await expect(page.locator('app-buy-move').getByRole('checkbox', {name: 'Savings'})).toBeChecked();
   });

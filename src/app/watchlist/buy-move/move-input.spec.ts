@@ -14,7 +14,7 @@ describe('moveInputFor', () => {
     recommendations: [{symbol: 'AAA', cases: calm}, {symbol: 'CCC', cases: volatile}],
   };
   const second: MovePortfolio = {
-    id: 'p2', name: 'Second', cash: 3_000, keep: 1_000, wholeShares: true,
+    id: 'p2', name: 'Second', cash: 3_000, keep: 1_000,
     sizing: {portfolioValue: 8_000, limitPercent: 20, holdings: [{symbol: 'AAA', value: 5_000, cases: calm}]},
     recommendations: [{symbol: 'BBB', cases: volatile}, {symbol: 'CCC', cases: volatile}],
   };
@@ -22,11 +22,12 @@ describe('moveInputFor', () => {
     portfolios: [first, second], stocks: new Map(), cases: {}, tied: NO_GROUPS, ...over,
   });
 
-  it('gives each portfolio its own cash to use, loss budget, limit, whole shares and what it holds', () => {
+  // Parts of a share in every portfolio: "Whole shares only" is gone from the page (the owner, 2026-11-29).
+  it('gives each portfolio its own cash to use, loss budget, limit and what it holds; parts of a share in each', () => {
     const input = moveInputFor(sources());
     expect(input.accounts.map(a => [a.id, a.name, a.value, a.cashToUse, a.budgetPercent, a.limitPercent, !!a.wholeShares])).toEqual([
       ['p1', 'First', 20_000, 6_000, 4, 10, false],
-      ['p2', 'Second', 8_000, 2_000, 5, 20, true],
+      ['p2', 'Second', 8_000, 2_000, 5, 20, false],
     ]);
     expect(input.accounts[1].keep).toBe(1_000);
     expect(input.accounts[0].held).toEqual({HLD: 9_000, BBB: 5_000});

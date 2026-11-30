@@ -32,7 +32,7 @@ describe('BuyMoveComponent', () => {
     sizing: {portfolioValue: 60_000, limitPercent: 5, holdings: [{symbol: 'FND', value: 51_000}]},
   };
   const second: MovePortfolio = {
-    id: 'p2', name: 'Second', cash: 4_000, recommendations, wholeShares: true,
+    id: 'p2', name: 'Second', cash: 4_000, recommendations,
     sizing: {portfolioValue: 30_000, limitPercent: 5, holdings: [{symbol: 'FND', value: 26_000}]},
   };
 
@@ -117,15 +117,17 @@ describe('BuyMoveComponent', () => {
     expect(all('.flag').length).toBe(0);
   });
 
-  it('hands on a portfolio\'s settings: its loss budget and whole shares only', () => {
+  // No "Whole shares only" (the owner, 2026-11-29: "not needed there"): a pick under one share says it takes a broker
+  // that sells parts of a share.
+  it('hands on a portfolio\'s loss budget, and has no "Whole shares only"', () => {
     const said: MoveSettings[] = [];
     box.settings.subscribe(s => said.push(s));
-    const whole = all('section.account[data-account="p1"] .whole input')[0] as HTMLInputElement;
-    whole.click();
     const budget = all('section.account[data-account="p1"] .budget input')[0] as HTMLInputElement;
     budget.value = '8';
     budget.dispatchEvent(new Event('change'));
-    expect(said).toEqual([{id: 'p1', wholeShares: true}, {id: 'p1', planBudgetPercent: 8}]);
+    expect(said).toEqual([{id: 'p1', planBudgetPercent: 8}]);
+    expect(all('input[type="checkbox"]').map(i => i.parentElement?.textContent?.trim())).not.toContain('Whole shares only');
+    expect(text()).not.toMatch(/whole shares/i);
   });
 
   it('leaves a stock out and keeps it in sight with "Put back"', () => {
