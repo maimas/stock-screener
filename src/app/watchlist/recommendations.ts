@@ -77,7 +77,7 @@ export function couldAddHeadline(count: number, portfolio: string, owned = 0): s
  * have no cash at all: the fourth column, and the heading over its lines, are then named by `money`.
  */
 export const COLUMNS = {
-  size: 'Size', bad: 'Bad case', typical: 'Typical', good: 'Good case', cash: 'With your cash', money: 'With the money',
+  size: 'Size', bad: 'Bad case', good: 'Good case', cash: 'With your cash', money: 'With the money',
   // A stock's fit, as two short cells that can be read down the table (they were one sentence a row).
   sector: 'Sector (you own)', moves: 'Moves with yours',
 } as const;
@@ -167,7 +167,7 @@ export const LOSING_MONEY_LESS = 'A company that lost money in its latest yearly
  * What the columns of a row's numbers are, said when a heading is pointed at or reached with the Tab key. The
  * worked example under the table says the same with the first row's own amounts.
  */
-export const COLUMN_HELP: Record<'size' | 'bad' | 'typical' | 'good' | 'cash' | 'sector' | 'moves', string> = {
+export const COLUMN_HELP: Record<'size' | 'bad' | 'good' | 'cash' | 'sector' | 'moves', string> = {
   // At most 50 words each (a review of the page's words, 2026-11-28, counted 83 under "Size"). "Group" is kept for the
   // lettered groups: blind review 61 read "its group by Swings" as the letter in the Group column.
   size: 'Its share of the portfolio in dollars, if it were the only stock you add; ticked, its size bought together.' +
@@ -177,11 +177,8 @@ export const COLUMN_HELP: Record<'size' | 'bad' | 'typical' | 'good' | 'cash' | 
     (LOSS_RISK_RATIO > 1 ? `; ×${LOSS_RISK_RATIO} for a company that lost money in its latest yearly report.` : '.'),
   good: 'What that size would gain in a good half-year: in tests, 1 in 10 stocks that swing alike gained that much or more ' +
     'after 6 months.',
-  // Between the two: without it "−$825 · +$1,711" reads as an upside twice the downside (a review; the owner's word).
-  // Each names its basis, the stock's group by "Swings": a review read the same three figures in 14 rows as each
-  // stock's own, and a different one as a ranking.
-  typical: 'What that size would have made in the typical half-year: in tests, the middle stock of those that swing alike ended ' +
-    'there after 6 months. Half did better, half worse.',
+  // The two cases only: a "Typical" column stood between them until the owner found it made no sense (2026-11-29:
+  // "worst and best case should be sufficient").
   cash: 'What the money to split would buy of each stock you ticked. A stock you did not tick shows nothing here.',
   // The two columns about what the portfolio holds that is like the stock (FIT_NOTE says the same in one paragraph).
   sector: 'The stock\'s sector and, in brackets, how many of your stocks are in it. A fact, not a tested reason to pick one.',
@@ -644,9 +641,8 @@ export const readingTitleOf = (symbol: string) => `For example, the row of ${sym
 
 /**
  * The first row worked out in words, with that row's own amounts: what its size is a share of and why it is that
- * share, then what the two cases are and what they come to at that size, with the typical result beside the good
- * one. The page's owner could not tell what the three columns were from a paragraph of definitions, and the cases
- * were explained only where the pointer rested.
+ * share, then what the two cases are and what they come to at that size. The page's owner could not tell what the
+ * columns were from a paragraph of definitions, and the cases were explained only where the pointer rested.
  *
  * The size is said as "dollars is share of worth", the order in which it can be checked: the share is shown to one
  * decimal, so worth × share would be a few dollars off. It is headed as an example, and the rows are from A to Z,
@@ -687,13 +683,8 @@ export function readingOf(first: Recommendation | undefined, input: SizingInput 
           `On ${dollars} that is ${signedWholeMoney(-size.loss)}, ${againstLimit}.`,
       },
       {
-        label: COLUMNS.typical,
-        // Whole dollars, as in the row these lines explain: the amounts are worked out from tests, not counted.
-        text: `In the same tests the typical one ended at ${signedPercent(cases.typicalPercent)}: ` +
-          `${signedWholeMoney(size.dollars * cases.typicalPercent / 100)}. Half did better, half worse.`,
-      },
-      {
         label: COLUMNS.good,
+        // Whole dollars, as in the row these lines explain: the amounts are worked out from tests, not counted.
         text: `In the same tests, 1 in 10 gained ${cases.gainPercent}% or more: ${signedWholeMoney(size.gain)}.`,
       },
     ],
@@ -760,12 +751,6 @@ export function badCaseTip(cases: TestedCases, bought?: string): string {
 
 export function goodCaseTip(cases: TestedCases, bought?: string): string {
   return `In tests, 1 in 10 stocks like this gained ${cases.gainPercent}% or more after 6 months. ${shownFor(bought)}`;
-}
-
-/** Between the two: where the middle stock of its kind ended. */
-export function typicalCaseTip(cases: TestedCases, bought?: string): string {
-  return `In tests, the typical stock like this ended at ${signedPercent(cases.typicalPercent)} after 6 months: half did better, half worse. ` +
-    shownFor(bought);
 }
 
 /** A stock marked DIP BUY, with what the tests found for stocks of its kind. */

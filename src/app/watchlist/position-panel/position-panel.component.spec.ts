@@ -65,7 +65,8 @@ describe('PositionPanelComponent, in everyday words', () => {
 
   // Found by a review: "What you own of it" was five sentences and a paragraph (134 words). The same figures stand
   // as rows now, a name and a figure each; the sentences are one "more" away.
-  it('gives the holding as figures with their names, the bad half-year before the typical and the good one', () => {
+  // No typical half-year between the two (the owner, 2026-11-29: "worst and best case should be sufficient").
+  it('gives the holding as figures with their names, the bad half-year before the good one', () => {
     expect(panel({shares: 60}).ownFacts.map(it => [it.label, it.value, !!it.over])).toEqual([
       ['Holding', '60 shares at an average price of 100.00', false],
       ['Value', '$5,400 · −$600 (−10.0%)', false],
@@ -73,28 +74,25 @@ describe('PositionPanelComponent, in everyday words', () => {
       ['% of total', '13.5% of your portfolio', false],
       ['Swings', 'volatile · the cases below are those of volatile DIP BUYs in tests', false],
       ['Bad case · volatile', '−$2,214 (−41%) · 5.5% of your portfolio · over your limit of $800', true],
-      ['Typical · volatile', '+$130 (+2.4%)', false],
       ['Good case · volatile', '+$4,590 (+85%)', false],
     ]);
     expect(panel({shares: 10, marked: false}).ownFacts.map(it => it.label)).withContext('no tested cases for a stock without the mark').toEqual(
       ['Holding', 'Value', 'Held', '% of total']);
   });
 
-  // A review read "Held: week 25 of the 26" above a small typical loss and could not tell from what and over how long
-  // the three cases ran. Each says it where the pointer rests, in the words of "What you own".
+  // A review read "Held: week 25 of the 26" above the cases and could not tell from what and over how long
+  // the cases ran. Each says it where the pointer rests, in the words of "What you own".
   it('says of each case where the pointer rests that it is the tests\' 6 months on what the holding is worth today', () => {
     const tips = panel({shares: 60}).ownFacts.filter(it => it.tip).map(it => [it.label, it.tip]);
     const on = 'Here that is on what it is worth today ($5,400), from today\'s price, not the price paid.';
     expect(tips).toEqual([
       ['Bad case · volatile', `In tests, 1 in 10 stocks like this lost 41% or more after 6 months. ${on}`],
-      ['Typical · volatile', `In tests, the typical stock like this ended at +2.4% after 6 months: half did better, half worse. ${on}`],
       ['Good case · volatile', `In tests, 1 in 10 stocks like this gained 85% or more after 6 months. ${on}`],
     ]);
   });
 
-  it('gives the typical and the good half-year beside it', () => {
-    expect(panel({shares: 60}).rangeText).toBe(
-      'A typical half-year in the same tests (+2.4%) would mean +$130, and a good one (+85%) +$4,590.');
+  it('gives the good half-year beside it', () => {
+    expect(panel({shares: 60}).rangeText).toBe('A good half-year in the same tests (+85%) would mean +$4,590.');
   });
 
   it('names a holding the way the page does, without the trade\'s word for it', () => {

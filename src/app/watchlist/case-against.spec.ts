@@ -192,7 +192,8 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     expect(facts.swings?.value).toBe('69% a year · volatile');
     expect(facts.fell?.value).toBe(inTen(EVIDENCE.fresh.fellPercent.volatile));
     expect(facts.bad?.value).toBe(signedWholePercent(-tested.bad));
-    expect(facts.typical?.value).toBe(signedPercent(tested.typical));
+    // No typical result between the cases (the owner, 2026-11-29: "worst and best case should be sufficient").
+    expect(Object.keys(facts)).not.toContain('typical');
     expect(facts.good?.value).toBe(signedWholePercent(tested.good));
     expect(facts.beyond).toBeUndefined();
   });
@@ -233,7 +234,7 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     expect(caseAt(deep).swingsTip).toContain(rare!);
     expect(Object.entries(caseAt(deep)).filter(([key, value]) => key !== 'swingsTip' && value === rare).map(([key]) => key))
       .withContext('nothing else hands the sentence to the cases').toEqual([]);
-    for (const key of ['bad', 'typical', 'good'] as const) {
+    for (const key of ['bad', 'good'] as const) {
       expect(caseAt(deep).facts[key]?.value).withContext(key).toMatch(/ · beyond the tests$/);
       expect(caseAt(deep).facts[key]?.tip).withContext(key).toBe(rare);
       expect(caseAt(marked()).facts[key]?.value).withContext(`${key}, within the tests`).not.toContain('beyond the tests');
@@ -300,8 +301,8 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     const stock = marked({swings: SWINGS_69, recommendationRate: 1.4, medianTarget: 120});
     Object.assign(stock.equity!.analysis!.companyMetrics!, {debtEquityRatio: 0.44});
     const facts = caseAt(stock).facts, tested = EVIDENCE.cases.volatile;
-    expect([facts.swings?.n, facts.fell?.n, facts.bad?.n, facts.typical?.n, facts.good?.n])
-      .toEqual([69, Math.round(EVIDENCE.fresh.fellPercent.volatile / 10), tested.bad, tested.typical, tested.good]);
+    expect([facts.swings?.n, facts.fell?.n, facts.bad?.n, facts.good?.n])
+      .toEqual([69, Math.round(EVIDENCE.fresh.fellPercent.volatile / 10), tested.bad, tested.good]);
     expect([facts.debt?.n, facts.target?.n, facts.rating?.n]).toEqual([0.4, 50, 1.4]);
     expect([facts.dropped?.n, facts.growing?.n, facts.trend?.n]).withContext('no best value in these rows').toEqual([undefined, undefined, undefined]);
   });
@@ -405,10 +406,11 @@ describe('sideBySide (the ticked stocks of "Could add", a row a fact)', () => {
     expect(rows.map(row => [row.label, row.help])).toEqual([
       [FACT_COLUMNS.dropped, FACT_HELP.dropped], [FACT_COLUMNS.target, FACT_HELP.target], [FACT_COLUMNS.holders, FACT_HELP.holders],
     ]);
-    // One name a fact on the page: the swing and the three cases are named as the columns of the table above the block.
-    const cases = sideBySide([{symbol: 'AAA', case: saying({swings: '47% a year', bad: '−41%', typical: '+2.4%', good: '+85%'})}])!;
-    expect(cases.parts[0].rows.map(row => row.label)).toEqual([CASE_COLUMNS.swings, COLUMNS.bad, COLUMNS.typical, COLUMNS.good]);
-    expect(cases.parts[0].rows.map(row => row.label)).toEqual(['Swings', 'Bad case', 'Typical', 'Good case']);
+    // One name a fact on the page: the swing and the two cases are named as the columns of the table above the block.
+    // No typical result between the cases (the owner, 2026-11-29: "worst and best case should be sufficient").
+    const cases = sideBySide([{symbol: 'AAA', case: saying({swings: '47% a year', bad: '−41%', good: '+85%'})}])!;
+    expect(cases.parts[0].rows.map(row => row.label)).toEqual([CASE_COLUMNS.swings, COLUMNS.bad, COLUMNS.good]);
+    expect(cases.parts[0].rows.map(row => row.label)).toEqual(['Swings', 'Bad case', 'Good case']);
   });
 
   it('leaves out a row no stock has a value for, and a part without rows', () => {
@@ -427,8 +429,7 @@ describe('sideBySide (the ticked stocks of "Could add", a row a fact)', () => {
       expect(bestOf('bad', 41, 23, 31)).toEqual([false, true, false]);
     });
 
-    it('is the highest typical result and the highest good case', () => {
-      expect(bestOf('typical', 2.4, 4.1, -0.1)).toEqual([false, true, false]);
+    it('is the highest good case', () => {
       expect(bestOf('good', 85, 41, 56)).toEqual([true, false, false]);
     });
 

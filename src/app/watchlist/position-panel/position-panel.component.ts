@@ -20,8 +20,8 @@ import {CHECK_FIRST, coveredByCash, keptShareCaution, leftAsItIs, purchaseCautio
 export type OwnFact = { label: string, value: string, over?: boolean, tip?: string };
 
 /**
- * Before the three cases of a held stock: whose cases they are. A review set "Typical −0.1%" (a calm stock's group)
- * against the tested strip's +3.6% (every DIP BUY) and read a contradiction.
+ * Before the cases of a held stock: whose cases they are. A review set a group's case against the tested strip's
+ * figures (every DIP BUY) and read a contradiction.
  */
 const SWINGS_SAID: Record<VolatilityGroup, string> = {
   volatile: 'volatile · the cases below are those of volatile DIP BUYs in tests',
@@ -30,8 +30,8 @@ const SWINGS_SAID: Record<VolatilityGroup, string> = {
 };
 
 /**
- * The group in each case's name: "Typical · in between". With the Swings row above them, review 20 still set
- * "Typical −0.1%" against the strip's "the typical one +3.6%" (every DIP BUY) and could not tell which was its stock's.
+ * The group in each case's name: "Bad case · in between". With the Swings row above them, review 20 still set a
+ * group's case against the strip's figure for every DIP BUY and could not tell which was its stock's.
  * The words are the groups' names under "Swings" (calm, in between, volatile).
  */
 const CASE_GROUP: Record<VolatilityGroup, string> = {volatile: 'volatile', middle: 'in between', calm: 'calm'};
@@ -54,7 +54,7 @@ export type Trade = {
  * "What you own of it" inside a row's details, for a stock that is held: how the holding is doing, with what a
  * tested bad half-year would cost against your limit. It takes a purchase ("Bought more") or a sale ("Sold some")
  * by itself and works out the holding that results, so that the reader does not have to add shares up or average a
- * price; "Edit" stays for correcting what is recorded. The typical result and the good case of the same tests are
+ * price; "Edit" stays for correcting what is recorded. The good case of the same tests is
  * shown beside the bad case, so it is never the only number on the page.
  *
  * The page shows it only under a stock that is held. Under any other it stood as this heading over "Not in this
@@ -239,8 +239,9 @@ export class PositionPanelComponent implements OnChanges {
 
   /**
    * The holding as figures with their names, a row each: what the sentences below say, without the sentences. The
-   * three half-years of the tests stand together, the bad one first. The names are the headings of "What you own"
-   * and "Could add" ("Value", "% of total", "Bad case", "Typical", "Good case"): one fact has one name on the page.
+   * two half-years of the tests stand together, the bad one first (no typical one between them since the owner found
+   * it made no sense, 2026-11-29). The names are the headings of "What you own" and "Could add" ("Value", "% of
+   * total", "Bad case", "Good case"): one fact has one name on the page.
    */
   get ownFacts(): OwnFact[] {
     const v = this.row!.view, p = v.position, risk = this.row?.risk, cases = this.row?.cases;
@@ -267,16 +268,14 @@ export class PositionPanelComponent implements OnChanges {
     if (risk && cases) {
       const share = risk.ofPortfolioPercent === undefined ? '' : ` · ${risk.ofPortfolioPercent.toFixed(1)}% of your portfolio`;
       const limit = risk.overBudget === undefined ? '' : ` · ${risk.overBudget ? 'over' : 'within'} your limit of ${money(this.budget)}`;
-      // From what?, over how long?: a review read "Held: week 25 of the 26" above a small typical loss and could not
-      // tell whether the cases ran to week 26 or from the price paid. They are the tests' 6 months on today's worth.
+      // From what?, over how long?: a review read "Held: week 25 of the 26" above the cases and could not tell
+      // whether the cases ran to week 26 or from the price paid. They are the tests' 6 months on today's worth.
       const on = `Here that is on what it is worth today (${money(v.value!)}), from today's price, not the price paid.`;
       const group = ` · ${CASE_GROUP[cases.group]}`;
       facts.push(
         {label: 'Swings', value: SWINGS_SAID[cases.group]},
         {label: `Bad case${group}`, value: `${signedMoney(-risk.loss)} (${signedWholePercent(-cases.lossPercent)})${share}${limit}`, over: !!risk.overBudget,
           tip: `In tests, 1 in 10 stocks like this lost ${cases.lossPercent}% or more after 6 months. ${cases.losingMoney ? `${LOSING_MONEY_TIP} ` : ''}${on}`},
-        {label: `Typical${group}`, value: `${signedMoney(risk.typical)} (${signedPercent(cases.typicalPercent)})`,
-          tip: `In tests, the typical stock like this ended at ${signedPercent(cases.typicalPercent)} after 6 months: half did better, half worse. ${on}`},
         {label: `Good case${group}`, value: `${signedMoney(risk.gain)} (${signedWholePercent(cases.gainPercent)})`,
           tip: `In tests, 1 in 10 stocks like this gained ${cases.gainPercent}% or more after 6 months. ${on}`},
       );
@@ -303,14 +302,13 @@ export class PositionPanelComponent implements OnChanges {
       `${signedMoney(-risk.loss)}${share}${limit}`;
   }
 
-  /** The other side of the same tests: what the typical result and the good case would mean for the holding. */
+  /** The other side of the same tests: what the good case would mean for the holding. */
   get rangeText(): string {
     const risk = this.row?.risk, cases = this.row?.cases;
     if (!risk || !cases) {
       return '';
     }
-    return `A typical half-year in the same tests (${signedPercent(cases.typicalPercent)}) would mean ${signedMoney(risk.typical)}, ` +
-      `and a good one (${signedWholePercent(cases.gainPercent)}) ${signedMoney(risk.gain)}.`;
+    return `A good half-year in the same tests (${signedWholePercent(cases.gainPercent)}) would mean ${signedMoney(risk.gain)}.`;
   }
 
   /** The whole tested range for this kind of DIP BUY, and how far that evidence reaches. */

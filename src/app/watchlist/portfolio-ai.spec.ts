@@ -103,6 +103,29 @@ describe('portfolio-ai', () => {
       expect(newestReading(state, 'p1')!.rows).toEqual({});
     });
 
+    // The owner (2026-11-29) found "the typical one" made no sense, and then met it again in an AI's answer: the AIs
+    // were told a typical case and wrote about it. A kept answer that speaks of one is not shown; "typically" is a
+    // different word and stays.
+    it('passes over a reading or a mix that speaks of a typical result, which the page no longer shows', () => {
+      const typical = 'Bad case -23%, typical +4.3%.';
+      const state = parseAiState({
+        readings: {
+          p1: {
+            '2026-11-19': reading({asked: '2026-11-19T10:00:00.000Z', stands: {leans: 'Chips', lacks: 'Utilities', why: 'It typically moves with chips.'}}),
+            '2026-11-20': reading({asked: '2026-11-20T10:00:00.000Z', rows: {CCC: {word: 'ADD', short: 'Fills the gap', why: typical}}}),
+            '2026-11-21': reading({stands: {leans: 'Chip makers', lacks: 'Anything defensive', why: `The TYPICAL case: ${typical}`}}),
+          },
+          p2: {'2026-11-21': reading({held: {AAA: {word: 'FINE', short: 'Does its part', why: typical}}})},
+        },
+        mixes: {p1: {'2026-11-21': [mix({why: typical}), mix({symbols: ['CCC', 'EEE'], first: 'EEE'}), mix({symbols: ['CCC', 'FFF'], short: 'Typical upside'})]}},
+      });
+      expect(newestReading(state, 'p1')!.asked).withContext('the newest reading that does not').toBe('2026-11-19T10:00:00.000Z');
+      expect(newestReading(state, 'p2')).withContext('its word on a stock held').toBeUndefined();
+      expect(mixFor(state, 'p1', ['CCC', 'DDD'])).toBeUndefined();
+      expect(mixFor(state, 'p1', ['CCC', 'FFF'])).toBeUndefined();
+      expect(mixFor(state, 'p1', ['CCC', 'EEE'])!.first).toBe('EEE');
+    });
+
     it('finds the reading of a set of ticked stocks whatever their order, the newest first', () => {
       const state = parseAiState({mixes: {p1: {
         '2026-11-20': [mix({first: 'DDD', asked: '2026-11-20T09:00:00.000Z'})],

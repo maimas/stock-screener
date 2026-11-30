@@ -156,12 +156,13 @@ describe('PlanEvidenceComponent: the page it makes', () => {
     const table = page(fixture).querySelector('table.figures')!;
     expect(said(table.querySelector('caption'))).toBe('Three stocks together against one alone');
     const heads = Array.from(table.querySelectorAll('thead th'));
-    expect(heads.map(said)).toEqual(['Held for 6 months', 'Typical result', '1 in 10 lost at least', 'On average']);
+    expect(heads.map(said)).toEqual(['Held for 6 months', '1 in 10 lost at least', 'On average']);
     expect(heads.every(it => it.getAttribute('scope') === 'col')).toBeTrue();
     const rows = Array.from(table.querySelectorAll('tbody tr'));
-    expect(rows.map(row => said(row.querySelector('th[scope="row"]')))).toEqual(['One alone', 'Three together', 'The market']);
+    // No "Typical result" column, so no row for the market (the owner, 2026-11-29).
+    expect(rows.map(row => said(row.querySelector('th[scope="row"]')))).toEqual(['One alone', 'Three together']);
     expect(rows.map(row => Array.from(row.querySelectorAll('td')).map(said))).toEqual([
-      ['+3.8%', '33%', '+8.8%'], ['+5.3%', '22%', '+8.6%'], ['+5.5%', '', ''],
+      ['33%', '+8.8%'], ['22%', '+8.6%'],
     ]);
   });
 

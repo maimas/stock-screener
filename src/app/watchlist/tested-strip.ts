@@ -11,10 +11,11 @@ export type TestedStrip = { title: string, figures: TestedFigure[], limits: stri
 
 /**
  * The tested result of the mark as figures a reader can compare at a glance, in one place for every view that
- * shows them (the owner: one strip on both views): what a stock marked DIP BUY gained over 6 months on average and
- * typically (the typical one gained less than the average, and stands beside it so that the average is not read
- * alone), what the market gained, and how much the worst tenth lost. The risk is one of the figures: shown without
- * it, the gains were the upside in sight and the downside a click away.
+ * shows them (the owner: one strip on both views): what a stock marked DIP BUY gained over 6 months on average, what
+ * the market gained, how far apart they were, how many beat it, and how much the worst tenth lost. The risk is one
+ * of the figures: shown without it, the gains were the upside in sight and the downside a click away. The typical
+ * (middle) stock stood beside the average until the owner found it made no sense (2026-11-29: "worst and best case
+ * should be sufficient"); how many beat the market says that most did less than the average.
  *
  * The figures are those of the newest test (the owner's choice between it and all lists pooled): the stocks that no
  * earlier test had used, on the question written down before the test, "does following the plan make a profit". It
@@ -30,8 +31,6 @@ export function testedStrip(f: Figures = EVIDENCE): TestedStrip {
       {label: 'DIP BUY, on average', value: gained(newest.profit.mean),
         tip: `What a stock marked DIP BUY gained on average in the 6 months after it was marked, in the newest test: ${newest.stocks} ` +
           'stocks that no earlier test had used.'},
-      {label: 'DIP BUY, the typical one', value: gained(newest.profit.typical),
-        tip: 'The middle stock: half did better, half worse. A few big winners pull the average above it.'},
       {label: 'The market', value: gained(newest.market.sp500), tip: 'The S&P 500, an index of 500 large US companies, over the same 6 months.'},
       // How far the average DIP BUY was from the market, as one figure with its name: two reviews (2026-11-27) found
       // that the reader had to subtract the two figures above to see that DIP BUY did worse than the market in this

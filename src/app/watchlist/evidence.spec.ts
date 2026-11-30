@@ -53,7 +53,8 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
     const headline = t.dipBuyHeadline('36.2% below its highest price of the past year');
     expect(headline).toBe(
       'A growing company, 36.2% below its highest price of the past year. In the newest test, on 202 stocks not used before, ' +
-      'such stocks gained +9.3% on average in 6 months, no more than the market (+10.2%); the typical one +3.6%; 1 in 10 lost 31% or more.');
+      'such stocks gained +9.3% on average in 6 months, no more than the market (+10.2%); 1 in 10 lost 31% or more.');
+    expect(headline).not.toMatch(/typical/i);
     expect(words(`DIP BUY: ${headline}`)).toBeLessThanOrEqual(50);
   });
 
@@ -64,8 +65,8 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
     const headline = t.passHeadline(10, 15);
     expect(headline).toBe(
       'Not growing enough: neither profit per share on course to grow 10% nor sales up 15% on a year ago. ' +
-      'Over all 636 test stocks, such drops gained 2.9 points less on average in 6 months than growing ones; ' +
-      'the typical ones were about the same (+4.5% and +4.8%).');
+      'Over all 636 test stocks, such drops gained 2.9 points less on average in 6 months than growing ones, ' +
+      'a gap that comes from a few big winners.');
     expect(headline).not.toContain('+12.1%');
     expect(words(`PASS: ${headline}`)).toBeLessThanOrEqual(50);
   });
@@ -82,12 +83,11 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
   it('says what the tests found for DIP BUYs, caveats included, the newest test first and the others labelled as such', () => {
     expect(t.dipBuyTestNotes).toEqual([
       'In the newest test (202 stocks never used before) such stocks gained +9.3% on average over 6 months, no more than the ' +
-      'market (+10.2%); the typical one ended at +3.6%.',
+      'market (+10.2%).',
       'Other tests, all the lists together, the older ones as well as the newest: on 636 stocks never used to build the rule ' +
       '(bought from mid-2023 to May 2026), stocks that dropped while the business kept growing ' +
       'gained +12.1% on average over 6 months. Any stock that dropped gained +10.0%, and the market (the S&P 500) +10.8% over the same weeks.',
-      'In those, the gain comes from a few big winners. The typical one gained +4.8% (any stock that dropped: +4.6%), 56% were up, ' +
-      '42% beat the market, and 1 in 3 fell a further 20% first.',
+      'In those, the gain comes from a few big winners: 56% were up, 42% beat the market, and 1 in 3 fell a further 20% first.',
       'Not proven outside 2023–2026. A simpler version of "growing" (yearly sales only), tested on 424 stocks over 1994–2022, ' +
       'showed no advantage: +11.0% against +13.5% for the other stocks that dropped, and about 11 points worse in 2020–22.',
       'In one of the tests (234 faster-growing stocks) growing made no difference: +12.0% against +12.2% for any stock that dropped.',
@@ -96,7 +96,7 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
 
   it('says what the tests found about keeping a DIP BUY', () => {
     expect(t.afterBuyingNotes).toEqual([
-      'The typical one traded 13% below the purchase price at some point in the next 13 weeks.',
+      'Half of them traded 13% or more below the purchase price at some point in the next 13 weeks.',
       'Selling after a 20% drop (a "stop-loss") lowered the average 6-month result in one test (+7.1% against +12.0% for keeping), ' +
       'and about half of the stocks hit it.',
       'Selling as soon as a stock was up 25% lowered it too, in two other tests (+7.4% against +20.2% for keeping, ' +
@@ -129,33 +129,32 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
 
   it('gives the whole tested range of a kind of DIP BUY, not only its bad case', () => {
     expect(t.casesNote('volatile')).toBe(
-      'In tests, 1 in 10 volatile stocks like this lost 41% or more 6 months after being marked DIP BUY, the typical one ended at +2.4%, ' +
+      'In tests, 1 in 10 volatile stocks like this lost 41% or more 6 months after being marked DIP BUY, ' +
       'and 1 in 10 gained 85% or more (one test, 234 stocks). ' +
       'Those tests cover mid-2023 to May 2026, when the market was rising; in a falling market it can be worse.');
     expect(t.casesNote('middle')).toContain(
-      '1 in 10 stocks with middling swings like this lost 31% or more 6 months after being marked DIP BUY, the typical one ended at −0.1%');
+      '1 in 10 stocks with middling swings like this lost 31% or more 6 months after being marked DIP BUY, and 1 in 10 gained 56% or more');
     expect(t.casesNote('calm')).toContain('1 in 10 calm stocks like this lost 24% or more');
     expect(t.casesNote('calm')).toContain('1 in 10 gained 41% or more');
   });
 
-  it('explains the bad and good cases under the positions table, with the typical results beside them', () => {
+  it('explains the bad and good cases under the positions table, and nothing between them', () => {
     expect(t.casesCardNote).toBe(
       '"Bad case" and "good case": in tests, 1 in 10 stocks like these did that badly or worse after 6 months, and 1 in 10 that well or better. ' +
-      'The typical one ended at +2.4% (volatile), −0.1% (in between) or +4.1% (calm). ' +
       'Tested in 2023–2026, when the market was rising; in a falling market it can be worse. Arithmetic on your numbers, not advice.');
   });
 
   // The owner had it put in sight under the two tables that show the cases: a quiet line, not a paragraph.
-  it('says in one quiet line when the three cases were tested, and that a falling market can be worse', () => {
+  it('says in one quiet line when the two cases were tested, and that a falling market can be worse', () => {
     expect(t.casesLimit).toBe(
-      'Bad, typical and good case: tested in 2023–2026, when the market was rising. In a falling market they can be worse.');
+      'Bad and good case: tested in 2023–2026, when the market was rising. In a falling market they can be worse.');
   });
 
   // Behind "How to read this", under the label that says these are the other tests (`testedStrip().bridge`).
   it('sums the other tests up in one line for the Dip candidates card, naming the mark it is about', () => {
     expect(t.cardNote).toBe(
       'On 636 stocks bought from mid-2023 to May 2026, stocks marked DIP BUY gained +12.1% on average over 6 months; ' +
-      'any stock that dropped +10.0%, the market +10.8%. The typical one +4.8%, and 1 in 3 fell a further 20% first. ' +
+      'any stock that dropped +10.0%, the market +10.8%. Most of it came from a few big winners, and 1 in 3 fell a further 20% first. ' +
       'Not proven outside 2023–2026.');
   });
 
@@ -167,15 +166,15 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
       'The plan: buy stocks that dropped 15% or more while the business keeps growing (the app marks them DIP BUY), ' +
       'three or more rather than one; put no more into each than fits your limit; keep each for 6 months and do not sell early. ' +
       'Does that make money? On 202 stocks never used before, such stocks gained +9.3% on average over 6 months and 56% of them ' +
-      'were up; the typical one ended at +3.6%, and 1 in 10 lost 31% or more. The market gained +10.2% over the same weeks, ' +
+      'were up; 1 in 10 lost 31% or more. The market gained +10.2% over the same weeks, ' +
       'so in that test the plan made money, but no more than the market did. ' +
       'Over all 636 test stocks (bought from mid-2023 to May 2026) the average was +12.1% against +10.8% for the market, ' +
-      'thanks to a few huge winners; the typical one ended at +4.8%. ' +
+      'thanks to a few huge winners. ' +
       'Replayed month by month, the stocks bought in 24 of 33 months were up 6 months later (the market: 29 of 33). ' +
       'How many: in a separate test on 618 stocks that dropped, from 1994 to 2026, three bought in the same month and held ' +
-      'together for 6 months had a milder bad half-year and a higher typical result than one alone, and about the same average. ' +
+      'together for 6 months had a milder bad half-year than one alone, and about the same average. ' +
       'Holding several does not earn more on average, it makes the result steadier. When the market fell over those 6 months, ' +
-      'three together still typically lost (−10.2%). ' +
+      'three together still lost money more often than not. ' +
       'That far back the test cannot check that a business was growing, so it covers any stock that dropped, among companies ' +
       'that still exist. The three were picked at random and held in equal amounts: which ones did not matter. ' +
       '"The market" is the S&P 500, an index of 500 large US companies. Apart from the test of how many, all of this is from ' +
@@ -196,11 +195,10 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
     expect(t.planBlocks.map(block => block.table ? 'table' : 'text')).toEqual(['text', 'text', 'text', 'text', 'table', 'text', 'text']);
     expect(t.planBlocks[4].table).toEqual({
       caption: 'Three stocks together against one alone',
-      columns: ['Held for 6 months', 'Typical result', '1 in 10 lost at least', 'On average'],
+      columns: ['Held for 6 months', '1 in 10 lost at least', 'On average'],
       rows: [
-        {label: 'One alone', cells: ['+3.8%', '33%', '+8.8%']},
-        {label: 'Three together', cells: ['+5.3%', '22%', '+8.6%']},
-        {label: 'The market', cells: ['+5.5%', '', '']},
+        {label: 'One alone', cells: ['33%', '+8.8%']},
+        {label: 'Three together', cells: ['22%', '+8.6%']},
       ],
     });
     expect(t.planParts[3]).withContext('no figure of that test in the sentence before the table').not.toMatch(/\d\.\d%/);

@@ -158,12 +158,23 @@ function sourcesOf(value: unknown): AiSource[] {
     .map(it => ({title: it['title'], url: it['url']})) : [];
 }
 
+/**
+ * Whether an answer speaks of a typical result. The page shows a bad and a good case only (the owner, 2026-11-29:
+ * "worst and best case should be sufficient"), and the AIs, told a typical case until then, wrote about it ("typical
+ * +4.3%"): such an answer is not shown, and the reader may ask again. "Typically" is another word and stays.
+ */
+const TYPICAL = /\btypical\b/i;
+const speaksOfTypical = (...parts: unknown[]): boolean => parts.some(part => TYPICAL.test(JSON.stringify(part) ?? ''));
+
 function readingOf(value: unknown): Reading | undefined {
   if (!isObject(value) || !isText(value['asked']) || !isSymbols(value['holdings']) || !isSymbols(value['candidates']) || !isObject(value['stands'])) {
     return undefined;
   }
   const stands = value['stands'];
   if (!isText(stands['leans']) || !isText(stands['lacks']) || !isText(stands['why'])) {
+    return undefined;
+  }
+  if (speaksOfTypical(stands, value['rows'], value['held'])) {
     return undefined;
   }
   const rows: Record<string, RowAi> = {};
@@ -187,7 +198,8 @@ function readingOf(value: unknown): Reading | undefined {
 
 function mixOf(value: unknown): MixReading | undefined {
   if (!isObject(value) || !isText(value['asked']) || !isSymbols(value['symbols']) || !isSymbols(value['holdings'])
-    || !isText(value['first']) || !value['symbols'].includes(value['first']) || !isText(value['short']) || !isText(value['why'])) {
+    || !isText(value['first']) || !value['symbols'].includes(value['first']) || !isText(value['short']) || !isText(value['why'])
+    || speaksOfTypical(value['short'], value['why'])) {
     return undefined;
   }
   return {

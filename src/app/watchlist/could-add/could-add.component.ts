@@ -15,7 +15,7 @@ import {PurchaseLine, PurchasesFormComponent} from "../purchases-form/purchases-
 import {
   Addition, afterSelling, badCaseTip, badHalfYearLine, COLUMN_HELP, COLUMNS, COULD_ADD, couldAddHeadline, couldAddLead, COUNT_SOLD, Fact, FIT_NOTE, fitBrief, movesWith,
   goodCaseTip, NO_SIZE_NOTE, nothingToAdd, ORDER_NOTE, ownedFit, OWNED_ROWS, readingTitleOf, Recommendation, RowReading, sellFact, sellNote, shareText,
-  SIZE_RULES, sizeTip, SizingInput, splitCell, splitFacts, splitLines, tickHint, tiedFact, toSell, ToSell, typicalCaseTip, CENT
+  SIZE_RULES, sizeTip, SizingInput, splitCell, splitFacts, splitLines, tickHint, tiedFact, toSell, ToSell, CENT
 } from "../recommendations";
 import {TestedCases} from "../sizing";
 import {SaysComponent} from "../says/says.component";
@@ -54,9 +54,6 @@ type Row = {
   sizeTip: string
   bad: string
   badTip: string
-  /** What the size would have made in the typical half-year: between the two cases. */
-  typical: string
-  typicalTip: string
   good: string
   goodTip: string
   /**
@@ -99,7 +96,7 @@ export const IN_AI_ORDER = ' · in the AI\'s order, not tested';
  * The three cases a row shows, each with what it says at the pointer: for the row's size, or (`forCash`) in a ticked
  * row that gets an amount, for that amount.
  */
-type ShownCases = { bad: string, badTip: string, typical: string, typicalTip: string, good: string, goodTip: string, forCash: boolean };
+type ShownCases = { bad: string, badTip: string, good: string, goodTip: string, forCash: boolean };
 
 /**
  * "Could add", on the portfolio's view: the stocks the Watchlist marks DIP BUY that the portfolio being shown does
@@ -139,7 +136,7 @@ type ShownCases = { bad: string, badTip: string, typical: string, typicalTip: st
  * were thinking of buying, so they are the ones bought together.
  */
 /** The columns of the table that its rows can be ordered by. */
-export type AddColumn = 'symbol' | 'group' | 'ai' | 'dropped' | 'growing' | 'swings' | 'size' | 'bad' | 'typical' | 'good' | 'cash' | 'target' | 'holders'
+export type AddColumn = 'symbol' | 'group' | 'ai' | 'dropped' | 'growing' | 'swings' | 'size' | 'bad' | 'good' | 'cash' | 'target' | 'holders'
   | 'against' | 'sector' | 'moves';
 /** The columns that read from the top on the first click (A first, group A first). */
 // "Moves with yours" is a count now (the held stocks a stock moved closely with): the most first, as the figures.
@@ -354,8 +351,6 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
       // By what the cells show: in a ticked row the cases of the amount the money would buy.
       case 'bad':
         return size(numberIn(this.casesOf(row).bad));
-      case 'typical':
-        return numberIn(this.casesOf(row).typical);
       case 'good':
         return numberIn(this.casesOf(row).good);
       case 'cash':
@@ -844,7 +839,7 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
   private sizeCases(row: Row): ShownCases {
     let cases = this.sizeCasesKept.get(row);
     if (!cases) {
-      cases = {bad: row.bad, badTip: row.badTip, typical: row.typical, typicalTip: row.typicalTip, good: row.good, goodTip: row.goodTip, forCash: false};
+      cases = {bad: row.bad, badTip: row.badTip, good: row.good, goodTip: row.goodTip, forCash: false};
       this.sizeCasesKept.set(row, cases);
     }
     return cases;
@@ -940,7 +935,6 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
       share: it.size ? shareText(it.size.sharePercent) : '', dollars: it.size ? money(it.size.dollars) : '', alone: it.size?.dollars,
       capped: !!it.size?.capped, sizeTip: it.size ? sizeTip(it.size, !!it.cases.losingMoney) : '',
       bad: it.size ? signedWholeMoney(-it.size.loss) : '', badTip: it.size ? badCaseTip(it.cases) : '',
-      typical: it.size ? signedWholeMoney(it.size.dollars * it.cases.typicalPercent / 100) : '', typicalTip: it.size ? typicalCaseTip(it.cases) : '',
       good: it.size ? signedWholeMoney(it.size.gain) : '', goodTip: it.size ? goodCaseTip(it.cases) : '',
       sector: fitBrief(it.fit).sector, moves: fitBrief(it.fit, this.heldInGroup(it.symbol)).moves,
       movesTip: fitBrief(it.fit, this.heldInGroup(it.symbol)).tip, movesCount: movesWith(it.fit, this.heldInGroup(it.symbol)).length, ownedNote: '',
@@ -958,7 +952,6 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
         stockCase: this.cases[it.symbol], against: againstSaid(this.cases[it.symbol]), againstCount: againstCounted(this.cases[it.symbol]),
         share: `add ${shareText(it.sharePercent)}`, dollars: money(it.dollars), alone: it.dollars, capped: it.capped, sizeTip: ADD_TEXT,
         bad: signedWholeMoney(-it.loss), badTip: badCaseTip(held.cases), good: signedWholeMoney(it.gain), goodTip: goodCaseTip(held.cases),
-        typical: signedWholeMoney(it.dollars * held.cases.typicalPercent / 100), typicalTip: typicalCaseTip(held.cases),
         sector: '', moves: '', movesTip: '', movesCount: 0, ownedNote: ownedFit(held.value),
       }];
     });
@@ -999,8 +992,8 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
 
   /** How many columns the table has now: the heading over the owned rows spans them all. */
   get columnCount(): number {
-    // With sizes: the tick box, "Size", and the bad, the typical and the good case.
-    return 1 + (this.hasGroups ? 1 : 0) + (this.hasAi ? 1 : 0) + (this.hasFacts ? 4 : 0) + (this.hasStockCases ? 2 : 0) + (this.hasSizes ? 5 : 0) + (this.cashColumn ? 1 : 0)
+    // With sizes: the tick box, "Size", and the bad and the good case.
+    return 1 + (this.hasGroups ? 1 : 0) + (this.hasAi ? 1 : 0) + (this.hasFacts ? 4 : 0) + (this.hasStockCases ? 2 : 0) + (this.hasSizes ? 4 : 0) + (this.cashColumn ? 1 : 0)
       + (this.hasFit ? 2 : 0) + (this.canRecord ? 1 : 0);
   }
 
@@ -1266,7 +1259,6 @@ export class CouldAddComponent implements OnChanges, OnInit, OnDestroy, AfterVie
       const bought = money(part.dollars);
       return [[part.symbol, {
         bad: signedWholeMoney(-part.loss), badTip: badCaseTip(row.cases, bought),
-        typical: signedWholeMoney(part.dollars * row.cases.typicalPercent / 100), typicalTip: typicalCaseTip(row.cases, bought),
         good: signedWholeMoney(part.gain), goodTip: goodCaseTip(row.cases, bought), forCash: true,
       }] as const];
     }));

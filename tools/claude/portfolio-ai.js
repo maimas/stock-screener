@@ -59,6 +59,8 @@ const SAFE = [
   'A figure marked (T) comes from the page\'s tests on past prices; the others could not be tested, so weigh them as context.',
   'Never give an amount, a size, a share of the portfolio to put in, a price target or a forecast: the page sizes every purchase ' +
   'by its own tested rule.',
+  // The owner (2026-11-29) found "the typical one" made no sense; told of one, an AI wrote "typical +4.3%".
+  'Of the tested 6-month cases of a stock, name only the bad and the good case: the page shows nothing between them.',
 ];
 const SOURCES_RULE = '- sources: up to 3 pages you relied on, each with the title and the url exactly as the search returned them. ' +
   'Never invent a url. Leave it empty when you relied on the figures alone.';
@@ -295,9 +297,10 @@ const FIGURES = [
     : f.swingGroup ? `swings ${f.swingGroup} among marked stocks${T}` : undefined,
   f => f.salesGrowth !== undefined ? `sales ${signed(f.salesGrowth)}` : undefined,
   f => f.profitGrowth !== undefined ? `profit expected ${signed(f.profitGrowth)}` : undefined,
-  f => [f.badCase, f.typicalCase, f.goodCase].some(it => it !== undefined)
-    ? `6-month cases bad ${f.badCase !== undefined ? signed(f.badCase) : '?'}, typical ${f.typicalCase !== undefined ? signed(f.typicalCase) : '?'}, ` +
-      `good ${f.goodCase !== undefined ? signed(f.goodCase) : '?'}${T}`
+  // The bad and the good case only: the page shows no typical one (the owner, 2026-11-29), and an AI told of one wrote
+  // about it. A typical case the page still sends is read and passed over.
+  f => f.badCase !== undefined || f.goodCase !== undefined
+    ? `6-month cases bad ${f.badCase !== undefined ? signed(f.badCase) : '?'}, good ${f.goodCase !== undefined ? signed(f.goodCase) : '?'}${T}`
     : undefined,
   f => f.beyondTests === 'yes' ? 'beyond what the tests saw' : undefined,
   f => f.resultsInDays !== undefined ? `results ${f.resultsInDays === 0 ? 'due today' : `in ${days(f.resultsInDays)}`}`
@@ -332,8 +335,8 @@ const LEAST_FIGURES = 4;
 
 const LEGEND = 'How to read the figures: mark = the page\'s tested mark (DIP BUY: dropped 15% or more from its high of the past year ' +
   'while the business grows); drop = below its highest price of the past year; swings = price swings a year, with how they compare ' +
-  'among marked stocks; sales = latest quarter against a year earlier; 6-month cases = what marked stocks with such swings did in ' +
-  'tests; group = stocks with the same letter moved closely together over the past year; (T) = from the page\'s tests.';
+  'among marked stocks; sales = latest quarter against a year earlier; 6-month cases = in tests, 1 in 10 marked stocks with ' +
+  'such swings did as badly as the bad case or worse, and 1 in 10 as well as the good case or better; group = stocks with the same letter moved closely together over the past year; (T) = from the page\'s tests.';
 
 function marketLine(stocks) {
   const with_ = stocks.map(it => it.facts).find(f => f.vix !== undefined || f.fearHigh !== undefined || f.marketBelowHigh !== undefined);

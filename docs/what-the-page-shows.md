@@ -54,16 +54,17 @@ the one least tied to what you own earned less) and keeping for a second half-ye
 list and not on the next).
 
 How many to hold was tested on 30 years of prices (pre-registered #8): three stocks that dropped, held together
-for 6 months, typically ended at +5.3% against +3.8% for one alone, and 1 in 10 lost 22% or more against 33%. The
-average was the same, and three together still typically lost when the market fell. It says how many, never
+for 6 months, had a milder bad half-year than one alone: 1 in 10 lost 22% or more, against 33%. The average was
+the same, and three together still lost money more often than not when the market fell. It says how many, never
 which.
 
 Does it make money? Asked directly on 202 stocks never used before (pre-registered #7): yes, +9.3% over 6 months
 on average, and no more than the market, which made +10.2% over the same weeks. Under the plan's lines a strip of
-figures says exactly that, from the numbers the test recorded, with the typical result and the loss beside the
-average: "In tests on 202 new stocks, over 6 months", then "DIP BUY, on average +9.3%", "DIP BUY, the typical one
-+3.6%", "The market +10.2%", "Against the market −0.9 points", "Beat the market 4 in 10 DIP BUYs" and "1 in 10
-DIP BUYs lost 31% or more". It is
+figures says exactly that, from the numbers the test recorded, with the loss beside the average: "In tests on
+202 new stocks, over 6 months", then "DIP BUY, on average +9.3%", "The market +10.2%", "Against the market −0.9
+points", "Beat the market 4 in 10 DIP BUYs" and "1 in 10 DIP BUYs lost 31% or more". "DIP BUY, the typical one"
+stood beside the average until the owner found it made no sense (2026-11-29: "worst and best case should be
+sufficient"); the page shows a bad and a good case and nothing between them. It is
 the same strip as "Dip candidates" shows on the Watchlist: both views quote the newest test, by the owner's choice
 (2026-11-26) between it and all the tested lists pooled; the pooled figures are behind "How to read this" on the
 Watchlist. "Beat the market" came on 2026-11-27: a review found that the strip never said DIP BUY did worse than
@@ -204,7 +205,7 @@ its limits: [This week's buy](buy-plan.md).
   figures of your own amounts; "Back to the AI's move" or "Back to the engine's split" undoes it), the other move's
   amount once the AI answered, Shares, Why (one short reason, "more" for the rest), Against (what speaks against
   it, in sight: a case beyond the tests, results within 21 days, a plan step against buying more), the Watchlist
-  AI's word, its bad, typical and good case at that amount, Group, "Every angle" and "×" (leave out). A stock is
+  AI's word, its bad and good case at that amount, Group, "Every angle" and "×" (leave out). A stock is
   bought in one portfolio only, unless its reason says why.
 - "Every angle" (a click or Enter) opens the stock's figures in four groups, Tested, Estimate, Context and AI, each
   figure with its reason at the pointer and on focus, by the names the stock's details use.
@@ -233,7 +234,7 @@ not hold: a row each, from A to Z. It lists all of them and ranks none: "Could a
 | Dropped, Growing | What the stock's mark rests on, as in "Dip candidates": how far the price is below its highest of the past year ("−42%"), and the growth figure ("profit +21%" or "sales +27%") |
 | Swings | How much the stock's price swings in a year, as a figure ("85%"): the one measure of a stock's risk the tests could use, so it stands with what the mark rests on. A warning sign marks a stock that dropped further or swings more than 19 in 20 of the tested ones; the sentences are where the pointer rests |
 | Size | The share of the portfolio the stock would take, to one decimal ("20.1%"), and the same in dollars |
-| Bad case, Typical, Good case | What a tested bad, typical or good half-year would mean at that size, in whole dollars: they are worked out from tests, not counted. "Typical" is where the middle stock of its kind ended (half did better, half worse); it stands between the two so that a bad and a good case side by side are not read as an upside twice the downside. In a ticked row that gets an amount, the three are worked out for that amount, not for the size |
+| Bad case, Good case | What a tested bad or good half-year would mean at that size, in whole dollars: they are worked out from tests, not counted (1 in 10 did that badly or worse, 1 in 10 that well or better). A "Typical" column stood between them until the owner found it made no sense (2026-11-29: "worst and best case should be sufficient"). In a ticked row that gets an amount, the two are worked out for that amount, not for the size |
 | Analyst target, Holders in profit | Context, set in grey and never in green or red: how far the middle one of analysts' price targets is from today's price ("+56%"), and how many of the stock's owners paid less than today's price ("38%"). The first cannot be tested yet and the second made no difference in tests; a line under the table says so |
 | Against | What speaks against the stock among the facts no test could use, or that made no difference: short tags ("no profit", "high debt", "results in 5d"), two at most and "+1" for more, a dash for none; in a narrow box their number. Set in red where there is something (the owner, 2026-11-26: "I want that in red so that we know it's a "no no""), a dash in grey. It is context all the same: not a tested reason to leave a stock out |
 | Sector (you own), Moves with yours | What the portfolio already holds that is like the stock, as two short cells that can be read down the table: its sector with, in brackets, how many of the portfolio's stocks are in it ("Technology (4)", "Utilities (none)"), and the stocks of the portfolio its price moved closely with over the past year ("MSFT", "MSFT +1", or "none"; blank only when there are no prices to compare): each pair at 0.5 or more, the measure the groups are made by, and any held stock of its group, so that the cell and the "Group" letter agree. Where the pointer rests on that cell it gives each pair's figure and the average with all the stocks held (the past year, the last month) |
@@ -250,8 +251,8 @@ Each size is for adding that one stock alone: the rows do not add up to a plan f
 is added the others are sized again. The heading "Size" says so where the pointer rests or the Tab key lands, and
 so does the first of the box's explanations, behind "How to read this table" under the table. There the box also
 works its first row out in words ("For example, the first row: ..."), a line under the name of each column: what the size is a share
-of and why it is that share, then what the bad and the good case are and what they come to at that size, with the
-typical result beside the good one. The line under "Bad case" ends by setting that amount against your limit
+of and why it is that share, then what the bad and the good case are and what they come to at that size. The
+line under "Bad case" ends by setting that amount against your limit
 ("... that is −$825, within the $2,000 you accept to lose on one stock"): the limit is the most to lose on one
 stock, not the most to hold of it, so a size is usually more dollars than the limit and fits it all the same. Nothing there depends on resting the pointer on a number.
 
@@ -418,7 +419,7 @@ The page is made for a browser window that fills a large monitor, and still work
   lists, in the table of "Dip candidates" and in "What you own", with its sector and industry),
   and a stock's details start with the company's name, its sector and its industry. The rows stay one line.
 - **"What you own" shows the columns a decision rests on**: Stock, Plan, Held, Value, % of total, Result, Market
-  since, Bad case, Typical, Good case. "All columns" adds how each stock was bought (shares, price paid, price now, the day),
+  since, Bad case, Good case. "All columns" adds how each stock was bought (shares, price paid, price now, the day),
   its mark, and the button that removes it; the choice is the same one as above the lists and is remembered with it.
   That button asks first, in a row under the stock ("Remove AMZN (25 shares) from what you own? Nothing is sold.
   Keep it · Remove it", the keyboard on "Keep it"): a review's double click removed two holdings, the next row having
@@ -681,9 +682,8 @@ The page is made for a browser window that fills a large monitor, and still work
   closed until asked for and remembered in this browser. Nothing was deleted: the sentences are behind that
   control or behind a "more", whole. In "Dip candidates" the three marks are one line of marks with their counts
   ("DIP BUY 7", and "no mark 2" beside them), and what a mark means is said on the mark, where the pointer rests
-  or the Tab key lands; the tested result is four numbers under one quiet line (a stock with the mark on average,
-  the typical one, any stock that dropped, the market), the typical one beside the average so the average does
-  not stand alone.
+  or the Tab key lands; the tested result is a strip of figures under one quiet line, the loss beside the average
+  so the average does not stand alone (below, "Gains never stand without their risk").
 - **Signal before sentences on the Portfolio view** (the same remark of the owner, made about this view with
   two pictures of it). By the same rules: a box shows its title, its figures and its table, and one sentence, which
   says what to do next. What was a sentence with a number in it is a figure with its name (`dl.facts`): beside the
@@ -748,17 +748,18 @@ The page is made for a browser window that fills a large monitor, and still work
   symbol and the result in percent under the result in dollars, and between 1,100 and 1,400px the amount beside
   the plan's word may stand under it. And the arrow of the sorted column reached into the next heading where the
   cells stand 8px apart: it is smaller there.
-- **Six points the owner said yes to** (2026-11-26: "do all 6"). A "Typical" figure stands between "Bad case" and
-  "Good case" in both tables, with a sum of its own in the row at the foot of "What you own". The plan's box shows
+- **Six points the owner said yes to** (2026-11-26: "do all 6"). A "Typical" figure stood between "Bad case" and
+  "Good case" in both tables, with a sum of its own at the foot of "What you own", until the owner had it taken
+  out (2026-11-29: "worst and best case should be sufficient"). The plan's box shows
   the strip of tested figures in place of its sentence (above). While something is ticked in "Could add", the
   answer to the tick stays under the page's bar as the table is scrolled (in a box 1000px wide or more; in a
-  narrower one it would cover the table). The three cases of a ticked row that gets an amount are worked out for
+  narrower one it would cover the table). The two cases of a ticked row that gets an amount are worked out for
   that amount, set a little firmer, and say so where the pointer rests ("On the $750 the money would buy, that
   would be the amount shown."). How far the stocks are one bet stands beside the headline of "What you own" as
   figures ("Biggest sector  Technology, 85%", "Moved like  2 stocks, not 3", "Swings  1.9× the market"; the
   owner, 2026-11-29, found the older names unclear), each with its own sentence where the pointer rests saying
   what it means, and all the sentences behind "How to read this box". And one quiet
-  line under each of the two tables says when the cases were tested: "Bad, typical and good case: tested in
+  line under each of the two tables says when the cases were tested: "Bad and good case: tested in
   2022–2026, when the market was rising. In a falling market they can be worse.".
 - **A stock's details are three columns, a column a subject**, where the list is 1280px wide or more (two in a
   narrower list, with the reader's stake on the right): what the mark rests on, what is risky about this one
@@ -803,13 +804,13 @@ The page is made for a browser window that fills a large monitor, and still work
   cut anew every time the page checked itself, so both tables were rebuilt under the pointer and under the
   keyboard. A list that a loop goes over is kept until what it is made from changes, and the loop says how to
   tell its items apart.
-- **Gains never stand without their risk in the same sight.** The tested figures of "Dip candidates" are five: a
-  stock with the mark on average, the typical one, any stock that dropped, the market, and how many stocks with
-  the mark fell a further 20% first; a line under them says what "typical" is and which years were tested. In a
+- **Gains never stand without their risk in the same sight.** The tested figures of "Dip candidates" are five, the
+  plan's strip: a stock with the mark on average, the market, the gap between them, how many beat the market, and
+  how much 1 in 10 lost; a line under them says which years were tested and that failed companies are left out. In a
   stock's details "Risk of this stock" is two figures under every stock marked DIP BUY (how much its price swings
   in a year, and how many such stocks fell a further 20% within 13 weeks of the mark, with the other group's
   figure beside it); the sentence that says them is behind "more". For a stock that is held, "What you own of it"
-  is rows of a name and a figure (holding, worth now, held, share, then the bad, the typical and the good
+  is rows of a name and a figure (holding, worth now, held, share, then the bad and the good
   half-year together), the bad one first; the sentences and what the tests cover are behind "more" at the
   heading.
 - **What the marks mean is the first thing behind "How to read this"** in "Dip candidates", so a reader without

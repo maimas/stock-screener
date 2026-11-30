@@ -398,7 +398,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   readonly signedMoney = signedMoney;
   readonly signedPercent = signedPercent;
   readonly shareCount = shareCount;
-  /** What "bad case" and "good case" are, with the typical results beside them. */
+  /** What "bad case" and "good case" are. */
   readonly casesNote = CASES_CARD_NOTE;
   /** The box's title, which texts elsewhere on the page point to. */
   readonly title = PLAN_BOX;
@@ -553,7 +553,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
       return name;
     }
     const cases = row.risk && row.cases
-      ? [`Bad case: ${this.badCaseTooltip(row)}`, `Typical: ${this.typicalCaseTooltip(row)}`, `Good case: ${this.goodCaseTooltip(row)}`] : [];
+      ? [`Bad case: ${this.badCaseTooltip(row)}`, `Good case: ${this.goodCaseTooltip(row)}`] : [];
     // The AI's word last, under its own name: it is not one of the tested figures before it.
     const ai = this.hasHeldAi && this.heldCell(row.symbol) ? [`${STANDS_TITLE} (${NOT_TESTED}): ${this.aiTip(row.symbol)}`] : [];
     return [name, this.planTooltip(row), ...cases, ...ai].filter(Boolean).join('\n');
@@ -633,7 +633,7 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
 
   /** Every column of the table, for a row that spans it. */
   get columnCount(): number {
-    return this.totalsSpan + 3 + this.totalsRest;
+    return this.totalsSpan + 2 + this.totalsRest;
   }
 
   /** "Delete it": the answer to that question. The page removes the portfolio and still offers to take it back. */
@@ -726,18 +726,15 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    * The two cases of the marked stocks at once, for a row at the foot of the table: the sums of its two "case"
    * columns, with the bad one as a share of the portfolio. From two marked stocks; one has both figures in its row.
    */
-  get totals(): { label: string, bad: string, share: string, typical: string, good: string, tip: string } | undefined {
+  get totals(): { label: string, bad: string, share: string, good: string, tip: string } | undefined {
     const s = this.view.summary;
     if (s.togetherLoss === undefined || s.togetherCount < 2) {
       return undefined;
     }
-    // The typical results of the same stocks, added up like the two cases beside them.
-    const typical = this.view.rows.reduce((sum, row) => sum + (row.risk && row.cases ? row.risk.typical : 0), 0);
     return {
       label: `${s.togetherCount === 2 ? 'Both' : `All ${s.togetherCount}`} marked DIP BUY at once`,
       bad: signedMoney(-s.togetherLoss),
       share: s.togetherPercent === undefined ? '' : `${s.togetherPercent.toFixed(1)}% of this portfolio`,
-      typical: signedWholeMoney(typical),
       good: s.togetherGain === undefined ? '' : signedMoney(s.togetherGain),
       tip: this.togetherLines.join(' '),
     };
@@ -837,10 +834,6 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   get hasCases(): boolean {
     return this.view.rows.some(row => !!row.risk && !!row.cases);
   }
-
-  /** What the heading "Typical" is, where the pointer rests or the Tab key lands. */
-  readonly typicalHelp = 'What the typical half-year would have added: in tests, the middle stock like it ended there after 6 months. ' +
-    'Half did better, half worse.';
 
   /**
    * What the entries in the fields come to, as figures with their names under the fields: what the portfolio is
@@ -1172,19 +1165,6 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
       return NOT_MEASURED;
     }
     return `In tests, 1 in 10 stocks like this gained ${row.cases.gainPercent}% or more after 6 months. Here that would be the amount shown.`;
-  }
-
-  /** Between the two cases: where the middle stock of its kind ended, at what this holding is worth. */
-  typicalCase(row: PositionRow): string {
-    return row.risk && row.cases ? signedWholeMoney(row.risk.typical) : '—';
-  }
-
-  typicalCaseTooltip(row: PositionRow): string {
-    if (!row.risk || !row.cases) {
-      return NOT_MEASURED;
-    }
-    return `In tests, the typical stock like this ended at ${signedPercent(row.cases.typicalPercent)} after 6 months: half did better, half worse. ` +
-      'Here that would be the amount shown.';
   }
 
   /** What the plan says about this stock; undefined until the plan is worked out. */

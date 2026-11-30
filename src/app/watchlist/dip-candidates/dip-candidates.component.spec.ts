@@ -161,17 +161,18 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
   describe('what the mark was worth in the tests', () => {
     // The owner chose the newest test for the strip (one strip on both views); all the lists together are behind
     // "How to read this", after a line that says which is which.
-    it('is a line of five figures, the typical stock beside the average, drawn as the page draws figures', () => {
+    // Five since the owner had "the typical one" taken out (2026-11-29: "worst and best case should be sufficient").
+    it('is a line of five figures, the average beside the market, drawn as the page draws figures', () => {
       const {el} = shown();
       const strip = el.querySelector('.tested-figures')!;
       expect(text(strip.querySelector('h3'))).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
       expect(strip.querySelector('dl')!.className).withContext('the look of the strip in the plan\'s box').toBe('facts');
       const figures = Array.from(strip.querySelectorAll('dl > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
-      expect(figures.map(it => it[0])).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market',
+      expect(figures.map(it => it[0])).toEqual(['DIP BUY, on average', 'The market', 'Against the market', 'Beat the market',
         '1 in 10 DIP BUYs lost']);
-      expect(figures[3][1]).toMatch(/^[+−]?\d+\.\d points$/);
-      expect(figures[4][1]).toMatch(/^\d+ in 10 DIP BUYs$/);
-      expect(figures.slice(0, 3).every(it => /^[+−]\d+\.\d%$/.test(it[1]))).withContext(JSON.stringify(figures)).toBeTrue();
+      expect(figures[2][1]).toMatch(/^[+−]?\d+\.\d points$/);
+      expect(figures[3][1]).toMatch(/^\d+ in 10 DIP BUYs$/);
+      expect(figures.slice(0, 2).every(it => /^[+−]\d+\.\d%$/.test(it[1]))).withContext(JSON.stringify(figures)).toBeTrue();
     });
 
     // Found by a review: the gains stood in sight and what limits them was a click away.
@@ -544,8 +545,8 @@ describe('DipCandidatesComponent: the figures and the AI in words', () => {
     const {el} = shown();
     const rows = Array.from(el.querySelectorAll('app-about .about-body > dl.figure-meanings > div'));
     expect(rows.map(it => text(it.querySelector('dt')))).toEqual(
-      ['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
-    expect(text(rows[3].querySelector('dd'))).toContain('percentage points');
+      ['DIP BUY, on average', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+    expect(text(rows[2].querySelector('dd'))).toContain('percentage points');
     expect(el.querySelector('app-about .about-body')!.firstElementChild!.className).withContext('the marks still first').toBe('meanings');
   });
 

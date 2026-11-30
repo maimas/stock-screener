@@ -34,7 +34,7 @@ import {BUSINESS_FIGURES, BUSINESS_NOTE, businessOf} from "./business-facts/busi
 export type Against = { tag: string, text: string };
 
 /** The facts a stock is compared by, a row each in the block that sets the ticked stocks side by side. */
-export type FactKey = 'dropped' | 'growing' | 'swings' | 'fell' | 'bad' | 'typical' | 'good' | 'beyond'
+export type FactKey = 'dropped' | 'growing' | 'swings' | 'fell' | 'bad' | 'good' | 'beyond'
   | 'profit' | 'debt' | 'pe' | 'target' | 'rating' | 'targetChange' | 'owners' | 'trend' | 'results'
   | 'keeps' | 'earns' | 'bigDay';
 
@@ -220,7 +220,6 @@ function factsFor(stock: Stock, signal: SignalResult, group: VolatilityGroup | u
     // with "Beyond the tests" three rows below. Not "fits less well": "fits" is the AI's word (review N).
     const less = signal.rareInTests ? ' · beyond the tests' : '';
     put('bad', signedWholePercent(-cases.lossPercent) + less, signal.rareInTests, Math.round(cases.lossPercent));
-    put('typical', signedPercent(cases.typicalPercent) + less, signal.rareInTests, Number(cases.typicalPercent.toFixed(1)));
     put('good', signedWholePercent(cases.gainPercent) + less, signal.rareInTests, Math.round(cases.gainPercent));
   }
   if (signal.rareInTests) {
@@ -301,7 +300,6 @@ const ROWS: Record<FactKey, { label: string, help: string }> = {
       'The tests have a figure for volatile stocks and one for calm ones, none for those between.',
   },
   bad: {label: COLUMNS.bad, help: '1 in 10 of the tested stocks that swing like it lost this much or more in the 6 months after being marked DIP BUY.'},
-  typical: {label: COLUMNS.typical, help: 'Where the middle one of the tested stocks that swing like it ended after 6 months: half did better, half worse.'},
   good: {label: COLUMNS.good, help: '1 in 10 of the tested stocks that swing like it gained this much or more in the 6 months after being marked DIP BUY.'},
   beyond: {
     label: 'Beyond the tests',
@@ -340,7 +338,7 @@ export function factName(key: FactKey): { label: string, help: string } {
 
 /** The parts of the block and the rows of each, in order. "Context" is the word a stock's details use for the second. */
 const PARTS: { title: string, note: string, rows: FactKey[] }[] = [
-  {title: 'Tested', note: 'what the mark rests on, and what stocks that swing like it did in tests', rows: ['dropped', 'growing', 'swings', 'fell', 'bad', 'typical', 'good', 'beyond']},
+  {title: 'Tested', note: 'what the mark rests on, and what stocks that swing like it did in tests', rows: ['dropped', 'growing', 'swings', 'fell', 'bad', 'good', 'beyond']},
   {title: 'Context', note: 'not part of the mark: no test could use it, or it made no difference', rows: ['profit', 'debt', 'pe', 'target', 'rating', 'targetChange', 'owners', 'trend', 'results']},
   // "The business" of a stock's details, the owner's ask, beside the other ticked stocks: two figures beside the
   // industry's, no colour and no best (the limits the owner approved it with).
@@ -352,7 +350,7 @@ const PARTS: { title: string, note: string, rows: FactKey[] }[] = [
  * The rows that have a best value among the ticked stocks: which way is better, and the word for it.
  *
  * The owner, of the block: "highlight the winers so that it's easy to pick". Asked which rows, with what the tests
- * found for each, they chose these: the five where the tests say which way is better (all five follow from how
+ * found for each, they chose these: the rows where the tests say which way is better (all follow from how
  * much the price swings, so stocks of one group differ in "Swings" only), and three of the context where the
  * reading is plain though no test backs it (the least debt, the highest target, the strongest rating).
  *
@@ -365,7 +363,6 @@ const BEST: Partial<Record<FactKey, { lower: boolean, word: string, tested: bool
   swings: {lower: true, word: 'lowest', tested: true},
   fell: {lower: true, word: 'fewest', tested: true},
   bad: {lower: true, word: 'mildest', tested: true},
-  typical: {lower: false, word: 'highest', tested: true},
   good: {lower: false, word: 'highest', tested: true},
   debt: {lower: true, word: 'least', tested: false},
   target: {lower: false, word: 'highest', tested: false},

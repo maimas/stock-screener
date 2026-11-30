@@ -67,7 +67,7 @@
       <button type="button" class="link-button" (click)="retry.emit()">Try again</button></p>
 
     <!-- The second line: what the mark was worth in the tests, as numbers a reader can compare at a glance (the
-         average and the typical stock with the mark, the market, the risk), and the controls that open what is said
+         average stock with the mark, the market, the risk), and the controls that open what is said
          about them and about the table. The account in sentences, with its limits and how far the marked stocks are
          one bet, is behind "How to read this"; which stocks move together is behind "Groups". Opened, each stands
          under the line, as wide as the box. -->
@@ -81,7 +81,7 @@
             <dd>{{ it.value }}</dd>
           </div>
         </dl>
-        <!-- What the numbers do not say by themselves: which stock "the typical one" is, and how far the tests reach. -->
+        <!-- What the numbers do not say by themselves: how far the tests reach. -->
         <p class="tested-limits">{{ tested.limits }}</p>
       </div>
       <app-about key="dip.about" label="How to read this">

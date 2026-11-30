@@ -160,9 +160,8 @@ describe('PositionsCardComponent, in everyday words', () => {
   // of its columns, so they are a row at its foot.
   it('adds the two cases of the marked stocks up for a row at the foot of the table, from two of them', () => {
     const card = cardWith([nvda, amd]);
-    // NVDA and AMD are worth 5,400 and 900: the typical one of their kind ended at +2.4%, which is 151.20 together.
     expect(card.totals).toEqual({
-      label: 'Both marked DIP BUY at once', bad: '−$2,583', share: '6.5% of this portfolio', typical: '+$151', good: '+$5,355',
+      label: 'Both marked DIP BUY at once', bad: '−$2,583', share: '6.5% of this portfolio', good: '+$5,355',
       tip: card.togetherLines.join(' '),
     });
     expect(cardWith([nvda, amd, row('ARM')]).totals!.label).toBe('All 3 marked DIP BUY at once');
@@ -298,7 +297,7 @@ describe('PositionsCardComponent, in everyday words', () => {
     expect(card.stockTip(nvda)).toBe('Nvidia Corp');
     card.onStockFocus(nvda, keyboard);
     expect(card.stockTip(nvda)).toBe([
-      'Nvidia Corp', card.planTooltip(nvda), `Bad case: ${card.badCaseTooltip(nvda)}`, `Typical: ${card.typicalCaseTooltip(nvda)}`,
+      'Nvidia Corp', card.planTooltip(nvda), `Bad case: ${card.badCaseTooltip(nvda)}`,
       `Good case: ${card.goodCaseTooltip(nvda)}`,
     ].join('\n'));
     expect(card.stockTip(amd)).withContext('another row').toBe('');
@@ -348,7 +347,7 @@ describe('PositionsCardComponent, in everyday words', () => {
     // AMD: 10 shares at 90, so 900: a bad case of 41% is 369 and a good one of 85% is 765. A small holding has
     // cases under 100 dollars: whole dollars there too, so the column is one precision from top to bottom.
     const small = row('AMD', {shares: 1});
-    expect([card.badCase(small), card.typicalCase(small), card.goodCase(small)]).toEqual(['−$37', '+$2', '+$77']);
+    expect([card.badCase(small), card.goodCase(small)]).toEqual(['−$37', '+$77']);
     expect(card.badCaseTooltip(nvda)).toBe(
       'In tests, 1 in 10 stocks like this lost 41% or more after 6 months. Here that would be the amount shown ' +
       '(5.5% of this portfolio), which is over your limit of $800.');
@@ -374,18 +373,11 @@ describe('PositionsCardComponent, in everyday words', () => {
     expect(cardWith([row('SPCX', {marked: false})]).togetherLines).toEqual([]);
   });
 
-  // The typical result has a column of its own between the two cases, as in "Could add" (the owner's word, after a
-  // review found that a bad and a good case side by side read as an upside twice the downside).
-  it('explains a good case the same way, and the typical result between the two in its own column', () => {
+  // A "Typical" column stood between the two cases until the owner found it made no sense (2026-11-29: "worst and
+  // best case should be sufficient").
+  it('explains a good case the same way', () => {
     expect(cardWith([nvda]).goodCaseTooltip(nvda)).toBe(
       'In tests, 1 in 10 stocks like this gained 85% or more after 6 months. Here that would be the amount shown.');
-    // NVDA: 60 shares at 90, so 5,400: the typical one of its kind ended at +2.4%, which is 129.60.
-    expect(cardWith([nvda]).typicalCase(nvda)).toBe('+$130');
-    expect(cardWith([nvda]).typicalCaseTooltip(nvda)).toBe(
-      'In tests, the typical stock like this ended at +2.4% after 6 months: half did better, half worse. Here that would be the amount shown.');
-    const fund = row('SPCX', {marked: false});
-    expect([cardWith([fund]).typicalCase(fund), cardWith([fund]).typicalCaseTooltip(fund)])
-      .toEqual(['—', 'Only stocks marked DIP BUY were measured in the tests; this one is not marked now.']);
   });
 
   it('says why a stock that is not marked DIP BUY has no bad or good case', () => {
@@ -999,7 +991,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     const foot = el.querySelector('table tfoot tr.together')!;
     // The share of the portfolio stands with the row's name: in the cell it made the column, and the table, wider.
     expect(text(foot.querySelector('th'))).toBe('Both marked DIP BUY at once · bad case 6.5% of this portfolio');
-    expect(Array.from(foot.querySelectorAll('td')).map(text)).toEqual(['−$2,583', '+$151', '+$5,355']);
+    expect(Array.from(foot.querySelectorAll('td')).map(text)).toEqual(['−$2,583', '+$5,355']);
     const columns = el.querySelectorAll('table thead th').length;
     const spanned = Array.from(foot.children).reduce((sum, cell) => sum + Number(cell.getAttribute('colspan') ?? 1), 0);
     expect(spanned).withContext('the row is as wide as the table').toBe(columns);
@@ -1167,7 +1159,7 @@ describe('PositionsCardComponent, as shown: the order of the rows in "What you o
     });
     const headings: [string, SortColumn][] = [
       ['Stock', 'symbol'], ['Plan', 'plan'], ['Value', 'value'], ['Result', 'result'], ['Market since', 'market'], ['Bad case', 'bad'],
-      ['Typical', 'typical'], ['Good case', 'good'], ['Held', 'held'], ['Shares', 'shares'], ['Price paid', 'paid'], ['Price now', 'now'], ['Bought', 'bought'],
+      ['Good case', 'good'], ['Held', 'held'], ['Shares', 'shares'], ['Price paid', 'paid'], ['Price now', 'now'], ['Bought', 'bought'],
       ['% of total', 'weight'],
     ];
     headings.forEach(([label, column]) => {
@@ -1249,7 +1241,7 @@ describe('PositionsCardComponent, as shown: the order of the rows in "What you o
 describe('PositionsCardComponent, as shown: which columns "What you own" has', () => {
   beforeEach(() => TestBed.configureTestingModule({providers: AI_PROVIDERS}));
   const text = (el?: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim();
-  const KEY = ['Stock', 'Plan', 'Held', 'Value', '% of total', 'Result', 'Market since', 'Bad case', 'Typical', 'Good case'];
+  const KEY = ['Stock', 'Plan', 'Held', 'Value', '% of total', 'Result', 'Market since', 'Bad case', 'Good case'];
 
   function table(change: (page: PageWithTheBox) => void = () => undefined) {
     const fixture = TestBed.createComponent(PageWithTheBox);

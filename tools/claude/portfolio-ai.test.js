@@ -134,6 +134,21 @@ test('a stock to add that is already held says so', () => {
   assert.match(standsPrompt(request, ''), /AAA Corp \(AAA\)[^\n]*already held/);
 });
 
+// The owner (2026-11-29) found "the typical one" made no sense: the page shows a bad and a good case only. An AI that
+// is told a typical case writes about it ("typical +4.3%"), so it is not told one, and is asked to name only the two.
+test('a stock\'s tested cases are the bad and the good one, never a typical one, and the AI is told to name only those', () => {
+  const cases = facts({badCase: -23, typicalCase: 4.3, goodCase: 61});
+  const {request} = standsRequestFrom(standsBody({holdings: [holding('AAA', 40, {facts: cases})], candidates: [candidate('CCC', {facts: cases})]}));
+  const question = standsPrompt(request, '');
+  assert.match(question, /6-month cases bad -23%, good \+61% \(T\)/);
+  assert.doesNotMatch(question, /typical|4\.3/i);
+  const {request: mixed} = mixRequestFrom(mixBody({ticked: [candidate('CCC', {facts: cases}), candidate('DDD')]}));
+  assert.doesNotMatch(mixPrompt(mixed, ''), /typical|4\.3/i);
+  for (const recipe of [standsRecipe, mixRecipe]) {
+    assert.match(recipe.system, /name only the bad and the good case/);
+  }
+});
+
 test('the market is said once, not with every stock', () => {
   const market = {vix: 26.8, fearHigh: 'yes', marketBelowHigh: 4};
   const {request} = standsRequestFrom(standsBody({

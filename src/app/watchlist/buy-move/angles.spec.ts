@@ -9,7 +9,7 @@ describe('anglesOf', () => {
     againstTip: 'High debt: 2.4 times what belongs to the owners.',
     facts: {
       dropped: {value: '−42%', tip: 'Below its high.'}, growing: {value: 'profit +21%'}, swings: {value: '85% a year · volatile'},
-      bad: {value: '−41%'}, typical: {value: '+2.4%'}, good: {value: '+85%'},
+      bad: {value: '−41%'}, good: {value: '+85%'},
       debt: {value: '2.4 times · high', against: true}, pe: {value: '32 · within its range'}, target: {value: '+53%'},
       rating: {value: '1.80'}, owners: {value: '16%'}, trend: {value: '−20% · average falling'}, results: {value: 'in 18 days'},
       keeps: {value: '61% · industry 48%'}, earns: {value: '22% · industry 15%'}, bigDay: {value: '−8.1% on Oct 30'},

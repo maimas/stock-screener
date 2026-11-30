@@ -148,7 +148,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     const fixture = create();
     const line = page(fixture).querySelector('.body p.caveat')!;
     expect(say(line)).toBe(CASES_LIMIT);
-    expect(say(line)).toMatch(/^Bad, typical and good case: tested in \d{4}–\d{4}, when the market was rising\. In a falling market they can be worse\.$/);
+    expect(say(line)).toMatch(/^Bad and good case: tested in \d{4}–\d{4}, when the market was rising\. In a falling market they can be worse\.$/);
     // Between the table and the line stands the block of the ticked stocks, which draws nothing while none is ticked.
     expect(line.previousElementSibling?.classList.contains('compare-block')).toBeTrue();
     expect(line.previousElementSibling?.previousElementSibling?.classList.contains('table-scroll')).withContext('under the table').toBeTrue();
@@ -158,10 +158,10 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
 
   it('gives each stock a row: its size as a share first and dollars second, a bad and a good half-year at that size, and its fit', () => {
     const fixture = create();
-    expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+    expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
     expect(rows(fixture)).toEqual([
-      ['ACME', '20.1% $2,013', '', '−$825', '+$48', '+$1,711', 'Technology (2)', 'AAA'],
-      ['ZED', '12.2% $1,220 at your limit', '', '−$378', '−$1', '+$683', 'Energy (none)', 'none'],
+      ['ACME', '20.1% $2,013', '', '−$825', '+$1,711', 'Technology (2)', 'AAA'],
+      ['ZED', '12.2% $1,220 at your limit', '', '−$378', '+$683', 'Energy (none)', 'none'],
     ]);
   });
 
@@ -474,18 +474,18 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     it('adds four columns: how far it dropped and how it grows beside the stock, the two pieces of context after the numbers', () => {
       const fixture = create({facts: FACTS});
       expect(headings(fixture)).toEqual([
-        'Stock', 'Dropped', 'Growing', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Analyst target', 'Holders in profit', 'Sector (you own)', 'Moves with yours',
+        'Stock', 'Dropped', 'Growing', 'Size', 'With your cash', 'Bad case', 'Good case', 'Analyst target', 'Holders in profit', 'Sector (you own)', 'Moves with yours',
       ]);
       expect(rows(fixture)).toEqual([
-        ['ACME', '−42%', 'profit +21%', '20.1% $2,013', '', '−$825', '+$48', '+$1,711', '+56%', '38%', 'Technology (2)', 'AAA'],
-        ['ZED', '−17%', 'sales +27%', '12.2% $1,220 at your limit', '', '−$378', '−$1', '+$683', '—', '—', 'Energy (none)', 'none'],
+        ['ACME', '−42%', 'profit +21%', '20.1% $2,013', '', '−$825', '+$1,711', '+56%', '38%', 'Technology (2)', 'AAA'],
+        ['ZED', '−17%', 'sales +27%', '12.2% $1,220 at your limit', '', '−$378', '+$683', '—', '—', 'Energy (none)', 'none'],
       ]);
     });
 
     it('keeps the amount of a ticked stock with the plan\'s numbers, before the context', () => {
       const fixture = create({facts: FACTS});
       tick(fixture, 'ACME');
-      expect(headings(fixture).slice(3, 9)).toEqual(['Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Analyst target']);
+      expect(headings(fixture).slice(3, 8)).toEqual(['Size', 'With your cash', 'Bad case', 'Good case', 'Analyst target']);
     });
 
     it('says them with the keyboard on the stock too, each under the name of its column, in the order of the columns', () => {
@@ -531,12 +531,12 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       const fixture = create({facts: FACTS});
       const helped = fixture.debugElement.queryAll(By.css('.table-scroll thead th .has-help'));
       expect(helped.map(it => say(it.nativeElement))).toEqual(
-        ['Dropped', 'Growing', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Analyst target', 'Holders in profit', 'Sector (you own)', 'Moves with yours']);
-      expect(helped.slice(9).map(it => it.injector.get(MatTooltip).message)).withContext('what the two columns about fit are').toEqual(
+        ['Dropped', 'Growing', 'Size', 'With your cash', 'Bad case', 'Good case', 'Analyst target', 'Holders in profit', 'Sector (you own)', 'Moves with yours']);
+      expect(helped.slice(8).map(it => it.injector.get(MatTooltip).message)).withContext('what the two columns about fit are').toEqual(
         [COLUMN_HELP.sector, COLUMN_HELP.moves]);
       expect(helped.every(it => it.nativeElement.tagName === 'BUTTON')).withContext('each heading is a button that orders the rows').toBeTrue();
-      expect(helped.slice(2, 7).map(it => it.injector.get(MatTooltip).message)).toEqual(
-        [COLUMN_HELP.size, COLUMN_HELP.cash, COLUMN_HELP.bad, COLUMN_HELP.typical, COLUMN_HELP.good]);
+      expect(helped.slice(2, 6).map(it => it.injector.get(MatTooltip).message)).toEqual(
+        [COLUMN_HELP.size, COLUMN_HELP.cash, COLUMN_HELP.bad, COLUMN_HELP.good]);
       expect(helped.every(it => it.nativeElement.tabIndex === 0)).withContext('each can take the keyboard').toBeTrue();
       expect(helped.map(it => it.injector.get(MatTooltip).message).every(text => text.length > 40)).toBeTrue();
     });
@@ -547,12 +547,12 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
 
     it('shows them for a stock that is owned too, and lets the heading over those rows span every column', () => {
       const fixture = create({facts: {...FACTS, CCC: {...FACTS['ZED'], dropped: '−30%'}}, additions: [MORE_CCC]});
-      expect(rows(fixture)[2]).toEqual(['CCC held', '−30%', 'sales +27%', 'add 4.0% $400', '', '−$124', '$0', '+$224', '—', '—', 'You own $3,000 of it today.']);
-      expect(page(fixture).querySelector('tr.group th')!.getAttribute('colspan')).toBe('13');
+      expect(rows(fixture)[2]).toEqual(['CCC held', '−30%', 'sales +27%', 'add 4.0% $400', '', '−$124', '+$224', '—', '—', 'You own $3,000 of it today.']);
+      expect(page(fixture).querySelector('tr.group th')!.getAttribute('colspan')).toBe('12');
     });
 
     it('has none of the four columns until the page knows the stocks', () => {
-      expect(headings(create({facts: {}}))).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+      expect(headings(create({facts: {}}))).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
     });
   });
 
@@ -586,7 +586,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       const fixture = withCases();
       const cells = (symbol: string) => Array.from(page(fixture).querySelectorAll<HTMLElement>(`tr[data-row="${symbol}"] td.num`))
         .filter(cell => fixture.debugElement.query(By.css(`tr[data-row="${symbol}"]`)) && cell.classList.contains('beyond-tests'));
-      expect(cells('ACME').length).withContext('its three cases').toBe(3);
+      expect(cells('ACME').length).withContext('its two cases').toBe(2);
       expect(cells('ZED').length).withContext('within the tests').toBe(0);
       // In the sign's amber on a wash of it, with no underline: review P found the dotted line close to invisible, and
       // the headings' sign for "help at the pointer". The key beside the title says what the amber means.
@@ -594,7 +594,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
         expect([getComputedStyle(cell).color, getComputedStyle(cell).backgroundColor, getComputedStyle(cell).textDecorationLine])
           .toEqual(['rgb(166, 91, 0)', 'rgb(254, 246, 236)', 'none']);
       }
-      const zedCell = page(fixture).querySelector<HTMLElement>('tr[data-row="ZED"] td.num.typical')!;
+      const zedCell = page(fixture).querySelector<HTMLElement>('tr[data-row="ZED"] td.num.good')!;
       expect(getComputedStyle(zedCell).color).withContext('ZED in the ink').not.toBe('rgb(166, 91, 0)');
       expect(say(page(fixture).querySelector('.head .beyond-key'))).toBe('Cases in amber: beyond what the tests saw');
       expect(getComputedStyle(page(fixture).querySelector('.head .beyond-key .amber')!).color).toBe('rgb(166, 91, 0)');
@@ -620,10 +620,10 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
 
     it('shows how much each stock swings beside what its mark rests on, and what speaks against it with the context', () => {
       expect(headings(withCases())).withContext('without the four columns about the stock')
-        .toEqual(['Stock', 'Swings', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Against', 'Sector (you own)', 'Moves with yours']);
+        .toEqual(['Stock', 'Swings', 'Size', 'With your cash', 'Bad case', 'Good case', 'Against', 'Sector (you own)', 'Moves with yours']);
       const facts: Record<string, StockFacts> = {ACME: {dropped: '−42%', droppedTip: '', growing: 'profit +21%', growingTip: '', target: '+56%', targetTip: '', holders: '38%', holdersTip: ''}};
       expect(headings(withCases({facts}))).withContext('"Swings" after "Growing", "Against" after "Holders in profit"').toEqual([
-        'Stock', 'Dropped', 'Growing', 'Swings', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Analyst target', 'Holders in profit', 'Against',
+        'Stock', 'Dropped', 'Growing', 'Swings', 'Size', 'With your cash', 'Bad case', 'Good case', 'Analyst target', 'Holders in profit', 'Against',
         'Sector (you own)', 'Moves with yours',
       ]);
     });
@@ -782,22 +782,19 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     });
   });
 
-  it('says a bad, a typical and a good case in whole dollars, also under $100', () => {
+  it('says a bad and a good case in whole dollars, also under $100', () => {
     const small: Recommendation = {...ACME, size: {sharePercent: 1, dollars: 100.07, loss: 41.03, gain: 85.06, capped: false}};
     const fixture = create({recommendations: [small], additions: [{...MORE_CCC, dollars: 60, loss: 18.6, gain: 33.6}]});
-    // The typical one of the volatile stocks ended at +2.4%, of the ones in between at −0.1%: $2 and nothing.
-    expect(rows(fixture).map(row => row.slice(3, 6))).toEqual([['−$41', '+$2', '+$85'], ['−$19', '$0', '+$34']]);
+    expect(rows(fixture).map(row => row.slice(3, 5))).toEqual([['−$41', '+$85'], ['−$19', '+$34']]);
   });
 
-  // Found by a review of the page: "−$825 · +$1,711" read as an upside twice the downside, with the typical result
-  // one click away. The owner had it put between the two.
-  it('gives the typical result a column of its own between the two cases, with what it is at the pointer', () => {
+  // A "Typical" column stood between the two cases (a review read "−$825 · +$1,711" as an upside twice the
+  // downside) until the owner found it made no sense (2026-11-29: "worst and best case should be sufficient").
+  it('gives the two cases side by side, with no typical result between them', () => {
     const fixture = create();
-    expect(headings(fixture).slice(1, 6)).toEqual(['Size', 'With your cash', 'Bad case', 'Typical', 'Good case']);
-    const cell = fixture.debugElement.query(By.css('tbody tr td.typical'));
-    expect(say(cell.nativeElement)).toBe('+$48');
-    expect(cell.injector.get(MatTooltip).message).toBe(
-      'In tests, the typical stock like this ended at +2.4% after 6 months: half did better, half worse. At this size that would be the amount shown.');
+    expect(headings(fixture).slice(1, 5)).toEqual(['Size', 'With your cash', 'Bad case', 'Good case']);
+    expect(fixture.debugElement.queryAll(By.css('tbody td.typical')).length).toBe(0);
+    expect(say(page(fixture).querySelector('.table-scroll')!)).not.toMatch(/typical/i);
   });
 
   // The page is to be compact: a row is one line. "Fit" was a sentence a row, and before that two. Now it is two
@@ -819,16 +816,15 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
   // The owner of the page could not tell what "Size", "Bad case" and "Good case" were from one paragraph of
   // definitions, and the cases were explained only when the pointer rested on them. The first row is worked out in
   // words instead, each line under the name of the column it explains, readable without a pointer.
-  it('works its first row out in words under the table: a line for each of the three numbers, named as its column is', () => {
+  it('works its first row out in words under the table: a line for each of its numbers, named as its column is', () => {
     const fixture = create();
     expect(say(page(fixture).querySelector('.reading h3'))).toBe('For example, the first row: ACME');
-    expect(example(fixture).map(line => line[0])).withContext('the labels are the column headings').toEqual(headings(fixture).filter(it => it !== 'With your cash').slice(1, 5));
+    expect(example(fixture).map(line => line[0])).withContext('the labels are the column headings').toEqual(headings(fixture).filter(it => it !== 'With your cash').slice(1, 4));
     expect(example(fixture)).toEqual([
       ['Size', "$2,013 is 20.1% of what this portfolio is worth today ($10,000). With ACME it would hold 4 stocks; " +
         "this is ACME's share if a bad half-year were to cost the same on each of them."],
       ['Bad case', 'In tests, 1 in 10 stocks marked DIP BUY that swing as much as ACME lost 41% or more after 6 months. ' +
         'On $2,013 that is −$825, within the $2,000 you accept to lose on one stock.'],
-      ['Typical', 'In the same tests the typical one ended at +2.4%: +$48. Half did better, half worse.'],
       ['Good case', 'In the same tests, 1 in 10 gained 85% or more: +$1,711.'],
     ]);
   });
@@ -885,7 +881,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
 
   it('has no columns about fit for a portfolio that holds nothing: there is nothing to be like', () => {
     const fixture = create({recommendations: [{...ACME, fit: undefined}, {...ZED, fit: undefined}]});
-    expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case']);
+    expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case']);
     expect(notes(fixture)).toEqual([SIZE_RULES]);
   });
 
@@ -977,7 +973,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     it('lists a stock that is owned and can be added to after the new ones, as a row of the same table', () => {
       const fixture = create({additions: [MORE_CCC]});
       expect(say(page(fixture).querySelector('p.lead'))).toBe(couldAddLead(2, 'Brokerage', 1));
-      expect(rows(fixture)[2]).toEqual(['CCC held', 'add 4.0% $400', '', '−$124', '$0', '+$224', 'You own $3,000 of it today.']);
+      expect(rows(fixture)[2]).toEqual(['CCC held', 'add 4.0% $400', '', '−$124', '+$224', 'You own $3,000 of it today.']);
       expect(rows(fixture).map(row => row[0])).toEqual(['ACME', 'ZED', 'CCC held']);
     });
 
@@ -1018,7 +1014,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       expect(page(fixture).querySelector('p.empty')).toBeNull();
       // Its last column says what is held of each. The note about sectors and how prices move together would
       // describe something this table does not show.
-      expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+      expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
       expect(notes(fixture)).toEqual([SIZE_RULES]);
     });
 
@@ -1029,7 +1025,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       ]);
       expect(boxes(fixture).map(box => box.checked)).toEqual([false, false, false]);
       expect(say(page(fixture).querySelector('p.hint'))).toBe(tickHint(1000));
-      expect(headings(fixture)).withContext('the column of the second amount is there from the start, empty: a column that arrives with the first tick moves the others').toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+      expect(headings(fixture)).withContext('the column of the second amount is there from the start, empty: a column that arrives with the first tick moves the others').toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
       expect(splitSays(fixture)).toEqual([]);
     });
 
@@ -1057,7 +1053,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
     it('shows in the row of a ticked stock what the cash gives it, and under the table what the purchase would do', () => {
       const fixture = create();
       tick(fixture, 'ACME');
-      expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+      expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
       expect(rows(fixture).map(row => row[2])).withContext('the ticked row, and the one that is not').toEqual(['$1,000', '']);
       expect(say(page(fixture).querySelector('.split h3'))).toBe('With your cash');
       expect(splitSays(fixture)).toEqual([ONE_SHORT, 'You would hold 4 stocks instead of 3.', BAD_CASE, CASH_SOURCE]);
@@ -1085,7 +1081,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       const fixture = create();
       tick(fixture, 'ACME');
       tick(fixture, 'ACME');
-      expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+      expect(headings(fixture)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
       expect(splitSays(fixture)).toEqual([]);
     });
 
@@ -1309,27 +1305,27 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
 
     // The owner's word, after a review: a ticked row said "With your cash $1,000" beside a bad and a good case still
     // worked out for its whole size of $2,013. In a ticked row that gets an amount, the three cases are for that amount.
-    it('works the three cases of a ticked row out for the amount the cash would buy, and says so at the pointer', () => {
+    it('works the two cases of a ticked row out for the amount the cash would buy, and says so at the pointer', () => {
       const fixture = create();
-      const cases = () => rows(fixture).map(row => row.slice(3, 6));
-      expect(cases()).toEqual([['−$825', '+$48', '+$1,711'], ['−$378', '−$1', '+$683']]);
+      const cases = () => rows(fixture).map(row => row.slice(3, 5));
+      expect(cases()).toEqual([['−$825', '+$1,711'], ['−$378', '+$683']]);
       tick(fixture, 'ACME');
-      // $1,000 of a volatile stock: 41% lost, +2.4% typical, 85% gained.
-      expect(cases()).withContext('the ticked row, and the one that is not').toEqual([['−$410', '+$24', '+$850'], ['−$378', '−$1', '+$683']]);
+      // $1,000 of a volatile stock: 41% lost, 85% gained.
+      expect(cases()).withContext('the ticked row, and the one that is not').toEqual([['−$410', '+$850'], ['−$378', '+$683']]);
       const ticked = fixture.debugElement.query(By.css('tbody tr[data-row="ACME"]'));
-      expect(ticked.queryAll(By.css('td.for-cash')).length).withContext('the three cells are marked as being for the cash').toBe(3);
-      expect(ticked.query(By.css('td.typical')).injector.get(MatTooltip).message).toBe(
-        'In tests, the typical stock like this ended at +2.4% after 6 months: half did better, half worse. ' +
+      expect(ticked.queryAll(By.css('td.for-cash')).length).withContext('the two cells are marked as being for the cash').toBe(2);
+      expect(ticked.query(By.css('td.good')).injector.get(MatTooltip).message).toBe(
+        'In tests, 1 in 10 stocks like this gained 85% or more after 6 months. ' +
         'On the $1,000 the money would buy, that would be the amount shown.');
       expect(fixture.debugElement.queryAll(By.css('tbody tr[data-row="ZED"] td.for-cash')).length).toBe(0);
       tick(fixture, 'ACME');
-      expect(cases()).withContext('unticked again: for its size').toEqual([['−$825', '+$48', '+$1,711'], ['−$378', '−$1', '+$683']]);
+      expect(cases()).withContext('unticked again: for its size').toEqual([['−$825', '+$1,711'], ['−$378', '+$683']]);
     });
 
     it('leaves the cases of a ticked row that gets nothing as they are: for its size', () => {
       const fixture = create({cash: undefined});
       tick(fixture, 'ACME');
-      expect(rows(fixture)[0].slice(3, 6)).toEqual(['−$825', '+$48', '+$1,711']);
+      expect(rows(fixture)[0].slice(3, 5)).toEqual(['−$825', '+$1,711']);
       expect(page(fixture).querySelectorAll('td.for-cash').length).toBe(0);
     });
 
@@ -1470,7 +1466,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
         expect(page(fixture).querySelector('p.hint')).toBeNull();
         expect(fixture.componentInstance.hint).withContext('the hint says what is split').toBe(tickHint(4000, 1780.49));
         // The money is no longer the cash alone: the column and the heading over the lines say "the money".
-        expect(headings(fixture)).toEqual(['Stock', 'Size', 'With the money', 'Bad case', 'Typical', 'Good case', 'Sector (you own)', 'Moves with yours']);
+        expect(headings(fixture)).toEqual(['Stock', 'Size', 'With the money', 'Bad case', 'Good case', 'Sector (you own)', 'Moves with yours']);
         expect(say(page(fixture).querySelector('.split h3'))).toBe('With the money');
         expect(splitSays(fixture)).toEqual([
           'The one you ticked is $1,220 short of its size. Your $5,780 (your cash and what selling would free) covers all of it, ' +
@@ -1686,7 +1682,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       // A paragraph above the table said it a third time and pushed the table three lines down.
       expect(page(fixture).querySelector('p.hint.record')).toBeNull();
       expect(rows(fixture)[0]).withContext('the cells of a row are as they were').toEqual(
-        ['ACME', '20.1% $2,013', '', '−$825', '+$48', '+$1,711', 'Technology (2)', 'AAA']);
+        ['ACME', '20.1% $2,013', '', '−$825', '+$1,711', 'Technology (2)', 'AAA']);
     });
 
     it('has no "Add" until the page knows today\'s prices, and none for a stock without one', () => {
@@ -1708,7 +1704,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
       expect(form.dollars).toBe(2012.99);
       expect(form.shares).toBe(40.2598);
       expect(addButtons(fixture)[0].getAttribute('aria-expanded')).toBe('true');
-      expect(page(fixture).querySelector('tr.form-row td')!.getAttribute('colspan')).withContext('across the whole table').toBe('10');
+      expect(page(fixture).querySelector('tr.form-row td')!.getAttribute('colspan')).withContext('across the whole table').toBe('9');
     });
 
     // Found by a review of the page: "Add" on a second row closed the first row's form and dropped what was typed
@@ -1814,7 +1810,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
         const fixture = withPrices();
         const order = () => Array.from(page(fixture).querySelectorAll('tbody tr[data-row]')).map(row => row.getAttribute('data-row'));
         const heading = (name: string) => Array.from(page(fixture).querySelectorAll<HTMLButtonElement>('.table-scroll thead th button')).find(it => say(it) === name)!;
-        expect(Array.from(page(fixture).querySelectorAll('.table-scroll thead th button')).map(say).slice(0, 6)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Typical', 'Good case']);
+        expect(Array.from(page(fixture).querySelectorAll('.table-scroll thead th button')).map(say).slice(0, 5)).toEqual(['Stock', 'Size', 'With your cash', 'Bad case', 'Good case']);
         heading('Size').click();
         fixture.detectChanges();
         expect(order()).withContext('ACME is sized 20.1%, ZED 12.2%').toEqual(['ACME', 'ZED']);
@@ -2006,7 +2002,7 @@ describe('CouldAddComponent ("Could add": the stocks marked DIP BUY, each sized 
         expect(page(fixture).querySelector('tfoot')).withContext('the foot of the table is there for the form only').toBeNull();
         batchButton(fixture)!.click();
         fixture.detectChanges();
-        expect(page(fixture).querySelector('tfoot td')!.getAttribute('colspan')).withContext('the form: across the whole table').toBe('10');
+        expect(page(fixture).querySelector('tfoot td')!.getAttribute('colspan')).withContext('the form: across the whole table').toBe('9');
         expect(page(fixture).querySelectorAll('button.batch').length).toBe(1);
       });
 

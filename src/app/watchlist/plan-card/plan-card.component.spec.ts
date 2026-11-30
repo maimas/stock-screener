@@ -73,20 +73,21 @@ describe('PlanCardComponent: what the plan did in its test, as figures', () => {
   }
   const said = (el?: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('shows the same strip as the Watchlist: of what, then six figures with their names, the risk among them', () => {
+  it('shows the same strip as the Watchlist: of what, then five figures with their names, the risk among them', () => {
     const el = shown(), strip = testedStrip();
     expect(said(el.querySelector('.record .tested-title'))).toBe(strip.title);
     expect(strip.title).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
     const figures = Array.from(el.querySelectorAll('.record dl.facts > div'));
     expect(figures.map(it => [said(it.querySelector('dt')), said(it.querySelector('dd'))])).toEqual(strip.figures.map(it => [it.label, it.value]));
-    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP BUY, on average', 'DIP BUY, the typical one', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
-    expect(figures.map(it => it.classList.contains('risk'))).withContext('the loss is one of the figures, and marked as the risk').toEqual([false, false, false, false, false, true]);
+    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP BUY, on average', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+    expect(figures.map(it => it.classList.contains('risk'))).withContext('the loss is one of the figures, and marked as the risk').toEqual([false, false, false, false, true]);
   });
 
-  // At a 1,100 window five figures stood on the first line and the risk alone on the second: the six stand on one
-  // line where they fit, and as two rows of three where they do not (as "Dip candidates" sets the same strip).
-  for (const [width, rows] of [[1400, [6]], [1000, [3, 3]], [720, [3, 3]]] as const) {
-    it(`sets the six figures as ${rows.join(' and ')} in a box of ${width}px`, () => {
+  // At a 1,100 window five figures stood on the first line and the risk alone on the second: the figures stand on one
+  // line where they fit, and in rows of three where they do not (as "Dip candidates" sets the same strip). Five since
+  // the owner had "the typical one" taken out (2026-11-29): the comparison with the market on the first row.
+  for (const [width, rows] of [[1400, [5]], [1000, [3, 2]], [720, [3, 2]]] as const) {
+    it(`sets the five figures as ${rows.join(' and ')} in a box of ${width}px`, () => {
       const el = shown();
       el.style.display = 'block';
       el.style.width = `${width}px`;

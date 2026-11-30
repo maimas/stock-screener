@@ -220,8 +220,6 @@
             <button type="button" class="sort has-help" (click)="sortBy('swings', $event)" [matTooltip]="caseHelp.swings" matTooltipClass="multiline-tooltip">{{ caseColumns.swings }}<app-order-place [orders]="orders" column="swings"></app-order-place></button></th>
           <th scope="col" appTipOnFocus class="num group" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')" matTooltip="What a bad half-year could cost. Where an amount comes from shows when you point at it, and in the details of its stock.">
             <button type="button" class="sort" (click)="sortBy('bad', $event)">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
-          <th scope="col" appTipOnFocus class="num" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')" [matTooltip]="typicalHelp">
-            <button type="button" class="sort" (click)="sortBy('typical', $event)">Typical<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
           <th scope="col" appTipOnFocus class="num" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')" matTooltip="What a good half-year could add. Where an amount comes from shows when you point at it, and in the details of its stock.">
             <button type="button" class="sort" (click)="sortBy('good', $event)">Good case<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
           <th scope="col" class="against-head" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')">
@@ -306,7 +304,6 @@
           <td class="num group" [class.over]="row.risk?.overBudget && limitKnown" [matTooltip]="badCaseTooltip(row)" matTooltipClass="multiline-tooltip">
             {{ badCase(row) }}<span class="sub" *ngIf="row.risk?.overBudget && limitKnown"> over your limit</span>
           </td>
-          <td class="num typical" [matTooltip]="typicalCaseTooltip(row)" matTooltipClass="multiline-tooltip">{{ typicalCase(row) }}</td>
           <td class="num" [matTooltip]="goodCaseTooltip(row)" matTooltipClass="multiline-tooltip">{{ goodCase(row) }}</td>
           <td class="against" *ngIf="hasStockCases" [class.speaks]="caseFor(row.symbol)?.against?.length" [matTooltip]="caseFor(row.symbol)?.againstTip || ''" matTooltipClass="multiline-tooltip"><span class="tags">{{ againstText(row.symbol) }}</span><span class="count">{{ againstCount(row.symbol) }}</span></td>
           <td class="num group" *ngIf="allColumns">{{ shareCount(row.view.position.shares) }}</td>
@@ -346,7 +343,6 @@
         <tr class="together">
           <th scope="row" [attr.colspan]="totalsSpan" [matTooltip]="sum.tip" matTooltipClass="multiline-tooltip">{{ sum.label }}<span class="sub" *ngIf="sum.share"> · bad case {{ sum.share }}</span></th>
           <td class="num group">{{ sum.bad }}</td>
-          <td class="num">{{ sum.typical }}</td>
           <td class="num">{{ sum.good }}</td>
           <td *ngIf="totalsRest > 0" [attr.colspan]="totalsRest"></td>
         </tr>
