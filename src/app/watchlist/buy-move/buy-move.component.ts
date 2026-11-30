@@ -40,6 +40,10 @@ const FROM_THE_TOP = new Set<Column>(['symbol', 'watch', 'group']);
 /** A setting of one portfolio's part of the move, changed in the box: the page keeps it with that portfolio. */
 export type MoveSettings = { id: string, planBudgetPercent?: number };
 
+/** Above the form for recording purchases: where its lines come from (a review, 2026-11-29: it said "ticked"). */
+export const FROM_MOVE_INTRO = `Filled in from "${MOVE_TITLE}", at today's prices. Change each to what you bought; ` +
+  'empty the shares of a stock to leave it out.';
+
 /** What the box says about itself, behind its one "How to read this". */
 export const MOVE_ABOUT = 'One buy across the portfolios you count. The picks come from the stocks marked DIP BUY that the ' +
   'Watchlist\'s AI says buy some of (all of them while it was not asked in the past week), scored on how little each moved ' +
@@ -112,6 +116,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   readonly opened = new Set<string>();
   /** The portfolio whose purchases are being recorded, with the form's lines. */
   recording?: { id: string, name: string, lines: PurchaseLine[], cash?: number, keep?: number | null };
+  readonly recordIntro = FROM_MOVE_INTRO;
   really?: { rows: ExposureRow[], funds: string[] };
   scoreboard?: ScoreboardView;
 
@@ -228,9 +233,21 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
 
   /** One amount typed over: every other line keeps the amount it shows; the engine checks them all. */
   setAmount(account: string, symbol: string, event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
+    const field = event.target as HTMLInputElement;
+    const value = Number(field.value);
     const amounts = this.own ?? this.engineAmounts();
-    const amount = Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
+    // Not dollars ("abc", which a number field hands on as nothing) or less than 0: the amount stays, and the part says
+    // why (a review, 2026-11-29: the row went without a word, and only "Back to" brought it back, losing every amount).
+    if (field.validity?.badInput || !Number.isFinite(value) || value < 0) {
+      const was = amounts.find(it => it.account === account && it.symbol === symbol)?.amount ?? 0;
+      field.value = String(was);
+      this.budgetNote = {id: account, text: `${symbol}: an amount is dollars, 0 or more. It stays at ${money(was)}.`};
+      return;
+    }
+    if (this.budgetNote?.id === account) {
+      this.budgetNote = undefined;
+    }
+    const amount = Math.round(value);
     // In place: the rows keep their order, and the keyboard its place (a row moved to the end took the focus with it).
     const at = amounts.findIndex(it => it.account === account && it.symbol === symbol);
     this.own = at < 0 ? [...amounts, {account, symbol, amount}] : amounts.map((it, i) => i === at ? {account, symbol, amount} : it);
@@ -348,6 +365,11 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     this.recording = undefined;
     if (id) {
       this.trades.emit({id, trades});
+      // The part now says what was bought this week: the keyboard goes there, not to the page (a review, 2026-11-29).
+      setTimeout(() => {
+        const part = this.host.nativeElement.querySelector<HTMLElement>(`section.account[data-account="${id}"]`);
+        (part?.querySelector<HTMLElement>('p.bought') ?? part?.querySelector<HTMLElement>('.account-name'))?.focus();
+      });
     }
   }
 

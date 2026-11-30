@@ -36,7 +36,7 @@ import {SignalDetailComponent} from "./signal-detail/signal-detail.component";
 import {BookNotice, PortfolioSettings, PositionsCardComponent, SavedIn} from "./positions-card/positions-card.component";
 import {PositionPanelComponent, Trade} from "./position-panel/position-panel.component";
 import {money, shareCount} from "./format";
-import {Portfolio, Position, withoutPosition, withPosition} from "./positions";
+import {Portfolio, Position, WeekBuy, weekBuysOn, withoutPosition, withPosition} from "./positions";
 import {
   activeOf, addPortfolio, loadBook, parseBook, PortfolioBook, reconcile, removePortfolio, renamePortfolio, saveBook,
   NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive, withSettings
@@ -1402,9 +1402,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /** The holdings and the cash after the trades given, saved in one step, said in one sentence, with one Undo. */
-  private applyTrades(trades: Trade[], text: string, away: boolean, id = activeOf(this.book).id): void {
+  private applyTrades(trades: Trade[], text: string, away: boolean, id = activeOf(this.book).id,
+                      also: (portfolio: Portfolio) => Portfolio = it => it): void {
     const before = this.book;
-    let portfolio: Portfolio = this.portfolioById(id);
+    let portfolio: Portfolio = also(this.portfolioById(id));
     trades.forEach(trade => portfolio = trade.holding ? withPosition(portfolio, trade.holding) : withoutPosition(portfolio, trade.symbol));
     const change = trades.reduce((sum, trade) => sum + trade.cashChange, 0);
     let cashText = portfolio.cash === undefined ? '' : ' Cash was left as it was.';
@@ -1476,12 +1477,26 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** The purchases recorded from one portfolio's part of "This week's buy": saved in that portfolio, with one Undo. */
   recordMoveTrades(recorded: { id: string, trades: Trade[] }): void {
     const {id, trades} = recorded;
-    if (trades.length === 1) {
-      this.recordTrade(trades[0], true, id);
-    } else if (trades.length > 1) {
-      const symbols = trades.map(trade => trade.symbol);
-      this.applyTrades(trades, `Recorded ${trades.length} purchases: ${symbols.slice(0, -1).join(', ')} and ${symbols[symbols.length - 1]}.`, true, id);
+    if (!trades.length) {
+      return;
     }
+    // Kept as this week's buys, in the same step (one Undo): the box then neither proposes them again nor gives the
+    // loss budget again (a review, 2026-11-29). What a purchase spent is the cost it added to the holding.
+    const held = this.portfolioById(id).positions;
+    const buys: WeekBuy[] = trades.flatMap(trade => {
+      const was = held[trade.symbol];
+      const dollars = trade.holding ? Math.round((trade.holding.shares * trade.holding.price - (was ? was.shares * was.price : 0)) * 100) / 100 : 0;
+      return dollars > 0 ? [{symbol: trade.symbol, dollars, day: this.today}] : [];
+    });
+    const withBuys = (portfolio: Portfolio): Portfolio => {
+      const {weekBuys, ...rest} = portfolio;
+      const kept = [...weekBuysOn(weekBuys, this.today), ...buys];
+      return kept.length ? {...rest, weekBuys: kept} : rest;
+    };
+    const symbols = trades.map(trade => trade.symbol);
+    const text = trades.length === 1 ? trades[0].text
+      : `Recorded ${trades.length} purchases: ${symbols.slice(0, -1).join(', ')} and ${symbols[symbols.length - 1]}.`;
+    this.applyTrades(trades, text, true, id, withBuys);
   }
 
   selectPortfolio(id: string): void {
@@ -1670,6 +1685,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       id: it.portfolio.id, name: it.portfolio.name, cash: it.portfolio.cash, keep: it.plan.view.reserve?.dollars ?? null,
       ...(it.portfolio.planBudgetPercent !== undefined ? {budgetPercent: it.portfolio.planBudgetPercent} : {}),
       ...(it.plan.sizing ? {sizing: it.plan.sizing} : {}),
+      ...boughtThisWeekOf(it.portfolio, this.today),
       recommendations: it.plan.recommendations,
     }));
     this.movePositions = Object.fromEntries(moving.map(it => [it.portfolio.id, it.portfolio.positions]));
@@ -2336,6 +2352,12 @@ function indexLineOf(market: MarketSnapshot): string {
   }
   const below = Math.max(0, (high - price) / high * 100);
   return below < 0.5 ? 'at its high' : `${below.toFixed(1)}% below its high`;
+}
+
+/** What a portfolio bought this week from "This week's buy", as the box takes it; nothing when it bought nothing. */
+function boughtThisWeekOf(portfolio: Portfolio, today: string): { boughtThisWeek?: { symbol: string, dollars: number }[] } {
+  const buys = weekBuysOn(portfolio.weekBuys, today);
+  return buys.length ? {boughtThisWeek: buys.map(b => ({symbol: b.symbol, dollars: b.dollars}))} : {};
 }
 
 /** The live record as "Dip candidates" shows it: a name, its figures, and the sentence at the pointer. */

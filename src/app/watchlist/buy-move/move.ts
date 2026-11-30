@@ -19,8 +19,8 @@
  * `checkMove` re-checks any amounts (the AI's): cash, limit, loss budget, one share. It flags, it never fixes.
  */
 import {
-  BuyPlan, BuyPlanInput, buildBuyPlan, evaluateAmounts, LIMIT_NAME, money, PlanCandidate, PlanConfig, PlanHolding,
-  PlanMix, signedMoney,
+  Alternative, alternativesOf, BuyPlan, BuyPlanInput, buildBuyPlan, evaluateAmounts, LIMIT_NAME, money, PlanCandidate,
+  PlanConfig, PlanHolding, PlanMix, signedMoney,
 } from '../buy-plan/buy-plan';
 import {correlationMatrix, mixRisk, positionRisk} from '../buy-plan/mix-model';
 
@@ -43,7 +43,15 @@ export type MoveAccount = {
   wholeShares?: boolean
   /** Dollars held of each symbol directly in this portfolio (counted against its limit for one stock). */
   held: Record<string, number>
+  /**
+   * What it bought this week from the move, recorded: their tested bad case is taken from its loss budget for this
+   * week, so that a second purchase in the same week does not get the whole budget again (a review, 2026-11-29).
+   */
+  bought?: MoveBuy[]
 };
+
+/** A purchase of this week: its dollars and its tested bad case in %, when there is one. */
+export type MoveBuy = { symbol: string, amount: number, badPercent?: number };
 
 export type MoveInput = {
   /** The portfolios counted, the one shown first. */
@@ -95,8 +103,12 @@ export type AccountMove = {
   keptWhy: string
   /** Dollars, negative: 1 in 10 half-years end worse than this for this portfolio's lines (Estimate). */
   bad: number
-  /** Dollars: "Loss budget for this purchase". */
+  /** Dollars: "Loss budget for this purchase", less what this week's buys take of it at their tested bad case. */
   budget: number
+  /** What it bought this week, recorded. */
+  bought: MoveBuy[]
+  /** Dollars, negative: this week's buys all at their tested bad case (0 for none). */
+  boughtBad: number
   budgetPercent: number
   limitPercent: number
   wholeShares: boolean
@@ -116,6 +128,8 @@ export type Move = {
   kept: number
   /** The whole move's figures (bad, typical, good, risk shares), across the portfolios. */
   mix: PlanMix
+  /** The same money over the same stocks, split by other rules (none when it buys nothing). */
+  alternatives: Alternative[]
   /** Picks no portfolio could take under its own limit for one stock. */
   unplaced: { symbol: string, why: string }[]
   /** "Buy nothing this week": why, when the move buys nothing. */
@@ -139,7 +153,7 @@ export function buildMove(input: MoveInput): Move {
   const plan = buildBuyPlan(householdInput);
   const nothingWith = (nothing: string, accounts?: AccountMove[], unplaced: Move['unplaced'] = []): Move => ({
     plan, input: householdInput, invested: 0, kept: sum(input.accounts.map(a => Math.max(0, a.cashToUse))), nothing,
-    mix: plan.mix, unplaced,
+    mix: plan.mix, unplaced, alternatives: [],
     accounts: accounts ?? input.accounts.map(a => accountOf(a, [], [], noneWhy(a) || nothing, input)),
   });
   if (!buyers.length) {
@@ -235,6 +249,7 @@ export function buildMove(input: MoveInput): Move {
     plan, input: householdInput, accounts, invested, unplaced,
     kept: sum(accounts.map(a => a.kept)),
     mix: evaluateAmounts(householdInput, totals),
+    alternatives: alternativesOf(householdInput, totals),
   };
 }
 
@@ -267,6 +282,7 @@ export function moveWith(input: MoveInput, base: Move, amounts: MoveAmount[]): M
   return {
     ...base, accounts, invested, kept: sum(accounts.map(a => a.kept)),
     mix: evaluateAmounts(base.input, totals),
+    alternatives: invested < 1 ? [] : alternativesOf(base.input, totals),
     ...(invested < 1 ? {nothing: 'These amounts buy nothing.'} : {nothing: undefined}),
   };
 }
@@ -379,8 +395,18 @@ function accountInput(a: MoveAccount, symbols: string[], input: MoveInput, house
   };
 }
 
-function budgetOf(a: MoveAccount): number {
+/** The loss budget left for this week: the portfolio's, less what this week's buys take of it at their bad case. */
+export function budgetOf(a: MoveAccount): number {
+  return Math.max(0, fullBudgetOf(a) - spentOf(a));
+}
+
+function fullBudgetOf(a: MoveAccount): number {
   return Math.max(0, a.value) * a.budgetPercent / 100;
+}
+
+/** Dollars this week's buys lose all at their tested bad case. */
+function spentOf(a: MoveAccount): number {
+  return sum((a.bought ?? []).map(b => b.amount * (b.badPercent ?? 0) / 100));
 }
 
 function candidateOf(input: MoveInput, symbol: string): PlanCandidate | undefined {
@@ -433,6 +459,9 @@ function noneWhy(a: MoveAccount): string {
   if (!(a.cashToUse > 0)) {
     return a.keep ? `No cash to use: its cash is within the ${money(a.keep)} kept outside stocks.` : 'No cash to use.';
   }
+  if (a.bought?.length && budgetOf(a) < 1) {
+    return 'Its loss budget for this week is taken by what it bought this week.';
+  }
   return '';
 }
 
@@ -445,6 +474,7 @@ function accountOf(a: MoveAccount, lines: MoveLine[], notBought: AccountMove['no
     id: a.id, name: a.name, cashToUse: cash, ...(a.keep ? {keep: a.keep} : {}), lines, invested, kept,
     keptWhy: lines.length ? (kept < 1 ? 'All its cash to use is bought.' : keptWhy ?? '') : none || 'Nothing to buy here.',
     bad: badOf(lines, input), budget: budgetOf(a), budgetPercent: a.budgetPercent, limitPercent: a.limitPercent,
+    bought: a.bought ?? [], boughtBad: -spentOf(a),
     wholeShares: !!a.wholeShares, notBought, ...(lines.length ? {} : {none: none || 'Nothing to buy here.'}),
   };
 }

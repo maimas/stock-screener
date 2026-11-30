@@ -42,6 +42,14 @@ describe('the AI\'s buy move', () => {
     expect(made.body['portfolio']).toBe('p1');
   });
 
+  // What a portfolio bought this week takes its bad case from the loss budget: the AI is told what is left.
+  it('tells the AI the loss budget left after the buys of this week', () => {
+    const base = input();
+    const it = {...base, accounts: [base.accounts[0], {...base.accounts[1], bought: [{symbol: 'ZZZ', amount: 1_000, badPercent: 41}]}]};
+    const made = aiMoveRequestOf(buildMove(it), it, {shown: 'p1', stocks, names, now: NOW})!;
+    expect((made.body['accounts'] as any[])[1].lossBudget).toBe(1_500 - 410);
+  });
+
   it('asks with every stock marked DIP BUY and every figure, the engine\'s lines and its mix', () => {
     const it = input({leaveOut: ['CCC']});
     const move = buildMove(it);

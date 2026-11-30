@@ -968,6 +968,29 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(other.cash).toBe(4400);
     expect(Object.keys(page.portfolio.positions)).toEqual([]);
     expect(page.portfolio.cash).toBe(700);
+    // Kept with that portfolio as this week's buys (a review, 2026-11-29: the box proposed the same buy again), and
+    // handed back to the box; one Undo takes both back.
+    expect(other.weekBuys).toEqual([{symbol: 'ACME', dollars: 500, day: page.today}, {symbol: 'BOLT', dollars: 100, day: page.today}]);
+    page.saveCountWith([first]);
+    fixture.detectChanges();
+    const box = fixture.debugElement.query(By.directive(BuyMoveComponent)).componentInstance as BuyMoveComponent;
+    expect(box.portfolios.find(p => p.id === first)!.boughtThisWeek).toEqual([{symbol: 'ACME', dollars: 500}, {symbol: 'BOLT', dollars: 100}]);
+    expect(box.portfolios.find(p => p.id !== first)!.boughtThisWeek).toBeUndefined();
+  });
+
+  // Added to a stock already held: what this week's buy spent is the cost added, not the whole holding.
+  it('keeps as this week\'s buy only the cost added to a holding, and only buys of the past 7 days', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    page.saveSettings({cash: 5000});
+    const id = page.book.active;
+    page.savePosition({symbol: 'ACME', shares: 10, price: 40, day: '2026-01-05'});
+    page['updateBook']({...page.book, portfolios: page.book.portfolios.map(p => ({...p, weekBuys: [{symbol: 'OLD', dollars: 300, day: '2020-01-01'}]}))});
+    page.recordMoveTrades({id, trades: [
+      {symbol: 'ACME', holding: {symbol: 'ACME', shares: 15, price: 43.333333}, cashChange: -250, text: 'Bought 5 more shares of ACME.'},
+    ]});
+    expect(page.portfolio.weekBuys).withContext('the one of 2020 is gone').toEqual([{symbol: 'ACME', dollars: 250, day: page.today}]);
+    page.undoChange();
+    expect(page.portfolio.weekBuys).toEqual([{symbol: 'OLD', dollars: 300, day: '2020-01-01'}]);
   });
 
   // The box splits only the cash above what the portfolio keeps outside stocks: the page hands it that amount.

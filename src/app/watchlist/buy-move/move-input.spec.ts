@@ -42,6 +42,16 @@ describe('moveInputFor', () => {
     expect(input.owned('CCC')).toBe(0);
   });
 
+  // A review, 2026-11-29: the box proposed again what was just recorded.
+  it('passes on what each portfolio bought this week, with its tested bad case, and offers none of it again', () => {
+    const bought: MovePortfolio = {...second, boughtThisWeek: [{symbol: 'AAA', dollars: 400}, {symbol: 'ZZZ', dollars: 100}]};
+    const input = moveInputFor(sources({portfolios: [first, bought]}));
+    expect(input.accounts[1].bought).toEqual([{symbol: 'AAA', amount: 400, badPercent: 23}, {symbol: 'ZZZ', amount: 100}]);
+    expect(input.accounts[0].bought).toBeUndefined();
+    expect(input.candidates.map(c => c.symbol)).not.toContain('AAA');
+    expect(input.candidates.map(c => c.symbol).sort()).toEqual(['BBB', 'CCC']);
+  });
+
   it('leaves out a portfolio worth nothing, and passes on the owner\'s left out and put back', () => {
     const empty: MovePortfolio = {id: 'p3', name: 'Empty', recommendations: []};
     const input = moveInputFor(sources({portfolios: [first, second, empty], leaveOut: ['CCC'], putBack: ['BBB']}));

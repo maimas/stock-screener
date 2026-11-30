@@ -54,6 +54,9 @@ export function withActive(book: PortfolioBook, portfolio: Portfolio): Portfolio
   if (portfolio.countWith?.length) {
     updated.countWith = portfolio.countWith;
   }
+  if (portfolio.weekBuys?.length) {
+    updated.weekBuys = portfolio.weekBuys;
+  }
   return {...book, portfolios: book.portfolios.map(it => it.id === current.id ? updated : it)};
 }
 

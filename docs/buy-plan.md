@@ -120,6 +120,14 @@ shown; a pretend portfolio is simply not ticked).
 A stock is bought in one portfolio only (a first design split the last pick between two nearly every time, so it
 was dropped). Nothing worth buying, no cash, or no room under the budgets: "Buy nothing this week" with its reason.
 
+**Bought this week.** What is recorded from the box ("Add these to ...") is kept with that portfolio for 7 days
+(`weekBuys`, with the dollars each purchase added and the day). While it counts, the stock is not offered again in
+any portfolio, and its tested bad case (all at it, plainly summed) is taken from that portfolio's loss budget for
+the week, so that a second purchase in the same week does not get the whole budget again. The part says so
+("Bought this week: ABCD $250 and EFGH $262. At their tested bad case −$163, taken from its loss budget for this
+week."), and the AI is told the budget left. Before this (a review, 2026-11-29) the box proposed the same buy again
+right after it was recorded.
+
 Amounts from elsewhere, the owner's typed or the AI's, are shown as given in the portfolio given (`moveWith`), and
 `checkMove` says what each breaks: more than the cash, over the limit for one stock, over the loss budget, under one
 share, a stock not among the candidates, the same stock in two portfolios. They are flagged, never fixed.
@@ -128,8 +136,11 @@ share, a stock not among the candidates, the same stock in two portfolios. They 
 stock's details (one name per fact). "Against" on the row gathers what speaks against the pick: a case beyond what
 the tests saw, results within 21 days (an event risk), a plan step against buying more of it.
 
-**Other ways to split the same money**, with the same figures: the app's split (each stock's own bad case costs the
-same), equal dollars, by own swings, one bet per group, and the owner's own amounts once they type any.
+**Other ways to split the same money**: the move shown first ("The engine's split", "The AI's split" or "Your
+amounts"), with the headline's own figures; then the same money over the same stocks as "Could add" sizes (each
+stock's own bad case costs the same), equal dollars, by own swings and one bet per group (`alternativesOf`). It was
+the plan's for every portfolio together, whose bad case differed from the headline's (a review, 2026-11-29). The
+shadow books keep the plan's own alternatives, named as before.
 
 ## Fund look-through (`look-through.ts`)
 

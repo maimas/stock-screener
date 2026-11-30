@@ -168,6 +168,41 @@ describe('buildMove', () => {
     });
   });
 
+  // A review, 2026-11-29: once a purchase was recorded, the box proposed the same buy again, with a fresh loss budget.
+  describe('bought this week', () => {
+    it('takes the bad case of what a portfolio bought this week from its loss budget, and lists what it bought', () => {
+      const bought = {...two, bought: [{symbol: 'EEE', amount: 1_000, badPercent: 41}, {symbol: 'FFF', amount: 500, badPercent: 23}]};
+      const move = buildMove(input({accounts: [one, bought]}));
+      const second = move.accounts[1];
+      expect(second.budget).withContext('5% of $30,000 less $410 and $115').toBeCloseTo(1_500 - 410 - 115, 6);
+      expect(second.bought).toEqual([{symbol: 'EEE', amount: 1_000, badPercent: 41}, {symbol: 'FFF', amount: 500, badPercent: 23}]);
+      expect(second.boughtBad).toBeCloseTo(-525, 6);
+      expect(-second.bad).toBeLessThanOrEqual(second.budget + 1);
+      expect(move.accounts[0].bought).toEqual([]);
+    });
+
+    it('buys nothing more in a portfolio whose loss budget this week\'s buys have taken, and says so', () => {
+      const spent = {...two, bought: [{symbol: 'EEE', amount: 4_000, badPercent: 41}]};
+      const move = buildMove(input({accounts: [one, spent]}));
+      expect(move.accounts[1].budget).toBe(0);
+      expect(move.accounts[1].lines).toEqual([]);
+      expect(move.accounts[1].none).toBe('Its loss budget for this week is taken by what it bought this week.');
+      expect(move.accounts[0].lines.length).toBeGreaterThan(0);
+    });
+  });
+
+  // A review, 2026-11-29: "Other ways to split" gave the plan's bad case for all the portfolios together, not the
+  // headline's. The other ways split the move's own money over the move's own stocks.
+  it('splits the move\'s own money over its own stocks for the other ways to split', () => {
+    const move = buildMove(input());
+    const bought = linesOf(move).map(l => l.symbol).sort();
+    expect(move.alternatives.length).toBeGreaterThan(0);
+    move.alternatives.filter(a => a.name !== 'The market fund').forEach(a => {
+      expect(Object.keys(a.amounts).sort()).withContext(a.name).toEqual(bought);
+      expect(Object.values(a.amounts).reduce((x, y) => x + y, 0)).withContext(a.name).toBeCloseTo(move.invested, -1);
+    });
+  });
+
   it('counts what every portfolio holds when it scores a stock', () => {
     const owned = (s: string) => s === 'AAA' ? 20_000 : 0;
     const move = buildMove(input({owned}));

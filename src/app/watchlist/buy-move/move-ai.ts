@@ -9,6 +9,7 @@
 import type {Stock} from '../../api/microsoft-money.service';
 import {money} from '../buy-plan/buy-plan';
 import {factsFor, FactsContext, shortDay, viewFailureText} from '../claude-view';
+import {budgetOf} from './move';
 import type {Move, MoveAmount, MoveInput} from './move';
 
 /** What asking for the AI's move came to: started, another run is going, no Claude Code here, or refused. */
@@ -76,7 +77,8 @@ export function aiMoveRequestOf(engine: Move, input: MoveInput, s: AiRequestSour
     return {
       id: a.id, value,
       cashToUse: Math.min(value, Math.max(0, Math.round(a.cashToUse))),
-      lossBudget: Math.min(value, Math.round(Math.max(0, a.value) * a.budgetPercent / 100)),
+      // What is left of it this week: the buys of this week take their bad case from it.
+      lossBudget: Math.min(value, Math.round(budgetOf(a))),
       ...(a.limitPercent > 0 && a.limitPercent <= 100 ? {limitPercent: a.limitPercent} : {}),
       ...(a.wholeShares ? {wholeShares: true} : {}),
       holdings: Object.entries(a.held).filter(([, dollars]) => dollars > 0).sort((x, y) => y[1] - x[1]).slice(0, MOST.holdings)

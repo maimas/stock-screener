@@ -13,6 +13,18 @@ export type Position = {
   day?: string
 };
 
+/** A purchase recorded from "This week's buy": what it cost, and the day it was recorded. */
+export type WeekBuy = { symbol: string, dollars: number, day: string };
+
+/** How long a purchase recorded from "This week's buy" counts as this week's. */
+export const WEEK_DAYS = 7;
+
+/** The purchases of the past `WEEK_DAYS` days, today's included; none for none. */
+export function weekBuysOn(buys: WeekBuy[] | undefined, today: string): WeekBuy[] {
+  const from = new Date(Date.parse(`${today}T12:00:00Z`) - (WEEK_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
+  return (buys ?? []).filter(b => b.day >= from && b.day <= today);
+}
+
 export type Portfolio = {
   v: 1
   /** Cash held beside the positions, in dollars. The portfolio value is the positions at today's prices plus this. */
@@ -33,6 +45,11 @@ export type Portfolio = {
   planBudgetPercent?: number
   /** The ids of the owner's other portfolios whose holdings the Buy plan counts as owned too. None until ticked. */
   countWith?: string[]
+  /**
+   * The purchases recorded from "This week's buy" in the past days, so that the box neither proposes them again nor
+   * spends their part of the loss budget twice (a review, 2026-11-29). None until one is recorded.
+   */
+  weekBuys?: WeekBuy[]
   /** Only in files written before portfolios had names; the save time now belongs to the whole book. */
   savedAt?: string
   positions: Record<string, Position>
@@ -235,6 +252,12 @@ export function parsePortfolio(text: string): Portfolio | undefined {
     }
   }
   // "Whole shares only" was kept here until the owner found it not needed (2026-11-29): a file with it is read without it.
+  if (Array.isArray(raw.weekBuys)) {
+    const buys: WeekBuy[] = raw.weekBuys.filter(isWeekBuy).map((b: WeekBuy) => ({symbol: b.symbol, dollars: b.dollars, day: b.day}));
+    if (buys.length) {
+      portfolio.weekBuys = buys;
+    }
+  }
   if (typeof raw.savedAt === 'string' && !isNaN(Date.parse(raw.savedAt))) {
     portfolio.savedAt = raw.savedAt;
   }
@@ -267,4 +290,11 @@ const DAY_MS = 86_400_000;
 /** A number without the dust that adding fractions leaves (0.1 + 0.2), kept to as many decimals as are shown. */
 function tidy(value: number, decimals: number): number {
   return Number(value.toFixed(decimals));
+}
+
+/** A purchase of this week as a file may hold it: an odd one is dropped, never the file. */
+function isWeekBuy(it: unknown): it is WeekBuy {
+  const b = it as Partial<WeekBuy> | null;
+  return !!b && typeof b === 'object' && typeof b.symbol === 'string' && b.symbol.trim() !== '' && isPositive(b.dollars)
+    && typeof b.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.day) && !isNaN(Date.parse(b.day));
 }

@@ -23,6 +23,8 @@ export type MovePortfolio = {
   sizing?: SizingInput
   /** The stocks marked DIP BUY it does not hold. */
   recommendations: Recommendation[]
+  /** What it bought this week from "This week's buy", recorded: not offered again, and taken from its loss budget. */
+  boughtThisWeek?: { symbol: string, dollars: number }[]
 };
 
 export type MoveSources = {
@@ -78,6 +80,11 @@ export function togetherOf(s: MoveSources): PlanSources {
 export function moveInputFor(s: MoveSources): MoveInput {
   const counted = countedOf(s);
   const plan = planInputFor(togetherOf(s));
+  // What a portfolio bought this week is not offered again this week, in any portfolio (a review, 2026-11-29: the box
+  // proposed what had just been recorded).
+  const boughtNow = new Set(counted.flatMap(p => (p.boughtThisWeek ?? []).map(b => b.symbol)));
+  const badOf = (p: MovePortfolio & { sizing: SizingInput }, symbol: string): number | undefined =>
+    p.sizing.holdings.find(h => h.symbol === symbol)?.cases?.lossPercent ?? plan.candidates.find(c => c.symbol === symbol)?.cases.bad;
   const prices: Record<string, number> = {};
   plan.candidates.forEach(c => {
     const price = s.stocks.get(c.symbol)?.quote?.price;
@@ -96,9 +103,13 @@ export function moveInputFor(s: MoveSources): MoveInput {
         // Parts of a share everywhere: "Whole shares only" is not needed here (the owner, 2026-11-29).
         limitPercent: p.sizing.limitPercent,
         held: Object.fromEntries(p.sizing.holdings.map(h => [h.symbol, h.value])),
+        ...(p.boughtThisWeek?.length ? {bought: p.boughtThisWeek.map(b => {
+          const badPercent = badOf(p, b.symbol);
+          return {symbol: b.symbol, amount: b.dollars, ...(badPercent !== undefined ? {badPercent} : {})};
+        })} : {}),
       };
     }),
-    candidates: plan.candidates.map(c => {
+    candidates: plan.candidates.filter(c => !boughtNow.has(c.symbol)).map(c => {
       const {held: _held, ...rest} = c;
       return rest;
     }),

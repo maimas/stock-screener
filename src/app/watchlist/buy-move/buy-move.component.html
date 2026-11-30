@@ -72,6 +72,7 @@
               </dl>
               <button type="button" class="add-these" *ngIf="a.rows.length && recording?.id !== a.id" (click)="record(a)">Add these to {{ a.name }}</button>
             </div>
+            <p class="bought" tabindex="-1" *ngIf="a.bought">{{ a.bought }}</p>
             <p class="budget-note" role="status" *ngIf="budgetNote?.id === a.id">{{ budgetNote?.text }}</p>
             <p class="none" *ngIf="a.none">{{ a.none }}</p>
 
@@ -145,7 +146,7 @@
             <p class="not-bought" *ngFor="let n of a.notBought">{{ n }}</p>
             <p class="other-buys" *ngIf="a.otherBuys">{{ a.otherBuys }}</p>
             <p class="part-share" *ngIf="a.partShare">{{ a.partShare }}</p>
-            <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name"
+            <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name" [intro]="recordIntro"
                                 (trades)="recorded($event)" (cancel)="recording = undefined"></app-purchases-form>
           </section>
 

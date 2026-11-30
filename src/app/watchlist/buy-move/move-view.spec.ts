@@ -68,6 +68,29 @@ describe('moveViewOf', () => {
     expect(part.sharesTip).toMatch(/^0\.\d\d shares at today's \$[\d,]+\. Less than one share: it takes a broker that sells parts of a share\.$/);
   });
 
+  // A review, 2026-11-29: once recorded, the box said nothing of it and proposed the same buy again.
+  it('says what a portfolio bought this week and how much of its loss budget that took', () => {
+    const bought = {...two, bought: [{symbol: 'EEE', amount: 250, badPercent: 41}, {symbol: 'FFF', amount: 262, badPercent: 23}]};
+    const view = moveViewOf(buildMove(input({accounts: [one, bought]})), {flags: []});
+    expect(view.accounts[1].bought).toBe('Bought this week: EEE $250 and FFF $262. At their tested bad case −$163, taken from its loss ' +
+      'budget for this week.');
+    expect(view.accounts[0].bought).toBeUndefined();
+  });
+
+  // A review, 2026-11-29: two bad cases for the same buy in one box, and "App's split" beside "the engine's split".
+  it('opens the other ways to split with the move shown, the same figures as the headline, then the others by name', () => {
+    const move = buildMove(input());
+    const view = moveViewOf(move, {flags: []});
+    const first = view.alternatives[0];
+    expect(first.name).toBe('The engine\'s split');
+    expect(first.plan).toBeTrue();
+    expect(view.risk!.text).toContain(`Bad case ${first.bad} in all`);
+    expect(view.risk!.also!.text).toBe(`All at their bad case ${first.plainBad}`);
+    expect(view.alternatives.map(a => a.name)).toContain('As "Could add" sizes');
+    expect(view.alternatives.map(a => a.name)).not.toContain('App\'s split');
+    expect(view.alternatives.map(a => a.name)).not.toContain('This plan');
+  });
+
   it('says "Buy nothing this week" with its reason', () => {
     const watched = candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: 'too early', day: '2026-11-27'}}));
     const view = moveViewOf(buildMove(input({candidates: watched})), {flags: []});

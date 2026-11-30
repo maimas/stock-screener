@@ -80,6 +80,10 @@ describe('withActive', () => {
     expect(activeOf(plan).countWith).toEqual(['p2']);
     expect(activeOf(withActive(plan, {v: 1, positions: {NVDA}})).planBudgetPercent).toBeUndefined();
     expect(activeOf(withActive(plan, {v: 1, positions: {NVDA}})).countWith).toBeUndefined();
+    // And what was bought from "This week's buy" this week.
+    const weekBuys = [{symbol: 'NVDA', dollars: 250, day: '2026-11-29'}];
+    expect(activeOf(withActive(before, {v: 1, weekBuys, positions: {NVDA}})).weekBuys).toEqual(weekBuys);
+    expect(activeOf(withActive(before, {v: 1, weekBuys: [], positions: {NVDA}})).weekBuys).toBeUndefined();
   });
 });
 

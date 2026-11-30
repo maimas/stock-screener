@@ -201,6 +201,10 @@ its limits: [This week's buy](buy-plan.md).
   % of that portfolio) and "Add these to Practice" (the form for several purchases, filled in: it records what you
   bought at your broker; nothing is bought here). No "Whole shares only": the owner found it not needed there
   (2026-11-29); an amount under one share says at the pointer that it takes a broker selling parts of a share.
+- Once recorded: "Bought this week: ABCD $250 and EFGH $262. At their tested bad case −$163, taken from its loss
+  budget for this week." in that part (the keyboard lands on it); those stocks are not offered again for 7 days, and
+  the portfolio's loss budget for the week is what is left. A typed amount that is not 0 or more dollars stays as
+  it was, and the part says why.
 - A row a pick in that part: the stock (its name at the pointer), Buy (a field: typing an amount works out the
   figures of your own amounts; "Back to the AI's move" or "Back to the engine's split" undoes it), the other move's
   amount once the AI answered, Shares, Why (one short reason, "more" for the rest), Against (what speaks against
@@ -211,8 +215,8 @@ its limits: [This week's buy](buy-plan.md).
   figure with its reason at the pointer and on focus, by the names the stock's details use.
 - Under the parts: each stock you left out ("You left out CCC." with "Put back").
 - Beside them, folded: "Not in the buy" (every stock not bought, with its reason, and "Put back" where you left it
-  out), "Other ways to split the same money" (the same picks under the app's split, equal dollars, by own swings and
-  one bet per group, with the same figures), "What you really own" (the largest shares with funds opened up into
+  out), "Other ways to split the same money" (the move shown first, with the headline's figures; then the same money
+  over the same stocks as "Could add" sizes, equal dollars, by own swings and one bet per group), "What you really own" (the largest shares with funds opened up into
   their ten largest holdings, now and after this buy), "Rule scoreboard" (how each way of buying did in the shadow
   books, "too early" until 8 weeks are judged), and "How to read this".
 
@@ -220,7 +224,7 @@ Where the move and the tested plan disagree, "What you own" says so in the stock
 this week"), the move's reason in its tooltip. The BUY line of "Your plan today" names this box ("15 stocks could be
 added: "Could add" sizes each, "This week's buy" picks.").
 
-Kept with each portfolio: its loss budget and the portfolios ticked to count. Not saved: the
+Kept with each portfolio: its loss budget, the portfolios ticked to count, and this week's buys (7 days). Not saved: the
 stocks left out, the amounts typed and which move is in use; the AI's answers are kept on the server (below).
 
 ## What could be added: every marked stock, sized for the portfolio

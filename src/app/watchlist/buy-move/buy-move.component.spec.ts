@@ -1,4 +1,4 @@
-import {ComponentFixture, TestBed} from "@angular/core/testing";
+import {ComponentFixture, fakeAsync, TestBed, tick} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {provideHttpClient} from "@angular/common/http";
 import {HttpTestingController, provideHttpClientTesting} from "@angular/common/http/testing";
@@ -71,7 +71,7 @@ describe('BuyMoveComponent', () => {
     });
     const symbols = all('table.lines tbody tr:not(.angles-row) th').map(it => it.textContent?.trim());
     expect(new Set(symbols).size).withContext('a stock in one portfolio only').toBe(symbols.length);
-    all('section.account[data-account="p2"] td.shares span').forEach(s => expect(s.textContent).toMatch(/^\d+$/));
+    all('td.shares span').forEach(s => expect(s.textContent).toMatch(/^\d+(\.\d\d)?$/));
     all('td.why').forEach(why => expect(why.textContent!.trim().length).toBeGreaterThan(5));
   });
 
@@ -102,6 +102,29 @@ describe('BuyMoveComponent', () => {
     toggle.click();
     fixture.detectChanges();
     expect(host().querySelector(`#${toggle.getAttribute('aria-controls')}`)).toBeNull();
+  });
+
+  // A review, 2026-11-29: "-300" or "abc" took the row away without a word, and only "Back to the engine's split"
+  // (losing every amount typed) brought it back. The amount stays as it was, and the part says why.
+  it('keeps the amount and says why when what is typed is not 0 or more dollars', () => {
+    const before = all('section.account[data-account="p2"] tbody tr:not(.angles-row) th').map(it => it.textContent!.trim());
+    const input = all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement;
+    const was = input.value;
+    input.value = '-300';
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(all('section.account[data-account="p2"] tbody tr:not(.angles-row) th').map(it => it.textContent!.trim())).toEqual(before);
+    expect((all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement).value).toBe(was);
+    expect(all('section.account[data-account="p2"] p.budget-note')[0].textContent)
+      .toBe(`${before[0]}: an amount is dollars, 0 or more. It stays at $${Number(was).toLocaleString('en-US')}.`);
+    expect(text()).not.toContain('Figures of your amounts.');
+  });
+
+  it('says that the purchases form is filled in from this week\'s buy', () => {
+    all('section.account[data-account="p2"] button.add-these')[0].click();
+    fixture.detectChanges();
+    expect(all('app-purchases-form')[0].textContent).toContain('Filled in from "This week\'s buy", at today\'s prices.');
+    expect(all('app-purchases-form')[0].textContent).not.toContain('ticked');
   });
 
   it('checks an amount typed over and says what it breaks, without changing it', () => {
@@ -150,6 +173,24 @@ describe('BuyMoveComponent', () => {
     box.recorded([]);
     expect(got).toEqual([{id: 'p2', trades: []} as any]);
   });
+
+  // A review, 2026-11-29: after "Record these purchases" the box proposed the same buy again, the notice stood in
+  // another box, and the keyboard fell to the page. The part says what was bought, and the keyboard lands there.
+  it('says in a portfolio\'s part what it bought this week, proposes none of it again, and puts the keyboard there', fakeAsync(() => {
+    all('section.account[data-account="p2"] button.add-these')[0].click();
+    fixture.detectChanges();
+    const symbols = all('section.account[data-account="p2"] table.lines tbody tr:not(.angles-row) th').map(it => it.textContent!.trim());
+    expect(symbols.length).toBeGreaterThan(0);
+    box.recorded([]);
+    show([first, {...second, cash: 1_000, boughtThisWeek: symbols.map(symbol => ({symbol, dollars: 300}))}]);
+    tick();
+    const bought = all('section.account[data-account="p2"] p.bought')[0];
+    expect(bought.textContent).toMatch(/^Bought this week: /);
+    symbols.forEach(symbol => expect(bought.textContent).toContain(`${symbol} $300`));
+    expect(document.activeElement).toBe(bought);
+    const now = all('table.lines tbody tr:not(.angles-row) th').map(it => it.textContent!.trim());
+    symbols.forEach(symbol => expect(now).withContext(symbol).not.toContain(symbol));
+  }));
 
   it('says "Buy nothing this week" with its reason when no portfolio has cash', () => {
     show([{...first, cash: 0}, {...second, cash: 0}]);

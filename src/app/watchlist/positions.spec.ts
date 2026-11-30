@@ -180,6 +180,16 @@ describe('parsePortfolio (reading an exported or stored file)', () => {
 
   // "Whole shares only" was a setting of "This week's buy" until the owner found it not needed there (2026-11-29). A
   // file saved with it is read without it, never refused.
+  // What was bought from "This week's buy" in the past days, so that the box does not propose it again.
+  it('reads the week\'s buys, and drops any odd one without refusing the file', () => {
+    const weekBuys = [{symbol: 'ABCD', dollars: 250, day: '2026-11-29'}, {symbol: 'EFGH', dollars: 262.5, day: '2026-11-28'}];
+    expect(parsePortfolio(JSON.stringify({...good, weekBuys}))).toEqual({...good, weekBuys} as Portfolio);
+    const odd = [...weekBuys, {symbol: '', dollars: 1, day: '2026-11-29'}, {symbol: 'X', dollars: -1, day: '2026-11-29'},
+      {symbol: 'Y', dollars: 5, day: 'soon'}, 'Z', null];
+    expect(parsePortfolio(JSON.stringify({...good, weekBuys: odd}))).toEqual({...good, weekBuys} as Portfolio);
+    expect(parsePortfolio(JSON.stringify({...good, weekBuys: 'no'}))).toEqual(good as Portfolio);
+  });
+
   it('drops "whole shares only", once a setting, without refusing the file', () => {
     [true, false, 'yes', 1, null].forEach(wholeShares =>
       expect(parsePortfolio(JSON.stringify({...good, wholeShares}))).withContext(String(wholeShares)).toEqual(good as Portfolio));

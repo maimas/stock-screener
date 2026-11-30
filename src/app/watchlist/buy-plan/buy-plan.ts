@@ -621,6 +621,20 @@ function notPickedWhy(s: Scored, last: Scored | undefined, inGroup: Map<string, 
     `(the plan holds at most ${config.maxPositions}): ${reason}.`;
 }
 
+/**
+ * The other ways to split given amounts: the same money over the same stocks. The buy move's own, so that the table
+ * under it says the move's figures, not those of the plan for every portfolio together (a review, 2026-11-29).
+ */
+export function alternativesOf(input: BuyPlanInput, amounts: Record<string, number>): Alternative[] {
+  const picks = input.candidates.filter(c => (amounts[c.symbol] ?? 0) > 0);
+  if (!picks.length) {
+    return [];
+  }
+  const total = picks.reduce((a, c) => a + amounts[c.symbol], 0);
+  const rho = correlationMatrix(rawMatrix(picks.map(c => c.symbol), input.correlation));
+  return alternativesFor(picks, total, rho, input.market);
+}
+
 function alternativesFor(picks: PlanCandidate[], total: number, rho: number[][], market?: MarketYardstick): Alternative[] {
   const make = (name: string, rule: string, weights: number[]): Alternative => {
     const sum = weights.reduce((a, b) => a + b, 0);

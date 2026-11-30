@@ -50,6 +50,8 @@ export type AccountView = {
   within: boolean
   riskTip: string
   budgetPercent: number
+  /** "Bought this week: ...": what was recorded from the box this week, and what it took of the loss budget. */
+  bought?: string
   rows: LineRow[]
   none?: string
   notBought: string[]
@@ -113,7 +115,17 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   // A broken loss budget is said by the bad-case line (and the portfolio's own bad case), not again as a flag.
   const flags = o.flags.filter(f => f.rule !== 'budget').map(f => f.text);
   const leftOut = planView.leftOut;
-  const alternatives = planView.alternatives.filter(a => !a.mine);
+  // The move shown first, with the headline's own figures; then the same money over the same stocks by other rules.
+  // "App's split" is named for the box whose rule it is (a review, 2026-11-29: it stood beside "the engine's split").
+  const shownName = o.whose === AI_AMOUNTS ? 'The AI\'s split' : o.whose ? 'Your amounts' : 'The engine\'s split';
+  const alternatives: AlternativeRow[] = move.alternatives.length ? [
+    {name: shownName, rule: o.whose ? 'The amounts shown above, worked out by the same model.' : SPLIT_WHY,
+      bad: signedMoney(move.mix.bad.value), good: signedMoney(move.mix.good.value), plainBad: signedMoney(move.mix.plainBad.value), plan: true},
+    ...move.alternatives.map(a => ({
+      name: a.name === 'App\'s split' ? 'As "Could add" sizes' : a.name, rule: a.rule,
+      bad: signedMoney(a.bad), good: signedMoney(a.good), plainBad: signedMoney(a.plainBad),
+    })),
+  ] : [];
 
   if (move.nothing || !buying.length) {
     const why = o.nothingWhy ?? move.nothing;
@@ -209,7 +221,11 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
     within,
     riskTip: `Estimate: 1 in 10 half-years would end below ${signedMoney(a.bad)} for what ${a.name} buys: each stock's tested ` +
       `bad case, combined by how they moved together over the past year. Its loss budget for this purchase is ` +
-      `${a.budgetPercent}% of ${a.name}, ${money(a.budget)}: yours to change here.`,
+      `${a.budgetPercent}% of ${a.name}` + (a.bought.length
+        ? `; what it bought this week takes ${money(-a.boughtBad)} of it at their tested bad case, so ${money(a.budget)} is left.`
+        : `, ${money(a.budget)}: yours to change here.`),
+    ...(a.bought.length ? {bought: `Bought this week: ${listed(a.bought.map(b => `${b.symbol} ${money(b.amount)}`))}. At their ` +
+      `tested bad case ${signedMoney(a.boughtBad)}, taken from its loss budget for this week.`} : {}),
     budgetPercent: a.budgetPercent,
     rows,
     ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
