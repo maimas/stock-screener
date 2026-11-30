@@ -460,7 +460,7 @@ function noneWhy(a: MoveAccount): string {
     return a.keep ? `No cash to use: its cash is within the ${money(a.keep)} kept outside stocks.` : 'No cash to use.';
   }
   if (a.bought?.length && budgetOf(a) < 1) {
-    return 'Its loss budget for this week is taken by what it bought this week.';
+    return 'Nothing more this week: its loss budget is used.';
   }
   return '';
 }

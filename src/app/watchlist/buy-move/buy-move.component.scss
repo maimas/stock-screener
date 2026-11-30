@@ -672,7 +672,9 @@ span[tabindex]:focus-visible,
   border-radius: 2px;
 }
 
-// A comparison, not a warning: quiet, and wide enough for a portfolio's list of stocks on one line.
-.other-buys {
+// A comparison, not a warning: quiet, and wide enough for a portfolio's list of stocks on one line. The same for what
+// it bought this week.
+.other-buys,
+.bought {
   max-width: 90ch;
 }

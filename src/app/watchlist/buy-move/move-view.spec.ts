@@ -72,8 +72,9 @@ describe('moveViewOf', () => {
   it('says what a portfolio bought this week and how much of its loss budget that took', () => {
     const bought = {...two, bought: [{symbol: 'EEE', amount: 250, badPercent: 41}, {symbol: 'FFF', amount: 262, badPercent: 23}]};
     const view = moveViewOf(buildMove(input({accounts: [one, bought]})), {flags: []});
-    expect(view.accounts[1].bought).toBe('Bought this week: EEE $250 and FFF $262. At their tested bad case −$163, taken from its loss ' +
-      'budget for this week.');
+    // The sign stays with its amount when the line wraps (it broke as "−" / "$225" at 1920 in a real browser).
+    expect(view.accounts[1].bought).toBe('Bought this week: EEE $250 and FFF $262. At their tested bad case −\u2060$163, taken from its ' +
+      'loss budget for this week.');
     expect(view.accounts[0].bought).toBeUndefined();
   });
 

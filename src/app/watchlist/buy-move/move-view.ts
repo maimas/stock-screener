@@ -225,7 +225,7 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
         ? `; what it bought this week takes ${money(-a.boughtBad)} of it at their tested bad case, so ${money(a.budget)} is left.`
         : `, ${money(a.budget)}: yours to change here.`),
     ...(a.bought.length ? {bought: `Bought this week: ${listed(a.bought.map(b => `${b.symbol} ${money(b.amount)}`))}. At their ` +
-      `tested bad case ${signedMoney(a.boughtBad)}, taken from its loss budget for this week.`} : {}),
+      `tested bad case ${joined(signedMoney(a.boughtBad))}, taken from its loss budget for this week.`} : {}),
     budgetPercent: a.budgetPercent,
     rows,
     ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
@@ -270,6 +270,11 @@ function againstText(tags: string[]): string {
     return '—';
   }
   return tags.slice(0, 2).join(', ') + (tags.length > 2 ? ` +${tags.length - 2}` : '');
+}
+
+/** A signed amount inside a sentence: a word joiner keeps the minus with its dollars where the line wraps. */
+function joined(amount: string): string {
+  return amount.replace('\u2212', '\u2212\u2060');
 }
 
 function listed(names: string[]): string {

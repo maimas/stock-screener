@@ -186,7 +186,7 @@ describe('buildMove', () => {
       const move = buildMove(input({accounts: [one, spent]}));
       expect(move.accounts[1].budget).toBe(0);
       expect(move.accounts[1].lines).toEqual([]);
-      expect(move.accounts[1].none).toBe('Its loss budget for this week is taken by what it bought this week.');
+      expect(move.accounts[1].none).toBe('Nothing more this week: its loss budget is used.');
       expect(move.accounts[0].lines.length).toBeGreaterThan(0);
     });
   });
