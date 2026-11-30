@@ -33,7 +33,7 @@ import {AngleGroup, anglesOf} from "./angles";
 import {holdingNotesOf, MoveNote, planAgainstOf} from "./plan-meets-move";
 import {HoldingPlan, holdingPlans, PlanStep} from "../plan";
 
-type Column = 'symbol' | 'amount' | 'beside' | 'shares' | 'watch' | 'bad' | 'typical' | 'good' | 'against' | 'group';
+type Column = 'symbol' | 'amount' | 'beside' | 'shares' | 'watch' | 'bad' | 'good' | 'against' | 'group';
 /** The columns a first click orders from the top (A first, the smallest first, buy some first). */
 const FROM_THE_TOP = new Set<Column>(['symbol', 'watch', 'group']);
 

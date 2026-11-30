@@ -51,7 +51,7 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
     const against = extra?.against ?? cell?.against;
     return [{label, value, tag, why, ...(against ? {against: true} : {})}];
   };
-  const inDollars = (key: 'bad' | 'typical' | 'good', percent: string | undefined) => {
+  const inDollars = (key: 'bad' | 'good', percent: string | undefined) => {
     const n = Number((percent ?? '').replace('−', '-').replace(/[^\d.+-].*$/, '').replace('%', ''));
     return percent && Number.isFinite(n) ? `${percent.split(' · ')[0]} · ${signedMoney(s.amount * n / 100)}` : undefined;
   };
@@ -63,7 +63,7 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
         'for it is in "How the plan was tested" at the foot of the page.',
     }] : []),
     ...fact('bad', 'Bad case', 'Tested', {value: inDollars('bad', facts.bad?.value)}),
-    ...fact('typical', 'Typical', 'Tested', {value: inDollars('typical', facts.typical?.value)}),
+    // No typical case: the owner, 2026-11-29, "worst and best case should be sufficient".
     ...fact('good', 'Good case', 'Tested', {value: inDollars('good', facts.good?.value)}),
     ...(s.stockCase?.group ? [{
       label: 'Swing class', value: s.stockCase.group === 'middle' ? 'between' : s.stockCase.group, tag: 'Tested' as Tag,

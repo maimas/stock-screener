@@ -14,7 +14,6 @@ export type ScoreboardRow = {
   /** Weeks judged at 26 weeks. */
   scored: string
   average: string
-  typical: string
   oneInTen: string
   /** Share of judged weeks that lost money. */
   lost: string
@@ -54,7 +53,6 @@ export function scoreboardOf(status: unknown): ScoreboardView | undefined {
       weeks: String(count(r.batches)),
       scored: String(count(r.scored)),
       average: fig(r.averagePercent, percent),
-      typical: fig(r.typicalPercent, percent),
       oneInTen: fig(r.oneInTenPercent, percent),
       lost: fig(r.lostShare, x => `${Math.round(x * 100)}%`),
       market: fig(r.gapToMarketPercent, x => `${sign(x)}${Math.abs(x).toFixed(1)} pts`),

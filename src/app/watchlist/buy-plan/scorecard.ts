@@ -56,7 +56,8 @@ export function scoreOf(input: ScoreInput, weights: Weights = WEIGHTS): Score {
   const notes: Score['notes'] = {tested: [], fit: [], context: []};
 
   let tested = 100 - 1.2 * input.cases.bad + 2 * input.cases.typical;
-  notes.tested.push(`tested bad case −${round(input.cases.bad)}%`, `typical ${signed(input.cases.typical)}%`);
+  // The typical case counts here but is not named: the owner, 2026-11-29, "worst and best case should be sufficient".
+  notes.tested.push(`tested bad case −${round(input.cases.bad)}%`);
   if (input.volatility !== undefined) {
     notes.tested.unshift(`swings ${Math.round(input.volatility)}% a year`);
   }

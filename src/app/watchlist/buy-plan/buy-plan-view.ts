@@ -1,7 +1,7 @@
 /**
  * What the Buy plan box prints, from the engine's plan: the figures with their names and what they rest on, the
  * picks as rows, the stocks left out, the other ways to split the same money. Every number carries its reason, for
- * the pointer and the keyboard. The words are the page's own ("Bad case / Typical / Good case", "Swings").
+ * the pointer and the keyboard. The words are the page's own ("Bad case / Good case", "Swings").
  */
 import type {Tag} from './mix-model';
 import {BuyPlan, LeftOut, money, Pick, PlanFigure, PlanMix, signedMoney, watchInWhy, WatchWord} from './buy-plan';
@@ -25,12 +25,9 @@ export type PickRow = {
   riskBar: number
   /** Why the share is what it is, for the pointer and the keyboard. */
   riskTip: string
-  /** The colour of the typical case, by the whole dollars it shows: none for "$0". */
-  typicalTone?: 'loss' | 'gain'
   score: string
   scoreTip: string
   bad: string
-  typical: string
   good: string
   why: string
   amountWhy: string
@@ -45,11 +42,11 @@ export type PickRow = {
    */
   watch?: { word: string, place: string, tip: string }
   /** The figures of the row, for an order by a column. */
-  n: Record<'symbol' | 'amount' | 'risk' | 'score' | 'bad' | 'typical' | 'good' | 'watch', number>
+  n: Record<'symbol' | 'amount' | 'risk' | 'score' | 'bad' | 'good' | 'watch', number>
 };
 
 export type AlternativeRow = {
-  name: string, rule: string, bad: string, typical: string, good: string, plainBad: string, mine?: boolean, plan?: boolean
+  name: string, rule: string, bad: string, good: string, plainBad: string, mine?: boolean, plan?: boolean
 };
 
 /** A line of the box's headline, with what it rests on and its reason. */
@@ -76,7 +73,7 @@ export type BuyPlanView = {
 };
 
 export const FIGURE_LABELS = {
-  invest: 'Invest', kept: 'Keep as cash', bad: 'Bad case', typical: 'Typical', good: 'Good case',
+  invest: 'Invest', kept: 'Keep as cash', bad: 'Bad case', good: 'Good case',
   plainBad: 'All at their bad case', budget: 'Loss budget for this purchase', group: 'Most risk in',
 } as const;
 
@@ -96,7 +93,7 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
   const alternatives: AlternativeRow[] = [
     {...altRow('This plan', 'Each pick carries the same share of the plan\'s risk, counting how the picks moved together.', plan.mix), plan: true},
     ...plan.alternatives.map(a => ({
-      name: a.name, rule: a.rule, bad: signedMoney(a.bad), typical: signedMoney(a.typical), good: signedMoney(a.good), plainBad: signedMoney(a.plainBad),
+      name: a.name, rule: a.rule, bad: signedMoney(a.bad), good: signedMoney(a.good), plainBad: signedMoney(a.plainBad),
     })),
   ];
   if (plan.empty) {
@@ -120,7 +117,6 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     {key: 'kept', label: FIGURE_LABELS.kept, value: over ? signedMoney(left) : money(Math.max(0, left)), tag: 'Context',
       ...(over ? {tone: 'loss' as const} : {}),
       tip: !own ? plan.kept.why : over ? `Your amounts spend ${money(-left)} more than the cash to use.` : 'The cash to use that your amounts leave.'},
-    figure('typical', FIGURE_LABELS.typical, mix.typical, toneOf(mix.typical.value)),
     figure('good', FIGURE_LABELS.good, mix.good, 'gain'),
     {key: 'budget', label: FIGURE_LABELS.budget, value: money(-mix.budget.value), tag: mix.budget.tag, tip: mix.budget.why},
     ...(mix.topGroup ? [{
@@ -152,8 +148,6 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     scoreTip: `Fit ${Math.round(p.score.fit)} · Tested ${Math.round(p.score.tested)} · Context ${Math.round(p.score.context)}, ` +
       'weighed 45, 35 and 20 (not tested)' + deductionOf(p) + '.\n' + p.why,
     bad: signedMoney(p.bad * scale),
-    typical: signedMoney(p.typical * scale),
-    ...(toneOf(p.typical * scale) ? {typicalTone: toneOf(p.typical * scale)} : {}),
     good: signedMoney(p.good * scale),
     why: p.why,
     amountWhy: p.amountWhy,
@@ -161,7 +155,7 @@ export function viewOf(plan: BuyPlan, own?: { amounts: Record<string, number>, m
     more: `${briefOf(p.score, mean)}. ${p.why} ${p.amountWhy}`,
     ...(p.tied ? {group: p.tied} : {}),
     ...(plan.shortlist ? {watch: watchCell(p)} : {}),
-    n: {symbol: 0, amount, risk, score: p.adjusted, bad: p.bad * scale, typical: p.typical * scale, good: p.good * scale, watch: watchRank(p)},
+    n: {symbol: 0, amount, risk, score: p.adjusted, bad: p.bad * scale, good: p.good * scale, watch: watchRank(p)},
   }));
   // In the table's own order, the plan's (a review, 2026-11-29: the line listed the picks by amount and the table by
   // score, so the eye matched the two by hand).
@@ -324,7 +318,7 @@ function figure(key: string, label: string, f: PlanFigure, tone: 'loss' | 'gain'
 }
 
 function altRow(name: string, rule: string, mix: PlanMix): AlternativeRow {
-  return {name, rule, bad: signedMoney(mix.bad.value), typical: signedMoney(mix.typical.value), good: signedMoney(mix.good.value), plainBad: signedMoney(mix.plainBad.value)};
+  return {name, rule, bad: signedMoney(mix.bad.value), good: signedMoney(mix.good.value), plainBad: signedMoney(mix.plainBad.value)};
 }
 
 /** A row of "What you really own": a stock's share of the portfolio now and after the plan, funds opened up. */

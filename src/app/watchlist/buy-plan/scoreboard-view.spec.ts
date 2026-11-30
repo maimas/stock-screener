@@ -27,7 +27,7 @@ describe('scoreboardOf', () => {
     const plan = view.rows[0];
     expect(plan.weeks).toBe('2');
     expect(plan.scored).toBe('0');
-    expect(plan.typical).toBe('too early');
+    expect(plan.average).toBe('too early');
     expect(plan.tooEarly).toBeTrue();
     expect(view.note).toBe('Too early: a week is judged 26 weeks after it was bought, and a rule\'s figures count from 8 judged weeks.');
     expect(view.since).toBe('2026-12-07');
@@ -40,8 +40,10 @@ describe('scoreboardOf', () => {
     }]};
     const row = scoreboardOf(later)!.rows[0];
     expect(row).toEqual(jasmine.objectContaining({
-      average: '+6.2%', typical: '+5.5%', oneInTen: '−8.0%', lost: '22%', market: '−1.4 pts', tooEarly: false,
+      average: '+6.2%', oneInTen: '−8.0%', lost: '22%', market: '−1.4 pts', tooEarly: false,
     }));
+    // No "Typical" column (the owner, 2026-11-29: "worst and best case should be sufficient").
+    expect(Object.keys(row)).not.toContain('typical');
   });
 
   it('shows nothing until the recorder has kept a scoreboard', () => {

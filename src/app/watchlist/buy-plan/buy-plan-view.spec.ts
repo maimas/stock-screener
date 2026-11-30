@@ -134,8 +134,8 @@ describe('viewOf', () => {
     const view = viewOf(plan);
     // "Invest", the bad case and "All at their bad case" are said by the headline's lines: reviews found the strip
     // repeating them (the bad case last, 2026-11-29).
-    expect(view.figures.map(f => f.label)).toEqual(['Keep as cash', 'Typical', 'Good case', 'Loss budget for this purchase', 'Most risk in']);
-    expect(view.figures.find(f => f.key === 'typical')!.tag).toBe('Tested');
+    // No "Typical" (the owner, 2026-11-29: "worst and best case should be sufficient").
+    expect(view.figures.map(f => f.label)).toEqual(['Keep as cash', 'Good case', 'Loss budget for this purchase', 'Most risk in']);
     expect(view.figures.find(f => f.key === 'good')!.tone).toBe('gain');
     view.figures.forEach(f => {
       expect(f.value).not.toBe('');
@@ -199,10 +199,10 @@ describe('viewOf', () => {
     }
   });
 
-  // A review found "+$0" in red: the colour follows the figure as printed.
-  it('colours a typical result by the whole dollars it shows', () => {
-    const rows = viewOf({...plan, picks: plan.picks.map((p, i) => ({...p, typical: [-0.4, 0.4, -3, 3][i % 4]}))}).rows;
-    expect(rows.map(r => r.typicalTone)).toEqual([undefined, undefined, 'loss', 'gain'].slice(0, rows.length) as (('loss' | 'gain') | undefined)[]);
+  it('shows no typical case in a pick\'s row or among the other ways to split', () => {
+    const view = viewOf(plan);
+    view.rows.forEach(r => expect(Object.keys(r).filter(k => /typical/i.test(k))).toEqual([]));
+    view.alternatives.forEach(a => expect(Object.keys(a)).not.toContain('typical'));
   });
 
   // The bars of the plan's own shares are all one length by design: a review read them as dashes. They show when the
@@ -240,13 +240,6 @@ describe('viewOf', () => {
     expect(view.lines.find(l => l.key === 'risk')!.tip).toContain('your amounts');
   });
 
-  it('sets a typical result below zero as a loss', () => {
-    const amounts = {BBB: 5_000};
-    const view = viewOf(plan, {amounts, mix: evaluateAmounts(input, amounts)});
-    const typical = view.figures.find(f => f.key === 'typical')!;
-    expect(typical.value).toBe('−$5');
-    expect(typical.tone).toBe('loss');
-  });
 
   it('says why there is no plan', () => {
     const empty = viewOf(buildBuyPlan({...input, candidates: []}));

@@ -20,7 +20,7 @@ figure the box shows says what it rests on. The shadow books judge it forward, a
 
 | Tag | Means |
 |---|---|
-| Tested | From the backtests of stocks marked DIP BUY: a stock's bad, typical and good case by how much it swings. |
+| Tested | From the backtests of stocks marked DIP BUY: a stock's bad and good case by how much it swings. |
 | Estimate | The tested cases combined by the model below, which was not tested. |
 | Context | The owner's own settings (the loss budget, the cash kept), or facts no test used (analysts, debt). |
 | AI | The AI's view, not tested. |
@@ -79,6 +79,9 @@ The cash, the loss budget and the limit for one stock stay this portfolio's own.
 
 - Tested: `100 − 1.2 × bad loss % + 2 × typical %`, minus 25 for a stock beyond what the tests saw. Calm 81, in
   between 63, volatile 56.
+  The page shows only the bad and good case (the owner, 2026-11-29: "worst and best case should be sufficient"):
+  the typical case still counts here and in the model, and the AI is still sent it, but no table, tip or reason
+  on the page names it.
 - Fit: `100 × (1 − its correlation with what is owned)` (value-weighted, funds by their own prices), minus 10 for
   every point of the portfolio over 5% already in the stock, directly and through funds (look-through below).
 - Context, from 50: up to +20 for analysts' middle target (at +60%), up to +15 for their rating (at least 3

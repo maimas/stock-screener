@@ -17,6 +17,8 @@ describe('scoreOf', () => {
       const s = scoreOf({...base, beyondTests: true});
       expect(s.tested).toBeCloseTo(100 - 49.2 + 4.8 - 25, 6);
       expect(s.notes.tested).toContain('beyond what the tests saw');
+      // The reason names the bad case; the typical one still counts in the score but is not shown (the owner, 2026-11-29: "worst and best case should be sufficient").
+      expect(s.notes.tested.join(' ')).not.toMatch(/typical/i);
     });
   });
 

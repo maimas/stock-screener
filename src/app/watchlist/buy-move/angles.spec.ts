@@ -32,7 +32,8 @@ describe('anglesOf', () => {
     const groups = anglesOf(sources());
     expect(groups.map(g => g.tag)).toEqual(['Tested', 'Estimate', 'Context', 'AI']);
     const labels = (tag: string) => groups.find(g => g.tag === tag)!.angles.map(a => a.label);
-    expect(labels('Tested')).toEqual(['Mark', 'Bad case', 'Typical', 'Good case', 'Swing class']);
+    // No "Typical" (the owner, 2026-11-29: "worst and best case should be sufficient").
+    expect(labels('Tested')).toEqual(['Mark', 'Bad case', 'Good case', 'Swing class']);
     expect(labels('Estimate')).toEqual(['Moves with what you own', 'Group', 'Share of the risk']);
     expect(labels('Context')).toEqual([
       'Swings', 'Dropped', 'Growing', 'vs 200D', 'Past-year range', 'Analyst rating', 'Analyst target', 'Holders in profit',

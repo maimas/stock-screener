@@ -89,7 +89,6 @@
                   <th scope="col" class="against-head" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')"><button type="button" class="sort-head" (click)="sortBy('against', $event)" matTooltip="What speaks against it: the case against the stock, and results due within 3 weeks.">Against<app-order-place [orders]="orders" column="against"></app-order-place></button></th>
                   <th scope="col" class="watch-head" [attr.aria-sort]="sortedAs('watch')" [attr.data-order]="wayOf('watch')"><button type="button" class="sort-head" (click)="sortBy('watch', $event)" [matTooltip]="watchHead" matTooltipClass="multiline-tooltip">Watchlist AI<app-order-place [orders]="orders" column="watch"></app-order-place></button></th>
                   <th scope="col" class="num" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head" (click)="sortBy('bad', $event)" matTooltip="Its own tested bad case at this amount: 1 in 10 half-years ended worse.">Bad case<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
-                  <th scope="col" class="num" [attr.aria-sort]="sortedAs('typical')" [attr.data-order]="wayOf('typical')"><button type="button" class="sort-head" (click)="sortBy('typical', $event)" matTooltip="Its tested middle half-year at this amount.">Typical<app-order-place [orders]="orders" column="typical"></app-order-place></button></th>
                   <th scope="col" class="num" [attr.aria-sort]="sortedAs('good')" [attr.data-order]="wayOf('good')"><button type="button" class="sort-head" (click)="sortBy('good', $event)" matTooltip="Its own tested good case at this amount: 1 in 10 half-years ended better.">Good case<app-order-place [orders]="orders" column="good"></app-order-place></button></th>
                   <th scope="col" [attr.aria-sort]="sortedAs('group')" [attr.data-order]="wayOf('group')"><button type="button" class="sort-head" (click)="sortBy('group', $event)" matTooltip="Stocks under one letter moved together over the past year.">Group<app-order-place [orders]="orders" column="group"></app-order-place></button></th>
                   <th scope="col" class="act"><span class="visually-hidden">Every angle, and leave out</span></th>
@@ -113,7 +112,6 @@
                   <td class="watch"><span class="said" *ngIf="row.watch as w" tabindex="0" [matTooltip]="w.tip" matTooltipClass="multiline-tooltip"
                     appTipOnFocus [attr.data-word]="w.word">{{ w.word }}<span class="place" *ngIf="w.place"> · {{ w.place }}</span></span></td>
                   <td class="num loss">{{ row.bad }}</td>
-                  <td class="num" [class.loss]="row.typicalTone === 'loss'" [class.gain]="row.typicalTone === 'gain'">{{ row.typical }}</td>
                   <td class="num gain">{{ row.good }}</td>
                   <td class="group-cell" [matTooltip]="groupTipOf(row.symbol)" matTooltipClass="multiline-tooltip">
                     <span class="tied-tag" *ngIf="groupOf(row.symbol) as g; else noGroup" [attr.aria-label]="'Group ' + g.letter"><i [class]="'g' + g.index" aria-hidden="true"></i>{{ g.letter }}</span>
@@ -127,7 +125,7 @@
                 </tr>
                 <!-- Every angle on the stock: what it rests on, each figure's reason at the pointer and the keyboard. -->
                 <tr class="angles-row" *ngIf="isOpen(a.id, row.symbol)" [id]="'angles-' + a.id + '-' + row.symbol">
-                  <td [attr.colspan]="v.beside ? 12 : 11">
+                  <td [attr.colspan]="v.beside ? 11 : 10">
                     <div class="angles">
                       <section class="angle-group" *ngFor="let g of anglesFor(a.id, row); trackBy: byTag" [attr.data-tag]="g.tag">
                         <h4><span class="tag" [attr.data-tag]="g.tag" [matTooltip]="tagHelp[g.tag]">{{ g.title }}</span></h4>
@@ -178,7 +176,6 @@
                 <tr>
                   <th scope="col">Way to split</th>
                   <th scope="col" class="num">Bad case</th>
-                  <th scope="col" class="num">Typical</th>
                   <th scope="col" class="num">Good case</th>
                   <th scope="col" class="num">All at their bad case</th>
                 </tr>
@@ -187,7 +184,6 @@
                 <tr *ngFor="let w of v.alternatives" [class.this-plan]="w.plan">
                   <th scope="row"><span tabindex="0" [matTooltip]="w.rule" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ w.name }}</span></th>
                   <td class="num loss">{{ w.bad }}</td>
-                  <td class="num">{{ w.typical }}</td>
                   <td class="num gain">{{ w.good }}</td>
                   <td class="num loss">{{ w.plainBad }}</td>
                 </tr>
@@ -236,7 +232,6 @@
                   <th scope="col" class="num">Weeks</th>
                   <th scope="col" class="num">Judged</th>
                   <th scope="col" class="num">Average</th>
-                  <th scope="col" class="num">Typical</th>
                   <th scope="col" class="num">1 in 10</th>
                   <th scope="col" class="num">Lost money</th>
                   <th scope="col" class="num">Against the market</th>
@@ -248,7 +243,6 @@
                   <td class="num">{{ r.weeks }}</td>
                   <td class="num">{{ r.scored }}</td>
                   <td class="num">{{ r.average }}</td>
-                  <td class="num">{{ r.typical }}</td>
                   <td class="num">{{ r.oneInTen }}</td>
                   <td class="num">{{ r.lost }}</td>
                   <td class="num">{{ r.market }}</td>

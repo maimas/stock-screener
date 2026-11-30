@@ -75,6 +75,18 @@ describe('BuyMoveComponent', () => {
     all('td.why').forEach(why => expect(why.textContent!.trim().length).toBeGreaterThan(5));
   });
 
+  // The owner, 2026-11-29: "worst and best case should be sufficient". No table of the box, open or folded, has a
+  // "Typical" column, and every angle shows none.
+  it('shows the bad and good case and no "Typical" anywhere in the box', () => {
+    all('button.angles-toggle')[0].click();
+    all('details').forEach(d => d.setAttribute('open', ''));
+    fixture.detectChanges();
+    const heads = all('th').map(th => th.textContent?.trim() ?? '');
+    expect(heads).toContain('Bad case');
+    expect(heads).toContain('Good case');
+    expect(text()).not.toMatch(/typical/i);
+  });
+
   it('opens every angle on a stock with one click, grouped by what each figure rests on, and closes it again', () => {
     const toggle = all('button.angles-toggle')[0];
     expect(toggle.getAttribute('aria-expanded')).toBe('false');

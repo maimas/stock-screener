@@ -23,9 +23,7 @@ export type LineRow = {
   sharesTip: string
   partShare: boolean
   bad: string
-  typical: string
   good: string
-  typicalTone?: 'loss' | 'gain'
   /** One short why, in the row. */
   brief: string
   /** The short why, then why this stock, this amount and this portfolio: what "more" opens. */
@@ -36,7 +34,7 @@ export type LineRow = {
   /** The other move's amount of this stock in this portfolio, beside this one's: the engine's, or the AI's. */
   beside?: { text: string, n: number }
   /** The figures of the row, for an order by a column. */
-  n: Record<'amount' | 'shares' | 'bad' | 'typical' | 'good' | 'watch' | 'against', number>
+  n: Record<'amount' | 'shares' | 'bad' | 'good' | 'watch' | 'against', number>
 };
 
 export type AccountView = {
@@ -163,7 +161,6 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
       ? {tags: [planSays.against.tag, ...said.tags], tip: [planSays.against.text, said.tip].filter(it => !!it).join('\n')}
       : said;
     const vsAdd = planSays?.add ? `"What you own" says "${planSays.add}": that is its size alone; here the picks share the cash.` : '';
-    const tone = Math.round(l.typical) < 0 ? 'loss' as const : Math.round(l.typical) > 0 ? 'gain' as const : undefined;
     return {
       symbol: l.symbol,
       amount: l.amount,
@@ -174,9 +171,9 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
         (l.partShare ? ' Less than one share: it takes a broker that sells parts of a share; if yours does not, tick ' +
           '"Whole shares only" for this portfolio.' : '') : 'No price today.',
       partShare: !!l.partShare,
+      // The bad and good case only: the owner found the typical one meaningless (2026-11-29, "worst and best case
+      // should be sufficient"). The engine still counts it.
       bad: signedMoney(l.bad),
-      typical: signedMoney(l.typical),
-      ...(tone ? {typicalTone: tone} : {}),
       good: signedMoney(l.good),
       brief,
       more: aiWhy
@@ -188,7 +185,7 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
       ...(pick?.tied ? {group: pick.tied} : {}),
       ...(o.beside ? {beside: {text: besideAmount ? money(besideAmount) : '—', n: besideAmount}} : {}),
       n: {
-        amount: l.amount, shares: l.shares, bad: l.bad, typical: l.typical, good: l.good,
+        amount: l.amount, shares: l.shares, bad: l.bad, good: l.good,
         watch: row?.n.watch ?? 99, against: against.tags.length,
       },
     };

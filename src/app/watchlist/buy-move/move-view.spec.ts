@@ -32,6 +32,15 @@ describe('moveViewOf', () => {
     expect(view.risk!.also!.text).toMatch(/^All at their bad case −\$[\d,]+$/);
   });
 
+  // The owner, 2026-11-29: "worst and best case should be sufficient". A row has no typical case to show.
+  it('shows a pick\'s bad and good case, and no typical one', () => {
+    const row = moveViewOf(buildMove(input()), {flags: []}).accounts[0].rows[0];
+    expect(row.bad).toMatch(/^−\$[\d,]+$/);
+    expect(row.good).toMatch(/^\+\$[\d,]+$/);
+    expect(Object.keys(row).filter(k => /typical/i.test(k))).toEqual([]);
+    expect(Object.keys(row.n)).not.toContain('typical');
+  });
+
   it('gives each portfolio its stocks, dollars and shares, cash kept, and bad case against its own loss budget', () => {
     const move = buildMove(input());
     const view = moveViewOf(move, {flags: []});
