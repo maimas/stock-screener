@@ -193,6 +193,68 @@ describe('BuyMoveComponent', () => {
     expect(document.activeElement).toBe(all('section.account[data-account="p2"] button.add-these')[0]);
   }));
 
+  // A blind review, 2026-11-29: amounts typed went back to the engine's split, without a word, on "×", "Put back" or a
+  // loss budget changed; and they followed the box to another portfolio as "(your amounts)".
+  describe('amounts typed', () => {
+    const typeIn = (account: string, value: string) => {
+      const input = all(`section.account[data-account="${account}"] td.amount input`)[0] as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    const firstAmount = (account: string) => (all(`section.account[data-account="${account}"] td.amount input`)[0] as HTMLInputElement).value;
+    const symbols = (account: string) => all(`section.account[data-account="${account}"] tbody tr:not(.angles-row) th`).map(it => it.textContent!.trim());
+
+    it('stay when another stock is left out and put back', () => {
+      typeIn('p2', '777');
+      const other = symbols('p1')[0];
+      box.leave(other);
+      fixture.detectChanges();
+      expect(firstAmount('p2')).toBe('777');
+      expect(all('.headline li.answer .line')[0].textContent).toContain('(your amounts)');
+      box.putBack(other);
+      fixture.detectChanges();
+      expect(firstAmount('p2')).toBe('777');
+      expect(symbols('p1')).toContain(other);
+    });
+
+    it('stay when the page hands the box the same portfolio again (a loss budget changed), and go with another', () => {
+      typeIn('p2', '777');
+      show([{...first}, {...second}]);
+      expect(firstAmount('p2')).toBe('777');
+      show([second, first]);
+      expect(all('.headline li.answer .line')[0].textContent).not.toContain('(your amounts)');
+    });
+  });
+
+  // Two blind reviews, 2026-11-29: the box follows the portfolio tab of "Your plan today", far below, and never says so.
+  it('names the portfolio it is seen from', () => {
+    box.others = [{id: 'p2', name: 'Second'}];
+    fixture.detectChanges();
+    expect(all('fieldset.count-with legend')[0].textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('Seen from First, the portfolio shown in "Your plan today". Also count what you own in');
+  });
+
+  // Two blind reviews, 2026-11-29: 85 Tab stops in the box, 6 a row, and the folds at its right came after every row.
+  it('lets the keyboard skip the rows, and stops on a share count only where it says something', () => {
+    const skip = all('a.skip-over.skip-rows')[0];
+    expect(skip.textContent!.trim()).toBe('Skip the buy\'s rows');
+    skip.click();
+    expect(document.activeElement).toBe(all('.side summary')[0]);
+    all('td.shares span').forEach(s => expect(s.hasAttribute('tabindex')).withContext(s.textContent!).toBe(s.closest('td')!.classList.contains('part')));
+  });
+
+  // Two blind reviews, 2026-11-29: "Add these to" filled in amounts over the cash, and the form said nothing of it.
+  it('says in the purchases form when the amounts break a rule', () => {
+    const input = all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement;
+    input.value = '99000';
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    all('section.account[data-account="p2"] button.add-these')[0].click();
+    fixture.detectChanges();
+    expect(all('section.account[data-account="p2"] app-purchases-form')[0].textContent).toContain('These amounts break a rule: Second: $');
+  });
+
   it('leaves a stock out and keeps it in sight with "Put back"', () => {
     const symbol = all('table.lines tbody tr:not(.angles-row) th')[0].textContent!.trim();
     box.leave(symbol);

@@ -29,14 +29,12 @@
         <li *ngIf="v.risk as r" data-key="risk">
           <span class="line" [class.loss]="r.over" tabindex="0" [matTooltip]="r.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ r.text }}</span>
           <span class="tag" [attr.data-tag]="r.tag" [matTooltip]="tagHelp[r.tag]">{{ r.tag }}</span>
-          <span class="also" *ngIf="r.also as a"><span class="sep" aria-hidden="true">·</span><span class="line" tabindex="0" [matTooltip]="a.tip"
-            matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.text }}</span>
-            <span class="tag" [attr.data-tag]="a.tag" [matTooltip]="tagHelp[a.tag]">{{ a.tag }}</span></span>
         </li>
         <li *ngIf="v.from as f" class="from" data-key="from">
           <span class="line" tabindex="0" [matTooltip]="f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.text }}</span>
-          <span class="tag" [attr.data-tag]="f.tag" [matTooltip]="tagHelp[f.tag]">{{ f.tag }}</span>
-          <span class="also" *ngIf="f.also as a"><span class="sep" aria-hidden="true">·</span><span class="line" tabindex="0" [matTooltip]="a.tip"
+          <!-- The tag and the "·" after it stay on one line: at 1100 a wrapped line began with "·" (a review, 2026-11-29). -->
+          <span class="keep-with"><span class="tag" [attr.data-tag]="f.tag" [matTooltip]="tagHelp[f.tag]">{{ f.tag }}</span><span class="sep" aria-hidden="true" *ngIf="f.also">·</span></span>
+          <span class="also" *ngIf="f.also as a"><span class="line" tabindex="0" [matTooltip]="a.tip"
             matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.text }}</span>
             <span class="tag" [attr.data-tag]="a.tag" [matTooltip]="tagHelp[a.tag]">{{ a.tag }}</span></span>
         </li>
@@ -44,7 +42,7 @@
 
       <!-- Which portfolios the move spends from: the shown one and the ones ticked here (kept with the portfolio shown). -->
       <fieldset class="count-with" *ngIf="others.length">
-        <legend>Also count what you own in</legend>
+        <legend>Seen from {{ portfolios[0]?.name }}, the portfolio shown in "Your plan today". Also count what you own in</legend>
         <label *ngFor="let o of others; trackBy: byId"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
       </fieldset>
 
@@ -55,6 +53,7 @@
 
       <div class="columns">
         <div class="main">
+          <a class="skip-over skip-rows" href="" (click)="skipRows($event)">Skip the buy's rows</a>
           <!-- What the owner left out, above the parts it changed, with its way back. -->
           <p class="left-by-you" *ngFor="let s of leaveOut" role="status">You left out <span [matTooltip]="nameOf(s)">{{ s }}</span>: the buy is
             shared out again without it.
@@ -110,7 +109,7 @@
                            [attr.aria-label]="'Buy ' + row.symbol + ' in ' + a.name + ', dollars'">
                   </td>
                   <td class="num beside quiet" *ngIf="row.beside as b">{{ b.text }}</td>
-                  <td class="num shares" [class.part]="row.partShare"><span tabindex="0" [matTooltip]="row.sharesTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.sharesText }}</span></td>
+                  <td class="num shares" [class.part]="row.partShare"><span [attr.tabindex]="row.partShare ? 0 : null" [matTooltip]="row.sharesTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.sharesText }}</span></td>
                   <td class="why"><app-more [key]="'move-why-' + row.symbol" [text]="row.more"></app-more></td>
                   <td class="against">
                     <span *ngIf="row.against.count; else noAgainst" class="said" tabindex="0" [matTooltip]="row.against.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.against.text }}</span>
@@ -153,7 +152,7 @@
             <p class="not-bought" *ngFor="let n of a.notBought">{{ n }}</p>
             <p class="other-buys" *ngIf="a.otherBuys">{{ a.otherBuys }}</p>
             <p class="part-share" *ngIf="a.partShare">{{ a.partShare }}</p>
-            <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name" [intro]="recordIntro"
+            <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name" [intro]="r.intro"
                                 (trades)="recorded($event)" (cancel)="cancelRecording()"></app-purchases-form>
           </section>
 

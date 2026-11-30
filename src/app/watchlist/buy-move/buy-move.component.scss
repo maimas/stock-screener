@@ -678,3 +678,8 @@ span[tabindex]:focus-visible,
 .bought {
   max-width: 90ch;
 }
+
+// A tag and the "·" after it never part at a line's end.
+.headline .keep-with {
+  white-space: nowrap;
+}

@@ -105,7 +105,7 @@ export type MoveViewOptions = {
 
 export const SPLIT_WHY = 'The engine\'s split: the picks shared out by each portfolio\'s room, each sized so that it carries the same ' +
   'share of that portfolio\'s risk, within its cash, its "Most I can lose on one stock" and its loss budget for this purchase. ' +
-  'The split itself was not tested: the shadow books record it forward (#13).';
+  'The split itself was not tested: a record kept week by week shows how it does.';
 
 export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const planView = viewOf(move.plan);
@@ -143,11 +143,15 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
 
   const names = buying.map(a => a.name);
   const whose = o.whose ? ` (${o.whose})` : '';
+  // Why the cash kept stays cash, a portfolio at a time (a blind review, 2026-11-29: the headline never said).
+  const keeping = buying.filter(a => a.kept >= 1 && a.keptWhy);
+  const whyKept = keeping.length
+    ? `Why ${money(move.kept)} stays as cash: ${keeping.map(a => `${a.name}: ${a.keptWhy}`).join(' ')}\n\n` : '';
   const answer = {
     text: `Buy ${money(move.invested)} in ${listed(names)}${whose} · keep ${money(move.kept)} as cash`,
     tag: (o.whose === AI_AMOUNTS ? 'AI' : o.whose ? 'Context' : 'Estimate') as Tag,
-    tip: o.whose ? `The amounts ${o.whose === 'your amounts' ? 'you typed' : 'the AI gave'}, re-checked by the engine against every ` +
-      'portfolio\'s cash, limit and loss budget; what breaks a rule is said under this line, never changed.' : SPLIT_WHY,
+    tip: whyKept + (o.whose ? `The amounts ${o.whose === 'your amounts' ? 'you typed' : 'the AI gave'}, re-checked by the engine against every ` +
+      'portfolio\'s cash, limit and loss budget; what breaks a rule is said under this line, never changed.' : SPLIT_WHY),
   };
   const over = move.accounts.filter(a => a.lines.length && -a.bad > a.budget + 1).map(a => a.name);
   const several = buying.length > 1;
@@ -155,10 +159,15 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const riskText = several
     ? (over.length ? `Bad case ${badText} in all: over the loss budget in ${listed(over)}` : `Bad case ${badText} in all, each portfolio within its loss budget`)
     : `Bad case ${badText}, ${over.length ? 'over' : 'within'} your ${money(buying[0].budget)} loss budget`;
+  // One bad case in sight (two blind reviews, 2026-11-29: "−$719 in all" beside "All at their bad case −$1,175", and
+  // parts adding to a third figure, read as three answers). How the others relate to it is in its tooltip.
+  const parts = buying.reduce((sum, a) => sum + a.bad, 0);
+  const partsSay = several ? ` The portfolios' own bad cases add to ${signedMoney(parts)}: the buy as a whole is less, as ` +
+    'its stocks do not all fall together.' : '';
   const risk = {
     key: 'risk' as const, text: riskText, tag: 'Estimate' as Tag, over: over.length > 0,
-    tip: `${move.mix.bad.why} Each portfolio's own bad case and loss budget for this purchase stand above its stocks.`,
-    also: {text: `All at their bad case ${signedMoney(move.mix.plainBad.value)}`, tag: 'Tested' as Tag, tip: move.mix.plainBad.why},
+    tip: `${move.mix.bad.why}${partsSay} If every stock fell to its own tested bad case at once: ` +
+      `${signedMoney(move.mix.plainBad.value)} (Tested). Each portfolio's own bad case and loss budget stand above its stocks.`,
   };
 
   const accounts = move.accounts.map(a => accountView(a, a.lines.map(l => {

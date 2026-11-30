@@ -193,11 +193,16 @@ its limits: [This week's buy](buy-plan.md).
   - the other move, one click away: "The engine's split: buy … · keep …" with "Use it" (or the AI's, the other way);
   - "Buy nothing this week" with its reason, when nothing is worth buying;
   - the bad case against the loss budgets ("Bad case −$1,874, within your $2,635 loss budget"; with several
-    portfolios "Bad case −$2,410 in all, each portfolio within its loss budget"), then all at their bad case (Tested);
+    portfolios "Bad case −$2,410 in all, each portfolio within its loss budget"): one figure in sight; its tooltip
+    says what the portfolios' own bad cases add to (more: they do not all fall together) and all at their bad case
+    at once (Tested). Two blind reviews (2026-11-29) read the figures side by side as three answers to one question;
+  - why the cash kept stays cash, a portfolio at a time, in the tooltip of the "Buy … · keep …" line;
   - where the picks came from ("Picked from the Watchlist AI's "buy some": 4 of 15 DIP BUYs"), and beside it the
     newest test, tagged Tested ("DIP BUY, on average +9.3% in 6 months · the market +10.2%"): its tooltip says
     whether the mark beat the market there and what this buy adds (the sizes, within the loss budget). A blind review
     (2026-11-29) found the plan's strip saying DIP BUYs trailed the market under "Buy" them, with nothing here on it.
+- "Seen from Practice, the portfolio shown in "Your plan today". Also count what you own in", with the other
+  portfolios to tick: the box follows the tab of "Your plan today".
 - Amounts the AI gives, or the owner types, that break a portfolio's cash, its limit for one stock, its loss budget
   or one share, are said in red ("Practice: $9,000 is $5,000 more than its $4,000 of cash to use."), never changed.
 - A part per portfolio: Cash to use, Buy, Cash kept, Bad case "of" its loss budget (Estimate), Loss budget (a field,
@@ -217,6 +222,10 @@ its limits: [This week's buy](buy-plan.md).
   bought in one portfolio only, unless its reason says why.
 - "Every angle" (a click or Enter) opens the stock's figures in four groups, Tested, Estimate, Context and AI, each
   figure with its reason at the pointer and on focus, by the names the stock's details use.
+- Amounts you typed stay through "×", "Put back" (that stock comes back at the engine's amount) and a loss budget
+  changed; they go when another portfolio is shown. "Skip the buy's rows" (for the keyboard) goes on to the folds
+  beside them; a share count is a Tab stop only where it says something (less than one share). "Add these to …"
+  says in its form when the amounts break a rule.
 - Above the parts: each stock you left out ("You left out CCC: the buy is shared out again without it." with "Put
   back", which takes the keyboard after "×"). Closing the purchases form without recording puts the keyboard back on
   "Add these to …".

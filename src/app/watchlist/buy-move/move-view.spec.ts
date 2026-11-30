@@ -30,7 +30,28 @@ describe('moveViewOf', () => {
       `$${Math.round(move.kept).toLocaleString('en-US')} as cash`);
     expect(view.answer.tag).toBe('Estimate');
     expect(view.risk!.text).toMatch(/^Bad case −\$[\d,]+ in all, each portfolio within its loss budget$/);
-    expect(view.risk!.also!.text).toMatch(/^All at their bad case −\$[\d,]+$/);
+  });
+
+  // Two blind reviews, 2026-11-29: "Bad case −$719 in all" beside "All at their bad case −$1,175", and parts adding to
+  // −$766: three answers to one question. One figure in sight; the tooltip says how the others relate to it.
+  it('shows one bad case for the buy, and says in its tooltip what the parts add to and what all at once would be', () => {
+    const move = buildMove(input());
+    const view = moveViewOf(move, {flags: []});
+    expect(view.risk!.also).toBeUndefined();
+    const money = (x: number) => `\u2212$${Math.round(-x).toLocaleString('en-US')}`;
+    const parts = move.accounts.filter(a => a.lines.length).reduce((sum, a) => sum + a.bad, 0);
+    expect(view.risk!.tip).toContain(`The portfolios' own bad cases add to ${money(parts)}`);
+    expect(view.risk!.tip).toContain(`If every stock fell to its own tested bad case at once: ${money(move.mix.plainBad.value)} (Tested).`);
+  });
+
+  // A blind review, 2026-11-29: "keep $4,392 as cash" never said why so much stays cash.
+  it('says at the headline why the cash kept stays cash, a portfolio at a time', () => {
+    const move = buildMove(input());
+    const view = moveViewOf(move, {flags: []});
+    const keeping = move.accounts.filter(a => a.kept >= 1);
+    expect(keeping.length).toBeGreaterThan(0);
+    expect(view.answer.tip).toMatch(/^Why \$[\d,]+ stays as cash: /);
+    keeping.forEach(a => expect(view.answer.tip).toContain(`${a.name}: ${a.keptWhy}`));
   });
 
   // The owner, 2026-11-29: "worst and best case should be sufficient". A row has no typical case to show.
@@ -87,7 +108,7 @@ describe('moveViewOf', () => {
     expect(first.name).toBe('The engine\'s split');
     expect(first.plan).toBeTrue();
     expect(view.risk!.text).toContain(`Bad case ${first.bad} in all`);
-    expect(view.risk!.also!.text).toBe(`All at their bad case ${first.plainBad}`);
+    expect(view.risk!.tip).toContain(`at once: ${first.plainBad}`);
     expect(view.alternatives.map(a => a.name)).toContain('As "Could add" sizes');
     expect(view.alternatives.map(a => a.name)).not.toContain('App\'s split');
     expect(view.alternatives.map(a => a.name)).not.toContain('This plan');

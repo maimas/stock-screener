@@ -140,7 +140,7 @@ export function aiWhysOf(ai: AiMove): Record<string, string> {
 export type AiLine = { text: string, tip: string, asked?: string, sources: { title: string, url: string }[], canAsk: boolean };
 
 export const AI_TIP = 'The AI weighs every figure of each stock marked DIP BUY, what each portfolio holds and the engine\'s split, ' +
-  'searches the news, and decides the buy. Not tested: the shadow books record its moves forward. The engine re-checks ' +
+  'searches the news, and decides the buy. Not tested: a record kept week by week shows how its moves do. The engine re-checks ' +
   'each amount against the portfolio\'s cash, its "Most I can lose on one stock", its loss budget and one share, and ' +
   'says what breaks a rule, never changing it. The AI is told each portfolio by a number, never its name.';
 

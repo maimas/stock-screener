@@ -115,8 +115,9 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** The rows whose every angle is open, by `account:symbol`. */
   readonly opened = new Set<string>();
   /** The portfolio whose purchases are being recorded, with the form's lines. */
-  recording?: { id: string, name: string, lines: PurchaseLine[], cash?: number, keep?: number | null };
-  readonly recordIntro = FROM_MOVE_INTRO;
+  recording?: { id: string, name: string, lines: PurchaseLine[], cash?: number, keep?: number | null, intro: string };
+  /** The portfolio the typed amounts were typed for: they go when another one is shown. */
+  private ownFor?: string;
   really?: { rows: ExposureRow[], funds: string[] };
   scoreboard?: ScoreboardView;
 
@@ -196,7 +197,18 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   ngOnChanges(): void {
+    // Typed amounts belong to the portfolio they were typed for (a review, 2026-11-29, found them carried to another
+    // as "(your amounts)"); a loss budget changed hands the box the same portfolio again, and they stay.
+    if (this.own && this.ownFor !== this.shownId) {
+      this.own = undefined;
+    }
     this.work();
+  }
+
+  /** "Skip the buy's rows": the keyboard goes on to the folds beside them. */
+  skipRows(event: Event): void {
+    event.preventDefault();
+    this.host.nativeElement.querySelector<HTMLElement>('.side summary')?.focus();
   }
 
   /** The portfolios counted: the one shown first. */
@@ -227,7 +239,6 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     const percent = Math.min(50, value);
     this.budgetNote = value > 50 ? {id: a.id, text: 'At most 50% of the portfolio: it is 50%.'} : undefined;
     field.value = String(percent);
-    this.own = undefined;
     this.settings.emit({id: a.id, planBudgetPercent: percent});
   }
 
@@ -252,6 +263,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     // In place: the rows keep their order, and the keyboard its place (a row moved to the end took the focus with it).
     const at = amounts.findIndex(it => it.account === account && it.symbol === symbol);
     this.own = at < 0 ? [...amounts, {account, symbol, amount}] : amounts.map((it, i) => i === at ? {account, symbol, amount} : it);
+    this.ownFor = this.shownId;
     this.work();
   }
 
@@ -278,7 +290,9 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     } else {
       this.leaveOut = [...this.leaveOut, symbol];
     }
-    this.own = undefined;
+    // Typed amounts stay, less the stock left out (a review, 2026-11-29: they went back to the engine's without a word).
+    const typed = this.own?.filter(it => it.symbol !== symbol);
+    this.own = typed?.length ? typed : undefined;
     this.work();
     // The keyboard goes to its "Put back", in the note above the parts that says what happened (two blind reviews,
     // 2026-11-29: on the next ×, a second Enter took a second stock, and nothing said the buy was shared out again).
@@ -293,8 +307,15 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     } else if (!this.putBackList.includes(symbol)) {
       this.putBackList = [...this.putBackList, symbol];
     }
+    // Typed amounts stay; the stock put back comes in at the engine's amount for it.
+    const typed = this.own;
     this.own = undefined;
     this.work();
+    if (typed) {
+      const back = this.engineAmounts().filter(it => it.symbol === symbol && !typed.some(t => t.symbol === symbol));
+      this.own = [...typed, ...back];
+      this.work();
+    }
     this.focusOnceShown(box => box.querySelector<HTMLElement>(`table.lines tbody button.leave[data-symbol="${symbol}"]`)
       ?? box.querySelector<HTMLElement>('.left-out summary, .answer'));
   }
@@ -344,8 +365,14 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   record(a: AccountView): void {
     const p = this.portfolios.find(it => it.id === a.id);
     const held = this.positions[a.id] ?? {};
+    // What breaks a rule is said in the form too (a review, 2026-11-29: it filled in amounts over the cash, silent).
+    const broken = [
+      ...(this.view?.flags ?? []).filter(f => f.startsWith(`${a.name}:`)),
+      ...(a.within ? [] : [`${a.name}: its bad case ${a.badText} is over its ${a.budgetText} loss budget.`]),
+    ];
     this.recording = {
       id: a.id, name: a.name, cash: p?.cash, keep: p?.keep,
+      intro: FROM_MOVE_INTRO + (broken.length ? ` These amounts break a rule: ${broken.join(' ')}` : ''),
       lines: a.rows.flatMap(r => {
         const price = this.stocks.get(r.symbol)?.quote?.price;
         return r.amount > 0 ? [{
