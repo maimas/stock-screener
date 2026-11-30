@@ -516,9 +516,11 @@ td.versus {
   font-weight: 600;
 }
 
+// A bad case over the limit: the cell is tinted, as the page's tags are. (A red bar down its left edge lay on the
+// line between two runs of columns and read as that line in another colour.)
 td.loss.over {
+  background: var(--loss-wash);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--loss);
 }
 
 .mark-cell .dropped {
