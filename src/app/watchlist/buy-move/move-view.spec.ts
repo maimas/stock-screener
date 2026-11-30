@@ -86,6 +86,21 @@ describe('moveViewOf', () => {
     expect(view.accounts[1].within).toBe(false);
   });
 
+  // A look at 1920 (2026-11-29): amounts over a loss budget were said three times, in the bad-case line, in a red flag
+  // under it and in the portfolio's red bad case. The bad-case line is the flag now: red, naming the portfolio.
+  it('says a broken loss budget once, in the bad-case line, red, and not again as a flag; other flags stay', () => {
+    const base = buildMove(input());
+    const amounts = [{account: 'p2', symbol: 'CCC', amount: 3_500}, {account: 'p1', symbol: 'AAA', amount: 8_500}];
+    const flags = checkMove(input(), amounts);
+    expect(flags.map(f => f.rule)).toContain('budget');
+    const view = moveViewOf(moveWith(input(), base, amounts), {flags, whose: 'your amounts'});
+    expect(view.risk!.text).toMatch(/^Bad case −\$[\d,]+ in all: over the loss budget in Second$/);
+    expect(view.risk!.over).toBe(true);
+    expect(view.flags.some(f => f.includes('loss budget'))).withContext(view.flags.join(' | ')).toBe(false);
+    expect(view.flags).toContain('First: $8,500 is $500 more than its $8,000 of cash to use.');
+    expect(moveViewOf(base, {flags: []}).risk!.over).toBe(false);
+  });
+
   it('the AI\'s move: each row says the AI\'s reason, the engine\'s amount beside it, and what the engine buys that the AI does not', () => {
     const engine = buildMove(input());
     const kept = engine.accounts[0].lines[0];
@@ -105,9 +120,11 @@ describe('moveViewOf', () => {
     expect(row.brief).toBe('Its tested bad case is the smallest');
     expect(row.more).toMatch(/^Its tested bad case is the smallest\. The engine: /);
     expect(row.beside).toEqual({text: `$${Math.round(kept.amount).toLocaleString('en-US')}`, n: kept.amount});
-    // What the engine buys and the AI does not: one sentence a portfolio, never one a stock.
+    // What the engine buys and the AI does not: one sentence a portfolio, never one a stock; a comparison, so not among
+    // the warnings of what is not bought (a look at 1920 found it orange beside them).
     const where = view.accounts.find(a => a.id === dropped.account)!;
-    const said = [...where.notBought, where.none ?? ''].filter(it => /engine/.test(it));
+    expect(where.notBought.filter(it => /engine/.test(it))).toEqual([]);
+    const said = [where.otherBuys ?? '', where.none ?? ''].filter(it => /engine/.test(it));
     expect(said.length).toBe(1);
     expect(said[0]).toContain(`${dropped.l.symbol} $${Math.round(dropped.l.amount).toLocaleString('en-US')}`);
     expect(said[0]).toMatch(where.rows.length ? /^The engine also buys .+ here\.$/ : /^The AI buys nothing here; the engine buys .+\.$/);

@@ -27,7 +27,7 @@
         </li>
         <li *ngIf="v.nothing" class="nothing" data-key="nothing" role="status">{{ v.nothing }}</li>
         <li *ngIf="v.risk as r" data-key="risk">
-          <span class="line" tabindex="0" [matTooltip]="r.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ r.text }}</span>
+          <span class="line" [class.loss]="r.over" tabindex="0" [matTooltip]="r.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ r.text }}</span>
           <span class="tag" [attr.data-tag]="r.tag" [matTooltip]="tagHelp[r.tag]">{{ r.tag }}</span>
           <span class="also" *ngIf="r.also as a"><span class="sep" aria-hidden="true">·</span><span class="line" tabindex="0" [matTooltip]="a.tip"
             matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.text }}</span>
@@ -146,6 +146,7 @@
               </table>
             </div>
             <p class="not-bought" *ngFor="let n of a.notBought">{{ n }}</p>
+            <p class="other-buys" *ngIf="a.otherBuys">{{ a.otherBuys }}</p>
             <p class="part-share" *ngIf="a.partShare">{{ a.partShare }}</p>
             <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name"
                                 (trades)="recorded($event)" (cancel)="recording = undefined"></app-purchases-form>

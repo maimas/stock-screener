@@ -56,6 +56,8 @@ export type AccountView = {
   rows: LineRow[]
   none?: string
   notBought: string[]
+  /** What the other move buys here and the one shown does not: "The engine also buys GOOGL $763 here." */
+  otherBuys?: string
   /** The amounts under one share, said in one sentence, where parts of a share can be bought. */
   partShare?: string
 };
@@ -64,8 +66,11 @@ export type MoveView = {
   answer: { text: string, tag: Tag, tip: string }
   /** Where the picks came from. */
   from?: HeadLine
-  /** The bad case of everything bought against the loss budgets, with all at their bad case beside it. */
-  risk?: HeadLine
+  /**
+   * The bad case of everything bought against the loss budgets, with all at their bad case beside it. `over` when a
+   * portfolio's is over its budget: the line is then the flag for it (shown in red), not said again under it.
+   */
+  risk?: HeadLine & { over: boolean }
   nothing?: string
   accounts: AccountView[]
   leftOut: { symbol: string, why: string, putBack: boolean }[]
@@ -108,7 +113,8 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const pickRows = new Map(planView.rows.map(r => [r.symbol, r]));
   const picks = new Map(move.plan.picks.map(p => [p.symbol, p]));
   const buying = move.accounts.filter(a => a.lines.length > 0);
-  const flags = o.flags.map(f => f.text);
+  // A broken loss budget is said by the bad-case line (and the portfolio's own bad case), not again as a flag.
+  const flags = o.flags.filter(f => f.rule !== 'budget').map(f => f.text);
   const leftOut = planView.leftOut;
   const alternatives = planView.alternatives.filter(a => !a.mine);
 
@@ -139,10 +145,10 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const riskText = several
     ? (over.length ? `Bad case ${badText} in all: over the loss budget in ${listed(over)}` : `Bad case ${badText} in all, each portfolio within its loss budget`)
     : `Bad case ${badText}, ${over.length ? 'over' : 'within'} your ${money(buying[0].budget)} loss budget`;
-  const risk: HeadLine = {
-    key: 'risk', text: riskText, tag: 'Estimate',
+  const risk = {
+    key: 'risk' as const, text: riskText, tag: 'Estimate' as Tag, over: over.length > 0,
     tip: `${move.mix.bad.why} Each portfolio's own bad case and loss budget for this purchase stand above its stocks.`,
-    also: {text: `All at their bad case ${signedMoney(move.mix.plainBad.value)}`, tag: 'Tested', tip: move.mix.plainBad.why},
+    also: {text: `All at their bad case ${signedMoney(move.mix.plainBad.value)}`, tag: 'Tested' as Tag, tip: move.mix.plainBad.why},
   };
 
   const accounts = move.accounts.map(a => accountView(a, a.lines.map(l => {
@@ -213,7 +219,8 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
     wholeShares: a.wholeShares,
     rows,
     ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
-    notBought: [...a.notBought.map(n => n.why), ...(besides.also ? [besides.also] : [])],
+    notBought: a.notBought.map(n => n.why),
+    ...(besides.also ? {otherBuys: besides.also} : {}),
     ...(small.length ? {partShare: `Less than one share: ${small.map(l => `${l.symbol} ${money(l.amount)} (a share is ${money(l.price ?? 0)})`).join(', ')}. ` +
         'It takes a broker that sells parts of a share.'} : {}),
   };
