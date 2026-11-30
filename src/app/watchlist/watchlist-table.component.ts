@@ -9,6 +9,8 @@ import {PriceCellComponent} from "./cells/price/price-cell.component";
 import {PercentChangeCellComponent} from "./cells/percent-change/percent-change-cell.component";
 import {PriceRangeCellComponent} from "./cells/price-range/price-range-cell.component";
 import {ChartSeries, MarketSnapshot, MicrosoftMoneyService, Stock} from "../api/microsoft-money.service";
+import {DividendsService} from "../api/dividends.service";
+import {DividendBook, MARKET_SYMBOL, Payment} from "./dividends";
 import {ProjectionRangeCellComponent} from "./cells/projection-range/projection-range-cell.component";
 import {AnalystRecommendationCellComponent} from "./cells/analyst-recommendation/analyst-recommendation-cell.component";
 import {OwnershipCellComponent} from "./cells/ownership/ownership-cell.component";
@@ -537,6 +539,17 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   indexNow?: number;
   /** One year of S&P 500 closes, to compare each position with the index since it was bought. */
   private indexHistory?: ChartSeries;
+  /**
+   * The dividends of the holdings, of the stocks marked DIP BUY and of the market, for the comparisons with the
+   * market. Undefined until the first answer: the comparisons count prices only until then.
+   */
+  dividends?: DividendBook;
+  private readonly dividendsService = inject(DividendsService);
+  private readonly dividendsPaid = new Map<string, Payment[]>();
+  /** The symbols whose dividends were asked since the last reload: each is asked once. */
+  private readonly dividendsAsked = new Set<string>();
+  /** SPY's dividend yield today, for when its payments do not load. */
+  private marketYield?: number;
 
   readonly maxMeaningfulPe = MAX_MEANINGFUL_PE;
 
@@ -689,6 +702,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   /** Loads (or reloads) the market backdrop and every list. Lists already on screen stay visible meanwhile. */
   loadAll(): void {
+    // A symbol whose dividends did not load is asked again; the ones that did stay as they were (the service keeps them).
+    this.dividendsAsked.clear();
     this.loadMarket();
     this.microsoftMoneyService.getIndexHistory().subscribe(series => {
       // The same for the market's history: a reload that brought none keeps the one the page has.
@@ -1677,13 +1692,38 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /**
+   * Asks for the dividends the comparisons with the market need and the page does not have yet: the market's, every
+   * portfolio's holdings and the stocks marked DIP BUY. When they come, the comparisons are worked out again.
+   */
+  private askDividends(): void {
+    const wanted = new Set<string>([MARKET_SYMBOL]);
+    this.book.portfolios.forEach(portfolio => Object.keys(portfolio.positions).forEach(symbol => wanted.add(symbol)));
+    this.stocksBySymbol.forEach((stock, symbol) => {
+      if (this.isMarked(stock)) {
+        wanted.add(symbol);
+      }
+    });
+    const ask = [...wanted].filter(symbol => !this.dividendsAsked.has(symbol));
+    if (ask.length === 0) {
+      return;
+    }
+    ask.forEach(symbol => this.dividendsAsked.add(symbol));
+    this.dividendsService.payments(ask).subscribe(paid => {
+      paid.forEach((payments, symbol) => this.dividendsPaid.set(symbol, payments));
+      this.dividends = {paid: new Map(this.dividendsPaid), marketYield: this.marketYield};
+      this.refreshPositions();
+    });
+  }
+
+  /**
    * Works out the plan from today's prices: in full for the portfolio being shown, and for every other portfolio
    * as far as its button needs: what that plan expects.
    */
   private refreshPositions(): void {
+    this.askDividends();
     const context = {
       stocks: this.stocksBySymbol, today: this.today, log: this.log,
-      indexNow: this.indexNow, indexHistory: this.indexHistory, fear: this.fear,
+      indexNow: this.indexNow, indexHistory: this.indexHistory, fear: this.fear, dividends: this.dividends,
     };
     const shown = planFor(this.portfolio, context);
     this.positions = shown.view;
@@ -2091,6 +2131,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       this.fear = marketFear(market.vix);
       this.indexLine = indexLineOf(market);
       this.indexNow = market.spy;
+      this.marketYield = market.spyYield ?? this.marketYield;
+      if (this.dividends) {
+        this.dividends = {...this.dividends, marketYield: this.marketYield};
+      }
       this.refreshPositions();
       if (market.spy !== undefined || market.vix !== undefined) {
         this.recordDay({spy: market.spy, vix: market.vix, s: {}});

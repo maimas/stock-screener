@@ -92,6 +92,7 @@ before(async () => {
   const table = {
     '/site': {target: stand.base, pathRewrite: {'^/site': '/v1'}, secure: false},
     '/gnews': {target: stand.base, pathRewrite: {'^/gnews': ''}},
+    '/named': {target: stand.base, pathRewrite: {'^/named': '/v1'}, headers: {'User-Agent': 'stock-screener'}},
   };
   base = await around(providerProxy({routes: table, log: quiet}));
   slowBase = await around(providerProxy({routes: table, timeoutMs: 200, log: quiet}));
@@ -139,6 +140,12 @@ test('does not hand on cookies or credentials, and keeps the other headers as th
   assert.equal(headers.authorization, undefined);
   assert.equal(headers.accept, 'application/json');
   assert.equal(headers['user-agent'], 'Probe/1');
+});
+
+test('a route\'s own headers replace the request\'s: the User-Agent a site wants', async () => {
+  await rawGet(`${base}/named/thing`, {host: 'localhost', 'user-agent': 'Mozilla/5.0'});
+  assert.equal(seen.at(-1).url, '/v1/thing');
+  assert.equal(seen.at(-1).headers['user-agent'], 'stock-screener');
 });
 
 test('does not hand on where the request came from: no referer and no origin', async () => {

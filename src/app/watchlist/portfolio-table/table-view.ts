@@ -24,6 +24,7 @@ import {cashText, GROUP_SAID, topGroup} from '../portfolio-head/head-view';
 import {sizingFor, toSell} from '../recommendations';
 import {daysUntilEarnings, signalFor} from '../signal';
 import {LIMIT_LABEL} from '../sizing';
+import {DividendBook, DIVIDENDS_COUNTED, marketReceived, stockReceived} from '../dividends';
 import {dipBuySince, SnapshotLog} from '../snapshot-log';
 import {factsOf, StockFacts} from '../stock-facts';
 import {groupBySymbol, groupTip, TiedGroups} from '../tied-groups';
@@ -221,6 +222,8 @@ export type TableSources = {
   today: string
   /** The S&P 500 now, for the market since a stock was marked. */
   indexNow?: number
+  /** The dividends the page knows of, for the market since a stock was marked; without them both sides count prices only. */
+  dividends?: DividendBook
 };
 
 export const DASH = '—';
@@ -239,6 +242,14 @@ const HELD_AI = 'Portfolio AI, told what this portfolio holds; not tested. ';
 const BUY_AI = 'Portfolio AI, told what every portfolio counted holds; not tested. ';
 const WATCH_AI = 'Watchlist AI, asked about this stock alone (never about what you own); not tested. ';
 const voiced = (lead: string, why: string): { tip: string, why: string } => ({tip: lead + why, why});
+
+/** " Plus $12 in dividends." after a result shown as the price alone, when dividends count against the market. */
+function dividendsSaid(dividends: number | undefined, how: string | undefined): string {
+  if (dividends === undefined || dividends < 0.5) {
+    return '';
+  }
+  return ` Plus ${money(dividends)} in dividends${how === 'estimated' ? ', estimated from the yield' : ''}.`;
+}
 
 export function tableOf(s: TableSources): TableView {
   const groups = groupBySymbol(s.tied);
@@ -323,7 +334,8 @@ export function tableOf(s: TableSources): TableView {
     const resultsIn = stock ? daysUntilEarnings(stock) : undefined;
     const soon = resultsIn !== undefined && resultsIn >= 0 && resultsIn <= SOON_DAYS;
     const group = groupOf(row.symbol);
-    const versus = v.gainPercent !== undefined && v.indexPercent !== undefined ? v.gainPercent - v.indexPercent : undefined;
+    // Against the market: the result with its dividends, as the market's is counted, when both sides count them.
+    const versus = v.resultPercent !== undefined && v.indexPercent !== undefined ? v.resultPercent - v.indexPercent : undefined;
     const note = s.notes[row.symbol];
     const position = v.position;
     const mark = markOf(stock, row.verdict), watch = watchOf(row.symbol), holders = holdersOf(stock);
@@ -397,7 +409,7 @@ export function tableOf(s: TableSources): TableView {
       value: money(v.value), valueTip: paid,
       percent: percentOf(v.weightPercent),
       result: signedPercent(v.gainPercent), resultTone: tone(v.gainPercent),
-      resultTip: v.gain === undefined ? 'No price today.' : `${signedWholeMoney(v.gain)} since you bought it.`,
+      resultTip: v.gain === undefined ? 'No price today.' : `${signedWholeMoney(v.gain)} since you bought it.` + dividendsSaid(v.dividends, v.dividendsHow),
       market: signedPercent(v.indexPercent),
       versus: signedPercent(versus), versusTone: tone(versus),
       bad: row.risk && row.cases ? signedWholeMoney(-row.risk.loss) : DASH,
@@ -433,7 +445,7 @@ export function tableOf(s: TableSources): TableView {
   // ---- what this week's buy adds, and what it leaves out ----
 
   /** Since the Watchlist marked a stock DIP BUY: its result and the market's, from the daily log. */
-  const sinceMarked = (symbol: string): { result?: number, market?: number, tip: string } => {
+  const sinceMarked = (symbol: string): { result?: number, market?: number, versus?: number, tip: string } => {
     const price = s.stocks.get(symbol)?.quote?.price;
     const since = s.log ? dipBuySince(s.log, symbol, s.today) : undefined;
     // Only when the log knew the stock before that day: its first day in the log can be the day it was bought.
@@ -443,9 +455,14 @@ export function tableOf(s: TableSources): TableView {
     }
     const indexNow = s.log?.days[s.today]?.spy ?? s.indexNow;
     const days = Math.round((Date.parse(`${s.today}T12:00:00Z`) - Date.parse(`${since.day}T12:00:00Z`)) / 86_400_000);
+    const result = (price / since.price - 1) * 100;
+    // Both sides with their dividends once the market's are known, as for a stock held; the result shown stays the price.
+    const marketPaid = since.spy && indexNow ? marketReceived(s.dividends, since.day, s.today, indexNow) : undefined;
+    const stockPaid = marketPaid ? stockReceived(s.dividends, symbol, since.day, s.today, {yieldPercent: s.stocks.get(symbol)?.quote?.yieldPercent ?? 0, price}) : undefined;
+    const market = since.spy && indexNow ? (indexNow / since.spy - 1) * 100 + (marketPaid ? marketPaid.perShare / since.spy * 100 : 0) : undefined;
     return {
-      result: (price / since.price - 1) * 100,
-      ...(since.spy && indexNow ? {market: (indexNow / since.spy - 1) * 100} : {}),
+      result,
+      ...(market !== undefined ? {market, versus: result + (stockPaid ? stockPaid.perShare / since.price * 100 : 0) - market} : {}),
       tip: `Not held: its price since the Watchlist marked it DIP BUY on ${dayText(since.day)}` + (days === 0 ? ', today.' : `, ${days} day${days === 1 ? '' : 's'} ago.`),
     };
   };
@@ -454,7 +471,7 @@ export function tableOf(s: TableSources): TableView {
     const stock = s.stocks.get(symbol);
     const group = groupOf(symbol);
     const since = sinceMarked(symbol);
-    const versus = since.result !== undefined && since.market !== undefined ? since.result - since.market : undefined;
+    const versus = since.versus;
     const resultsIn = stock ? daysUntilEarnings(stock) : undefined;
     const soon = resultsIn !== undefined && resultsIn >= 0 && resultsIn <= SOON_DAYS;
     const mark = markOf(stock), watch = watchOf(symbol), holders = holdersOf(stock);
@@ -591,8 +608,10 @@ export function tableOf(s: TableSources): TableView {
     const everyCompared = compared.length > 0 && compared.length === priceable.length;
     const cost = compared.reduce((total, row) => total + row.view.cost, 0);
     const marketPercent = cost > 0 ? compared.reduce((total, row) => total + row.view.cost * row.view.indexPercent! / 100, 0) / cost * 100 : undefined;
-    const comparedGain = cost > 0 ? compared.reduce((total, row) => total + row.view.gain!, 0) / cost * 100 : undefined;
-    const versus = everyCompared && sum.gainPercent !== undefined && marketPercent !== undefined ? sum.gainPercent - marketPercent : undefined;
+    // Their result as it is set against the market's: with their dividends when both sides count them.
+    const comparedGain = cost > 0 ? compared.reduce((total, row) => total + row.view.cost * row.view.resultPercent! / 100, 0) / cost * 100 : undefined;
+    const versus = everyCompared && comparedGain !== undefined && marketPercent !== undefined ? comparedGain - marketPercent : undefined;
+    const withDividends = compared.length > 0 && compared.every(row => row.view.withDividends);
     const marked = sum.togetherCount;
     // The two sums add the whole dollars each row shows: a sum of the unrounded cases could be a dollar off the column.
     const cased = own.rows.filter(row => row.risk && row.cases);
@@ -610,9 +629,10 @@ export function tableOf(s: TableSources): TableView {
           result: signedPercent(sum.gainPercent), resultTone: tone(sum.gainPercent),
           market: everyCompared ? signedPercent(marketPercent) : DASH,
           versus: signedPercent(versus), versusTone: tone(versus),
-          compareTip: everyCompared ? 'The same money in the market, each purchase from its own day.'
+          compareTip: (everyCompared ? 'The same money in the market, each purchase from its own day.'
             : compared.length === 0 ? 'The market since you bought needs a purchase date on each stock.'
-              : `${compared.length} of your ${priceable.length} priced stocks have a purchase date: those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`,
+              : `${compared.length} of your ${priceable.length} priced stocks have a purchase date: those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`)
+            + (withDividends ? ` ${DIVIDENDS_COUNTED}` : ''),
           bad: marked > 0 ? signedWholeMoney(-badTogether) : DASH,
           good: marked > 0 ? signedWholeMoney(goodTogether) : DASH,
           says: marked === 0 ? '' : marked === sum.count ? 'if every one had its bad, or its good, half-year at once'

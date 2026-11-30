@@ -1,4 +1,5 @@
 import {ChartSeries, Stock} from "../api/microsoft-money.service";
+import {DividendBook} from "./dividends";
 import {Figures} from "./evidence";
 import {Candidate, planSteps, PlanStep} from "./plan";
 import {portfolioView, PortfolioView, PositionRow} from "./portfolio-view";
@@ -26,6 +27,8 @@ export type PlanContext = {
   /** The S&P 500 now and over the past year, to compare each holding with the market since it was bought. */
   indexNow?: number
   indexHistory?: ChartSeries
+  /** The dividends of the holdings and of the market, for that comparison; without them it counts prices only. */
+  dividends?: DividendBook
   /** Market fear: the VIX now, and whether it is at the level the tests found better for buying. */
   fear?: { vix: number, high: boolean }
   /** Fixes "today" for the marks (tests); the cached live marks are used when omitted. */
@@ -63,6 +66,7 @@ export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPl
   const {stocks, figures, now} = context;
   const view = portfolioView(portfolio, stocks, {
     today: context.today, indexNow: context.indexNow, indexHistory: context.indexHistory, now, cases: figures?.cases,
+    dividends: context.dividends,
   });
   // The stocks marked DIP BUY that this portfolio does not own, with what the tests found for their kind. One that
   // another portfolio owns is still offered to this one.

@@ -4,6 +4,7 @@ import {closeOnOrBefore} from "./market-math";
 import {Portfolio, PositionView, viewOf} from "./positions";
 import {casesFor, DEFAULT_LIMIT_PERCENT, lossBudget, PortfolioSummary, PositionRisk, riskOf, summarize, TestedCases} from "./sizing";
 import {Figures} from "./evidence";
+import {DividendBook, marketReceived, stockReceived} from "./dividends";
 
 /** One holding joined with what the page knows about its stock today. */
 export type PositionRow = {
@@ -48,14 +49,17 @@ export type PortfolioView = {
 export type Reserve = { percent: number, dollars: number, cash: number, short: number, cashPercent: number, atLeast: boolean };
 
 /**
- * Joins the recorded holdings with today's quotes, verdicts and the S&P 500's path since each purchase.
+ * Joins the recorded holdings with today's quotes, verdicts and the S&P 500's path since each purchase, with the
+ * dividends of both sides when they are known.
  *
  * @param stocks every stock loaded on the page (the watchlists and the holdings outside them), by symbol
  * @param o.now  fixes "today" for the verdict (tests); the cached live verdict is used when omitted
  * @param o.cases fixes the tested results by volatility group (tests); the app's own figures when omitted
  */
 export function portfolioView(portfolio: Portfolio, stocks: Map<string, Stock>, o: {
-  today: string, indexNow?: number, indexHistory?: ChartSeries, now?: Date, cases?: Figures['cases']
+  today: string, indexNow?: number, indexHistory?: ChartSeries, now?: Date, cases?: Figures['cases'],
+  /** The dividends the page knows of, for the comparison with the market; without them it counts prices only. */
+  dividends?: DividendBook
 }): PortfolioView {
   const priceOf = (symbol: string) => stocks.get(symbol)?.quote?.price;
   const portfolioValue = valueOf(portfolio, priceOf);
@@ -67,9 +71,14 @@ export function portfolioView(portfolio: Portfolio, stocks: Map<string, Stock>, 
     const position = portfolio.positions[symbol];
     const stock = stocks.get(symbol);
     const signal = !stock ? null : o.now ? computeSignal(stock, o.now) : signalFor(stock);
+    const day = position.day;
     const view = viewOf(position, {
       price: priceOf(symbol), portfolioValue, today: o.today,
-      indexThen: position.day ? closeOnOrBefore(o.indexHistory, position.day) : undefined, indexNow: o.indexNow,
+      indexThen: day ? closeOnOrBefore(o.indexHistory, day) : undefined, indexNow: o.indexNow,
+      ...(day ? {
+        indexDividends: marketReceived(o.dividends, day, o.today, o.indexNow),
+        dividends: stockReceived(o.dividends, symbol, day, o.today, {yieldPercent: stock?.quote?.yieldPercent ?? 0, price: priceOf(symbol)}),
+      } : {}),
     });
     const cases = casesFor(signal, o.cases);
     const risk = riskOf(view, cases, budget, portfolioValue);

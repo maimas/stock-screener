@@ -19,6 +19,7 @@ import {oneBetOf} from "../concentration";
 import {planSent, portfolioAsked, StandsRequest} from "../portfolio-ai";
 import {money, shareCount, shareText, signedMoney, signedPercent, signedWholeMoney} from "../format";
 import {againstMarket, againstMarketFacts, againstMarketLines} from "../market-compare";
+import {DIVIDENDS_COUNTED} from "../dividends";
 import {DEFAULT_SORT, positionKey, readsFromTheTop, RowSort, SortColumn, sortedRows} from "../position-sort";
 import {ariaSortOf, directionIn, inOrders, ordersAfterClick, RowOrder} from "../row-order";
 import {OrderPlaceComponent} from "../order-place/order-place.component";
@@ -794,7 +795,10 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     return {stocks: s.value / total * 100, cash: cash / total * 100};
   }
 
-  readonly marketSinceHelp = MARKET_SINCE_HELP;
+  /** "Market since" said with its dividends, when they count (once the market's are known). */
+  get marketSinceHelp(): string {
+    return this.view.rows.some(row => row.view.withDividends) ? `${MARKET_SINCE_HELP} ${DIVIDENDS_COUNTED}` : MARKET_SINCE_HELP;
+  }
 
   /**
    * The headline's parts, for the page to set its two figures stronger than the words around them: how many
@@ -904,7 +908,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     return [
       ...(group ? [{label: 'Group', value: group, tip: this.groupTipOf(this.view.rows[0].symbol)}] : []),
       ...(held && !heldSaid ? [{label: 'Held', value: held, tip: this.heldColumnTooltip}] : []),
-      ...(market ? [{label: 'Market since', value: market, tip: MARKET_SINCE_HELP}] : []),
+      ...(market ? [{label: 'Market since', value: market, tip: this.marketSinceHelp}] : []),
     ];
   }
 

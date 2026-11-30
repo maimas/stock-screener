@@ -1037,10 +1037,24 @@ the market, and the page says it right under the "What you own" headline.
 | Compares like with like | It counts the stocks that have a price today and a purchase day in the past year (the page loads one year of the market's prices). When that is not all of them, the line gives the result of the ones it counts ("For 2 of your 5 stocks: +$260 (+6.5%) since bought.") and says how many are left out ("Left out: 3 with no price today, no purchase date, or bought over a year ago.") |
 | Says when it is too early | Until the money has been in for 6 months on average (each purchase weighted by what was paid), a second line says so: "Too early to tell: on average this money has been in for 11 weeks. The tests looked at 6 months." |
 | States the difference without judging it | "ahead of it", "behind it" or "level with it" |
+| Counts dividends on both sides | Each stock's dividends since it was bought, and the market's over the same days, are added as cash on the day each was paid (not reinvested). The line then says "with dividends", and the tip of the figure says how they were counted |
+| Says which dividends are estimated | A stock whose payments did not load gets its dividends estimated from its yield today, for the days held, and the line names it: "Dividends estimated from the yield for KO: its payments did not load." The same for the market's |
 
-It is a fact about what happened, not a tested signal: nothing in the plan depends on it. It counts only what is
-owned now (a stock that was sold is not in the portfolio any more), and neither side counts dividends. The figures
-and the sentences are in `src/app/watchlist/market-compare.ts`.
+Dividends count everywhere the market is set beside a stock: this line, the "Market since" column, and on the
+Portfolio view the market's column, "Against it" and their totals, also for a stock marked DIP BUY that is not held
+(from the day it was marked). The result shown beside them ("since you bought it") stays the price alone, as a
+broker shows it; its tip adds the dividends ("Plus $30 in dividends.").
+
+Where they come from: MSN, the page's source of prices, sends only today's yield and the next payment, so the days
+and amounts of the past year's payments come from Yahoo's price history (the `/yahoo` route in `proxy.conf.json`),
+one question per stock held or marked DIP BUY and one for the market (SPY), once while the page is open. Until
+they arrive, and whenever the market's own dividends (payments or yield) are not known, neither side counts them: a
+comparison with dividends on one side only would lean one way.
+
+It is a fact about what happened, not a tested signal: nothing in the plan depends on it, and the plan's tests
+counted prices only. It counts only what is owned now (a stock that was sold is not in the portfolio any more), and
+a holding bought in several parts gets the dividends of today's shares from its averaged day. The figures and the
+sentences are in `src/app/watchlist/market-compare.ts`, the dividends in `src/app/watchlist/dividends.ts`.
 
 ## What you record
 
@@ -1048,7 +1062,7 @@ and the sentences are in `src/app/watchlist/market-compare.ts`.
 - A position bought in several parts still has one day: the average day the money went in, each purchase weighted by what it cost. A small later purchase then moves the day a little instead of restarting the 6 months. "Bought more" in a stock's details applies this by itself; when the day of the holding or of the purchase is not known, the recorded day stays as it is.
 - The portfolio value is worked out: the positions at today's prices plus the cash. Each stock's "% of total" and your limit are shares of it.
 - The table shows "Market since", "Held" and "Bought" once at least one position has a purchase day; until then those columns would be empty, so they are left out.
-- Under the "What you own" headline, one line sets the whole portfolio against the market: "The same money in the market on the same days: +$310 (+2.4%). Your stocks are $95 ahead of it." Each purchase is counted from its own day, as if that money had gone into the market instead. See "Your portfolio against the market" above.
+- Under the "What you own" headline, one line sets the whole portfolio against the market: "The same money in the market on the same days, with dividends: +$310 (+2.4%). Your stocks are $95 ahead of it." Each purchase is counted from its own day, as if that money had gone into the market instead, and both sides count their dividends. See "Your portfolio against the market" above.
 - The table starts with the biggest holding first; a click on a column heading orders the rows by that column, and a second click turns them around.
 - A holding that is in none of your lists gets a row in an extra list, "HELD, NOT IN A LIST", so it has a price and details to open.
 - Of every save the version before is kept too. Export and Import at the foot of "What you own" move all portfolios as one file.
