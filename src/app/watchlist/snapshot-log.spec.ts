@@ -128,6 +128,9 @@ describe('trackRecord', () => {
     expect(record.averageReturn).withContext('+2%, -2% and +300%').toBeCloseTo(100, 6);
     expect(record.typicalReturn).toBeCloseTo(2, 6);
     expect(record.typicalSpyReturn).toBeCloseTo(2, 6);
+    // What the page says since 2026-11-29: how many of those with a return are up (no "typical one").
+    expect(record.counted).toBe(3);
+    expect(record.up).toBe(2);
   });
 
   it('takes the mean of the two middle ones for an even count, and has no middle one for none', () => {

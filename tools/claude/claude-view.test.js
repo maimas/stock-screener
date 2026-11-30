@@ -85,11 +85,20 @@ test('keeps only a plain company name and rounds a figure to one decimal', () =>
   assert.equal(listFrom({list: [{symbol: 'ABCD', name: 42}]}).list[0].name, 'ABCD');
 });
 
+test('the AI is told to name only the bad and the good case of the tests, never a typical one', () => {
+  assert.match(recipe.system, /only the bad and the good case/);
+  assert.match(recipe.system, /never a typical/);
+});
+
 test('the tested sentence quotes the newest test list', () => {
   const headline = testedHeadline(FIGURES);
-  for (const part of ['202', '+9.3%', '+3.6%', '+10.2%']) {
+  for (const part of ['202', '+9.3%', '+10.2%']) {
     assert.ok(headline.includes(part), `${part} in: ${headline}`);
   }
+  // No "typical one" (the median): the owner, 2026-11-29, "the 'DIP BUY, the typical one' across the app does not make
+  // sense to me - worst and best case should be sufficient".
+  assert.doesNotMatch(headline, /typical|median|3\.6/);
+  assert.match(testedHeadline({seventh: {stocks: 202, profit: {mean: 9.3}, market: {sp500: 10.2}}}), /\+9\.3% on average/);
 });
 
 test('says nothing as tested when the figures are not there', () => {
@@ -286,7 +295,6 @@ test('takes every indicator of the app: the tested cases, the rest of the table,
   const question = promptFor(taken.list[0], '');
   for (const line of [
     'Tested, over 6 months, for marked stocks with such swings: a bad case (tested): -41%',
-    'the typical case (tested): +2.4%',
     'a good case (tested): +85%',
     'Dropped further or swings more than 19 in 20 of the tested stocks, so the tests fit it less well: yes',
     'Price for the profit analysts expect (forward P/E): 24.1',
@@ -303,6 +311,8 @@ test('takes every indicator of the app: the tested cases, the rest of the table,
   ]) {
     assert.ok(question.includes(`${line}\n`), `${line}\n in:\n${question}`);
   }
+  // A typical case is still taken from the page (an older page sends it) but never told to the AI.
+  assert.doesNotMatch(question, /typical|2\.4%/);
   assert.match(promptFor(listFrom({list: [{symbol: 'ABCD', name: 'x', facts: {markedDaysAgo: 0}}]}).list[0], ''), /Marked DIP BUY since: today/);
 });
 
@@ -318,15 +328,16 @@ test('says what the tests say in full, from the figures the backtests record, an
   const said = testedSummary(figures);
   for (const part of [
     'On 994 stocks never used to build the rule (bought 2022 to 2026) such stocks returned +13.1% on average over 6 months, against +9.9% for any stock that dropped and +10.2% for the S&P 500',
-    'the typical one returned +3.6%, 55% were up, and 33% fell a further 20% first',
+    '+10.2% for the S&P 500; 55% were up, and 33% fell a further 20% first',
     'On the newest test list (202 stocks never used to build the rule)',
-    'Within 13 weeks the typical one traded 13% below the price it was marked at',
+    'Within 13 weeks half of them traded 13% or more below the price they were marked at',
     'Selling after a fall of 20% lowered the average result on one list of 234 stocks (+8.1% against +12.0% for keeping)',
     'Not proven outside those years: a simpler version of the rule on 424 stocks over 1994 to 2022 showed no advantage (+11.0% against +13.5% for the other stocks that dropped)',
     'When the fear index was 25 or more, stocks that dropped returned +20.4% over 6 months, against +7.3% at other times (424 stocks, 1994 to 2026)',
   ]) {
     assert.ok(said.includes(part), `${part}\n in:\n${said}`);
   }
+  assert.doesNotMatch(said, /typical|median/);
   assert.equal(testedSummary({}), '');
   assert.equal(testedSummary(undefined), '');
   const partly = testedSummary({seventh: figures.seventh, regime: {stocks: '424'}});

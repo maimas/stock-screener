@@ -4,7 +4,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {
   buyMoveRecipe, DECISIONS, REASONS, MAX_QUESTION, MAX_ACCOUNTS, MAX_STOCKS, MAX_BUYS,
-  moveRequestFrom, movePrompt, moveFrom, moveFingerprint,
+  moveRequestFrom, movePrompt, moveFrom, moveFingerprint, MOVE_RECIPE,
 } = require('./buy-move');
 const {standsRecipe} = require('./portfolio-ai');
 
@@ -12,7 +12,7 @@ const NOW = new Date('2026-11-29T15:10:00.000Z');
 // Made-up portfolios, stocks and figures only: this repository is public.
 const facts = (more = {}) => ({mark: 'DIP BUY', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, resultsInDays: 12, ...more});
 const stock = (symbol, more = {}) => ({
-  symbol, name: `${symbol} Corp`, price: 120, cases: {bad: 41, typical: 2.4, good: 85}, swings: 61, group: 'A',
+  symbol, name: `${symbol} Corp`, price: 120, cases: {bad: 41, good: 85}, swings: 61, group: 'A',
   score: {total: 71, fit: 80, tested: 63, context: 55}, watch: {word: 'BUY SOME', place: 1}, facts: facts(), ...more,
 });
 const account = (id, more = {}) => ({
@@ -24,7 +24,7 @@ const body = (more = {}) => ({
   accounts: [account('p1'), account('p2', {value: 30000, cashToUse: 1500, lossBudget: 1500, wholeShares: true, holdings: []})],
   stocks: [stock('CCC'), stock('DDD', {group: 'B'}), stock('EEE', {reason: 'ai', watch: {word: 'WAIT'}}), stock('GGG', {reason: 'owner'})],
   lines: [{account: 'p1', symbol: 'CCC', amount: 2400}, {account: 'p2', symbol: 'DDD', amount: 960}],
-  mix: {bad: -1100, typical: 60, good: 2900, plainBad: -1400},
+  mix: {bad: -1100, good: 2900, plainBad: -1400},
   ...more,
 });
 const page = {title: 'Example Power raises its outlook', url: 'https://news.example.com/outlook'};
@@ -102,11 +102,11 @@ test('a request is checked: portfolios by id with their dollars, the stocks with
   assert.deepEqual(request.accounts[0].holdings, [{symbol: 'FND', name: 'FND Index Fund', share: 70}]);
   assert.deepEqual(request.stocks.map(s => [s.symbol, s.reason ?? '']), [['CCC', ''], ['DDD', ''], ['EEE', 'ai'], ['GGG', 'owner']]);
   assert.deepEqual(request.stocks[0], {
-    symbol: 'CCC', name: 'CCC Corp', price: 120, cases: {bad: 41, typical: 2.4, good: 85}, swings: 61, group: 'A',
+    symbol: 'CCC', name: 'CCC Corp', price: 120, cases: {bad: 41, good: 85}, swings: 61, group: 'A',
     score: {total: 71, fit: 80, tested: 63, context: 55}, watch: {word: 'BUY SOME', place: 1}, facts: facts(),
   });
   assert.deepEqual(request.lines, [{account: 'p1', symbol: 'CCC', amount: 2400}, {account: 'p2', symbol: 'DDD', amount: 960}]);
-  assert.deepEqual(request.mix, {bad: -1100, typical: 60, good: 2900, plainBad: -1400});
+  assert.deepEqual(request.mix, {bad: -1100, good: 2900, plainBad: -1400});
   assert.equal(request.move, moveFingerprint(request.accounts, request.lines));
   assert.equal(request.move, 'p1=60,p2=15|p1:CCC|p2:DDD');
 });
@@ -145,7 +145,7 @@ test('the question names each portfolio by its id with its cash, budget, limit a
   const question = movePrompt(moveRequestFrom(body()).request, 'such stocks returned +9.3% on average.');
   assert.match(question, /- p1: worth \$60,000; cash to use \$6,000; loss budget for this purchase \$3,000; most to lose on one stock 10% of it\. Holds: FND Index Fund \(FND\) 70%/);
   assert.match(question, /- p2: worth \$30,000; cash to use \$1,500; loss budget for this purchase \$1,500; most to lose on one stock 10% of it; whole shares only\. Holds no stocks yet/);
-  assert.match(question, /- CCC Corp \(CCC\): price \$120; 6-month cases bad -41%, typical \+2\.4%, good \+85% \(T\)/);
+  assert.match(question, /- CCC Corp \(CCC\): price \$120; 6-month cases bad -41%, good \+85% \(T\)/);
   assert.match(question, /the engine buys \$2,400 in p1/);
   assert.match(question, /- EEE Corp \(EEE\):.*left out: the Watchlist's AI does not say buy some/);
   assert.match(question, /- GGG Corp \(GGG\):.*the owner left it out, so never buy it/);
@@ -204,6 +204,35 @@ test('no answer: no idea, or BUY with no usable amount', () => {
   assert.deepEqual(moveFrom(answer({idea: ''}), [], request, NOW), {ok: false, reason: 'no-answer'});
   assert.deepEqual(moveFrom(answer({buys: [{portfolio: 'p9', symbol: 'CCC', amount: 100, why: 'Nowhere.'}]}), [], request, NOW), {ok: false, reason: 'no-answer'});
   assert.deepEqual(moveFrom(null, [], request, NOW), {ok: false, reason: 'no-answer'});
+});
+
+// The owner, 2026-11-29: "worst and best case should be sufficient", then, of an answer that said "typical +4.3%":
+// "it's still there". The AI is told the bad and good case only, and to name nothing else.
+test('the AI is never told a typical case, and is told to name only the bad and good case', () => {
+  const question = movePrompt(moveRequestFrom(body()).request, 'On the newest test list such stocks returned +9.3% on average.');
+  assert.doesNotMatch(question, /typical|median|middle/i);
+  assert.match(question, /6-month cases bad -41%, good \+85% \(T\)/);
+  assert.match(question, /bad case -\$1,100 .*good case \+\$2,900/);
+  assert.match(buyMoveRecipe.system, /only the bad and the good case/);
+  assert.match(buyMoveRecipe.system, /never a typical/);
+});
+
+test('a typical case the page still sends is dropped: it is not asked for and never kept', () => {
+  const old = body({
+    stocks: [stock('CCC', {cases: {bad: 41, typical: 2.4, good: 85}}), stock('DDD', {group: 'B'})],
+    mix: {bad: -1100, typical: 60, good: 2900, plainBad: -1400},
+  });
+  const made = moveRequestFrom(old);
+  assert.equal(made.ok, true, made.error);
+  assert.deepEqual(made.request.stocks[0].cases, {bad: 41, good: 85});
+  assert.deepEqual(Object.keys(made.request.mix).sort(), ['bad', 'good', 'plainBad']);
+  assert.doesNotMatch(movePrompt(made.request, ''), /typical/i);
+});
+
+test('an answer carries the recipe it was made under', () => {
+  assert.equal(MOVE_RECIPE, 2);
+  const request = moveRequestFrom(body()).request;
+  assert.equal(moveFrom(answer(), [page], request, NOW).move.recipe, MOVE_RECIPE);
 });
 
 test('the fingerprint: the portfolios\' cash in hundreds and the engine\'s picks, by portfolio then symbol', () => {

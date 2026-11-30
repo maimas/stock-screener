@@ -21,6 +21,8 @@ export type WordRecord = {
   calls: number,
   /** The middle one of the stocks' changes since the day of each view, in percent. */
   typical: number,
+  /** How many of the calls went up: what the page says (the owner, 2026-11-29, found "typical" made no sense). */
+  up: number,
   /** The middle one of the S&P 500's changes over the same days; not there when the log has none for them. */
   sp500?: number,
 };
@@ -86,7 +88,8 @@ export function viewRecord(history: Record<string, Record<string, { view: ViewWo
     const of = changes[word];
     if (of) {
       const sp500 = middle(of.market);
-      byWord[word] = {calls: of.stock.length, typical: middle(of.stock)!, ...(sp500 === undefined ? {} : {sp500})};
+      byWord[word] = {calls: of.stock.length, up: of.stock.filter(it => it > 0).length, typical: middle(of.stock)!,
+        ...(sp500 === undefined ? {} : {sp500})};
     }
   });
   const counted = Object.keys(byWord).length > 0;
@@ -101,7 +104,7 @@ export function viewRecord(history: Record<string, Record<string, { view: ViewWo
 export function recordTip(made: ViewRecord): string {
   const words = VIEW_WORDS.filter(word => made.byWord[word]).map(word => {
     const it = made.byWord[word]!;
-    return `${word}: ${it.calls} call${it.calls === 1 ? '' : 's'}, typical ${signedPercent(it.typical)}` +
+    return `${word}: ${it.calls} call${it.calls === 1 ? '' : 's'}, ${it.up} up` +
       (it.sp500 === undefined ? '' : ` · S&P 500 ${signedPercent(it.sp500)}`) + '.';
   });
   const apart = made.notFollowed ? [`${made.notFollowed} no longer followed.`] : [];

@@ -50,7 +50,7 @@ describe('the AI\'s buy move', () => {
     expect(sent.map(s => s.symbol).sort()).toEqual(['AAA', 'BBB', 'CCC']);
     const aaa = sent.find(s => s.symbol === 'AAA');
     expect(aaa.name).toBe('AAA Holdings');
-    expect(aaa.cases).toEqual(calm);
+    expect(aaa.cases).toEqual({bad: calm.bad, good: calm.good});
     expect(aaa.swings).toBe(30);
     expect(aaa.price).toBe(50);
     expect(aaa.watch).toEqual({word: 'BUY SOME', place: 1});
@@ -60,7 +60,10 @@ describe('the AI\'s buy move', () => {
     const lines = made.body['lines'] as any[];
     const engine = move.accounts.flatMap(a => a.lines.map(l => ({account: a.id, symbol: l.symbol, amount: Math.round(l.amount)})));
     expect(lines).toEqual(engine);
-    expect(Object.keys(made.body['mix'] as object).sort()).toEqual(['bad', 'good', 'plainBad', 'typical']);
+    // The bad and good case only, of each stock and of the move (the owner, 2026-11-29: "worst and best case should be
+    // sufficient"): the AI cannot write about a typical case it is not told.
+    expect(Object.keys(made.body['mix'] as object).sort()).toEqual(['bad', 'good', 'plainBad']);
+    sent.forEach(s => expect(Object.keys(s.cases).sort()).toEqual(['bad', 'good']));
     expect(made.fingerprint).toBe(moveFingerprintOf(accounts(made.body), lines));
   });
 

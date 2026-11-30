@@ -80,7 +80,9 @@ const FACT_FIELDS = {
   dropAbout: word(['company', 'industry', 'market', 'unclear'], 'What that fall was about, as read from the news earlier'),
   // Every other indicator the page shows: the tested cases of the plan, the rest of the table, the daily log, the market.
   badCase: number(-100, 1000, 'Tested, over 6 months, for marked stocks with such swings: a bad case', signed, true),
-  typicalCase: number(-100, 1000, 'the typical case', signed, true),
+  // Taken, so that a page that still sends it is not refused, and never told to the AI (hidden): the owner, 2026-11-29,
+  // "worst and best case should be sufficient".
+  typicalCase: {...number(-100, 1000, 'the typical case', signed, true), hidden: true},
   goodCase: number(-100, 1000, 'a good case', signed, true),
   beyondTests: word(['yes', 'no'], 'Dropped further or swings more than 19 in 20 of the tested stocks, so the tests fit it less well'),
   forwardPe: number(-1000, 10000, 'Price for the profit analysts expect (forward P/E)', plain),
@@ -122,6 +124,8 @@ const recipe = {
     'which figure is wrong, in a few plain words such as "The page says results were reported, but they are due December 1".',
     'Weigh all the figures: the mark and what it rests on, the risk, the tested cases, the business, what analysts and owners show, ' +
     'the price\'s path, the state of the market, and what the tests say, together with the news. Say what decides it, not a list.',
+    'Of the tested cases, name only the bad and the good case: never a typical, middle or median case, which the owner finds ' +
+    'meaningless.',
     'Answer in the required format:',
     '- view: "BUY SOME" when you would buy a small amount now; "WAIT" when you would wait for something named in your reason; ' +
     '"AVOID" when you would stay away.',
@@ -243,12 +247,12 @@ const signedOne = value => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`;
  */
 function testedHeadline(figures) {
   const newest = figures?.seventh;
-  const stocks = newest?.stocks, mean = newest?.profit?.mean, median = newest?.profit?.median, market = newest?.market?.sp500;
-  if (![stocks, mean, median, market].every(isNumber)) {
+  const stocks = newest?.stocks, mean = newest?.profit?.mean, market = newest?.market?.sp500;
+  if (![stocks, mean, market].every(isNumber)) {
     return '';
   }
   return `On the newest test list (${stocks} stocks never used to build the rule) such stocks returned ${signedOne(mean)} on average over ` +
-    `6 months and the typical one ${signedOne(median)}, against ${signedOne(market)} for the S&P 500 over the same weeks.`;
+    `6 months, against ${signedOne(market)} for the S&P 500 over the same weeks.`;
 }
 
 const yearOf = day => typeof day === 'string' && /^\d{4}-/.test(day) ? Number(day.slice(0, 4)) : undefined;
@@ -263,12 +267,12 @@ function testedSummary(figures) {
   const all = isObject(figures) ? figures : {};
   const s = all.summary, f = all.fresh, r = all.regime, v = all.sentiment;
   const said = [];
-  if ([s?.stocks, s?.dipBuy?.mean, s?.dipBuy?.median, s?.dipBuy?.up, s?.dipBuy?.fell20, s?.everyDip?.mean, s?.sp500?.mean].every(isNumber)
+  if ([s?.stocks, s?.dipBuy?.mean, s?.dipBuy?.up, s?.dipBuy?.fell20, s?.everyDip?.mean, s?.sp500?.mean].every(isNumber)
     && yearOf(s.firstBuy) && yearOf(s.lastBuy)) {
     // "Returned", with its sign: a word like "gained" would outlive a result that turned into a loss.
     said.push(`On ${s.stocks} stocks never used to build the rule (bought ${yearOf(s.firstBuy)} to ${yearOf(s.lastBuy)}) such stocks returned ` +
       `${signedOne(s.dipBuy.mean)} on average over 6 months, against ${signedOne(s.everyDip.mean)} for any stock that dropped and ` +
-      `${signedOne(s.sp500.mean)} for the S&P 500; the typical one returned ${signedOne(s.dipBuy.median)}, ${whole(s.dipBuy.up * 100)}% were up, ` +
+      `${signedOne(s.sp500.mean)} for the S&P 500; ${whole(s.dipBuy.up * 100)}% were up, ` +
       `and ${whole(s.dipBuy.fell20 * 100)}% fell a further 20% first.`);
   }
   const years = said.length > 0;
@@ -277,7 +281,8 @@ function testedSummary(figures) {
     said.push(newest);
   }
   if (isNumber(s?.lowIn13Weeks)) {
-    said.push(`Within 13 weeks the typical one traded ${whole(Math.abs(s.lowIn13Weeks))}% below the price it was marked at.`);
+    // The median low, said without a "typical one" (the owner, 2026-11-29): half of them went at least that far.
+    said.push(`Within 13 weeks half of them traded ${whole(Math.abs(s.lowIn13Weeks))}% or more below the price they were marked at.`);
   }
   if ([f?.stocks, f?.holding, f?.withStop, f?.stopPercent].every(isNumber)) {
     // What it did follows the two figures: the backtests are run again, and a word typed here must not outlive them.
@@ -301,7 +306,7 @@ function testedSummary(figures) {
 
 /** The question about one stock: its name, every figure (or "unknown"), what the tests say, and what is asked. */
 function promptFor({symbol, name, facts}, headline) {
-  const lines = Object.entries(FACT_FIELDS).map(([field, known]) =>
+  const lines = Object.entries(FACT_FIELDS).filter(([, known]) => !known.hidden).map(([field, known]) =>
     `- ${known.label}${known.tested ? ' (tested)' : ''}: ${Object.hasOwn(facts, field) ? known.say(facts[field]) : 'unknown'}`);
   return [
     `Stock: ${name} (${symbol}).`,

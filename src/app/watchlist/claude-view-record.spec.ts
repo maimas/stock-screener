@@ -57,8 +57,11 @@ describe("viewRecord (how Claude's past views turned out)", () => {
     expect(made.byWord['BUY SOME']!.typical).toBeCloseTo(2, 6);
     expect(made.byWord['AVOID']!.typical).toBeCloseTo(-10, 6);
     expect(made.byWord['WAIT']).toBeUndefined();
-    expect(recordTip(made)).toBe('How its views of 4 weeks ago or more turned out: BUY SOME: 3 calls, typical +2.0% · S&P 500 +2.0%. ' +
-      'AVOID: 1 call, typical −10.0% · S&P 500 +2.0%. Since Nov 26. A look, not a test.');
+    // How many went up, not a "typical" one (the owner, 2026-11-29: it makes no sense to them).
+    expect(made.byWord['BUY SOME']!.up).toBe(3);
+    expect(made.byWord['AVOID']!.up).toBe(0);
+    expect(recordTip(made)).toBe('How its views of 4 weeks ago or more turned out: BUY SOME: 3 calls, 3 up · S&P 500 +2.0%. ' +
+      'AVOID: 1 call, 0 up · S&P 500 +2.0%. Since Nov 26. A look, not a test.');
   });
 
   it('takes both prices from the log: the day asked (or the last logged day up to 3 days before it) and the latest day', () => {
@@ -84,15 +87,15 @@ describe("viewRecord (how Claude's past views turned out)", () => {
     const made = viewRecord(said({ABCD: {'2026-11-26': 'BUY SOME'}, GONE: {'2026-11-26': 'BUY SOME'}}), log, TODAY);
     expect(made.byWord['BUY SOME']!.calls).toBe(1);
     expect(made.notFollowed).toBe(1);
-    expect(recordTip(made)).toBe('How its views of 4 weeks ago or more turned out: BUY SOME: 1 call, typical +10.0% · S&P 500 +10.0%. ' +
+    expect(recordTip(made)).toBe('How its views of 4 weeks ago or more turned out: BUY SOME: 1 call, 1 up · S&P 500 +10.0%. ' +
       'Since Nov 26. 1 no longer followed. A look, not a test.');
   });
 
   it('leaves the market out, and says so by its absence, where the log has no S&P 500 for those days', () => {
     const log = logOf({'2026-11-26': {s: {ABCD: 50}}, '2026-12-30': {s: {ABCD: 55}}});
     const made = viewRecord(said({ABCD: {'2026-11-26': 'WAIT'}}), log, TODAY);
-    expect(made.byWord['WAIT']).toEqual({calls: 1, typical: jasmine.any(Number) as unknown as number});
-    expect(recordTip(made)).toBe('How its views of 4 weeks ago or more turned out: WAIT: 1 call, typical +10.0%. Since Nov 26. A look, not a test.');
+    expect(made.byWord['WAIT']).toEqual({calls: 1, up: 1, typical: jasmine.any(Number) as unknown as number});
+    expect(recordTip(made)).toBe('How its views of 4 weeks ago or more turned out: WAIT: 1 call, 1 up. Since Nov 26. A look, not a test.');
   });
 
   it('counts each day a stock was asked about as a call of its own', () => {

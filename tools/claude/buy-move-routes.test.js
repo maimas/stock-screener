@@ -10,7 +10,7 @@ const NOW = new Date('2026-11-29T15:10:00.000Z');
 const FIGURES = {seventh: {stocks: 202, profit: {mean: 9.3, median: 3.6}, market: {sp500: 10.2}}};
 // Made-up portfolios, stocks and figures only: this repository is public.
 const stock = (symbol, more = {}) => ({
-  symbol, name: `${symbol} Corp`, price: 120, cases: {bad: 41, typical: 2.4, good: 85}, swings: 61,
+  symbol, name: `${symbol} Corp`, price: 120, cases: {bad: 41, good: 85}, swings: 61,
   watch: {word: 'BUY SOME'}, facts: {mark: 'DIP BUY', belowHigh: 38, salesGrowth: 24}, ...more,
 });
 const moveBody = (portfolio = 'p1', cash = 6000) => ({
@@ -21,7 +21,7 @@ const moveBody = (portfolio = 'p1', cash = 6000) => ({
   ],
   stocks: [stock('CCC'), stock('DDD'), stock('EEE', {reason: 'owner'})],
   lines: [{account: portfolio, symbol: 'CCC', amount: 2400}, {account: 'p2', symbol: 'DDD', amount: 960}],
-  mix: {bad: -1100, typical: 60, good: 2900, plainBad: -1400},
+  mix: {bad: -1100, good: 2900, plainBad: -1400},
 });
 const MOVE = 'p1=60,p2=15|p1:CCC|p2:DDD';
 const page = {title: 'Example Power raises its outlook', url: 'https://news.example.com/outlook'};
@@ -129,6 +129,23 @@ test('an answer is found only for the portfolio and the move it was made for', a
   await settled();
   assert.equal((await get('p1', 'p1=59,p2=15|p1:CCC|p2:DDD')).body.state, 'none', 'cash spent: another move');
   assert.equal((await get('p3')).body.state, 'none');
+});
+
+// An answer made before the AI was told the bad and good case only (no "recipe" on it, 2026-11-29) could name a typical
+// case, which the owner had removed from the page: it is not shown, and the move can be asked for again. It stays kept.
+test('an answer made under an earlier recipe is not shown, and the move can be asked again; it stays kept', async () => {
+  const old = {asked: '2026-11-29T10:00:00.000Z', move: MOVE, decision: 'BUY', idea: 'Best tested figures: typical +4.3%.',
+    buys: [{portfolio: 'p1', symbol: 'CCC', amount: 2000, why: 'Bad case -23%, typical +4.3%.'}], watch: [], sources: []};
+  await storage.merge('buy-move-answers', {v: 1, answers: {p1: [old]}});
+  assert.deepEqual((await get()).body, {state: 'none'});
+  assert.equal((await post(moveBody())).status, 202);
+  await asked(1);
+  runs[0].resolve(moveAnswer);
+  const body = await settled();
+  assert.equal(body.state, 'done');
+  assert.equal(body.answer.recipe, 2);
+  assert.doesNotMatch(body.answer.idea, /typical/);
+  assert.equal((await storage.read('buy-move-answers')).value.answers.p1.length, 1, 'one answer a move: the new one');
 });
 
 test('the Watchlist AI\'s own few words go into the question, read from what is kept of its views', async () => {

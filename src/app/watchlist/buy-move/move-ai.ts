@@ -105,7 +105,7 @@ export function aiMoveRequestOf(engine: Move, input: MoveInput, s: AiRequestSour
     return {
       symbol: c.symbol, name: nameOf(c.symbol),
       ...(price > 0 ? {price} : {}),
-      cases: {...c.cases},
+      cases: {bad: c.cases.bad, good: c.cases.good},
       ...(c.volatility !== undefined ? {swings: c.volatility} : {}),
       ...(c.tied ? {group: c.tied} : {}),
       ...(score ? {score: {total: part(score.total), fit: part(score.fit), tested: part(score.tested), context: part(score.context)}} : {}),
@@ -119,7 +119,7 @@ export function aiMoveRequestOf(engine: Move, input: MoveInput, s: AiRequestSour
   const mix = engine.mix;
   const body = {
     portfolio: s.shown, accounts: sentAccounts, stocks, lines,
-    ...(lines.length ? {mix: {bad: Math.round(mix.bad.value), typical: Math.round(mix.typical.value), good: Math.round(mix.good.value), plainBad: Math.round(mix.plainBad.value)}} : {}),
+    ...(lines.length ? {mix: {bad: Math.round(mix.bad.value), good: Math.round(mix.good.value), plainBad: Math.round(mix.plainBad.value)}} : {}),
   };
   return {body, fingerprint: moveFingerprintOf(sentAccounts, lines)};
 }

@@ -24,7 +24,7 @@ const {runRecipe} = require('./claude-cli');
 const {installedCheck} = require('./reader-routes');
 const {testedHeadline} = require('./claude-view');
 const {withWatchSaid} = require('./buy-plan-review');
-const {buyMoveRecipe, PORTFOLIO, moveRequestFrom, movePrompt, moveFrom, moveFingerprint} = require('./buy-move');
+const {buyMoveRecipe, PORTFOLIO, MOVE_RECIPE, moveRequestFrom, movePrompt, moveFrom, moveFingerprint} = require('./buy-move');
 const {localDay} = require('../store/day');
 
 const VIEWS_KEY = 'claude-views';
@@ -125,7 +125,8 @@ function buyMoveRoutes({
   /** What the page is told of one move: asking, failed (with the earlier answer, if any), done, or none; and what is asked now. */
   const stateOf = async (portfolio, move) => {
     const now_ = asking ? {asking: {...asking}} : {};
-    const answer = (await keptOf(portfolio)).findLast(it => it?.move === move);
+    // Only an answer of the recipe in use: an earlier one could name a typical case (MOVE_RECIPE). It stays kept.
+    const answer = (await keptOf(portfolio)).findLast(it => it?.move === move && (it.recipe ?? 1) >= MOVE_RECIPE);
     const with_ = answer ? {answer} : {};
     if (asking?.portfolio === portfolio && asking.move === move) {
       return {state: 'asking', ...with_, ...now_};

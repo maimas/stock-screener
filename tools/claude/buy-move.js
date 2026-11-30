@@ -22,7 +22,7 @@ const {factsFrom} = require('./claude-view');
 const {returnedSources} = require('./why-it-dropped');
 const {standsRecipe, MAX_QUESTION} = require('./portfolio-ai');
 const {
-  SAFE, SOURCES_RULE, LEGEND, FIGURES, LEAST_FIGURES, GROUP, MAX_DOLLARS, SCORE_PARTS, MIX_PARTS, KEEP_WHY_WORDS, PORTFOLIO,
+  SAFE, SOURCES_RULE, LEGEND, FIGURES, LEAST_FIGURES, GROUP, MAX_DOLLARS, SCORE_PARTS, KEEP_WHY_WORDS, PORTFOLIO,
   REASONS: REVIEW_REASONS, marketLine, watchFrom, watchLine, namedFrom, holdingFrom, listFrom, sentence,
 } = require('./buy-plan-review');
 
@@ -41,6 +41,14 @@ const MAX_BUYS = 16;
 const MAX_WATCH = 3;
 /** "A few sentences": 60 words are asked for; an idea is cut, at a sentence's end, only past this. */
 const KEEP_IDEA_WORDS = 80;
+/**
+ * The recipe an answer was made under, kept with it. 2 since 2026-11-29: the AI is told the bad and good case only
+ * (the owner: "worst and best case should be sufficient", then, of an answer naming "typical +4.3%", "it's still
+ * there"). The page is shown only answers of this recipe; earlier ones stay kept, for the shadow books.
+ */
+const MOVE_RECIPE = 2;
+/** The move's mix the AI is told, in dollars: no typical case (above). One the page still sends is dropped. */
+const MOVE_MIX_PARTS = ['bad', 'good', 'plainBad'];
 
 const buyMoveRecipe = {
   name: 'buy-move',
@@ -67,6 +75,8 @@ const buyMoveRecipe = {
     'shares only where set): an amount that breaks one is shown flagged, never changed, so keep within them.',
     'Buy a stock in one portfolio only, unless your why says why. Never name a stock that is not in the list, never buy one the ' +
     'owner left out, and never name an account, a broker or a person.',
+    'Of the tested cases, name only the bad and the good case, of a stock or of the move: never a typical, middle or median ' +
+    'case, which the owner finds meaningless.',
     'Answer in the required format:',
     '- idea: a few sentences, at most 60 words in all, in plain words a beginner knows: what to do this week and why.',
     '- decision: "BUY" when you would buy something this week, "NOTHING" when you would buy nothing.',
@@ -163,10 +173,12 @@ function stockFrom(item) {
     stock.price = Math.round(item.price * 100) / 100;
   }
   const cases = item.cases;
-  if (!isObject(cases) || !isNumber(cases.bad, 0, 100) || !isNumber(cases.typical, -100, 1000) || !isNumber(cases.good, -100, 1000)) {
+  // A typical case a page sends (one loaded before 2026-11-29) is let through and dropped: the AI is not told it.
+  if (!isObject(cases) || !isNumber(cases.bad, 0, 100) || !isNumber(cases.good, -100, 1000)
+    || (given(cases.typical) && !isNumber(cases.typical, -100, 1000))) {
     return {error: `The tested cases of ${symbol} are not percentages.`};
   }
-  stock.cases = {bad: tenth(cases.bad), typical: tenth(cases.typical), good: tenth(cases.good)};
+  stock.cases = {bad: tenth(cases.bad), good: tenth(cases.good)};
   if (given(item.swings)) {
     if (!isNumber(item.swings, 0, 500)) {
       return {error: `The swings of ${symbol} are not a percentage.`};
@@ -264,10 +276,10 @@ function moveRequestFrom(body) {
   }
   const request = {portfolio: body.portfolio, accounts, stocks: stocks.list, lines};
   if (given(body.mix) || lines.length) {
-    if (!isObject(body.mix) || !MIX_PARTS.every(part => isNumber(body.mix[part], -MAX_DOLLARS, MAX_DOLLARS))) {
-      return {ok: false, error: 'Send the move\'s mix in dollars: its bad, typical and good case, and every pick at its bad case.'};
+    if (!isObject(body.mix) || !MOVE_MIX_PARTS.every(part => isNumber(body.mix[part], -MAX_DOLLARS, MAX_DOLLARS))) {
+      return {ok: false, error: 'Send the move\'s mix in dollars: its bad and good case, and every pick at its bad case.'};
     }
-    request.mix = Object.fromEntries(MIX_PARTS.map(part => [part, dollars(body.mix[part])]));
+    request.mix = Object.fromEntries(MOVE_MIX_PARTS.map(part => [part, dollars(body.mix[part])]));
   }
   return {ok: true, request: {...request, move: moveFingerprint(accounts, lines)}};
 }
@@ -312,7 +324,7 @@ function stockLine(s, lines, upTo, withName) {
   const bought = lines.filter(l => l.symbol === s.symbol);
   const parts = [
     ...(s.price !== undefined ? [`price ${usd(s.price)}`] : []),
-    `6-month cases bad ${signed(-s.cases.bad)}, typical ${signed(s.cases.typical)}, good ${signed(s.cases.good)}${T}`,
+    `6-month cases bad ${signed(-s.cases.bad)}, good ${signed(s.cases.good)}${T}`,
     ...(swings !== undefined ? [`swings ${pct(swings)} a year${among ? `, ${among} among marked stocks${T}` : ''}`]
       : among ? [`swings ${among} among marked stocks${T}`] : []),
     ...(s.group ? [`group ${s.group}`] : []),
@@ -337,7 +349,7 @@ function movePrompt(request, headline) {
   const {mix, lines} = request;
   const mixLine = mix && lines.length
     ? `The engine's move over half a year: bad case ${signedUsd(mix.bad)} (1 in 10 half-years would end worse; an estimate from each ` +
-      `pick's tested bad case and how the picks moved together over the past year), typical ${signedUsd(mix.typical)}${T}, good case ` +
+      `pick's tested bad case and how the picks moved together over the past year), good case ` +
       `${signedUsd(mix.good)} (1 in 10 would end better, by the same estimate), and ${signedUsd(mix.plainBad)}${T} if every pick hit ` +
       'its own tested bad case at once.'
     : 'The engine buys nothing this week.';
@@ -418,7 +430,7 @@ function moveFrom(output, links, request, now) {
   return {
     ok: true,
     move: {
-      asked: now.toISOString(), move: request.move, decision: output.decision, idea, buys, watch,
+      asked: now.toISOString(), move: request.move, recipe: MOVE_RECIPE, decision: output.decision, idea, buys, watch,
       sources: returnedSources(output.sources, links),
     },
   };
@@ -426,5 +438,5 @@ function moveFrom(output, links, request, now) {
 
 module.exports = {
   buyMoveRecipe, DECISIONS, REASONS, MAX_QUESTION, MAX_ACCOUNTS, MAX_STOCKS, MAX_HOLDINGS, MAX_LINES, MAX_BUYS, MAX_WATCH,
-  PORTFOLIO, moveRequestFrom, movePrompt, moveFrom, moveFingerprint,
+  PORTFOLIO, MOVE_RECIPE, moveRequestFrom, movePrompt, moveFrom, moveFingerprint,
 };

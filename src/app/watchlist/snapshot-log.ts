@@ -118,6 +118,11 @@ export type TrackRecord = {
    * the middle one not at all.
    */
   typicalReturn?: number, typicalSpyReturn?: number,
+  /**
+   * How many runs have a return yet, and how many of them are up: what the page says since 2026-11-29, when the owner
+   * found "the typical one" made no sense. One wrong first price moves the count by one at most.
+   */
+  counted: number, up: number,
 };
 
 /**
@@ -163,6 +168,7 @@ export function trackRecord(log: SnapshotLog, today: string): TrackRecord {
   return {
     since, opened, averageReturn: average(returns), averageSpyReturn: average(spyReturns),
     typicalReturn: middle(returns), typicalSpyReturn: middle(spyReturns),
+    counted: returns.length, up: returns.filter(r => r > 0).length,
   };
 }
 

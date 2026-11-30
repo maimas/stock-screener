@@ -17,9 +17,12 @@ describe('trackText (the live record under "Dip candidates")', () => {
     expect(text).not.toContain('%');
   });
 
-  it('gives the typical one against the market from then on', () => {
+  // The owner, 2026-11-29: "the typical one" makes no sense to them. A live record has no bad or good case, and its
+  // extremes are what one wrong first price rules: it says how many are up.
+  it('says how many are up, and the market over the same days, from then on', () => {
     const text = trackText(logTo('2026-12-19'), '2026-12-19');
-    expect(text).toContain('the typical one is +3.0% so far, against +1.0% for the market over the same days.');
+    expect(text).toContain('flagged 1 DIP BUY: 1 of 1 is up so far; the market moved +1.0% over the same days.');
+    expect(text).not.toMatch(/typical/i);
   });
 });
 
@@ -32,9 +35,9 @@ describe('trackFigure (the live record under "Dip candidates", as a figure)', ()
     expect(figure.tip).toBe(trackText(logTo('2026-11-22'), '2026-11-22'));
   });
 
-  it('gives the typical one and the market\'s from then on, with the same names as the tested strip', () => {
+  it('gives how many are up and the market from then on', () => {
     const figure = trackFigure(logTo('2026-12-19'), '2026-12-19')!;
-    expect(figure.value).toBe('1 DIP BUY · typical +3.0% · market +1.0%');
+    expect(figure.value).toBe('1 DIP BUY · 1 of 1 up · market +1.0%');
     expect(figure.tip).toContain('Recorded day by day, not worked out from past prices.');
   });
 

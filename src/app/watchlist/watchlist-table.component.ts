@@ -2345,7 +2345,7 @@ export type TrackFigure = { label: string, value: string, tip: string };
 /**
  * The record as a figure with its name: "Flagged since Nov 26, 2026 · 18 DIP BUYs · first check Dec 24". It was a
  * sentence of 22 words around those figures (a review of the page's words, 2026-11-28); the sentence (`trackText`) is
- * at the pointer. From the first check on, the typical one and the market's, under the tested strip's names.
+ * at the pointer. From the first check on, how many are up and the market's move.
  */
 export function trackFigure(log: SnapshotLog, today: string): TrackFigure | undefined {
   const record = trackRecord(log, today);
@@ -2363,7 +2363,7 @@ export function trackFigure(log: SnapshotLog, today: string): TrackFigure | unde
     return {label: `Flagged since ${since}`, value: `${flagged} · first check ${shortDay(firstCheck)}`, tip};
   }
   const market = record.typicalSpyReturn === undefined ? '' : ` · market ${signedPercent(record.typicalSpyReturn)}`;
-  return {label: `Flagged since ${since}`, value: `${flagged} · typical ${signedPercent(record.typicalReturn)}${market}`, tip};
+  return {label: `Flagged since ${since}`, value: `${flagged} · ${record.up} of ${record.counted} up${market}`, tip};
 }
 
 export function trackText(log: SnapshotLog, today: string): string {
@@ -2384,12 +2384,12 @@ export function trackText(log: SnapshotLog, today: string): string {
     return `Since ${since} this page has flagged ${flagged}. Too early to tell how ${one ? 'it' : 'they'} did: ` +
       `${one ? 'it' : 'the first'} can be checked from ${shortDay(firstCheck)}.`;
   }
-  // The middle one, as everywhere the page says how such stocks did ("the typical one"): an average of twenty is
-  // ruled by one stock whose first recorded price was wrong.
+  // How many are up: the owner (2026-11-29) found "the typical one" made no sense, and an average of twenty, or its
+  // worst and best, is ruled by one stock whose first recorded price was wrong. The market's is its middle move.
   const index = record.typicalSpyReturn === undefined ? ''
-    : `, against ${signedPercent(record.typicalSpyReturn)} for the market over the same days`;
-  return `Since ${since} this page has flagged ${flagged}: the typical one is ${signedPercent(record.typicalReturn)} so far${index}. ` +
-    'Recorded day by day, not worked out from past prices.';
+    : `; the market moved ${signedPercent(record.typicalSpyReturn)} over the same days`;
+  return `Since ${since} this page has flagged ${flagged}: ${record.up} of ${record.counted} ${record.counted === 1 ? 'is' : 'are'} up so ` +
+    `far${index}. Recorded day by day, not worked out from past prices.`;
 }
 
 /**
