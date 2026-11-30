@@ -113,5 +113,6 @@ export function marketOf(quotes: Stock[]): MarketSnapshot {
     vix: quotes.find(it => it.instrumentId === VIX_ID)?.quote?.price,
     spy: spy?.price,
     spyHigh52: spy?.price52wHigh,
+    spyYield: spy?.yieldPercent,
   };
 }

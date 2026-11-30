@@ -42,6 +42,8 @@ function providerProxy({routes, timeoutMs = 60_000, log = console, lookup}) {
     // Nor where the question came from: the page's own address could one day say more than the site needs to know.
     delete headers.referer;
     delete headers.origin;
+    // A route can name headers of its own, as the dev server's proxy does: Yahoo turns away a browser's User-Agent.
+    Object.entries(entry.headers ?? {}).forEach(([name, value]) => headers[name.toLowerCase()] = value);
 
     // Whatever happens, the caller gets one answer: a late failure after the answer has begun ends it instead.
     const fail = (status, error) => {

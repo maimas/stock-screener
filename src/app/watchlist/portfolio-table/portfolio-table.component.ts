@@ -15,6 +15,7 @@ import {ariaSortOf, directionIn, inOrders, ordersAfterClick, RowOrder} from "../
 import {holdingPlans} from "../plan";
 import {PortfolioView} from "../portfolio-view";
 import {SnapshotLog} from "../snapshot-log";
+import {DividendBook, DIVIDENDS_COUNTED} from "../dividends";
 import {CASES_LIMIT} from "../evidence";
 import {GROUP_HELP} from "../tied-groups";
 import {FACT_HELP} from "../stock-facts";
@@ -67,6 +68,8 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   @Input() log?: SnapshotLog;
   /** The S&P 500 now. */
   @Input() indexNow?: number;
+  /** The dividends the page knows of: the market's since a stock was marked counts them too. */
+  @Input() dividends?: DividendBook;
   /** A stock's details, as the Watchlist shows them: drawn under a row that is opened. */
   @Input() detail?: TemplateRef<{ row: Stock }>;
   /** Not one price arrived: the holdings are listed from what is recorded, with no figure worked out from a price. */
@@ -78,6 +81,24 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
 
   override readonly about: string = TABLE_ABOUT;
   readonly casesLimit = CASES_LIMIT;
+
+  /** Whether the comparisons with the market count dividends: once the market's are known. */
+  get withDividends(): boolean {
+    return !!this.ownView?.rows.some(row => row.view.withDividends);
+  }
+
+  /** The tip of "The market": what it is, and with its dividends when they count. */
+  get marketHelp(): string {
+    return 'What the market (the S&P 500, an index of 500 large US companies) did over the same time.' +
+      (this.withDividends ? ` ${DIVIDENDS_COUNTED}` : '');
+  }
+
+  /** The tip of "Against it": the result shown is the price alone, the difference counts the dividends of both sides. */
+  get versusHelp(): string {
+    return this.withDividends
+      ? 'Against the market: its result with its dividends, less the market\'s with its dividends, over the same time.'
+      : 'Against the market: its result less the market\'s over the same time. +31% against +12% is +19%.';
+  }
   readonly groupHelp = GROUP_HELP;
   readonly holdersHelp = FACT_HELP.holders;
   readonly aiColumn = AI_COLUMN;
@@ -198,6 +219,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
       notes: holdingNotesOf(this.move, plans, {id: shown.id, name: shown.name}),
       fresh: this.fresh, ...(this.log ? {log: this.log} : {}), today: this.today,
       ...(this.indexNow !== undefined ? {indexNow: this.indexNow} : {}),
+      ...(this.dividends ? {dividends: this.dividends} : {}),
     });
     // A row that is gone takes its open details with it.
     const keys = new Set(this.table.sections.flatMap(section => section.rows.map(row => row.key)));

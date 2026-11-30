@@ -71,13 +71,13 @@ describe('attachForecasts and attachCharts', () => {
 });
 
 describe('marketOf', () => {
-  it('reads the VIX and the S&P 500 fund out of their quotes', () => {
-    const quotes = [stock(VIX_ID, 'VIX', 31.2), {instrumentId: SPY_ID, quote: {price: 660.1, price52wHigh: 734.5}} as unknown as Stock];
-    expect(marketOf(quotes)).toEqual({vix: 31.2, spy: 660.1, spyHigh52: 734.5});
+  it('reads the VIX and the S&P 500 fund out of their quotes, with the fund\'s dividend yield', () => {
+    const quotes = [stock(VIX_ID, 'VIX', 31.2), {instrumentId: SPY_ID, quote: {price: 660.1, price52wHigh: 734.5, yieldPercent: 1.1}} as unknown as Stock];
+    expect(marketOf(quotes)).toEqual({vix: 31.2, spy: 660.1, spyHigh52: 734.5, spyYield: 1.1});
   });
 
   it('leaves out what did not come back', () => {
-    expect(marketOf([])).toEqual({vix: undefined, spy: undefined, spyHigh52: undefined});
+    expect(marketOf([])).toEqual({vix: undefined, spy: undefined, spyHigh52: undefined, spyYield: undefined});
   });
 });
 

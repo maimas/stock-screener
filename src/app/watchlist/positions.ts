@@ -1,3 +1,5 @@
+import type {Received} from "./dividends";
+
 /**
  * What you hold: one position per symbol, with the account settings the sizing calculator needs.
  * Portfolios are kept together in a book (portfolio-book.ts), which is what gets saved; they stay on this
@@ -167,14 +169,38 @@ export type PositionView = {
   week?: number
   /** Held longer than the 26 weeks the backtests agree on. */
   beyondTested: boolean
-  /** S&P 500 change since the purchase day, in %. */
+  /**
+   * The S&P 500's result since the purchase day, in %: its price change plus, when `withDividends`, the dividends it
+   * paid over those days (as cash, not reinvested).
+   */
   indexPercent?: number
+  /**
+   * Whether the comparison with the market counts dividends on both sides. Only when the market's dividends are
+   * known (paid or estimated): with them on one side only it would lean one way.
+   */
+  withDividends?: boolean
+  /** How the market's dividends were counted, when they are. */
+  indexDividendsHow?: Received['how']
+  /** The dividends this holding received since its purchase day, in dollars (today's shares), when they are counted. */
+  dividends?: number
+  /** How they were counted: from the payments, or estimated from the yield. */
+  dividendsHow?: Received['how']
+  /**
+   * The holding's result as it is set against the market's, in %: its gain plus, when `withDividends`, its
+   * dividends. The gain itself (`gain`, `gainPercent`) stays the price alone, as a broker shows it.
+   */
+  resultPercent?: number
 };
 
 export function viewOf(position: Position, o: {
   price?: number, portfolioValue?: number, today: string,
   /** S&P 500 level on the purchase day and now. */
-  indexThen?: number, indexNow?: number
+  indexThen?: number, indexNow?: number,
+  /**
+   * The dividends per share since the purchase day: the stock's, and the market's (SPY's). Counted only when the
+   * market's are given.
+   */
+  dividends?: Received, indexDividends?: Received,
 }): PositionView {
   const cost = position.shares * position.price;
   const view: PositionView = {position, cost, beyondTested: false};
@@ -184,6 +210,15 @@ export function viewOf(position: Position, o: {
     view.beyondTested = view.daysHeld >= TESTED_DAYS;
     if (isPositive(o.indexThen) && isPositive(o.indexNow)) {
       view.indexPercent = (o.indexNow / o.indexThen - 1) * 100;
+      if (o.indexDividends) {
+        view.withDividends = true;
+        view.indexDividendsHow = o.indexDividends.how;
+        view.indexPercent += o.indexDividends.perShare / o.indexThen * 100;
+        if (o.dividends) {
+          view.dividends = o.dividends.perShare * position.shares;
+          view.dividendsHow = o.dividends.how;
+        }
+      }
     }
   }
   if (isPositive(o.price)) {
@@ -191,6 +226,7 @@ export function viewOf(position: Position, o: {
     view.value = position.shares * o.price;
     view.gain = view.value - cost;
     view.gainPercent = (view.value / cost - 1) * 100;
+    view.resultPercent = cost > 0 ? (view.gain + (view.dividends ?? 0)) / cost * 100 : view.gainPercent;
     if (isPositive(o.portfolioValue)) {
       view.weightPercent = view.value / o.portfolioValue * 100;
     }

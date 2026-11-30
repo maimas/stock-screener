@@ -152,8 +152,57 @@ describe('againstMarketLines (the line under the "What you own" headline)', () =
     });
   });
 
+  // Dividends on both sides once the market's are known: the issue nicus90/stock-screener#4. Made-up amounts.
+  describe('with dividends', () => {
+    /** AAA again, with 1.00 a share in dividends (+$30) and the market's 5.00 a share (+1% of 500, +$30 on that money). */
+    const paid = (symbol = 'AAA', how: 'paid' | 'estimated' = 'paid', marketHow: 'paid' | 'estimated' = 'paid') => {
+      const position = {symbol, shares: 30, price: 100, day: '2026-08-13'};
+      return viewOf(position, {
+        price: 110, today: TODAY, indexThen: 500, indexNow: MARKET_NOW,
+        dividends: {perShare: 1, how}, indexDividends: {perShare: 5, how: marketHow},
+      });
+    };
+
+    it('adds each side\'s dividends to its result, and says so', () => {
+      const it = againstMarket([paid()])!;
+      expect(it.withDividends).toBeTrue();
+      expect(it.dividends).toBeCloseTo(30, 6);
+      expect(it.gain).toBeCloseTo(330, 6);                // +$300 in price, +$30 in dividends
+      expect(it.marketGain).toBeCloseTo(150, 6);          // +4% and +1% of $3,000
+      expect(it.ahead).toBeCloseTo(180, 6);
+      expect(lines(paid())[0]).toBe('The same money in the market on the same days, with dividends: +$150 (+5.0%). Your stock is $180 ahead of it.');
+    });
+
+    it('says the result of the stocks it counts with their dividends, when it cannot count them all', () => {
+      expect(lines(paid(), UNDATED)[0]).toBe('For 1 of your 2 stocks: +$330 (+11.0%) since bought, with dividends. ' +
+        'The same money in the market on the same days, with dividends: +$150 (+5.0%). That one is $180 ahead of it.');
+    });
+
+    it('names the stocks whose dividends were estimated from the yield, and says when the market\'s were', () => {
+      expect(lines(paid('AAA', 'estimated'), paid('BBB', 'estimated'))[1]).toBe('Dividends estimated from the yield for AAA and BBB: their payments did not load.');
+      expect(lines(paid('AAA', 'paid', 'estimated'))[1]).toBe('The market\'s dividends are estimated from its yield: they did not load.');
+      expect(lines(paid()).length).withContext('nothing estimated: only the time').toBe(2);
+    });
+
+    it('says in the figure\'s tip how dividends were counted', () => {
+      expect(againstMarketFacts(againstMarket([paid()]))[0].tip).toBe('The same money in the market on the same days, with dividends: +$150 (+5.0%). ' +
+        'Your stock is $180 ahead of it. Dividends count on both sides, as cash on the day each was paid.');
+    });
+
+    it('counts them on neither side while one holding has no figure of the market\'s', () => {
+      const it = againstMarket([paid(), BBB])!;
+      expect(it.withDividends).toBeFalse();
+      expect(it.gain).toBeCloseTo(260, 6);
+      expect(lines(paid(), BBB)[0]).not.toContain('dividends');
+    });
+  });
+
   it('keeps to everyday words and short sentences, and states the difference without judging it', () => {
-    [...lines(AAA, BBB), ...lines(AAA, UNDATED, UNPRICED, BBB, TOO_OLD), ...lines(one(100)), ...lines(one(110), UNDATED)].forEach(line => {
+    const withDividends = (symbol: string) => viewOf({symbol, shares: 30, price: 100, day: '2026-08-13'}, {
+      price: 110, today: TODAY, indexThen: 500, indexNow: MARKET_NOW, dividends: {perShare: 1, how: 'estimated'}, indexDividends: {perShare: 5, how: 'estimated'},
+    });
+    [...lines(AAA, BBB), ...lines(AAA, UNDATED, UNPRICED, BBB, TOO_OLD), ...lines(one(100)), ...lines(one(110), UNDATED),
+      ...lines(withDividends('AAA'), withDividends('BBB'), UNDATED)].forEach(line => {
       expect(line).withContext(line).not.toMatch(/S&P|index|benchmark|position|beat|underperform|outperform|return/i);
       line.split(/(?<=\.) /).forEach(sentence => expect(sentence.length).withContext(sentence).toBeLessThanOrEqual(80));
     });

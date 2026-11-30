@@ -43,5 +43,17 @@
     "pathRewrite": {
       "^/gnews": ""
     }
+  },
+  "/yahoo": {
+    "target": "https://query1.finance.yahoo.com",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "pathRewrite": {
+      "^/yahoo": ""
+    },
+    "headers": {
+      "User-Agent": "stock-screener"
+    }
   }
 }

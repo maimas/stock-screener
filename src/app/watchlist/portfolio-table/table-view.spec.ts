@@ -427,3 +427,45 @@ describe('the one table of the Portfolio view', () => {
     expect(tableOf(sources({tied: NO_GROUPS})).hasGroups).toBeFalse();
   });
 });
+
+// Dividends on both sides once the market's are known (nicus90/stock-screener#4). Made-up amounts only.
+describe('the Portfolio view\'s comparison with the market, with dividends', () => {
+  /** 100 shares paid 100, 110 now; the market +10% in price; the stock paid `perShare`, the market 1% of its price then. */
+  function paidRow(symbol: string, perShare: number, how: 'paid' | 'estimated' = 'paid'): PositionRow {
+    const view = viewOf({symbol, shares: 100, price: 100, day: '2026-09-01'}, {
+      price: 110, portfolioValue: 50_000, today: TODAY, indexThen: 100, indexNow: 110,
+      dividends: {perShare, how}, indexDividends: {perShare: 1, how: 'paid'},
+    });
+    return {symbol, view};
+  }
+
+  it('sets a holding\'s result with its dividends against the market\'s with its own, and keeps the result shown the price', () => {
+    const table = tableOf(sources({own: ownOf([paidRow('AAA', 3)])}));
+    const a = rowOf(table, 'held:p1:AAA');
+    // +10% in price and +3% in dividends, against +10% and +1%.
+    expect([a.result, a.market, a.versus]).toEqual(['+10.0%', '+11.0%', '+2.0%']);
+    expect(a.resultTip).toBe('+$1,000 since you bought it. Plus $300 in dividends.');
+    expect(rowOf(tableOf(sources({own: ownOf([paidRow('AAA', 3, 'estimated')])})), 'held:p1:AAA').resultTip)
+      .toBe('+$1,000 since you bought it. Plus $300 in dividends, estimated from the yield.');
+  });
+
+  it('counts the dividends in the totals too, and says how in their tip', () => {
+    const table = tableOf(sources({own: ownOf([paidRow('AAA', 3), paidRow('BBB', 0)])}));
+    const sum = table.sections[0].total!;
+    // $20,000 paid: +$2,000 in price, +$300 in dividends (+11.5%); the market +11%.
+    expect([sum.result, sum.market, sum.versus]).toEqual(['+10.0%', '+11.0%', '+0.5%']);
+    expect(sum.compareTip).toBe('The same money in the market, each purchase from its own day. Dividends count on both sides, as cash on the day each was paid.');
+  });
+
+  it('counts both sides\' dividends for a stock marked DIP BUY that is not held, from the day it was marked', () => {
+    const log = {v: 1 as const, days: {
+      '2026-11-10': {spy: 500, s: {EEE: {p: 120, v: 'W' as const}}},
+      '2026-11-14': {spy: 500, s: {EEE: {p: 100, v: 'D' as const}}},
+      '2026-11-29': {spy: 510, s: {EEE: {p: 100, v: 'D' as const}}},
+    }};
+    const dividends = {paid: new Map([['EEE', [{day: '2026-11-20', amount: 2}]], ['SPY', [{day: '2026-11-20', amount: 5}]]])};
+    const e = rowOf(tableOf(sources({moveView: moveView([line('EEE', 2000, -700, 1100)]), log, dividends})), 'add:p1:EEE');
+    // The price level since Nov 14 (0%), with 2% in dividends; the market +2% in price and +1% in dividends.
+    expect([e.result, e.market, e.versus]).toEqual(['0.0%', '+3.0%', '−1.0%']);
+  });
+});

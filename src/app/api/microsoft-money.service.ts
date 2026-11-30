@@ -9,7 +9,8 @@ import {
 // The request paths and the shaping of the answers are in msn-requests.ts, shared with the daily recorder
 // (tools/recorder), which asks for the same data without the page.
 
-export type MarketSnapshot = { vix?: number, spy?: number, spyHigh52?: number };
+/** `spyYield`: SPY's dividend yield, in %, for when its payments do not load (dividends.ts). */
+export type MarketSnapshot = { vix?: number, spy?: number, spyHigh52?: number, spyYield?: number };
 
 @Injectable({
   providedIn: 'root'
