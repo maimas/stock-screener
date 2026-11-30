@@ -8,7 +8,7 @@ The app has two views, with a link to each in the bar at the top.
 
 | View | Address | Its question | What it holds |
 |---|---|---|---|
-| Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | "Your plan today" (the portfolio's buttons, the plan's lines, cash and limit, "What you own"), "Could add", and "How the plan was tested" |
+| Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | "This week's buy" (what to buy, where, how much and why), "Your plan today" (the portfolio's buttons, the plan's lines, cash and limit, "What you own"), "Could add", and "How the plan was tested" |
 | Watchlist | `/watchlist` | What is on sale? | "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP BUY as a table) and "Your lists" under it, with each stock's details |
 
 The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP BUY on the Watchlist
@@ -21,9 +21,9 @@ page which view to show). The view that is not shown is only hidden, so going fr
 again and an open row is still open on the way back. A click on a stock anywhere on the Portfolio view goes to the
 Watchlist and opens that stock's details there.
 
-## What the page shows first: your plan today
+## Your plan today
 
-The first box is about one portfolio, read top to bottom: which portfolio (a button each), the tested plan for it as
+Under "This week's buy" (below), the next box is about one portfolio, read top to bottom: which portfolio (a button each), the tested plan for it as
 a few lines with the AI's reading of the portfolio beside them (asked by a button, not tested), its cash and your
 limit for a loss on one stock, and then "What you own", a table with a row for each stock. Each line is a verb, the stocks with their dollar amounts, and one short sentence written for someone
 new to investing. Nothing in the box opens or expands.
@@ -175,66 +175,58 @@ rarer" is about that one stock; a market that rose for 91% of the positions; and
 week catches fewer of them. Only what passed on the first whole download is offered, whatever a later download
 says (`TAKE_PROFIT_REGISTERED` in `tools/evidence/figures.js`); `tools/signal-backtest/README.md` has the test.
 
-## The Buy plan: which to buy, how much, and why
+## This week's buy: what to buy, where, how much, and why
 
-"Buy plan", on the Portfolio view above "Could add", is the one box that picks (the owner, 2026-11-28: "the best
-decision is made on picking for a buy along with risk mitigation factors"). From the stocks marked DIP BUY it picks
-up to eight for the portfolio shown, sizes them so that each carries the same share of the purchase's risk, and
-invests as much as keeps a bad half-year of the whole purchase within a loss budget (5% of the portfolio until the
-owner types another); the rest of the cash stays cash. How it works and its limits: [The Buy plan](buy-plan.md).
+"This week's buy" is the first box of the Portfolio view and the one that picks (the owner, 2026-11-28: "the best
+decision is made on picking for a buy along with risk mitigation factors"; 2026-11-29: the buy move first, weighed
+from every angle, across the portfolios). It covers the portfolio shown and the ones ticked under "Also count what
+you own in": from the stocks marked DIP BUY it picks once for all of them, gives each pick to one portfolio, and sizes
+each portfolio's picks within its own cash, its "Most I can lose on one stock" and its loss budget. How it works and
+its limits: [This week's buy](buy-plan.md).
 
-- Three lines under the title, each with its tag and its reason at the pointer and the keyboard: what to buy and how
-  much, largest first ("Buy AAA $1,830, BBB $1,350: $8,995 of your $9,000", with "(your amounts)" once amounts are
-  typed); the bad case against the loss budget ("Bad case −$1,874, within your $2,635 loss budget", or "over"), then all at their bad case, tagged Tested ("All at their bad case −$2,410", with ", over the
-  budget" when it is); and, where the AI can be asked, where it differs from the plan ("Where the AI differs: CCC
-  less −20%"), that it agrees, or where its review stands ("Not reviewed by the AI yet"). Until the plan has a review
-  of its own, that line also names the picks the Watchlist's AI would wait on or avoid ("; the Watchlist's AI says
-  wait on CCC"), each one's reason at the pointer.
-- Under them, one quiet line with "more": "Not the "Could add" amounts: there each stock is sized alone, here the
-  picks share your cash.", and the forward test #13 compares the two splits.
-- Figures with their names, each with a small tag for what it rests on (Tested, Estimate, Context, AI) and its
-  reason where the pointer rests or the keyboard stops: Keep as cash, Bad case, Typical, Good case, Loss budget for
-  this purchase (a field) and Most risk in (the tied group that carries the most of the risk, or a stock alone when
-  it carries more than any group). The loss budget's reason names the plan card's "Most I can lose on one stock" and
-  its dollars, which is the limit for each stock on its own. A budget it cannot take is changed with a line saying
-  why ("A loss budget is a share above 0%: it stays at 5%.", "At most 50% of the portfolio: it is 50%.").
-- A row a pick: the stock (its name at the pointer), Group (the coloured dot and letter of the other tables, "—"
-  for none), Buy (a field: typing an amount works out the figures of your own amounts; "Back to the plan" undoes it;
-  amounts that add up to more than the cash are said in red), Risk share (the figure, and a thin bar once the shares
-  differ, as with amounts typed over: the plan's own shares are equal, so it draws none), Score (after the deduction
-  for picks before it in its group; fit, tested, context and the deduction at the pointer), its own bad, typical and
-  good case at that amount (the typed amount, once there is one), and Why: the stock's strongest fact in plain words
-  ("Swings 30% a year"), with "more" for why this stock and why this amount. "×" leaves a stock out.
-- Under the table: each stock you left out ("You left out CCC." with "Put back"), and the amounts that buy less
-  than one share at today's price ("Less than one share: CCC $271 (a share is $735). Buying it takes a broker that
-  sells parts of a share.").
-- "Add these" opens the form for several purchases, filled in from the plan (or your amounts), and says so: it
-  records what you bought at your broker; nothing is bought here.
-- "Not in the plan": every stock left out, with its reason ("You left it out" with "Put back").
-- "Other ways to split the same money": the same picks under the app's split, equal dollars, by own swings and one
-  bet per group, with the same four figures.
-- "Also count what you own in": a tick for each of your other portfolios. What the ticked ones hold counts as owned
-  in each stock's fit and in "What you really own" (you weigh what all your accounts hold when buying for one).
-- "AI review", beside the picks on a wide window: "Ask AI to review" asks the AI for a second opinion (KEEP, MORE,
-  LESS or DROP for each pick, with its reason). The AI's amounts are worked out by the plan's own figures and tagged
-  AI; amounts that spend more than the cash or break the loss budget are flagged. "Use the AI's amounts" types them
-  in. It is the AI's opinion, not tested.
-- "What you really own": the largest shares of the portfolio with its funds opened up into their ten largest
-  holdings, now and after the plan.
-- "Rule scoreboard": how each way of buying did in the shadow books (each week bought on paper with a made-up
-  $10,000, judged 26 weeks later), "too early" until 8 weeks are judged.
+- The answer, in a few lines under the title, each with its tag and its reason at the pointer and the keyboard:
+  - the AI's move, once asked: its idea in a sentence ("more" for the rest), when it was asked and its sources,
+    tagged "AI · not tested"; before that, "Ask the AI". The AI is asked by a click only (a run takes minutes);
+  - the move in use: "Buy $8,995 in Practice and Savings · keep $1,005 as cash", with "(the AI's amounts)" or
+    "(your amounts)" when it is not the engine's;
+  - the other move, one click away: "The engine's split: buy … · keep …" with "Use it" (or the AI's, the other way);
+  - "Buy nothing this week" with its reason, when nothing is worth buying;
+  - the bad case against the loss budgets ("Bad case −$1,874, within your $2,635 loss budget"; with several
+    portfolios "Bad case −$2,410 in all, each portfolio within its loss budget"), then all at their bad case (Tested);
+  - where the picks came from ("Picked from the Watchlist AI's "buy some": 4 of 15 DIP BUYs").
+- Amounts the AI gives, or the owner types, that break a portfolio's cash, its limit for one stock, its loss budget
+  or one share, are said in red ("Practice: $9,000 is $5,000 more than its $4,000 of cash to use."), never changed.
+- A part per portfolio: Cash to use, Buy, Cash kept, Bad case "of" its loss budget (Estimate), Loss budget (a field,
+  % of that portfolio), "Whole shares only" (a tick, kept with the portfolio: amounts rounded down to whole shares, a
+  pick under one share not bought, with its reason) and "Add these to Practice" (the form for several purchases,
+  filled in: it records what you bought at your broker; nothing is bought here).
+- A row a pick in that part: the stock (its name at the pointer), Buy (a field: typing an amount works out the
+  figures of your own amounts; "Back to the AI's move" or "Back to the engine's split" undoes it), the other move's
+  amount once the AI answered, Shares, Why (one short reason, "more" for the rest), Against (what speaks against
+  it, in sight: a case beyond the tests, results within 21 days, a plan step against buying more), the Watchlist
+  AI's word, its bad, typical and good case at that amount, Group, "Every angle" and "×" (leave out). A stock is
+  bought in one portfolio only, unless its reason says why.
+- "Every angle" (a click or Enter) opens the stock's figures in four groups, Tested, Estimate, Context and AI, each
+  figure with its reason at the pointer and on focus, by the names the stock's details use.
+- Under the parts: each stock you left out ("You left out CCC." with "Put back").
+- Beside them, folded: "Not in the buy" (every stock not bought, with its reason, and "Put back" where you left it
+  out), "Other ways to split the same money" (the same picks under the app's split, equal dollars, by own swings and
+  one bet per group, with the same figures), "What you really own" (the largest shares with funds opened up into
+  their ten largest holdings, now and after this buy), "Rule scoreboard" (how each way of buying did in the shadow
+  books, "too early" until 8 weeks are judged), and "How to read this".
 
-Where the window is at least 1350px wide the box has two columns: the picks on the left, the AI review and the
-blocks that explain the plan on the right.
+Where the move and the tested plan disagree, "What you own" says so in the stock's row ("add 1.4% ($1,439) · not
+this week"), the move's reason in its tooltip. The BUY line of "Your plan today" names this box ("15 stocks could be
+added: "Could add" sizes each, "This week's buy" picks.").
 
-Kept with the portfolio: the loss budget and the portfolios ticked to count. Not saved: the stocks left out and the
-amounts typed are forgotten when another portfolio is shown or the page is loaded again.
+Kept with each portfolio: its loss budget, "Whole shares only" and the portfolios ticked to count. Not saved: the
+stocks left out, the amounts typed and which move is in use; the AI's answers are kept on the server (below).
 
 ## What could be added: every marked stock, sized for the portfolio
 
 "Could add", on the Portfolio view, lists the stocks the Watchlist marks DIP BUY that the portfolio being shown does
 not hold: a row each, from A to Z. It lists all of them and ranks none: "Could add" says how much, never which;
-the Buy plan above it is the box that picks.
+"This week's buy" above it is the box that picks.
 
 | Column | What it says |
 |---|---|
