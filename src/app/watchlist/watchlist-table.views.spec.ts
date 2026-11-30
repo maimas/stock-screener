@@ -9,6 +9,8 @@ import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.co
 import {PageView} from "./page-view";
 import {CouldAddComponent} from "./could-add/could-add.component";
 import {BuyMoveComponent} from "./buy-move/buy-move.component";
+import {PositionsCardComponent} from "./positions-card/positions-card.component";
+import {oneAsk} from "./one-ask";
 import {makeStock} from "./testing/fixtures";
 
 describe('WatchlistTableComponent: the two views of the one page', () => {
@@ -43,7 +45,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-portfolio-head', 'app-buy-move', 'app-positions-card', 'app-could-add', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-portfolio-head', 'app-buy-move', 'app-positions-card', 'app-could-add', 'app-plan-evidence']);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by
@@ -930,12 +932,11 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     fixture.detectChanges();
     const second = page.book.active;
     expect(second).not.toBe(first);
-    expect(box().others).toEqual([{id: first, name: firstName}]);
+    expect(page.moveOthers).toEqual([{id: first, name: firstName}]);
     expect(box().portfolios.map(p => p.id)).withContext('the shown one alone until another is ticked').toEqual([second]);
     page.saveCountWith([first]);
     fixture.detectChanges();
     expect(page.portfolio.countWith).toEqual([first]);
-    expect(box().countWith).toEqual([first]);
     expect(box().portfolios.map(p => [p.id, p.cash])).withContext('the shown one first').toEqual([[second, 700], [first, 5000]]);
     // A setting of the other portfolio is kept with that one, not with the one shown.
     page.saveMoveSettings({id: first, planBudgetPercent: 4});
@@ -1030,5 +1031,64 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.book.portfolios.length).toBe(2);
     expect(box().portfolioId).withContext('the one being shown now').toBe(page.book.portfolios[1].id);
     expect(box().unpriced).toBe(0);
+  });
+});
+
+// The view has two AIs and one button (the owner, 2026-11-29: "AI native, AI driven"). The reader on this computer
+// answers one question at a time, so the holdings are asked first and the buy once that is answered.
+describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({imports: [WatchlistTableComponent, HttpClientTestingModule, NoopAnimationsModule]});
+  });
+  const yes = {can: true, busy: false, why: ''};
+  const no = {can: false, busy: false, why: 'nothing to ask'};
+  function page() {
+    const fixture = TestBed.createComponent(WatchlistTableComponent);
+    fixture.componentRef.setInput('shows', 'portfolio');
+    fixture.detectChanges();
+    const buy = fixture.debugElement.query(By.directive(BuyMoveComponent)).componentInstance as BuyMoveComponent;
+    const cards = fixture.debugElement.queryAll(By.directive(PositionsCardComponent)).map(it => it.componentInstance as PositionsCardComponent);
+    const own = cards.find(card => card.part === 'own')!;
+    spyOn(buy, 'askAi');
+    spyOn(own, 'askAboutPortfolio');
+    return {fixture, it: fixture.componentInstance, buy, own, hidden: fixture.componentInstance as unknown as { onPortfolioAi(asking: boolean): void }};
+  }
+
+  it('places the box twice: the bar first, "What you own" under the buy', () => {
+    const {fixture} = page();
+    const parts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.view-portfolio > app-positions-card')).map(it => it.getAttribute('part'));
+    expect(parts).toEqual(['bar', 'own']);
+  });
+
+  it('asks the buy alone when only the buy can be asked', () => {
+    const {it: view, buy, own} = page();
+    view.ask = oneAsk(yes, no);
+    view.askTheAi();
+    expect(buy.askAi).toHaveBeenCalledTimes(1);
+    expect(own.askAboutPortfolio).not.toHaveBeenCalled();
+  });
+
+  it('asks about the holdings first, and the buy once that is answered', () => {
+    const {it: view, buy, own, hidden} = page();
+    view.ask = oneAsk(yes, yes);
+    view.askTheAi();
+    expect(own.askAboutPortfolio).toHaveBeenCalledTimes(1);
+    expect(buy.askAi).not.toHaveBeenCalled();
+    expect(view.ask.busy).withContext('grey while either answers').toBeTrue();
+    hidden.onPortfolioAi(true);
+    expect(buy.askAi).not.toHaveBeenCalled();
+    hidden.onPortfolioAi(false);
+    expect(buy.askAi).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks about the holdings alone when the buy is answered already', () => {
+    const {it: view, buy, own, hidden} = page();
+    view.ask = oneAsk(no, yes);
+    view.askTheAi();
+    hidden.onPortfolioAi(true);
+    hidden.onPortfolioAi(false);
+    expect(own.askAboutPortfolio).toHaveBeenCalledTimes(1);
+    expect(buy.askAi).not.toHaveBeenCalled();
   });
 });

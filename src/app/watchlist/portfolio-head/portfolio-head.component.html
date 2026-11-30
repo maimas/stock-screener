@@ -6,7 +6,8 @@
       <div class="says">
         <p class="ai" *ngIf="ai || canAsk">
           <span class="tag" data-tag="AI" tabindex="0" [matTooltip]="aiTip" matTooltipClass="multiline-tooltip" appTipOnFocus>AI · not tested</span>
-          <span class="idea" *ngIf="ai as said; else ask"><app-more key="head-ai" [text]="said.text"></app-more><span class="asked" *ngIf="said.asked"> {{ said.asked }}</span></span>
+          <span class="idea" *ngIf="ai as said; else ask"><app-more key="head-ai" [text]="said.text"></app-more><span class="asked" *ngIf="said.asked"> {{ said.asked }}<ng-container *ngFor="let src of said.sources ?? []; let i = index"> · <a
+            class="source" [href]="src.url" target="_blank" rel="noopener noreferrer" [matTooltip]="src.title">source {{ i + 1 }}<span class="visually-hidden">: {{ src.title }}</span></a></ng-container></span></span>
           <ng-template #ask><span class="idea quiet">{{ notAsked }}</span></ng-template>
         </p>
         <ul class="chips" *ngIf="v.chips.length" aria-label="Risks">

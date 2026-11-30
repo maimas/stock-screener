@@ -101,6 +101,9 @@ import {CouldAddComponent} from "./could-add/could-add.component";
 import {BuyMoveComponent, MoveSettings, MoveShown} from "./buy-move/buy-move.component";
 import {HeadAi, PortfolioHeadComponent} from "./portfolio-head/portfolio-head.component";
 import {headOf, HeadView, notesOf} from "./portfolio-head/head-view";
+import {AskState, NOT_ASKABLE, oneAsk, OneAsk} from "./one-ask";
+import {PortfolioAiService} from "./portfolio-ai.service";
+import {DEFAULT_BUDGET_PERCENT} from "./buy-plan/plan-input";
 import {MovePortfolio} from "./buy-move/move-input";
 import {FocusWhenShownDirective} from "./focus-when-shown.directive";
 import {Addition, Recommendation, RowReading, SizingInput} from "./recommendations";
@@ -493,9 +496,19 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   head?: HeadView;
   /** What the AI concluded about the buy, for the head; none until it was asked. */
   headAi?: HeadAi;
-  headCanAsk = false;
   /** What "This week's buy" buys in the shown portfolio, as it last said. */
-  private moveShown: MoveShown = {buys: []};
+  private moveShown: MoveShown = {buys: [], ask: NOT_ASKABLE};
+  /** The view's one "Ask the AI", in the bar: what a click asks (the buy, the holdings, or both, one after the other). */
+  ask: OneAsk = oneAsk(NOT_ASKABLE, NOT_ASKABLE);
+  /** The notice of a removal asked about in a row of "What you own": it stands in that row, so the bar does not repeat it. */
+  noticeInRow?: BookNotice;
+  /** The buy's AI is asked once the holdings' AI has answered: the reader takes one question at a time. */
+  private thenAskMove = false;
+  private standsBusy = false;
+  private readonly portfolioAi = inject(PortfolioAiService);
+  private aiWatch?: Subscription;
+  @ViewChild(BuyMoveComponent) private buyMove?: BuyMoveComponent;
+  @ViewChild('own') private ownCard?: PositionsCardComponent;
   /** What the page knows of each of those stocks itself: how far it dropped, how it grows, and two pieces of context. */
   couldAddFacts: Record<string, StockFacts> = {};
   /** The case against each of those stocks: how much its price swings, and what speaks against it among the context. */
@@ -584,6 +597,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
               private store: StoreService, private snackBar: MatSnackBar, private status: PriceStatusService) {
     // "Reload prices" is in the top bar, outside this page: the bar asks through the status it shares with the page.
     this.reloads = this.status.reload$.subscribe(() => this.loadAll());
+    this.aiWatch = this.portfolioAi.state$.subscribe(state => this.onPortfolioAi(!!state.asking));
     this.syncHeldList();
     this.loadAll();
     this.loadStoredBook();
@@ -658,6 +672,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** The top bar outlives the page: a page that is gone must not answer its "Reload prices" any more. */
   ngOnDestroy(): void {
     this.reloads.unsubscribe();
+    this.aiWatch?.unsubscribe();
   }
 
   /** Loads (or reloads) the market backdrop and every list. Lists already on screen stay visible meanwhile. */
@@ -1729,6 +1744,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     }));
     this.newlyMarked = new Set(this.opportunities.filter(it => it.isNew).map(it => it.symbol));
     this.refreshHead();
+    this.refreshAsk();
   }
 
   /**
@@ -1742,14 +1758,64 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     Promise.resolve().then(() => {
       this.moveShown = shown;
       this.refreshHead();
+      this.refreshAsk();
     });
+  }
+
+  /** What the bar's one button asks now: the buy's AI, the AI on the holdings, or both. */
+  private refreshAsk(): void {
+    const id = activeOf(this.book).id;
+    const holds = this.positions.rows.length > 0;
+    const stands: AskState = {
+      can: holds && this.portfolioAi.canAsk(id), busy: this.standsBusy || this.thenAskMove,
+      why: holds ? '' : 'this portfolio holds nothing',
+    };
+    this.ask = oneAsk(this.moveShown.ask, stands);
+  }
+
+  /**
+   * "Ask the AI": the holdings first (under a minute), then the buy (minutes). One after the other, because the
+   * reader on this computer answers one question at a time.
+   */
+  askTheAi(): void {
+    const {move, stands} = this.ask;
+    if (stands && this.ownCard) {
+      this.thenAskMove = move;
+      this.standsBusy = true;
+      this.ownCard.askAboutPortfolio();
+    } else if (move) {
+      this.buyMove?.askAi();
+    }
+    this.refreshAsk();
+  }
+
+  /** The AI on the holdings started or stopped answering: the button follows, and the buy's AI is asked once it is free. */
+  private onPortfolioAi(asking: boolean): void {
+    const was = this.standsBusy;
+    this.standsBusy = asking;
+    if (was && !asking && this.thenAskMove) {
+      this.thenAskMove = false;
+      this.buyMove?.askAi();
+    }
+    this.refreshAsk();
+  }
+
+  /** A holding removed by its row's button: its notice, with Undo, stands in that row. */
+  removeFromOwn(symbol: string): void {
+    this.removePosition(symbol);
+    this.noticeInRow = this.notice;
+  }
+
+  /** The loss budget for this purchase of the portfolio shown, as the bar's field shows it. */
+  get shownBudgetPercent(): number | undefined {
+    const shown = this.movePortfolios[0];
+    return shown?.sizing ? shown.budgetPercent ?? DEFAULT_BUDGET_PERCENT : undefined;
   }
 
   /** The head: the shown portfolio as it is and after what the plan says to sell down and the move buys, with its risks. */
   private refreshHead(): void {
     const sizing = this.sizing;
     this.headAi = this.moveShown.ai;
-    this.headCanAsk = !!this.moveShown.canAsk;
     if (!sizing) {
       this.head = undefined;
       return;

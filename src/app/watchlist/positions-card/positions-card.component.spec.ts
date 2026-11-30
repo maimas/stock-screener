@@ -18,6 +18,7 @@ import {MicrosoftMoneyService, Stock} from "../../api/microsoft-money.service";
 import {PortfolioAiService} from "../portfolio-ai.service";
 import {AI_COLUMN, NO_AI_STATE, Reading, STANDS_TITLE} from "../portfolio-ai";
 import {NO_GROUPS, TiedGroups} from "../tied-groups";
+import {OneAsk} from "../one-ask";
 import {makeStock, reportedQuarters, weeklyPattern} from "../testing/fixtures";
 
 /** The AI's service as the page has it, with no network: the test answers what it asks. */
@@ -1788,5 +1789,123 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     t.fixture.detectChanges();
     expect(text(t.el.querySelector('.ai-stands .ai-old'))).withContext('told of fewer: a price was missing, or a stock is new')
       .toBe('asked without AMZN: its words here and in "Could add" were for those. Ask again for today\'s.');
+  });
+});
+
+// The Portfolio view places the box twice: the bar at its top, and "What you own" (the owner, 2026-11-29: "a clean
+// view of the portfolio - no noise ... and a clean what to buy").
+@Component({
+  standalone: true,
+  imports: [PositionsCardComponent],
+  template: `
+    <app-positions-card [part]="part" [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="[]" [toDo]="{}"
+                        [savedIn]="'database'" [notice]="notice" [others]="others" [countWith]="countWith"
+                        [moveBudgetPercent]="budget" [ask]="ask" (countWithChange)="counted.push($event)"
+                        (moveBudget)="budgets.push($event)" (askAi)="asks = asks + 1"></app-positions-card>`,
+})
+class PageWithAPart {
+  part: 'bar' | 'own' = 'bar';
+  book: PortfolioBook = {v: 2, active: 'p2', portfolios: [{v: 1, id: 'p1', name: 'Brokerage', positions: {}}, {v: 1, id: 'p2', name: 'Retirement', positions: {}}]};
+  card = cardWith([row('AMD'), row('AMZN', {marked: false})], {cash: 500});
+  notice?: BookNotice;
+  others = [{id: 'p1', name: 'Brokerage'}];
+  countWith: string[] = [];
+  budget?: number = 5;
+  ask?: OneAsk = {can: true, busy: false, label: 'Ask the AI', tip: 'A click asks.', move: true, stands: true};
+  counted: string[][] = [];
+  budgets: number[] = [];
+  asks = 0;
+}
+
+describe('PositionsCardComponent, placed as the bar and as "What you own"', () => {
+  beforeEach(() => TestBed.configureTestingModule({providers: AI_PROVIDERS}));
+  function placed(change: (page: PageWithAPart) => void = () => undefined) {
+    const fixture = TestBed.createComponent(PageWithAPart);
+    change(fixture.componentInstance);
+    fixture.detectChanges();
+    return {fixture, page: fixture.componentInstance, el: fixture.nativeElement as HTMLElement};
+  }
+  const labels = (el: HTMLElement) => Array.from(el.querySelectorAll('.settings > label > span:first-child, .settings legend')).map(it => it.textContent?.trim());
+
+  it('the bar: which portfolio and every setting once, and no table', () => {
+    const {el} = placed();
+    expect(Array.from(el.querySelectorAll('.names .name')).map(it => it.textContent?.trim())).toEqual(['Brokerage', 'Retirement']);
+    expect(labels(el)).toEqual(['Cash', 'Most I can lose on one stock', 'Keep outside stocks', 'Take a profit at', 'Loss budget', 'Also count']);
+    expect(el.querySelector('table')).toBeNull();
+    expect(el.querySelector('h2')).withContext('the bar has no title').toBeNull();
+    expect(el.textContent).not.toContain('What you own');
+  });
+
+  it('"What you own": the holdings, and none of the settings or the portfolio buttons', () => {
+    const {el} = placed(page => page.part = 'own');
+    expect(el.querySelector('h3')?.textContent).toBe('What you own');
+    expect(el.querySelector('table')).not.toBeNull();
+    expect(el.querySelector('.settings')).toBeNull();
+    expect(el.querySelector('.names')).toBeNull();
+  });
+
+  it('the bar hands on the loss budget for this purchase, and keeps what was there when it is not above 0', () => {
+    const {el, page, fixture} = placed();
+    const field = el.querySelector('input[name="move-budget"]') as HTMLInputElement;
+    expect(field.value).toBe('5');
+    field.value = '8';
+    field.dispatchEvent(new Event('change'));
+    expect(page.budgets).toEqual([8]);
+    field.value = '0';
+    field.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(page.budgets).toEqual([8]);
+    expect(field.value).toBe('5');
+    expect(el.querySelector('#settings-problem')?.textContent).toContain('A loss budget is a share above 0%');
+    field.value = '80';
+    field.dispatchEvent(new Event('change'));
+    expect(page.budgets).toEqual([8, 50]);
+  });
+
+  it('the bar has no loss budget field while the portfolio is worth nothing, and no "Also count" without another portfolio', () => {
+    const {el} = placed(page => {
+      page.budget = undefined;
+      page.others = [];
+    });
+    expect(labels(el)).toEqual(['Cash', 'Most I can lose on one stock', 'Keep outside stocks', 'Take a profit at']);
+  });
+
+  it('the bar ticks a portfolio to count, and unticks it', () => {
+    const {el, page, fixture} = placed();
+    const tick = () => el.querySelector('.count-with input') as HTMLInputElement;
+    tick().click();
+    expect(page.counted).toEqual([['p1']]);
+    page.countWith = ['p1'];
+    fixture.detectChanges();
+    expect(tick().checked).toBeTrue();
+    tick().click();
+    expect(page.counted).toEqual([['p1'], []]);
+  });
+
+  it('the bar has the one "Ask the AI": it asks, says so while the AI answers, and is grey when nothing can be asked', () => {
+    const {el, page, fixture} = placed();
+    const button = () => el.querySelector('button.ask-ai') as HTMLButtonElement;
+    expect(button().textContent?.trim()).toBe('Ask the AI');
+    button().click();
+    expect(page.asks).toBe(1);
+    page.ask = {...page.ask!, busy: true};
+    fixture.detectChanges();
+    expect(button().disabled).toBeTrue();
+    expect(button().textContent?.trim()).toBe('The AI is answering…');
+    page.ask = {...page.ask!, busy: false, can: false};
+    fixture.detectChanges();
+    expect(button().disabled).toBeTrue();
+    page.ask = undefined;
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+  });
+
+  it('the bar says a notice with its Undo; "What you own" does not repeat it', () => {
+    const notice = {text: 'Added a purchase.', undo: undefined};
+    expect(placed(page => page.notice = notice).el.querySelector('.notice')?.textContent).toContain('Added a purchase.');
+    expect(placed(page => {
+      page.part = 'own';
+      page.notice = notice;
+    }).el.querySelector('.notice')).toBeNull();
   });
 });

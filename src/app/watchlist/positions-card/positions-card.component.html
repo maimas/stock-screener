@@ -1,9 +1,11 @@
-<mat-card class="positions">
+<!-- One component, placed twice on the Portfolio view (`part`): as the bar at its top (which portfolio, and every
+     setting once), and as "What you own" (the holdings). `part` "all" is the box as it was, both in one. -->
+<mat-card class="positions" [class.part-bar]="part === 'bar'" [class.part-own]="part === 'own'">
   <mat-card-content>
     <!-- The title, then which portfolio: the one being shown is filled in. What is done to the list of portfolios
          itself (a new one, another name, taking one away) is rare, so it stands apart at the end of the line. -->
-    <div class="header">
-      <h2 class="title">{{ title }}</h2>
+    <div class="header" *ngIf="part !== 'own'">
+      <h2 class="title" *ngIf="part === 'all'">{{ title }}</h2>
       <div class="books">
         <!-- What a portfolio's plan expects, on the others' buttons only: the plan's "To do today" says it for the one
              shown, just above (a review of the page's words, 2026-11-28). -->
@@ -41,7 +43,7 @@
     </div>
 
     <!-- A removal asked about in the table says so where the stock was (see the rows); every other notice here. -->
-    <p class="notice" *ngIf="notice && !removedNotice" role="status">
+    <p class="notice" *ngIf="part !== 'own' && notice && !removedNotice" role="status">
       {{ notice.text }}
       <button type="button" class="link-button" *ngIf="notice.undo" (click)="undo.emit()">Undo</button>
     </p>
@@ -50,7 +52,7 @@
          from. In the page they come in that order, as they are seen (and so the Tab key and a screen reader go through
          them in it): on a wide box the plan on the left with the AI beside it and the numbers under the plan (in a
          very wide one, the numbers in a third column); in a narrow one, one under the other. -->
-    <div class="today">
+    <div class="today" *ngIf="part !== 'own'">
       <!-- Today's plan for this portfolio, as lines: handed in by the page. -->
       <div class="plan-lines"><ng-content></ng-content></div>
 
@@ -59,7 +61,7 @@
            the stocks held counted; each word is in the table's last column. Told what the portfolio holds (shares and
            gains in %, never dollars or its name). Asked by its button only; not tested, and it changes nothing in the
            plan. Its word on each stock to add is a column of "Could add". -->
-      <section class="ai-stands" *ngIf="canAskStands || standsReading" aria-labelledby="ai-stands-title">
+      <section class="ai-stands" *ngIf="part === 'all' && (canAskStands || standsReading)" aria-labelledby="ai-stands-title">
         <h3 class="ai-stands-title" id="ai-stands-title" tabindex="-1">{{ standsTitle }} <span class="quiet">· {{ notTested }}<ng-container *ngIf="standsAsked"> · asked {{ standsAsked }}</ng-container></span></h3>
         <ng-container *ngIf="standsReading">
           <!-- First, in the AI's colour: a review read the answer, and the rows' words in "Could add", before this
@@ -124,6 +126,22 @@
                 <option *ngFor="let level of profitLevels" [value]="level" [selected]="profitLevel === level">+{{ level }}%</option>
               </select></span>
           </label>
+          <!-- The bar only: the two settings of "This week's buy" for this portfolio, beside the others (they stood in
+               that box): its loss budget for the purchase, and which other portfolios the buy counts and spends from. -->
+          <label *ngIf="part === 'bar' && moveBudgetPercent !== undefined" appTipOnFocus [matTooltip]="moveBudgetTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+            <span>{{ moveBudgetLabel }}</span>
+            <span class="field">
+              <input #moveBudget type="number" name="move-budget" min="0.5" max="50" step="0.5" inputmode="decimal" autocomplete="off"
+                     [value]="moveBudgetPercent" (change)="setMoveBudget(moveBudget)" [disabled]="savedIn === 'checking'"
+                     [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
+          </label>
+          <fieldset class="count-with" *ngIf="part === 'bar' && others.length">
+            <legend [matTooltip]="countWithTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">{{ countWithLabel }}</legend>
+            <label *ngFor="let o of others; trackBy: trackByOther"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
+          </fieldset>
+          <!-- One button for the view's AIs: what to buy, and a word on what is held. -->
+          <button mat-stroked-button type="button" class="ask-ai" *ngIf="part === 'bar' && ask" [disabled]="!ask.can || ask.busy"
+                  (click)="askAi.emit()" [matTooltip]="ask.tip" matTooltipClass="multiline-tooltip">{{ ask.busy ? 'The AI is answering…' : ask.label }}</button>
         </div>
         <!-- An entry that was not taken: what was there stays, and this line says why. -->
         <p class="problem" id="settings-problem" *ngIf="problem" role="alert">{{ problem }}</p>
@@ -148,6 +166,7 @@
          parts with a thin bar of the split, the result since bought; then what the same money did in the market and
          how far the stocks are one bet. The sentences they come from are with the explanations. While prices are
          arriving (or none came), only how many stocks. -->
+    <ng-container *ngIf="part !== 'bar'">
     <div class="own">
       <h3 class="own-title">{{ ownTitle }}</h3>
       <span class="headline" *ngIf="hasPositions && worthFacts.length === 0">{{ summary.count }}</span>
@@ -167,6 +186,17 @@
         <mat-button-toggle value="key" matTooltip="What the plan says about each stock, how it stands, and what a half-year could do to it">Key columns</mat-button-toggle>
         <mat-button-toggle value="all" matTooltip="Also how each stock was bought, its mark, and the button that removes it">All columns</mat-button-toggle>
       </mat-button-toggle-group>
+    </div>
+    <!-- The AI's reading of the portfolio as it stands, under the heading (it stood beside the plan's lines): its
+         sentence, what the portfolio leans on and lacks; its word on each stock is the table's last column. Asked by
+         "Ask the AI" in the bar. -->
+    <div class="ai-own" *ngIf="part === 'own' && (standsReading || standsAsking || standsNote)">
+      <p class="ai-old" *ngIf="standsReading && standsOld">{{ standsOld }}: its words here were for those. Ask again for today's.</p>
+      <p class="ai-line" *ngIf="standsReading"><span class="ai-tag">{{ standsTitle }} · {{ notTested }}</span>&ngsp;<span class="ai-why">{{ standsWhy }}</span>
+        <ng-container *ngFor="let fact of standsFigures; trackBy: trackByLabel"><span class="ai-fact"><span class="ai-fact-label">{{ fact.label }}</span>&ngsp;{{ fact.value }}</span></ng-container>
+        <span class="quiet" *ngIf="standsAsked">asked {{ standsAsked }}</span></p>
+      <p class="ai-asking" *ngIf="standsAsking" aria-busy="true">{{ askingStands }}</p>
+      <p class="ai-note" *ngIf="standsNote" role="status">{{ standsNote }}</p>
     </div>
     <!-- The table. What explains it is behind the one control at the foot of the box. -->
     <ng-container *ngIf="hasPositions; else empty">
@@ -402,5 +432,6 @@
               matTooltip="Replaces all portfolios with the ones in an exported file. You can undo it.">Import</button>
       <input #file type="file" accept="application/json,.json" hidden (change)="readImport(file)">
     </p>
+    </ng-container>
   </mat-card-content>
 </mat-card>

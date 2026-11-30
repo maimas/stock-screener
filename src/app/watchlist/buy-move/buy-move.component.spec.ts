@@ -6,6 +6,7 @@ import {MOVE_AI_ROUTE} from "./move-ai.service";
 import {Stock} from "../../api/microsoft-money.service";
 import {Recommendation} from "../recommendations";
 import {BuyMoveComponent, MoveSettings, MoveShown} from "./buy-move.component";
+import {NOT_ASKABLE} from "../one-ask";
 import {MovePortfolio} from "./move-input";
 
 // The box "This week's buy" on the page: the answer first, one part a portfolio with its stocks, every angle on a
@@ -51,8 +52,11 @@ describe('BuyMoveComponent', () => {
     box = fixture.componentInstance;
     box.stocks = stocks;
     box.today = '2026-11-29';
+    box.shown.subscribe(it => lastShown = it);
     show([first, second]);
   });
+  /** What the box last told the page of the portfolio shown: the head of the view says the AI's line from it. */
+  let lastShown: MoveShown | undefined;
 
   it('answers first: "This week\'s buy", how much in which portfolios, and the cash kept', () => {
     expect(all('h2')[0].textContent).toBe('This week\'s buy');
@@ -73,15 +77,16 @@ describe('BuyMoveComponent', () => {
     expect(last.budget).toBeGreaterThan(0);
     box.loading = true;
     box.ngOnChanges();
-    expect(said[said.length - 1]).toEqual({buys: []});
+    expect(said[said.length - 1]).toEqual({buys: [], ask: NOT_ASKABLE});
   });
 
   it('gives each portfolio its stocks with dollars and shares, cash kept, and bad case against its loss budget', () => {
     expect(all('.account-name').map(it => it.textContent)).toEqual(['First', 'Second']);
     const parts = all('section.account');
-    parts.forEach(part => {
+    parts.forEach((part, index) => {
       const labels = Array.from(part.querySelectorAll('.fact dt')).map(it => it.textContent?.trim());
-      expect(labels).toEqual(['Cash to use', 'Buy', 'Cash kept', 'Bad case', 'Loss budget']);
+      // The shown portfolio's loss budget is a field of the bar, with its other settings; a counted one's is in its part.
+      expect(labels).toEqual(['Cash to use', 'Buy', 'Cash kept', 'Bad case', ...(index === 0 ? [] : ['Loss budget'])]);
       expect(part.querySelector('.fact .of')?.textContent).toMatch(/^of \$[\d,]+$/);
     });
     const symbols = all('table.lines tbody tr:not(.angles-row) th').map(it => it.textContent?.trim());
@@ -170,13 +175,14 @@ describe('BuyMoveComponent', () => {
 
   // No "Whole shares only" (the owner, 2026-11-29: "not needed there"): a pick under one share says it takes a broker
   // that sells parts of a share.
-  it('hands on a portfolio\'s loss budget, and has no "Whole shares only"', () => {
+  it('hands on a counted portfolio\'s loss budget, leaves the shown one\'s to the bar, and has no "Whole shares only"', () => {
     const said: MoveSettings[] = [];
     box.settings.subscribe(s => said.push(s));
-    const budget = all('section.account[data-account="p1"] .budget input')[0] as HTMLInputElement;
+    expect(all('section.account[data-account="p1"] .budget input').length).toBe(0);
+    const budget = all('section.account[data-account="p2"] .budget input')[0] as HTMLInputElement;
     budget.value = '8';
     budget.dispatchEvent(new Event('change'));
-    expect(said).toEqual([{id: 'p1', planBudgetPercent: 8}]);
+    expect(said).toEqual([{id: 'p2', planBudgetPercent: 8}]);
     expect(all('input[type="checkbox"]').map(i => i.parentElement?.textContent?.trim())).not.toContain('Whole shares only');
     expect(text()).not.toMatch(/whole shares/i);
   });
@@ -242,12 +248,11 @@ describe('BuyMoveComponent', () => {
     });
   });
 
-  // Two blind reviews, 2026-11-29: the box follows the portfolio tab of "Your plan today", far below, and never says so.
-  it('names the portfolio it is seen from', () => {
-    box.others = [{id: 'p2', name: 'Second'}];
-    fixture.detectChanges();
-    expect(all('fieldset.count-with legend')[0].textContent!.replace(/\s+/g, ' ').trim())
-      .toBe('Seen from First, the portfolio shown in "Your plan today". Also count what you own in');
+  // Two blind reviews, 2026-11-29: the box followed a portfolio tab far below it and never said so. The tabs and "Also
+  // count" are in the bar at the top of the view now, right above: the box has no control of its own for them.
+  it('leaves which portfolios it counts to the bar', () => {
+    expect(all('fieldset.count-with').length).toBe(0);
+    expect(text()).not.toContain('Also count');
   });
 
   // Two blind reviews, 2026-11-29: 85 Tab stops in the box, 6 a row, and the folds at its right came after every row.
@@ -336,23 +341,27 @@ describe('BuyMoveComponent', () => {
 
     it('comes first: not asked yet, "Ask the AI" asks with each portfolio by its id, never its name', () => {
       answerLookUp(() => ({state: 'none'}));
-      const first = all('.headline li')[0];
-      expect(first.classList).toContain('ai');
-      expect(first.textContent).toContain('The AI has not decided this week\'s buy yet.');
-      expect(first.querySelector('.tag')!.textContent).toBe('AI · not tested');
-      (first.querySelector('button.ask') as HTMLButtonElement).click();
+      // Its line is said in the head of the view and its button is the bar's: the box tells the page both.
+      expect(all('.headline li.ai').length).toBe(0);
+      expect(lastShown!.ai!.text).toBe('The AI has not decided this week\'s buy yet.');
+      expect(lastShown!.ask).toEqual({can: true, busy: false, why: ''});
+      box.askAi();
       const asked = http.expectOne(req => req.method === 'POST' && req.url === MOVE_AI_ROUTE);
       expect(JSON.stringify(asked.request.body)).not.toMatch(/First|Second/);
       expect((asked.request.body.accounts as { id: string }[]).map(a => a.id)).toEqual(['p1', 'p2']);
       asked.flush({store: 'watchlist', state: 'asking'}, {status: 202, statusText: 'Accepted'});
       fixture.detectChanges();
-      expect(all('.headline li.ai')[0].textContent).toContain('The AI is deciding this week\'s buy');
+      expect(lastShown!.ai!.text).toContain('The AI is deciding this week\'s buy');
+      expect(lastShown!.ask).toEqual(jasmine.objectContaining({can: false, busy: true}));
     });
 
     it('once answered, the box shows the AI\'s move with its reasons, the engine\'s split beside it, and one click uses either', () => {
       const pick = engineLines()[0];
       answerLookUp(move => ({state: 'done', answer: aiAnswer(move, [{portfolio: pick.account, symbol: pick.symbol, amount: 1000, why: 'Its tested bad case is the smallest.'}])}));
-      expect(all('.headline li.ai')[0].textContent).toContain('Buy one calm stock now.');
+      expect(lastShown!.ai).toEqual(jasmine.objectContaining({asked: 'Asked Nov 29'}));
+      expect(lastShown!.ai!.text).toContain('Buy one calm stock now.');
+      expect(lastShown!.ask.can).withContext('an answered move is not asked again').toBeFalse();
+      expect(lastShown!.ask.why).toContain('already answered');
       expect(all('.headline li.answer .line')[0].textContent).toBe(`Buy $1,000 in ${pick.account === 'p1' ? 'First' : 'Second'} (the AI's amounts) · keep $12,000 as cash`);
       expect(all('.headline li.answer .tag')[0].textContent).toBe('AI');
       expect(all('table.lines thead th.beside-head')[0].textContent!.trim()).toBe('Engine');
@@ -385,7 +394,7 @@ describe('BuyMoveComponent', () => {
       expect(all('.headline li.answer .line')[0].textContent).toBe('Buy nothing this week');
       expect(all('.headline li.answer .tag')[0].textContent).toBe('AI');
       expect(all('.headline li.nothing').length).toBe(0, 'said once, in the line of the AI');
-      expect(all('.headline li.ai')[0].textContent).toContain('Results are close for every pick: wait a week.');
+      expect(lastShown!.ai!.text).toContain('Results are close for every pick: wait a week.');
       expect(all('.headline li.other')[0].textContent).toMatch(/The engine's split: buy \$/);
     });
   });

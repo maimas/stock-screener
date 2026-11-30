@@ -32,6 +32,7 @@ import {MoveAiService} from "./move-ai.service";
 import {AngleGroup, anglesOf} from "./angles";
 import {holdingNotesOf, MoveNote, planAgainstOf} from "./plan-meets-move";
 import {HoldingPlan, holdingPlans, PlanStep} from "../plan";
+import {AskState, NOT_ASKABLE} from "../one-ask";
 
 type Column = 'symbol' | 'amount' | 'beside' | 'shares' | 'watch' | 'bad' | 'good' | 'against' | 'group';
 /** The columns a first click orders from the top (A first, the smallest first, buy some first). */
@@ -47,9 +48,9 @@ export type MoveSettings = { id: string, planBudgetPercent?: number };
 export type MoveShown = {
   buys: { symbol: string, amount: number, badPercent?: number }[]
   budget?: number
-  ai?: { text: string, asked?: string }
-  /** Whether the AI can be asked about the move at all. */
-  canAsk?: boolean
+  ai?: { text: string, asked?: string, sources?: { title: string, url: string }[] }
+  /** Whether the AI can be asked about the move now, for the view's one "Ask the AI". */
+  ask: AskState
 };
 
 /** Above the form for recording purchases: where its lines come from (a review, 2026-11-29: it said "ticked"). */
@@ -84,10 +85,6 @@ const WATCH_HEAD = 'What the Watchlist\'s AI says of each stock, asked about it 
 export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** The portfolio shown first, then the ones it counts, as the page works each out. */
   @Input() portfolios: MovePortfolio[] = [];
-  /** The owner's other portfolios, which can be counted: "Also count what you own in". */
-  @Input() others: { id: string, name: string }[] = [];
-  /** The ids of the other portfolios counted, kept with the portfolio shown. */
-  @Input() countWith: string[] = [];
   @Input() stocks: ReadonlyMap<string, Stock> = new Map();
   /** The case against each stock marked DIP BUY, by symbol. */
   @Input() cases: Record<string, StockCase> = {};
@@ -103,7 +100,6 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
 
   /** A symbol's "Open in the Watchlist": its details there. */
   @Output() open = new EventEmitter<string>();
-  @Output() countWithChange = new EventEmitter<string[]>();
   @Output() settings = new EventEmitter<MoveSettings>();
   /** Purchases recorded from one portfolio's part of the move: the page saves them in that portfolio. */
   @Output() trades = new EventEmitter<{ id: string, trades: Trade[] }>();
@@ -198,7 +194,6 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
         this.followAi(this.shownId, request.fingerprint);
       }
       this.work();
-      this.focusOnceShown(box => box.querySelector<HTMLElement>('.headline li.ai button.ask') ?? box.querySelector<HTMLElement>('.headline li.ai .line'));
     });
   }
 
@@ -228,15 +223,6 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** The portfolios counted: the one shown first. */
   get shownId(): string {
     return this.portfolios[0]?.id ?? '';
-  }
-
-  isCounted(id: string): boolean {
-    return this.countWith.includes(id);
-  }
-
-  toggleCount(id: string, event: Event): void {
-    const on = (event.target as HTMLInputElement).checked;
-    this.countWithChange.emit(on ? [...this.countWith.filter(it => it !== id), id] : this.countWith.filter(it => it !== id));
   }
 
   /** "Loss budget for this purchase" typed for one portfolio: kept when above 0% and at most 50%, else put back. */
@@ -471,7 +457,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     if (this.loading || !this.portfolios.some(p => p.sizing)) {
       this.move = this.view = this.input = undefined;
       this.notes.emit({});
-      this.shown.emit({buys: []});
+      this.shown.emit({buys: [], ask: NOT_ASKABLE});
       return;
     }
     const candidates = new Set<string>();
@@ -527,8 +513,12 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     this.shown.emit({
       buys: (here?.lines ?? []).filter(l => l.amount > 0).map(l => ({symbol: l.symbol, amount: l.amount, badPercent: -l.bad / l.amount * 100})),
       ...(here ? {budget: here.budget} : {}),
-      ...(ai ? {ai: {text: ai.idea, ...(this.aiLine?.asked ? {asked: this.aiLine.asked} : {})}} : {}),
-      canAsk: !!this.aiLine,
+      ...(this.aiLine ? {ai: {text: this.aiLine.text, ...(this.aiLine.asked ? {asked: this.aiLine.asked} : {}), sources: this.aiLine.sources}} : {}),
+      ask: {
+        can: !!this.aiRequest && !!this.aiLine?.canAsk, busy: this.aiStep === 'asking',
+        why: ai && this.aiStep !== 'asking' ? 'already answered for this buy; it is asked again once the cash or the picks change'
+          : this.aiStep === 'not-installed' ? 'Claude Code is not set up on this computer' : !this.aiRequest ? 'there is nothing to buy with' : '',
+      },
     });
     this.groups = groupBySymbol(this.tied);
     const together = togetherOf(sources);

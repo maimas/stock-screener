@@ -9,7 +9,7 @@ import {money} from "../buy-plan/buy-plan";
 import {Chip, Figure, HeadView, Segment, Side} from "./head-view";
 
 /** What the AIs concluded, for the head: the buy's idea, and the reading of the portfolio as it stands. */
-export type HeadAi = { text: string, asked?: string };
+export type HeadAi = { text: string, asked?: string, sources?: { title: string, url: string }[] };
 
 export const HEAD_AI_TIP = 'AI · not tested. Its conclusion from what you hold, the tested plan and the Watchlist. ' +
   'The engine re-checks every amount it gives; a figure\'s own tag says what that figure rests on.';

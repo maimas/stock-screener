@@ -1340,3 +1340,96 @@ td.ai-cell.old .ai-word {
     animation: none;
   }
 }
+
+// ---- The two placements on the Portfolio view (`part`) ----
+
+// "What you own" alone: its heading is the first thing in the box, so no rule and no room over it.
+.part-own .own {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+// The bar's own fields. Which other portfolios the buy counts: a name over its ticks, as the fields have theirs.
+.count-with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+  min-height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.count-with legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.count-with label {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-data);
+  color: var(--ink);
+}
+
+.count-with input {
+  width: auto;
+}
+
+// The view's one "Ask the AI": in the AI's colour, at the fields' height.
+.ask-ai {
+  align-self: flex-end;
+  height: 34px;
+  --mdc-outlined-button-label-text-color: var(--ai-ink);
+  --mdc-outlined-button-outline-color: var(--ai-ink);
+}
+
+// The AI's reading of the portfolio, under the heading of "What you own": its sentence, then its figures, quiet.
+.ai-own {
+  margin: 6px 0 2px;
+  font-size: var(--text-body);
+}
+
+.ai-own p {
+  margin: 0;
+}
+
+.ai-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.ai-tag {
+  color: var(--ai-ink);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.ai-line .ai-why {
+  color: var(--ink);
+}
+
+.ai-fact {
+  font-size: var(--text-data);
+  white-space: nowrap;
+}
+
+.ai-fact-label {
+  color: var(--ink-2);
+}
+
+.ai-own .quiet,
+.ai-own .ai-asking,
+.ai-own .ai-note {
+  color: var(--ink-2);
+  font-size: var(--text-data);
+}

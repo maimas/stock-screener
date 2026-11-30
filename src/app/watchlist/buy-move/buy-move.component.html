@@ -7,14 +7,7 @@
       <!-- The answer first: how much, where, the cash kept; then the bad case against the loss budgets, and where the
            picks came from. Each line ends on what it rests on; its reason is at the pointer and the keyboard. -->
       <ul class="headline" aria-live="polite">
-        <!-- The AI concludes first (not tested): its idea, what could go wrong, its sources; the engine checks its amounts. -->
-        <li class="ai" data-key="ai" *ngIf="aiLine as ai">
-          <span class="tag" data-tag="AI" tabindex="0" [matTooltip]="ai.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>AI · not tested</span>
-          <span class="idea"><app-more key="move-ai-idea" [text]="ai.text"></app-more></span>
-          <span class="asked" *ngIf="ai.asked">{{ ai.asked }}<ng-container *ngFor="let src of ai.sources; let i = index"><span class="sep" aria-hidden="true">·</span><a
-            class="source" [href]="src.url" target="_blank" rel="noopener noreferrer" [matTooltip]="src.title">source {{ i + 1 }}<span class="visually-hidden">: {{ src.title }}</span></a></ng-container></span>
-          <button type="button" class="ask" *ngIf="ai.canAsk" (click)="askAi()">Ask the AI</button>
-        </li>
+        <!-- What the AI concluded (its idea, its sources) is said once, in the head of the view; "Ask the AI" is in the bar. -->
         <li class="answer" data-key="answer">
           <span class="line" tabindex="0" [matTooltip]="v.answer.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ v.answer.text }}</span>
           <span class="tag" [attr.data-tag]="v.answer.tag" [matTooltip]="tagHelp[v.answer.tag]">{{ v.answer.tag }}</span>
@@ -39,12 +32,6 @@
             <span class="tag" [attr.data-tag]="a.tag" [matTooltip]="tagHelp[a.tag]">{{ a.tag }}</span></span>
         </li>
       </ul>
-
-      <!-- Which portfolios the move spends from: the shown one and the ones ticked here (kept with the portfolio shown). -->
-      <fieldset class="count-with" *ngIf="others.length">
-        <legend>Seen from {{ portfolios[0]?.name }}, the portfolio shown in "Your plan today". Also count what you own in</legend>
-        <label *ngFor="let o of others; trackBy: byId"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
-      </fieldset>
 
       <p class="own" *ngIf="own" role="status">
         Figures of your amounts. <button type="button" class="link" (click)="backToMove()">{{ backTo }}</button>
@@ -71,7 +58,8 @@
                   <dd><span class="value" [class.loss]="!a.within" tabindex="0" [matTooltip]="a.riskTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.badText }}</span>
                     <span class="of">of {{ a.budgetText }}</span>
                     <span class="tag" data-tag="Estimate" [matTooltip]="tagHelp['Estimate']">Estimate</span></dd></div>
-                <div class="fact"><dt><label [for]="'move-budget-' + a.id">Loss budget</label></dt>
+                <!-- The shown portfolio's loss budget is a field of the bar, with its other settings; a counted one's is here. -->
+                <div class="fact" *ngIf="a.id !== shownId"><dt><label [for]="'move-budget-' + a.id">Loss budget</label></dt>
                   <dd class="budget"><input type="number" [id]="'move-budget-' + a.id" min="0.5" max="50" step="0.5" [value]="a.budgetPercent"
                     (change)="setBudget(a, $event)" [attr.aria-describedby]="'move-budget-why-' + a.id"><span class="unit">%</span>
                     <span class="visually-hidden" [id]="'move-budget-why-' + a.id">Loss budget for this purchase, in % of {{ a.name }}: the most its stocks should lose in a bad half-year.</span></dd></div>

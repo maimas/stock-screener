@@ -30,6 +30,7 @@ import {loadLog} from "../snapshot-log";
 import {localDay} from "../claude-view";
 import {AiStep, PortfolioAiService} from "../portfolio-ai.service";
 import {MOVE_TITLE} from "../buy-move/move-view";
+import {OneAsk} from "../one-ask";
 import {
   AI_COLUMN, AiCell, aiFailureText, askedOn, aiWaiting, ASK_STANDS, ASK_STANDS_TIP, ASKING_STANDS, HELD_COLUMN_HELP, heldCellOf, heldRank,
   heldTally, newestReading, NO_AI_STATE, NOT_TESTED, oldReadingNote, PortfolioAiState, Reading, readingIsOld, STANDS_TITLE, standsFacts,
@@ -349,6 +350,22 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
   }
   @Input() savedIn: SavedIn = 'checking';
   @Input() notice?: BookNotice;
+  /**
+   * Which part this placement draws. The Portfolio view places the box twice (the owner, 2026-11-29: "a clean view of
+   * the portfolio - no noise"): as the bar at its top (`bar`: which portfolio, and every setting once), and as "What
+   * you own" (`own`: the holdings). `all` is both in one box, with the plan's lines between them.
+   */
+  @Input() part: 'all' | 'bar' | 'own' = 'all';
+  /** The bar: the owner's other portfolios that "This week's buy" can count and spend from, and the ones it does. */
+  @Input() others: { id: string, name: string }[] = [];
+  @Input() countWith: string[] = [];
+  /** The bar: this portfolio's "Loss budget for this purchase", in %; no field while not given. */
+  @Input() moveBudgetPercent?: number;
+  /** The bar: the view's one "Ask the AI"; no button while not given. */
+  @Input() ask?: OneAsk;
+  @Output() countWithChange = new EventEmitter<string[]>();
+  @Output() moveBudget = new EventEmitter<number>();
+  @Output() askAi = new EventEmitter<void>();
 
   @Output() settings = new EventEmitter<PortfolioSettings>();
   /** Open this stock's row details (to edit the position). */
@@ -1262,6 +1279,37 @@ export class PositionsCardComponent implements OnInit, OnDestroy {
    */
   get problem(): string {
     return this.refused?.portfolio === this.portfolio ? this.refused.text : '';
+  }
+
+  readonly moveBudgetLabel = 'Loss budget';
+  readonly moveBudgetTooltip = `Loss budget for this purchase, in % of this portfolio: the most the stocks "${MOVE_TITLE}" buys here ` +
+    'should lose together in a bad half-year. Above 0, at most 50.';
+  readonly countWithLabel = 'Also count';
+  readonly countWithTooltip = `The other portfolios "${MOVE_TITLE}" counts as owned and spends from, each with its own cash and limits. ` +
+    'Kept with the portfolio shown.';
+
+  readonly trackByOther = (_: number, other: { id: string }) => other.id;
+
+  isCounted(id: string): boolean {
+    return this.countWith.includes(id);
+  }
+
+  toggleCount(id: string, event: Event): void {
+    const on = (event.target as HTMLInputElement).checked;
+    this.countWithChange.emit(on ? [...this.countWith.filter(it => it !== id), id] : this.countWith.filter(it => it !== id));
+  }
+
+  /** The loss budget for this purchase, typed: kept when above 0% and at most 50%; else what was there stays, and a line says why. */
+  setMoveBudget(field: HTMLInputElement): void {
+    const value = field.value.trim() === '' ? NaN : Number(field.value);
+    if (!Number.isFinite(value) || value <= 0) {
+      this.refuse(field, this.moveBudgetPercent, 'A loss budget is a share above 0%, so it stays as it was.');
+      return;
+    }
+    const percent = Math.min(50, value);
+    field.value = String(percent);
+    this.refused = value > 50 ? {portfolio: this.portfolio, text: 'A loss budget is at most 50% of the portfolio: it is 50%.'} : undefined;
+    this.moveBudget.emit(percent);
   }
 
   /**
