@@ -1,0 +1,171 @@
+import type {TestedCases} from '../sizing';
+import type {TiedGroups} from '../tied-groups';
+import type {PlanStep} from '../plan';
+import {headOf, HeadSources, notesOf} from './head-view';
+
+const cases = (lossPercent: number, gainPercent = lossPercent * 2): TestedCases => ({group: 'volatile', lossPercent, typicalPercent: 4, gainPercent});
+const tied: TiedGroups = {
+  groups: [{letter: 'A', index: 0, symbols: ['AAA', 'BBB', 'FFF'], level: 0.8, sector: ''}],
+  alone: ['CCC', 'DDD', 'EEE'], unknown: [],
+};
+// Worth $43,900: AAA is over an 8% limit ($3,512: its bad case is $5,848), group A is 45% of the portfolio.
+const sources = (over: Partial<HeadSources> = {}): HeadSources => ({
+  holdings: [
+    {symbol: 'AAA', value: 13600, cases: cases(43)},
+    {symbol: 'BBB', value: 6200, cases: cases(41)},
+    {symbol: 'CCC', value: 9800, cases: cases(23)},
+    {symbol: 'DDD', value: 4300},
+  ],
+  cash: 10000, limitPercent: 8, buys: [{symbol: 'EEE', amount: 2400, badPercent: 23}], budget: 2195, tied, ...over,
+});
+const figure = (s: HeadSources, key: string) => headOf(s)!.figures.find(f => f.key === key)!;
+
+describe('headOf: the portfolio now and after the steps', () => {
+  it('says nothing for a portfolio worth nothing', () => {
+    expect(headOf(sources({holdings: [], cash: 0, buys: []}))).toBeUndefined();
+  });
+
+  it('draws the portfolio today: a part a stock, largest group first, cash last, shares of all the money', () => {
+    const now = headOf(sources())!.now;
+    expect(now.worth).toBe(43900);
+    expect(now.segments.map(s => s.symbol)).toEqual(['AAA', 'BBB', 'CCC', 'DDD', 'Cash']);
+    expect(now.segments[0].group).toEqual({letter: 'A', index: 0});
+    expect(now.segments[2].group).toBeUndefined();
+    expect(now.segments[4].cash).toBeTrue();
+    expect(Math.round(now.segments.reduce((sum, s) => sum + s.percent, 0))).toBe(100);
+  });
+
+  it('draws it after the steps: sold down to the limit, the buys added, worth the same', () => {
+    const after = headOf(sources())!.after;
+    expect(after.worth).toBe(43900);
+    const of = (symbol: string) => Math.round(after.segments.find(s => s.symbol === symbol)!.value);
+    expect(of('AAA')).toBe(8167);          // $3,512 / 43%
+    expect(of('EEE')).toBe(2400);
+    expect(of('Cash')).toBe(13033);        // 10,000 + 5,433 freed − 2,400 bought
+  });
+
+  it('names the steps it counted: what to sell down, what to buy', () => {
+    const steps = headOf(sources())!.steps;
+    expect(steps.sell.map(s => s.symbol)).toEqual(['AAA']);
+    expect(Math.round(steps.sell[0].free)).toBe(5433);
+    expect(steps.buys.map(b => b.symbol)).toEqual(['EEE']);
+  });
+
+  it('gives the biggest group as a share of the portfolio, today and after, better when it falls', () => {
+    const f = figure(sources(), 'group');
+    expect(f.label).toBe('Biggest group');
+    expect(f.now).toBe('A 45%');
+    expect(f.after).toBe('A 33%');
+    expect(f.change).toBe('better');
+    expect(f.tag).toBe('Estimate');
+    expect(f.meter).toBeCloseTo(32.7, 0);
+  });
+
+  it('counts a buy in a group toward that group', () => {
+    const f = figure(sources({buys: [{symbol: 'FFF', amount: 4000, badPercent: 43}]}), 'group');
+    expect(f.after).toBe('A 42%');
+  });
+
+  it('says which stocks are over the limit today and that none is after', () => {
+    const f = figure(sources(), 'limit');
+    expect(f.label).toBe('Over your limit');
+    expect(f.now).toBe('AAA');
+    expect(f.after).toBe('none');
+    expect(f.change).toBe('better');
+    expect(f.tag).toBe('Tested');
+  });
+
+  it('adds up the tested bad cases, today and after, and says so when buying makes it worse', () => {
+    const f = figure(sources(), 'bad');
+    expect(f.label).toBe('All at their bad case');
+    expect(f.now).toBe('−$10,644');       // 5,848 + 2,542 + 2,254
+    expect(f.after).toBe('−$8,860');      // 3,512 + 2,542 + 2,254 + 552
+    expect(f.change).toBe('better');
+    const onlyBuys = figure(sources({limitPercent: 20}), 'bad');
+    expect(onlyBuys.after).toBe('−$11,196');
+    expect(onlyBuys.change).toBe('worse');
+  });
+
+  it('sets the purchase against its loss budget, and says when it is over', () => {
+    const f = figure(sources(), 'budget');
+    expect(f.label).toBe('Loss budget');
+    expect(f.after).toBe('−$552 of $2,195');
+    expect(f.over).toBeFalse();
+    expect(f.meter).toBeCloseTo(25.1, 0);
+    expect(figure(sources({budget: 500}), 'budget').over).toBeTrue();
+    expect(headOf(sources({buys: []}))!.figures.some(it => it.key === 'budget')).toBeFalse();
+  });
+
+  it('says the cash today and after, without calling it better or worse', () => {
+    const f = figure(sources(), 'cash');
+    expect(f.now).toBe('$10,000');
+    expect(f.after).toBe('$13,033');
+    expect(f.change).toBe('same');
+  });
+
+  it('says "today" figures alone when no step changes anything', () => {
+    const view = headOf(sources({limitPercent: 20, buys: []}))!;
+    expect(view.changes).toBeFalse();
+    expect(view.figures.every(f => f.after === f.now || f.change === 'same')).toBeTrue();
+  });
+});
+
+describe('headOf: the risks, as chips', () => {
+  const chips = (s: HeadSources) => headOf(s)!.chips;
+
+  it('puts a stock over the limit first, hot, with its numbers at the pointer', () => {
+    const chip = chips(sources())[0];
+    expect(chip.text).toBe('AAA over your limit');
+    expect(chip.level).toBe('hot');
+    expect(chip.tag).toBe('Tested');
+    expect(chip.tip).toContain('$5,848');
+    expect(chip.tip).toContain('$3,512');
+    expect(chip.symbols).toEqual(['AAA']);
+  });
+
+  it('flags a group from two fifths of the portfolio, hot from half', () => {
+    const chip = chips(sources()).find(c => c.key === 'group')!;
+    expect(chip.text).toBe('Group A is 45% of the portfolio');
+    expect(chip.level).toBe('amber');
+    expect(chip.symbols).toEqual(['AAA', 'BBB']);
+    expect(chip.tip).toContain('not a tested reason to sell');
+    const half = chips(sources({cash: 2000})).find(c => c.key === 'group')!;
+    expect(half.level).toBe('hot');
+    expect(chips(sources({cash: 40000})).some(c => c.key === 'group')).toBeFalse();
+  });
+
+  it('keeps the notes handed in, after its own', () => {
+    const all = chips(sources({notes: [{key: 'results', text: 'Results soon: BBB 10d', level: 'amber', tag: 'Context', tip: 'An event risk.', symbols: ['BBB']}]}));
+    expect(all[all.length - 1].text).toBe('Results soon: BBB 10d');
+  });
+
+  it('has none for a portfolio with nothing to flag', () => {
+    expect(chips(sources({limitPercent: 20, cash: 40000}))).toEqual([]);
+  });
+});
+
+describe('notesOf: what the plan and the calendar say of the stocks held', () => {
+  const step = (over: Partial<PlanStep>): PlanStep => ({kind: 'level', verb: 'YOUR LEVEL', text: 'Up 15% or more on what you paid: the level you set. Selling is your call.', why: '', items: [], ...over});
+
+  it('names a stock at the level set for taking a profit', () => {
+    const notes = notesOf({steps: [step({items: [{symbol: 'BBB', label: 'up 18%'}]})], held: ['AAA', 'BBB']});
+    expect(notes).toEqual([jasmine.objectContaining({text: 'BBB up 18%: at your level', level: 'amber', tag: 'Tested', symbols: ['BBB']})]);
+  });
+
+  it('names a holding without a price', () => {
+    const notes = notesOf({steps: [step({kind: 'missing', verb: 'NO PRICE', text: 'No price today.', items: [{symbol: 'AAA'}]})], held: ['AAA']});
+    expect(notes[0]).toEqual(jasmine.objectContaining({text: 'AAA: no price today', level: 'amber'}));
+  });
+
+  it('names results within three weeks for the stocks held, the nearest first, in one chip; never a stock not held', () => {
+    const notes = notesOf({steps: [], held: ['AAA', 'BBB', 'CCC'], resultsIn: {AAA: 10, BBB: 30, CCC: 2, ZZZ: 3}});
+    expect(notes.map(n => n.text)).toEqual(['Results soon: CCC 2d, AAA 10d']);
+    expect(notes[0].tag).toBe('Context');
+    expect(notes[0].symbols).toEqual(['CCC', 'AAA']);
+  });
+
+  it('names the holdings that swing beyond what the tests saw, in one chip', () => {
+    const notes = notesOf({steps: [], held: ['BBB', 'AAA'], beyondTests: ['BBB', 'AAA', 'ZZZ']});
+    expect(notes.map(n => n.text)).toEqual(['Beyond the tests: AAA, BBB']);
+  });
+});

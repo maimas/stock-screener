@@ -6,11 +6,16 @@
 
 <!-- The portfolio's view: what you own and what to do about it, what could be added, and how the plan was tested. -->
 <div class="view-portfolio" [hidden]="shows !== 'portfolio'">
+<!-- The head of the view: what the AI concluded, the risks as chips, and the portfolio shown drawn as it is today
+     and as it would be after the steps under it (what the plan says to sell down, what "This week's buy" buys). -->
+<app-portfolio-head [view]="working || planTrouble ? undefined : head" [ai]="headAi" [canAsk]="headCanAsk" [loading]="working && !noPrices"
+                    [names]="moveNames" (jump)="jumpToStock($event)"></app-portfolio-head>
+
 <!-- This week's buy, first: which stocks to buy, in which portfolio, how much, and why, across the portfolio shown and
      the ones it counts (buy-move/). It replaced the Buy plan box and keeps its tags, whys and controls. -->
 <app-buy-move id="buy-move" tabindex="-1" [portfolios]="movePortfolios" [others]="moveOthers" [countWith]="portfolio.countWith ?? []"
               [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
-              [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event"
+              [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event" (shown)="onMoveShown($event)"
               (countWithChange)="saveCountWith($event)" (settings)="saveMoveSettings($event)"
               (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-buy-move>
 

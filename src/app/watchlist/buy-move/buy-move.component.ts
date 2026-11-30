@@ -40,6 +40,18 @@ const FROM_THE_TOP = new Set<Column>(['symbol', 'watch', 'group']);
 /** A setting of one portfolio's part of the move, changed in the box: the page keeps it with that portfolio. */
 export type MoveSettings = { id: string, planBudgetPercent?: number };
 
+/**
+ * What the move in use does in the portfolio shown, for the head of the view: what it buys there (dollars, and each
+ * stock's tested bad case in % of them), that portfolio's loss budget for this purchase, and the AI's idea once asked.
+ */
+export type MoveShown = {
+  buys: { symbol: string, amount: number, badPercent?: number }[]
+  budget?: number
+  ai?: { text: string, asked?: string }
+  /** Whether the AI can be asked about the move at all. */
+  canAsk?: boolean
+};
+
 /** Above the form for recording purchases: where its lines come from (a review, 2026-11-29: it said "ticked"). */
 export const FROM_MOVE_INTRO = `Filled in from "${MOVE_TITLE}", at today's prices. Change each to what you bought; ` +
   'empty the shares of a stock to leave it out.';
@@ -97,6 +109,8 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   @Output() trades = new EventEmitter<{ id: string, trades: Trade[] }>();
   /** For the rows of "What you own": what the move does with a stock held where it and the plan disagree. */
   @Output() notes = new EventEmitter<Record<string, MoveNote>>();
+  /** What the move in use buys in the portfolio shown: the head of the view draws the portfolio after it. */
+  @Output() shown = new EventEmitter<MoveShown>();
 
   readonly title = MOVE_TITLE;
   readonly about = MOVE_ABOUT;
@@ -457,6 +471,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     if (this.loading || !this.portfolios.some(p => p.sizing)) {
       this.move = this.view = this.input = undefined;
       this.notes.emit({});
+      this.shown.emit({buys: []});
       return;
     }
     const candidates = new Set<string>();
@@ -508,6 +523,13 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     });
     this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, plan, ...aiOptions, ...(this.own ? {whose: 'your amounts'} : {})});
     this.notes.emit(shown ? holdingNotesOf(this.move, plans, {id: shown.id, name: shown.name}) : {});
+    const here = this.move.accounts.find(a => a.id === shown?.id);
+    this.shown.emit({
+      buys: (here?.lines ?? []).filter(l => l.amount > 0).map(l => ({symbol: l.symbol, amount: l.amount, badPercent: -l.bad / l.amount * 100})),
+      ...(here ? {budget: here.budget} : {}),
+      ...(ai ? {ai: {text: ai.idea, ...(this.aiLine?.asked ? {asked: this.aiLine.asked} : {})}} : {}),
+      canAsk: !!this.aiLine,
+    });
     this.groups = groupBySymbol(this.tied);
     const together = togetherOf(sources);
     this.seen = lookThroughOf(together);

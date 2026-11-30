@@ -5,7 +5,7 @@ import {HttpTestingController, provideHttpClientTesting} from "@angular/common/h
 import {MOVE_AI_ROUTE} from "./move-ai.service";
 import {Stock} from "../../api/microsoft-money.service";
 import {Recommendation} from "../recommendations";
-import {BuyMoveComponent, MoveSettings} from "./buy-move.component";
+import {BuyMoveComponent, MoveSettings, MoveShown} from "./buy-move.component";
 import {MovePortfolio} from "./move-input";
 
 // The box "This week's buy" on the page: the answer first, one part a portfolio with its stocks, every angle on a
@@ -59,6 +59,21 @@ describe('BuyMoveComponent', () => {
     const answer = all('.headline li.answer .line')[0].textContent!;
     expect(answer).toMatch(/^Buy \$[\d,]+ in First and Second · keep \$[\d,]+ as cash$/);
     expect(all('.headline li[data-key="risk"] .line')[0].textContent).toMatch(/^Bad case −\$[\d,]+ in all, each portfolio within its loss budget$/);
+  });
+
+  // The head of the view draws the shown portfolio after the buy: the box says what it buys there.
+  it('tells the page what it buys in the portfolio shown, each with its tested bad case, and that portfolio\'s loss budget', () => {
+    const said: MoveShown[] = [];
+    box.shown.subscribe(it => said.push(it));
+    show([first, second]);
+    const last = said[said.length - 1];
+    const rows = Array.from(all('section.account')[0].querySelectorAll('tbody tr:not(.angles-row) th .symbol')).map(it => it.textContent?.trim());
+    expect(last.buys.map(b => b.symbol)).toEqual(rows as string[]);
+    expect(last.buys.every(b => b.amount > 0 && (b.badPercent === 23 || b.badPercent === 41))).toBeTrue();
+    expect(last.budget).toBeGreaterThan(0);
+    box.loading = true;
+    box.ngOnChanges();
+    expect(said[said.length - 1]).toEqual({buys: []});
   });
 
   it('gives each portfolio its stocks with dollars and shares, cash kept, and bad case against its loss budget', () => {

@@ -43,7 +43,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-buy-move', 'app-positions-card', 'app-could-add', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-portfolio-head', 'app-buy-move', 'app-positions-card', 'app-could-add', 'app-plan-evidence']);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by

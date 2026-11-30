@@ -96,7 +96,9 @@ import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {CouldAddComponent} from "./could-add/could-add.component";
-import {BuyMoveComponent, MoveSettings} from "./buy-move/buy-move.component";
+import {BuyMoveComponent, MoveSettings, MoveShown} from "./buy-move/buy-move.component";
+import {HeadAi, PortfolioHeadComponent} from "./portfolio-head/portfolio-head.component";
+import {headOf, HeadView, notesOf} from "./portfolio-head/head-view";
 import {MovePortfolio} from "./buy-move/move-input";
 import {FocusWhenShownDirective} from "./focus-when-shown.directive";
 import {Addition, Recommendation, RowReading, SizingInput} from "./recommendations";
@@ -176,6 +178,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     DipCandidatesComponent,
     CouldAddComponent,
     BuyMoveComponent,
+    PortfolioHeadComponent,
     EarningsDateCellComponent,
     DebtEquityCellComponent,
     CostDistributionCellComponent,
@@ -483,6 +486,13 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   movePositions: Record<string, Record<string, Position>> = {};
   /** Where "This week's buy" and the plan disagree on a stock held: what the move does with it, for its row. */
   moveNotes: Record<string, { text: string, tip: string }> = {};
+  /** The head of the Portfolio view: the shown portfolio today and after the steps, its risks; none while it is worth nothing. */
+  head?: HeadView;
+  /** What the AI concluded about the buy, for the head; none until it was asked. */
+  headAi?: HeadAi;
+  headCanAsk = false;
+  /** What "This week's buy" buys in the shown portfolio, as it last said. */
+  private moveShown: MoveShown = {buys: []};
   /** What the page knows of each of those stocks itself: how far it dropped, how it grows, and two pieces of context. */
   couldAddFacts: Record<string, StockFacts> = {};
   /** The case against each of those stocks: how much its price swings, and what speaks against it among the context. */
@@ -1714,6 +1724,57 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       return isNum(price) && price > 0 ? [[it.symbol, price] as const] : [];
     }));
     this.newlyMarked = new Set(this.opportunities.filter(it => it.isNew).map(it => it.symbol));
+    this.refreshHead();
+  }
+
+  /**
+   * "This week's buy" says what it buys in the shown portfolio: the head draws the portfolio after it. Taken in after
+   * this round of the page's own checking, because the head stands above the box that says it.
+   */
+  onMoveShown(shown: MoveShown): void {
+    if (JSON.stringify(shown) === JSON.stringify(this.moveShown)) {
+      return;
+    }
+    Promise.resolve().then(() => {
+      this.moveShown = shown;
+      this.refreshHead();
+    });
+  }
+
+  /** The head: the shown portfolio as it is and after what the plan says to sell down and the move buys, with its risks. */
+  private refreshHead(): void {
+    const sizing = this.sizing;
+    this.headAi = this.moveShown.ai;
+    this.headCanAsk = !!this.moveShown.canAsk;
+    if (!sizing) {
+      this.head = undefined;
+      return;
+    }
+    const held = this.positions.rows.map(row => row.symbol);
+    const resultsIn: Record<string, number | undefined> = {};
+    const beyondTests: string[] = [];
+    held.forEach(symbol => {
+      const stock = this.stocksBySymbol.get(symbol);
+      resultsIn[symbol] = stock ? daysUntilEarnings(stock) : undefined;
+      if (caseOf(stock, {log: this.log, today: this.today})?.beyondTests) {
+        beyondTests.push(symbol);
+      }
+    });
+    this.head = headOf({
+      holdings: sizing.holdings, cash: this.portfolio.cash ?? 0, limitPercent: sizing.limitPercent,
+      buys: this.moveShown.buys, ...(this.moveShown.budget !== undefined ? {budget: this.moveShown.budget} : {}), tied: this.tied,
+      notes: notesOf({steps: this.plan, held, resultsIn, beyondTests}),
+    });
+  }
+
+  /** A chip of the head was chosen: its stock's row, in "What you own" or in "This week's buy", comes into view with the keyboard on it. */
+  jumpToStock(symbol: string): void {
+    const label = `Open details for ${symbol}`;
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('app-positions-card button.symbol, app-buy-move button.symbol'));
+    const found = buttons.find(it => it.getAttribute('aria-label') === label || it.textContent?.trim() === symbol);
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    found?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'center'});
+    found?.focus({preventScroll: true});
   }
 
   /** The name of the portfolio being shown. */

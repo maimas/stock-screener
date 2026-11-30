@@ -1,0 +1,251 @@
+// The head of the Portfolio view: the AI's conclusion and the risks at the left, the portfolio drawn at the right.
+:host {
+  display: block;
+}
+
+.head {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--ai-ink, #6b4fa0);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.waiting,
+.calm {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  gap: 8px 32px;
+  align-items: start;
+}
+
+.ai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0 0 8px;
+  font-size: var(--text-heading);
+  line-height: 1.45;
+}
+
+.ai .idea {
+  flex: 1 1 30ch;
+  min-width: 0;
+}
+
+.ai .idea.quiet,
+.ai .asked {
+  color: var(--ink-2);
+  font-size: var(--text-data);
+}
+
+.tag {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: var(--text-micro);
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--ai-ink, #6b4fa0);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 2px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-data);
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.chip.hot {
+  border-color: color-mix(in srgb, var(--loss) 35%, white);
+  background: color-mix(in srgb, var(--loss) 8%, white);
+  color: var(--loss);
+}
+
+.chip.amber {
+  border-color: color-mix(in srgb, var(--warn) 35%, white);
+  background: color-mix(in srgb, var(--warn) 8%, white);
+  color: var(--warn);
+}
+
+.chip:hover {
+  filter: brightness(0.97);
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.side-name {
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+}
+
+.bar {
+  display: flex;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.bar > i {
+  display: block;
+  flex: 0 0 auto;
+  min-width: 2px;
+  overflow: hidden;
+  border-right: 1px solid var(--surface);
+  background: #8fa1ab;
+  font-style: normal;
+}
+
+.bar > i > span {
+  padding-left: 4px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+// The groups wear the colours of their dots in the tables (styles.scss, .tied-tag).
+.bar > i.g0,
+.key i.g0 {
+  background: #6a4ce2;
+}
+
+.bar > i.g1,
+.key i.g1 {
+  background: #a89700;
+}
+
+.bar > i.g2,
+.key i.g2 {
+  background: #d9588c;
+}
+
+.bar > i.cash,
+.key i.cash {
+  background: #d5dde2;
+}
+
+.bar > i.cash > span {
+  color: var(--ink-2);
+}
+
+.key i.alone {
+  background: #8fa1ab;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+}
+
+.key i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 50%;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 24px;
+  margin: 8px 0 0;
+  font-size: var(--text-data);
+}
+
+.figures > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.figures dt {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.figures dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.was,
+.to {
+  color: var(--ink-2);
+}
+
+.now {
+  font-weight: 600;
+}
+
+.now.better {
+  color: var(--gain);
+}
+
+.now.worse {
+  color: var(--loss);
+}
+
+.meter {
+  position: relative;
+  width: 64px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.meter > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--brand);
+}
+
+.meter > i.over {
+  background: var(--loss);
+}
+
+@media (max-width: 1100px) {
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
