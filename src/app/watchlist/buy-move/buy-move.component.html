@@ -1,4 +1,4 @@
-<mat-card class="move" *ngIf="portfolios.length || loading" aria-labelledby="move-title">
+<mat-card class="move" [class.bare]="bare" *ngIf="portfolios.length || loading" aria-labelledby="move-title">
   <mat-card-content>
     <h2 class="title" id="move-title">{{ title }}</h2>
     <p class="empty waiting" *ngIf="loading" aria-busy="true">Working it out from today's prices.</p>

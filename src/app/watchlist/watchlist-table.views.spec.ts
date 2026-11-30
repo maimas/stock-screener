@@ -45,7 +45,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-portfolio-head', 'app-buy-move', 'app-positions-card', 'app-could-add', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-portfolio-head', 'section', 'app-could-add', 'app-plan-evidence']);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by
@@ -1057,8 +1057,30 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
 
   it('places the box twice: the bar first, "What you own" under the buy', () => {
     const {fixture} = page();
-    const parts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.view-portfolio > app-positions-card')).map(it => it.getAttribute('part'));
-    expect(parts).toEqual(['bar', 'own']);
+    const view = (fixture.nativeElement as HTMLElement).querySelector('.view-portfolio')!;
+    expect(Array.from(view.querySelectorAll('app-positions-card')).map(it => it.getAttribute('part'))).toEqual(['bar', 'own']);
+    // One box for what there is to do: the plan's steps about holdings, what you own, this week's buy, the notes on buying.
+    expect(Array.from(view.querySelector('section.todo-box')!.children).map(it => it.tagName.toLowerCase()))
+      .toEqual(['h2', 'app-plan-card', 'app-positions-card', 'app-buy-move', 'app-plan-card']);
+  });
+
+  // What there is to do is named once, at the top of the box: the plan's steps about holdings that ask for something,
+  // then how many stocks "This week's buy" buys here. The plan's own BUY line is gone: the buy is the BUY.
+  it('names what there is to do once, at the top of the box, and says so when there is nothing', () => {
+    const {fixture, it: view} = page();
+    const lead = () => ((fixture.nativeElement as HTMLElement).querySelector('.todo-lead')!.textContent ?? '').replace(/\s+/g, ' ').trim();
+    expect(lead()).withContext('while the first prices arrive').toBe('Your portfolio');
+    const step = (kind: string, verb: string, symbols: string[]) => ({kind, verb, text: 'What to do.', why: 'Why.', items: symbols.map(symbol => ({symbol}))});
+    spyOnProperty(view, 'working').and.returnValue(false);
+    Object.assign(view, {
+      plan: [step('trim', 'SELL SOME', ['AAA']), step('buy', 'BUY', []), step('level', 'YOUR LEVEL', ['BBB']), step('hold', 'KEEP', ['CCC'])],
+      moveShown: {buys: [{symbol: 'DDD', amount: 500}, {symbol: 'EEE', amount: 400}], ask: {can: false, busy: false, why: ''}},
+    });
+    fixture.detectChanges();
+    expect(lead()).toBe('To do: SELL SOME 1 stock · BUY 2 stocks');
+    Object.assign(view, {plan: [step('hold', 'KEEP', ['CCC'])], moveShown: {buys: [], ask: {can: false, busy: false, why: ''}}});
+    fixture.detectChanges();
+    expect(lead()).toBe('Nothing to do today');
   });
 
   it('asks the buy alone when only the buy can be asked', () => {

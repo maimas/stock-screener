@@ -48,7 +48,7 @@ import {StoreService} from "./store.service";
 import {ListEditorComponent} from "./list-editor/list-editor.component";
 import {PlanCardComponent} from "./plan-card/plan-card.component";
 import {PlanEvidenceComponent} from "./plan-evidence/plan-evidence.component";
-import {PlanStep, toDoVerbs} from "./plan";
+import {asks, PlanStep, StepKind, toDoVerbs} from "./plan";
 import {planFor, PortfolioPlan} from "./portfolio-plan";
 import {losingMoney, losingMoneyFact} from "./loss-risk";
 import {
@@ -1805,6 +1805,29 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.removePosition(symbol);
     this.noticeInRow = this.notice;
   }
+
+  /** The plan's lines by where the view places them: what the settings lack, the steps about holdings, the notes on buying. */
+  readonly barSteps: StepKind[] = ['news', 'setup'];
+  readonly ownSteps: StepKind[] = ['missing', 'trim', 'review', 'level', 'order'];
+  readonly buySteps: StepKind[] = ['reserve', 'timing', 'spread'];
+
+  /**
+   * What there is to do in the box of the portfolio shown, named once at its top: the plan's steps about holdings that
+   * ask for something, each with how many stocks, then how many stocks "This week's buy" buys here. The steps
+   * themselves are the lines and rows under it. "Nothing to do today" when there is none.
+   */
+  get toDoParts(): { verb: string, kind: string, count: string }[] {
+    if (this.working || this.planTrouble) {
+      return [];
+    }
+    const stocks = (n: number) => `${n} ${n === 1 ? 'stock' : 'stocks'}`;
+    const parts = this.plan.filter(step => asks(step) && this.ownSteps.includes(step.kind))
+      .map(step => ({verb: step.verb, kind: step.kind as string, count: stocks(step.items.length)}));
+    const buys = this.moveShown.buys.length;
+    return buys > 0 ? [...parts, {verb: 'BUY', kind: 'buy', count: stocks(buys)}] : parts;
+  }
+
+  readonly byVerb = (_: number, part: { verb: string }) => part.verb;
 
   /** The loss budget for this purchase of the portfolio shown, as the bar's field shows it. */
   get shownBudgetPercent(): number | undefined {

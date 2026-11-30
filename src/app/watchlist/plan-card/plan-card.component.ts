@@ -41,6 +41,16 @@ export class PlanCardComponent {
   /** Prices are still arriving. Until every list has loaded the steps are not shown: half the prices give a wrong plan. */
   @Input() loading = false;
   /**
+   * Which of the plan's lines this placement shows, by the kind of their step; every line when not given. The
+   * Portfolio view places the lines three times, each beside what it is about (the owner, 2026-11-29: "a clean view
+   * of the portfolio - no noise"): what the settings lack in the bar, the steps about holdings over "What you own",
+   * the notes on buying under "This week's buy". A placement with `only` has no lead of its own, says nothing while
+   * it has no line, and leaves out the line about what changed on a day nothing did.
+   */
+  @Input() only?: StepKind[];
+  /** Whether this placement ends with what the plan did in its test (the strip of tested figures). */
+  @Input() record = true;
+  /**
    * What stands in place of the plan when it cannot be worked out (no price arrived; the saved portfolios could
    * not be read): a sentence, with "Try again" under it. Empty otherwise.
    */
@@ -71,7 +81,14 @@ export class PlanCardComponent {
 
   /** The lines to show: none while prices are still arriving, and never the steps the table says row by row. */
   get shownSteps(): PlanStep[] {
-    return this.loading ? [] : this.steps.filter(step => !saidInRows(step));
+    const only = this.only;
+    return this.loading ? [] : this.steps.filter(step => !saidInRows(step)
+      && (!only || (only.includes(step.kind) && this.newsOf(step) !== 'unchanged')));
+  }
+
+  /** A placement of some of the lines: no lead, no "working", no sentence for an empty plan; the page says those once. */
+  get partial(): boolean {
+    return !!this.only;
   }
 
   /**

@@ -1433,3 +1433,95 @@ td.ai-cell.old .ai-word {
   color: var(--ink-2);
   font-size: var(--text-data);
 }
+
+// "What you own" as a part of the Portfolio view's box: no card of its own.
+.positions.part-own {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.positions.part-own > mat-card-content {
+  padding: 0;
+}
+
+// The bar: a quiet strip, close to the head under it.
+.positions.part-bar {
+  margin-bottom: 12px;
+}
+
+.positions.part-bar > mat-card-content {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.part-bar .today {
+  margin-top: 8px;
+}
+
+.part-bar .plan-lines {
+  margin-top: 0;
+}
+
+.part-bar .plan-lines:empty {
+  display: none;
+}
+
+// The bar in one row where the window has the room: which portfolio, then the fields, each wrapping as a whole; what
+// the plan says of the settings, a notice and a refused entry take a line of their own under them.
+.part-bar > mat-card-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 28px;
+}
+
+.part-bar .header {
+  flex: 0 1 auto;
+  align-self: center;
+}
+
+.part-bar .today {
+  display: contents;
+}
+
+.part-bar .today > .figures {
+  flex: 1 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 20px;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+}
+
+.part-bar .today > .plan-lines,
+.part-bar .notice {
+  flex: 1 1 100%;
+  order: 3;
+  margin-top: 0;
+}
+
+.part-bar .settings-facts {
+  align-self: center;
+  margin: 0;
+}
+
+// The AI's reading under "What you own" reads as one paragraph: its tag, its sentence, then its figures.
+.ai-own .ai-line {
+  display: block;
+  max-width: 150ch;
+  line-height: 1.5;
+}
+
+.ai-own .ai-tag,
+.ai-own .ai-fact {
+  margin-right: 12px;
+}
+
+.ai-own .ai-why {
+  margin-right: 12px;
+}

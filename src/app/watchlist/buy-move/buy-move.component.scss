@@ -683,3 +683,21 @@ span[tabindex]:focus-visible,
 .headline .keep-with {
   white-space: nowrap;
 }
+
+// As the second part of the Portfolio view's box (`bare`): no card of its own, its title a part's heading.
+.move.bare {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.move.bare > mat-card-content {
+  padding: 0;
+}
+
+.move.bare .title {
+  font-size: var(--text-heading);
+  font-weight: 600;
+}

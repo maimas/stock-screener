@@ -529,3 +529,64 @@
 app-plan-evidence.arriving {
   visibility: hidden;
 }
+
+// ---- The Portfolio view's one box: what there is to do with the portfolio shown ----
+// The card is this box; "What you own" and "This week's buy" are its two parts, flat inside it (each drops its own
+// card: `part-own` in positions-card, `bare` in buy-move), a hairline between them.
+.todo-box {
+  margin-bottom: 24px;
+  padding: 16px;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
+  color: var(--ink);
+}
+
+// What there is to do, named once: the line the box is opened for.
+.todo-lead {
+  margin: 0 0 6px;
+  font-size: var(--text-lead);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.todo-lead .sep {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+// A verb in the colour of its mark in the rows: selling in the loss colour, buying in the mark's green.
+.todo-verb.trim,
+.todo-verb.missing {
+  color: var(--loss);
+}
+
+.todo-verb.review {
+  color: var(--warn);
+}
+
+.todo-verb.buy {
+  color: var(--dip);
+}
+
+.todo-box > .own-lines,
+.todo-box > .buy-lines {
+  display: block;
+}
+
+.todo-box > app-positions-card {
+  display: block;
+  margin-top: 10px;
+}
+
+.todo-box > app-buy-move {
+  display: block;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.todo-box > .buy-lines {
+  margin-top: 8px;
+}

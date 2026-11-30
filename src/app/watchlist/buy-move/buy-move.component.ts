@@ -85,6 +85,8 @@ const WATCH_HEAD = 'What the Watchlist\'s AI says of each stock, asked about it 
 export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** The portfolio shown first, then the ones it counts, as the page works each out. */
   @Input() portfolios: MovePortfolio[] = [];
+  /** Placed inside the box of the portfolio, as its second part: no card of its own, its title a part's heading. */
+  @Input() bare = false;
   @Input() stocks: ReadonlyMap<string, Stock> = new Map();
   /** The case against each stock marked DIP BUY, by symbol. */
   @Input() cases: Record<string, StockCase> = {};

@@ -295,3 +295,59 @@ describe('PlanCardComponent: when the plan cannot be worked out', () => {
     expect(el.querySelector('.waiting')!.textContent).toContain('Working it out');
   });
 });
+
+// The Portfolio view places the plan's lines three times, each beside what it is about (the owner, 2026-11-29: "a
+// clean view of the portfolio - no noise"): `only` says which lines a placement shows.
+describe('PlanCardComponent, placed with some of the lines', () => {
+  const step = (kind: StepKind, verb: string, text: string, items: { symbol: string, label?: string }[] = []): PlanStep => ({kind, verb, text, why: 'Why.', items});
+  const steps: PlanStep[] = [
+    step('news', "WHAT'S NEW", 'Nothing changed since yesterday.'),
+    step('setup', 'YOUR LIMIT', 'Set "Most I can lose on one stock": until then the plan assumes $4,000.'),
+    step('trim', 'SELL SOME', 'It could lose more than your limit. Sell it down to the amount shown.', [{symbol: 'AAA', label: 'keep $9,750'}]),
+    step('buy', 'BUY', '4 stocks could be added.'),
+    step('timing', 'GOOD TIME', 'Market fear high: in the past, the better time to buy.'),
+    step('hold', 'KEEP', 'Keep these for 6 months.', [{symbol: 'BBB'}]),
+  ];
+  function placed(inputs: Partial<PlanCardComponent>): HTMLElement {
+    TestBed.configureTestingModule({imports: [PlanCardComponent]});
+    const fixture = TestBed.createComponent(PlanCardComponent);
+    Object.entries({steps, ...inputs}).forEach(([name, value]) => fixture.componentRef.setInput(name, value));
+    fixture.detectChanges();
+    return fixture.nativeElement;
+  }
+  const verbs = (el: HTMLElement) => Array.from(el.querySelectorAll('.steps .plan-verb')).map(it => it.textContent?.trim());
+
+  it('shows only the lines of the kinds asked for, without a lead of its own', () => {
+    const el = placed({only: ['missing', 'trim', 'review', 'level', 'order'], record: false});
+    expect(verbs(el)).toEqual(['SELL SOME']);
+    expect(el.querySelector('.count')).toBeNull();
+    expect(el.querySelector('.record')).toBeNull();
+    expect(el.textContent).toContain('keep $9,750');
+  });
+
+  it('leaves out the line about what changed on a day nothing did, and shows it on a day something did', () => {
+    expect(verbs(placed({only: ['news', 'setup'], record: false}))).toEqual(['YOUR LIMIT']);
+    TestBed.resetTestingModule();
+    const changed = [step('news', "WHAT'S NEW", 'AAA is marked DIP BUY since yesterday.'), ...steps.slice(1)];
+    expect(verbs(placed({steps: changed, only: ['news', 'setup'], record: false}))).toEqual(["WHAT'S NEW", 'YOUR LIMIT']);
+  });
+
+  it('never shows the BUY line where it is not asked for: "This week\'s buy" is the buy', () => {
+    const el = placed({only: ['reserve', 'timing', 'spread']});
+    expect(verbs(el)).toEqual(['GOOD TIME']);
+    expect(el.querySelector('.record')).withContext('what the plan did in its test, under the notes on buying').not.toBeNull();
+  });
+
+  it('says nothing at all while it has no line: no "nothing to do", no "working"', () => {
+    const el = placed({steps: [steps[5]], only: ['trim'], record: false});
+    expect(el.textContent?.trim()).toBe('');
+    TestBed.resetTestingModule();
+    expect(placed({only: ['trim'], record: false, loading: true}).textContent?.trim()).toBe('');
+  });
+
+  it('still says, with "Try again", when the plan cannot be worked out', () => {
+    const el = placed({only: ['news', 'setup'], record: false, loading: true, instead: 'No price arrived.'});
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No price arrived.');
+    expect(el.querySelector('button.again')).not.toBeNull();
+  });
+});

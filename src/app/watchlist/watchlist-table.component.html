@@ -17,8 +17,10 @@
                     (settings)="saveSettings($event)" (undo)="undoChange()" (selectPortfolio)="selectPortfolio($event)" (addPortfolio)="addPortfolio($event)"
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
                     (countWithChange)="saveCountWith($event)" (moveBudget)="saveMoveSettings({id: shownId, planBudgetPercent: $event})" (askAi)="askTheAi()">
-  <app-plan-card [steps]="plan" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
-                 (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()" (buyMove)="showBuyMove()"></app-plan-card>
+  <!-- In the bar, of the plan: what changed since yesterday (on a day something did), and what its settings lack.
+       When the plan cannot be worked out at all, that is said here, with "Try again". -->
+  <app-plan-card [steps]="plan" [only]="barSteps" [record]="false" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
+                 (open)="showStock($event)"></app-plan-card>
 </app-positions-card>
 
 <!-- The head of the view: what the AI concluded, the risks as chips, and the portfolio shown drawn as it is today
@@ -26,22 +28,43 @@
 <app-portfolio-head [view]="working || planTrouble ? undefined : head" [ai]="headAi" [loading]="working && !noPrices"
                     [names]="moveNames" (jump)="jumpToStock($event)"></app-portfolio-head>
 
-<!-- This week's buy, first: which stocks to buy, in which portfolio, how much, and why, across the portfolio shown and
-     the ones it counts (buy-move/). It replaced the Buy plan box and keeps its tags, whys and controls. -->
-<app-buy-move id="buy-move" tabindex="-1" [portfolios]="movePortfolios"
-              [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
-              [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event" (shown)="onMoveShown($event)"
-              (settings)="saveMoveSettings($event)"
-              (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-buy-move>
+<!-- One box for what there is to do with the portfolio shown (the owner, 2026-11-29: "drive to action on the
+     portfolio rather than only surfacing info"): named once at its top, then "What you own" (a stock a row, each with
+     what the plan says about it; the plan's steps about holdings as lines over it) and "This week's buy" (which stocks
+     to buy, in which portfolio, how much and why; the plan's notes on buying and what it did in its test under it). -->
+<section class="todo-box" aria-labelledby="todo-lead">
+  <h2 class="todo-lead" id="todo-lead">
+    <ng-container *ngIf="working || planTrouble; else said">Your portfolio</ng-container>
+    <ng-template #said>
+      <ng-container *ngIf="toDoParts.length > 0; else nothingToDo">To do: <span class="todo-part" *ngFor="let part of toDoParts; trackBy: byVerb; let last = last"><span
+        [class]="'todo-verb ' + part.kind">{{ part.verb }}</span> {{ part.count }}<span class="sep" *ngIf="!last" aria-hidden="true"> · </span></span></ng-container>
+      <ng-template #nothingToDo>Nothing to do today</ng-template>
+    </ng-template>
+  </h2>
+  <app-plan-card class="own-lines" [steps]="plan" [only]="ownSteps" [record]="false" [loading]="working || !!planTrouble"
+                 (open)="showStock($event)"></app-plan-card>
 
-<!-- "What you own": what the portfolio shown holds, a stock a row, each with what the plan says about it. -->
-<app-positions-card #own part="own" [book]="book" [portfolio]="portfolio" [view]="positions" [together]="positionsTogether" [bet]="positionsBet"
-                    [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
-                    [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
-                    [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied" [allColumns]="view === 'all'" (allColumnsChange)="setView($event ? 'all' : 'decision')"
-                    [moveNotes]="moveNotes"
-                    (open)="showStock($event)" (remove)="removeFromOwn($event)" (undo)="undoChange()"
-                    (exportBook)="exportBook()" (importBook)="importBook($event)"></app-positions-card>
+  <!-- "What you own": what the portfolio shown holds, a stock a row, each with what the plan says about it. -->
+  <app-positions-card #own part="own" [book]="book" [portfolio]="portfolio" [view]="positions" [together]="positionsTogether" [bet]="positionsBet"
+                      [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
+                      [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
+                      [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied" [allColumns]="view === 'all'" (allColumnsChange)="setView($event ? 'all' : 'decision')"
+                      [moveNotes]="moveNotes"
+                      (open)="showStock($event)" (remove)="removeFromOwn($event)" (undo)="undoChange()"
+                      (exportBook)="exportBook()" (importBook)="importBook($event)"></app-positions-card>
+
+  <!-- This week's buy: which stocks to buy, in which portfolio, how much, and why, across the portfolio shown and the
+       ones it counts (buy-move/). It keeps the Buy plan's tags, whys and controls. -->
+  <app-buy-move id="buy-move" tabindex="-1" [bare]="true" [portfolios]="movePortfolios"
+                [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
+                [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event" (shown)="onMoveShown($event)"
+                (settings)="saveMoveSettings($event)"
+                (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-buy-move>
+  <!-- Under the buy: the plan's notes on buying (cash held back, a fearful market, how many stocks), then what the plan
+       did in its test, with the way to the tests. -->
+  <app-plan-card class="buy-lines" [steps]="plan" [only]="buySteps" [loading]="working || !!planTrouble"
+                 (open)="showStock($event)" (tests)="showPlanTests()"></app-plan-card>
+</section>
 
 <!-- The stocks marked DIP BUY that this portfolio does not hold, each with its size as a share of the portfolio.
      The plan's BUY line jumps here: the box can be named and can take the keyboard without being a tab stop. -->
