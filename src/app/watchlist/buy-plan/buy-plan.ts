@@ -344,6 +344,12 @@ function aheadInGroup(s: Scored, pool: Scored[]): boolean {
 }
 
 const PLACES = ['1st', '2nd', '3rd'];
+
+/** "2nd", "3rd", "4th", ... "11th", "21st". */
+function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  return `${n}${teen ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** "Nov 28", for a day YYYY-MM-DD, the same everywhere the engine runs. */
@@ -572,8 +578,9 @@ function pickWhy(s: Scored, config: PlanConfig): string {
   const after = deducted > 0 && s.c.tied
     ? `, ${Math.round(s.adjusted)} after −${Math.round(deducted)} as stock ${mates + 1} of group ${s.c.tied}, which moved together`
     : '';
-  return `${s.c.symbol} scores ${Math.round(s.score.total)} of 100 (tested ${Math.round(s.score.tested)}, ` +
-    `fit ${Math.round(s.score.fit)}, context ${Math.round(s.score.context)})${after}: ${parts.join('; ')}.`;
+  // In words, not the engine's "tested, fit, context" (two blind reviews, 2026-11-29).
+  return `${s.c.symbol} scores ${Math.round(s.score.total)} of 100 (its tests ${Math.round(s.score.tested)}, ` +
+    `how it fits what you own ${Math.round(s.score.fit)}, what is known of it ${Math.round(s.score.context)})${after}: ${parts.join('; ')}.`;
 }
 
 function amountWhy(s: Scored, amount: number, riskShare: number, capped: boolean, picks: Scored[], input: BuyPlanInput, avgVol: number): string {
@@ -603,22 +610,26 @@ function notPickedWhy(s: Scored, last: Scored | undefined, inGroup: Map<string, 
     return 'Not picked.';
   }
   const mates = s.c.tied ? inGroup.get(s.c.tied) ?? 0 : 0;
+  // In words (two blind reviews, 2026-11-29, found "Scored 36 against 54 ... (−30 points)" an engine's language).
+  const nth = ordinal(mates + 1);
   let reason: string;
   if (mates > 0 && placeOf(s) !== undefined) {
-    reason = `it would be stock ${mates + 1} from group ${s.c.tied}, and the Watchlist's AI put it ${PLACES[placeOf(s)! - 1]} ` +
-      `of that group (−${config.sameGroupPenalty * mates} points)`;
+    reason = `It would be the ${nth} stock of group ${s.c.tied}, and the Watchlist's AI put it ${PLACES[placeOf(s)! - 1]} ` +
+      `of that group: that costs it ${config.sameGroupPenalty * mates} points.`;
   } else if (mates > 0) {
-    reason = `it would be stock ${mates + 1} from group ${s.c.tied}, which moved together (−${config.sameGroupPenalty * mates} points)`;
+    reason = `It would be the ${nth} stock of group ${s.c.tied}, which moves together: that costs it ` +
+      `${config.sameGroupPenalty * mates} points.`;
   } else {
-    const parts: [number, string[]][] = [
-      [s.score.tested, s.score.notes.tested], [s.score.fit, s.score.notes.fit], [s.score.context, s.score.notes.context],
+    const parts: [number, string, string[]][] = [
+      [s.score.tested, 'its tests', s.score.notes.tested], [s.score.fit, 'how it fits what you own', s.score.notes.fit],
+      [s.score.context, 'what is known of it', s.score.notes.context],
     ];
     parts.sort((a, b) => a[0] - b[0]);
-    reason = parts[0][1].join(', ') || 'a lower score';
+    reason = parts[0][2].length ? `Weakest on ${parts[0][1]}: ${parts[0][2].join(', ')}.` : 'A lower score.';
   }
   const pts = (x: number) => Math.round(x) < 0 ? `−${-Math.round(x)}` : String(Math.round(x));
-  return `Scored ${pts(s.adjusted)} against ${pts(last.adjusted)} for ${last.c.symbol}, the last pick ` +
-    `(the plan holds at most ${config.maxPositions}): ${reason}.`;
+  return `Not picked: it scores ${pts(s.adjusted)}, below ${pts(last.adjusted)} for ${last.c.symbol}, the last of at most ` +
+    `${config.maxPositions} picks. ${reason}`;
 }
 
 /**

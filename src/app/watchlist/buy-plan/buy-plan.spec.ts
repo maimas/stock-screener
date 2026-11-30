@@ -195,6 +195,20 @@ describe('buildBuyPlan', () => {
     expect(ddd.why).toContain(`${Math.round(ddd.adjusted)} after −15 as stock 2 of group A`);
   });
 
+  // Two blind reviews, 2026-11-29: "Scored 36 against 54 for VST, the last pick ... (-30 points)" and "(tested 81,
+  // fit 50, context 81)" read as an engine's language. The same figures, in words.
+  it('says in words why a stock was not picked, and what its score is made of', () => {
+    const withG = [...candidates, {symbol: 'GGG', cases: middle, volatility: 40, beyondTests: true, context: {}}];
+    const plan = buildBuyPlan(input({candidates: withG, config: {maxPositions: 4}}));
+    const ddd = plan.leftOut.find(l => l.symbol === 'DDD')!.why;
+    expect(ddd).toMatch(/^Not picked: it scores [−-]?\d+, below [−-]?\d+ for [A-Z]+, the last of at most 4 picks\. /);
+    expect(ddd).toMatch(/It would be the (2nd|3rd|4th) stock of group A, which moves together: that costs it \d+ points\.$/);
+    plan.leftOut.forEach(l => expect(l.why).withContext(l.symbol).not.toMatch(/^Scored |points\)/));
+    plan.picks.forEach(p => {
+      expect(p.why).withContext(p.symbol).toMatch(/ scores \d+ of 100 \(its tests \d+, how it fits what you own \d+, what is known of it \d+\)/);
+    });
+  });
+
   it('lines up the same picks under other rules, each at the same total', () => {
     const plan = buildBuyPlan(input({config: {maxPositions: 3}}));
     expect(plan.alternatives.map(a => a.name)).toEqual(['App\'s split', 'Equal dollars', 'By own swings', 'One bet per group']);

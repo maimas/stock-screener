@@ -88,7 +88,8 @@ export function scoreOf(input: ScoreInput, weights: Weights = WEIGHTS): Score {
   }
   if (c.rating !== undefined) {
     context += (3 - c.rating) / 2 * 15;
-    notes.context.push(`rating ${c.rating.toFixed(1)}`);
+    // Which end is good, said (a blind review, 2026-11-29: "rating 1.4" alone did not say).
+    notes.context.push(`analysts rate it ${c.rating.toFixed(1)} (1 best, 5 worst)`);
   }
   if (c.resultsInDays !== undefined && c.resultsInDays <= 7) {
     context -= 15;

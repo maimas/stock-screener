@@ -1,6 +1,7 @@
 import {buildMove, MoveAccount, MoveInput, moveWith, checkMove} from './move';
 import {moveViewOf, MOVE_TITLE, NOTHING} from './move-view';
 import type {PlanCandidate} from '../buy-plan/buy-plan';
+import {FIGURES} from '../evidence.generated';
 
 // What the box "This week's buy" prints. Made-up portfolios, symbols and amounts.
 describe('moveViewOf', () => {
@@ -90,6 +91,19 @@ describe('moveViewOf', () => {
     expect(view.alternatives.map(a => a.name)).toContain('As "Could add" sizes');
     expect(view.alternatives.map(a => a.name)).not.toContain('App\'s split');
     expect(view.alternatives.map(a => a.name)).not.toContain('This plan');
+  });
+
+  // A blind review, 2026-11-29: the plan's tested strip said DIP BUYs trailed the market right under "Buy $3,108" of
+  // them, and nothing in the box said so or what the buy adds. The newest test, beside where the picks came from.
+  it('says beside where the picks came from how DIP BUYs did against the market in the newest test, and what the buy adds', () => {
+    const view = moveViewOf(buildMove(input()), {flags: []});
+    const t = FIGURES.seventh;
+    const signed = (x: number) => `${x >= 0 ? '+' : '\u2212'}${Math.abs(x).toFixed(1)}%`;
+    expect(view.from!.also!.text).toBe(`DIP BUY, on average ${signed(t.profit.mean)} in 6 months · the market ${signed(t.market.sp500)}`);
+    expect(view.from!.also!.tag).toBe('Tested');
+    expect(view.from!.also!.tip).toContain(`${t.stocks} stocks never used to build the rule`);
+    expect(view.from!.also!.tip).toContain('What this buy adds is the size');
+    expect(view.from!.also!.tip).toContain(t.market.beats ? 'did better than the market' : 'not a way to beat the market');
   });
 
   it('says "Buy nothing this week" with its reason', () => {

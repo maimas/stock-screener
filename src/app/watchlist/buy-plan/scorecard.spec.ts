@@ -55,6 +55,11 @@ describe('scoreOf', () => {
   });
 
   describe('context part', () => {
+    // "rating 1.4" alone did not say which end is good (a blind review, 2026-11-29).
+    it('says which end of the analysts\' rating is the good one', () => {
+      expect(scoreOf({...base, context: {rating: 1.4}}).notes.context).toContain('analysts rate it 1.4 (1 best, 5 worst)');
+    });
+
     it('starts at 50 and adds analysts\' target and rating', () => {
       expect(scoreOf(base).context).toBe(50);
       expect(scoreOf({...base, context: {targetPercent: 60, rating: 1}}).context).toBeCloseTo(85, 6);

@@ -36,6 +36,9 @@
         <li *ngIf="v.from as f" class="from" data-key="from">
           <span class="line" tabindex="0" [matTooltip]="f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.text }}</span>
           <span class="tag" [attr.data-tag]="f.tag" [matTooltip]="tagHelp[f.tag]">{{ f.tag }}</span>
+          <span class="also" *ngIf="f.also as a"><span class="sep" aria-hidden="true">·</span><span class="line" tabindex="0" [matTooltip]="a.tip"
+            matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.text }}</span>
+            <span class="tag" [attr.data-tag]="a.tag" [matTooltip]="tagHelp[a.tag]">{{ a.tag }}</span></span>
         </li>
       </ul>
 
@@ -52,6 +55,10 @@
 
       <div class="columns">
         <div class="main">
+          <!-- What the owner left out, above the parts it changed, with its way back. -->
+          <p class="left-by-you" *ngFor="let s of leaveOut" role="status">You left out <span [matTooltip]="nameOf(s)">{{ s }}</span>: the buy is
+            shared out again without it.
+            <button type="button" class="link" (click)="putBack(s)" [attr.data-symbol]="s" [attr.aria-label]="'Put ' + s + ' back into this week\'s buy'">Put back</button></p>
           <!-- One part a portfolio: what it can spend, what it buys, the cash it keeps and its bad case against its own
                loss budget, then its stocks. -->
           <section class="account" *ngFor="let a of v.accounts; trackBy: byId" [attr.data-account]="a.id" [attr.aria-labelledby]="'move-' + a.id">
@@ -147,12 +154,9 @@
             <p class="other-buys" *ngIf="a.otherBuys">{{ a.otherBuys }}</p>
             <p class="part-share" *ngIf="a.partShare">{{ a.partShare }}</p>
             <app-purchases-form *ngIf="recording?.id === a.id && recording as r" [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name" [intro]="recordIntro"
-                                (trades)="recorded($event)" (cancel)="recording = undefined"></app-purchases-form>
+                                (trades)="recorded($event)" (cancel)="cancelRecording()"></app-purchases-form>
           </section>
 
-          <!-- What the owner left out stays in sight with its way back. -->
-          <p class="left-by-you" *ngFor="let s of leaveOut">You left out <span [matTooltip]="nameOf(s)">{{ s }}</span>.
-            <button type="button" class="link" (click)="putBack(s)" [attr.data-symbol]="s" [attr.aria-label]="'Put ' + s + ' back into this week\'s buy'">Put back</button></p>
         </div>
 
         <div class="side">

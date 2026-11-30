@@ -7,6 +7,7 @@ import type {Tag} from '../buy-plan/mix-model';
 import {money, signedMoney} from '../buy-plan/buy-plan';
 import {AlternativeRow, HeadLine, PickRow, viewOf} from '../buy-plan/buy-plan-view';
 import type {StockCase} from '../case-against';
+import {FIGURES} from '../evidence.generated';
 import type {Move, MoveFlag} from './move';
 import {againstOf} from './angles';
 
@@ -108,7 +109,7 @@ export const SPLIT_WHY = 'The engine\'s split: the picks shared out by each port
 
 export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const planView = viewOf(move.plan);
-  const from = planView.lines.find(l => l.key === 'from');
+  const from = withTest(planView.lines.find(l => l.key === 'from'));
   const pickRows = new Map(planView.rows.map(r => [r.symbol, r]));
   const picks = new Map(move.plan.picks.map(p => [p.symbol, p]));
   const buying = move.accounts.filter(a => a.lines.length > 0);
@@ -270,6 +271,29 @@ function againstText(tags: string[]): string {
     return '—';
   }
   return tags.slice(0, 2).join(', ') + (tags.length > 2 ? ` +${tags.length - 2}` : '');
+}
+
+/**
+ * Where the picks came from, with the newest test beside it: how DIP BUYs did against the market, and what this buy
+ * adds. A blind review (2026-11-29) found the plan's strip saying DIP BUYs trailed the market right under "Buy" them,
+ * with nothing in this box to square the two. The same names as the strip ("DIP BUY, on average", "the market").
+ */
+function withTest(from: HeadLine | undefined): HeadLine | undefined {
+  const t = FIGURES.seventh;
+  if (!from || !t) {
+    return from;
+  }
+  const pct = (x: number) => `${x >= 0 ? '+' : '\u2212'}${Math.abs(x).toFixed(1)}%`;
+  const verdict = t.market.beats
+    ? 'In this test the mark did better than the market.'
+    : 'So the mark is not a way to beat the market: a fund of the whole market is the plain alternative.';
+  return {...from, also: {
+    text: `DIP BUY, on average ${pct(t.profit.mean)} in 6 months · the market ${pct(t.market.sp500)}`, tag: 'Tested',
+    tip: `The newest test list (${t.stocks} stocks never used to build the rule): DIP BUYs returned ${pct(t.profit.mean)} on ` +
+      `average over 6 months, the S&P 500 ${pct(t.market.sp500)} over the same weeks; ${t.market.beatPercent}% of them beat it. ` +
+      `${verdict} What this buy adds is the size: each pick held so that a bad half-year stays within your loss budget, ` +
+      'and stocks that move together not bought as if they were apart.',
+  }};
 }
 
 /** A signed amount inside a sentence: a word joiner keeps the minus with its dollars where the line wraps. */

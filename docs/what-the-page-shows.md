@@ -194,7 +194,10 @@ its limits: [This week's buy](buy-plan.md).
   - "Buy nothing this week" with its reason, when nothing is worth buying;
   - the bad case against the loss budgets ("Bad case −$1,874, within your $2,635 loss budget"; with several
     portfolios "Bad case −$2,410 in all, each portfolio within its loss budget"), then all at their bad case (Tested);
-  - where the picks came from ("Picked from the Watchlist AI's "buy some": 4 of 15 DIP BUYs").
+  - where the picks came from ("Picked from the Watchlist AI's "buy some": 4 of 15 DIP BUYs"), and beside it the
+    newest test, tagged Tested ("DIP BUY, on average +9.3% in 6 months · the market +10.2%"): its tooltip says
+    whether the mark beat the market there and what this buy adds (the sizes, within the loss budget). A blind review
+    (2026-11-29) found the plan's strip saying DIP BUYs trailed the market under "Buy" them, with nothing here on it.
 - Amounts the AI gives, or the owner types, that break a portfolio's cash, its limit for one stock, its loss budget
   or one share, are said in red ("Practice: $9,000 is $5,000 more than its $4,000 of cash to use."), never changed.
 - A part per portfolio: Cash to use, Buy, Cash kept, Bad case "of" its loss budget (Estimate), Loss budget (a field,
@@ -203,8 +206,9 @@ its limits: [This week's buy](buy-plan.md).
   (2026-11-29); an amount under one share says at the pointer that it takes a broker selling parts of a share.
 - Once recorded: "Bought this week: ABCD $250 and EFGH $262. At their tested bad case −$163, taken from its loss
   budget for this week." in that part (the keyboard lands on it); those stocks are not offered again for 7 days, and
-  the portfolio's loss budget for the week is what is left. A typed amount that is not 0 or more dollars stays as
-  it was, and the part says why.
+  the portfolio's loss budget for the week is what is left. An emptied field, 0, a minus or letters leave the amount
+  as it was, and the part says why ("type dollars above 0, or leave it out with ×"): "×" is the one way to leave a
+  stock out.
 - A row a pick in that part: the stock (its name at the pointer), Buy (a field: typing an amount works out the
   figures of your own amounts; "Back to the AI's move" or "Back to the engine's split" undoes it), the other move's
   amount once the AI answered, Shares, Why (one short reason, "more" for the rest), Against (what speaks against
@@ -213,9 +217,12 @@ its limits: [This week's buy](buy-plan.md).
   bought in one portfolio only, unless its reason says why.
 - "Every angle" (a click or Enter) opens the stock's figures in four groups, Tested, Estimate, Context and AI, each
   figure with its reason at the pointer and on focus, by the names the stock's details use.
-- Under the parts: each stock you left out ("You left out CCC." with "Put back").
-- Beside them, folded: "Not in the buy" (every stock not bought, with its reason, and "Put back" where you left it
-  out), "Other ways to split the same money" (the move shown first, with the headline's figures; then the same money
+- Above the parts: each stock you left out ("You left out CCC: the buy is shared out again without it." with "Put
+  back", which takes the keyboard after "×"). Closing the purchases form without recording puts the keyboard back on
+  "Add these to …".
+- Beside them, folded: "Not in the buy" (every stock not bought, with its reason in words: "Not picked: it scores
+  48, below 54 for VST, the last of at most 8 picks. Weakest on what is known of it: …", and "Put back" where you
+  left it out), "Other ways to split the same money" (the move shown first, with the headline's figures; then the same money
   over the same stocks as "Could add" sizes, equal dollars, by own swings and one bet per group), "What you really own" (the largest shares with funds opened up into
   their ten largest holdings, now and after this buy), "Rule scoreboard" (how each way of buying did in the shadow
   books, "too early" until 8 weeks are judged), and "How to read this".

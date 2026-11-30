@@ -238,10 +238,11 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     const amounts = this.own ?? this.engineAmounts();
     // Not dollars ("abc", which a number field hands on as nothing) or less than 0: the amount stays, and the part says
     // why (a review, 2026-11-29: the row went without a word, and only "Back to" brought it back, losing every amount).
-    if (field.validity?.badInput || !Number.isFinite(value) || value < 0) {
+    // Emptied (to type again) or 0 took the row away with no "Put back" (another review, the same day): "×" leaves out.
+    if (field.validity?.badInput || field.value.trim() === '' || !Number.isFinite(value) || value <= 0) {
       const was = amounts.find(it => it.account === account && it.symbol === symbol)?.amount ?? 0;
       field.value = String(was);
-      this.budgetNote = {id: account, text: `${symbol}: an amount is dollars, 0 or more. It stays at ${money(was)}.`};
+      this.budgetNote = {id: account, text: `${symbol}: type dollars above 0, or leave it out with ×. It stays at ${money(was)}.`};
       return;
     }
     if (this.budgetNote?.id === account) {
@@ -272,8 +273,6 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** A stock's ×: one the owner put back goes back out; any other is left out of the move by them. */
   leave(symbol: string): void {
     this.recording = undefined;
-    const crosses = () => Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('table.lines tbody button.leave'));
-    const at = crosses().findIndex(b => b.dataset['symbol'] === symbol);
     if (this.putBackList.includes(symbol)) {
       this.putBackList = this.putBackList.filter(it => it !== symbol);
     } else {
@@ -281,13 +280,10 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     }
     this.own = undefined;
     this.work();
-    // The keyboard goes on from the × that now stands where this one was (the next stock), else to its "Put back".
-    this.focusOnceShown(box => {
-      const after = crosses();
-      return after[Math.min(Math.max(at, 0), after.length - 1)]
-        ?? box.querySelector<HTMLElement>(`.left-by-you button[data-symbol="${symbol}"]`)
-        ?? box.querySelector<HTMLElement>('.left-out summary');
-    });
+    // The keyboard goes to its "Put back", in the note above the parts that says what happened (two blind reviews,
+    // 2026-11-29: on the next ×, a second Enter took a second stock, and nothing said the buy was shared out again).
+    this.focusOnceShown(box => box.querySelector<HTMLElement>(`.left-by-you button[data-symbol="${symbol}"]`)
+      ?? box.querySelector<HTMLElement>('.left-out summary'));
   }
 
   /** "Put back": a stock the owner left out, or one the Watchlist's AI did not say buy some of, back among the picks. */
@@ -358,6 +354,13 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
         }] : [];
       }),
     };
+  }
+
+  /** The form closed without recording: the keyboard goes back to the button that opened it (a review, 2026-11-29). */
+  cancelRecording(): void {
+    const id = this.recording?.id;
+    this.recording = undefined;
+    this.focusOnceShown(box => box.querySelector<HTMLElement>(`section.account[data-account="${id}"] button.add-these`));
   }
 
   recorded(trades: Trade[]): void {

@@ -116,9 +116,22 @@ describe('BuyMoveComponent', () => {
     expect(all('section.account[data-account="p2"] tbody tr:not(.angles-row) th').map(it => it.textContent!.trim())).toEqual(before);
     expect((all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement).value).toBe(was);
     expect(all('section.account[data-account="p2"] p.budget-note')[0].textContent)
-      .toBe(`${before[0]}: an amount is dollars, 0 or more. It stays at $${Number(was).toLocaleString('en-US')}.`);
+      .toBe(`${before[0]}: type dollars above 0, or leave it out with ×. It stays at $${Number(was).toLocaleString('en-US')}.`);
     expect(text()).not.toContain('Figures of your amounts.');
   });
+
+  // A blind review, 2026-11-29: emptying the field (to type again) or typing 0 took the row away, with no "Put back".
+  ['', '0'].forEach(typed => it(`keeps the amount and says why when the field is ${typed ? 'set to 0' : 'emptied'}`, () => {
+    const before = all('section.account[data-account="p2"] tbody tr:not(.angles-row) th').map(it => it.textContent!.trim());
+    const input = all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement;
+    const was = input.value;
+    input.value = typed;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(all('section.account[data-account="p2"] tbody tr:not(.angles-row) th').map(it => it.textContent!.trim())).toEqual(before);
+    expect((all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement).value).toBe(was);
+    expect(all('section.account[data-account="p2"] p.budget-note')[0].textContent).toContain('or leave it out with ×');
+  }));
 
   it('says that the purchases form is filled in from this week\'s buy', () => {
     all('section.account[data-account="p2"] button.add-these')[0].click();
@@ -152,6 +165,33 @@ describe('BuyMoveComponent', () => {
     expect(all('input[type="checkbox"]').map(i => i.parentElement?.textContent?.trim())).not.toContain('Whole shares only');
     expect(text()).not.toMatch(/whole shares/i);
   });
+
+  // Two blind reviews, 2026-11-29: "×" shared the buy out again without a word, its "Put back" stood at the foot of the
+  // box, and the keyboard went on to the next ×, so a second Enter took a second stock. The note stands above the
+  // parts, says what happened, and takes the keyboard.
+  it('says above the parts what leaving a stock out did, and puts the keyboard on its "Put back"', fakeAsync(() => {
+    const symbol = all('table.lines tbody tr:not(.angles-row) th')[0].textContent!.trim();
+    box.leave(symbol);
+    fixture.detectChanges();
+    tick();
+    const note = all('.left-by-you')[0];
+    expect(note.textContent).toContain(`You left out ${symbol}: the buy is shared out again without it.`);
+    expect(note.compareDocumentPosition(all('section.account')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).toBe(note.querySelector('button'));
+  }));
+
+  // A blind review, 2026-11-29: after Cancel (or Escape) the keyboard fell to the page.
+  it('puts the keyboard back on "Add these" when the form is closed without recording', fakeAsync(() => {
+    const add = all('section.account[data-account="p2"] button.add-these')[0];
+    add.click();
+    fixture.detectChanges();
+    const cancel = Array.from(host().querySelectorAll<HTMLButtonElement>('app-purchases-form button')).find(b => b.textContent!.trim() === 'Cancel')!;
+    cancel.click();
+    fixture.detectChanges();
+    tick();
+    expect(all('app-purchases-form').length).toBe(0);
+    expect(document.activeElement).toBe(all('section.account[data-account="p2"] button.add-these')[0]);
+  }));
 
   it('leaves a stock out and keeps it in sight with "Put back"', () => {
     const symbol = all('table.lines tbody tr:not(.angles-row) th')[0].textContent!.trim();
