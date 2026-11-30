@@ -1,0 +1,103 @@
+// The check wheel: cells only, nothing filled behind them, the page's own colours for for and against.
+
+:host {
+  display: block;
+}
+
+.wheel {
+  margin: 0;
+  max-width: 360px;
+}
+
+.wheel.small {
+  max-width: 132px;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.cell.pass {
+  fill: var(--gain);
+}
+
+// The stripes of a failed check: red ground, lighter lines.
+.fail-ground {
+  fill: var(--loss);
+}
+
+.fail-stripe {
+  fill: #ffffff;
+  opacity: 0.45;
+}
+
+.cell.unknown {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.wedge {
+  outline: none;
+  cursor: default;
+}
+
+// The wedge under the pointer or the keyboard: the others step back.
+.wheel:not(.small) svg:has(.wedge:hover) .wedge:not(:hover) .cell,
+.wheel:not(.small) svg:has(.wedge:focus-visible) .wedge:not(:focus-visible) .cell {
+  opacity: 0.45;
+}
+
+.wedge:focus-visible .cell {
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.name {
+  font-family: var(--font-figures);
+  font-size: 10.5px;
+  fill: var(--ink-2);
+}
+
+.symbol {
+  font-family: var(--font-figures);
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+svg[tabindex]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  svg {
+    width: 10px;
+    height: 10px;
+    overflow: visible;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cell {
+    transition: opacity 120ms ease-out;
+  }
+}

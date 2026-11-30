@@ -118,6 +118,17 @@
         <p class="hint" *ngIf="headlines.length" appMoreRest="details.words">A one-off scare and a change in the business look the same on a chart. The headlines are there to tell them apart.</p>
       </app-drop-reading>
     </section>
+
+    <!-- The seven investor checklists on one round chart, a cell a check (check-wheel/; the owner, 2026-11-29: a
+         polar chart "at individual stock level"). Untested, and its heading says so; the two results that passed
+         their tests stand under it, apart, with their own tag. In this column, under why the price dropped: the
+         first column is the tallest already. -->
+    <section *ngIf="hasWheel" class="wheel-section">
+      <h4>{{ wheelTitle }}<span class="note"> · {{ wheelNote }}</span></h4>
+      <app-check-wheel [stock]="stock" [symbol]="symbol"></app-check-wheel>
+      <p class="tested-under-wheel" *ngIf="testedChecks?.checks?.length"><span class="tested-label">Tested:</span> <app-tested-checks-cell [checks]="testedChecks"></app-tested-checks-cell></p>
+      <p appMoreRest="details.words">{{ wheelHowToRead }}</p>
+    </section>
   </div>
 
   <!-- The AI's own view of this stock, asked for by the owner of the page ("add the claude response details in

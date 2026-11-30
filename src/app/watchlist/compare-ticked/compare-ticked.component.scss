@@ -150,3 +150,30 @@ tbody tr:last-child td {
   outline: 2px solid var(--link);
   outline-offset: 2px;
 }
+
+// The small check wheels, above the tables: a row of them, wrapping where the box is narrow.
+.wheels {
+  margin: 0 0 12px;
+}
+
+.wheels-title {
+  margin: 0 0 6px;
+  font-size: var(--text-data);
+  font-weight: 600;
+  color: var(--ink);
+
+  .note {
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+}
+
+.wheel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+
+  app-check-wheel {
+    width: 132px;
+  }
+}

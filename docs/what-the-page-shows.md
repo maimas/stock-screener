@@ -253,6 +253,7 @@ not hold: a row each, from A to Z. It lists all of them and ranks none: "Could a
 |---|---|
 | Dropped, Growing | What the stock's mark rests on, as in "Dip candidates": how far the price is below its highest of the past year ("−42%"), and the growth figure ("profit +21%" or "sales +27%") |
 | Swings | How much the stock's price swings in a year, as a figure ("85%"): the one measure of a stock's risk the tests could use, so it stands with what the mark rests on. A warning sign marks a stock that dropped further or swings more than 19 in 20 of the tested ones; the sentences are where the pointer rests |
+| Tested checks | Two investor checklists of /investors that passed their tests, as a tag a line: "Quality: fewer deep falls in tests" (Buffett's or Munger's checklist likes the dip: in the test such dips fell another 30% or more within a year less often, and earned less) and "Expensive for its growth: trailed in tests" (Lynch's checklist avoids it). Worked out on the numbers the tests could rebuild from a stock's history, so a tag means what was tested; the figures under the pointer come from the generated file. A dash when neither applies. It orders, ticks, hides and sizes nothing (backlog story #1) |
 | Size | The share of the portfolio the stock would take, to one decimal ("20.1%"), and the same in dollars |
 | Bad case, Good case | What a tested bad or good half-year would mean at that size, in whole dollars: they are worked out from tests, not counted (1 in 10 did that badly or worse, 1 in 10 that well or better). A "Typical" column stood between them until the owner found it made no sense (2026-11-29: "worst and best case should be sufficient"). In a ticked row that gets an amount, the two are worked out for that amount, not for the size |
 | Analyst target, Holders in profit | Context, set in grey and never in green or red: how far the middle one of analysts' price targets is from today's price ("+56%"), and how many of the stock's owners paid less than today's price ("38%"). The first cannot be tested yet and the second made no difference in tests; a line under the table says so |
@@ -472,7 +473,8 @@ The page is made for a browser window that fills a large monitor, and still work
   shows once a reading holds words on the stocks held; words asked of other holdings are struck through until it
   is asked again.
 - **A list shows what a mark rests on, a line a stock**: Stock, Group, Mark · dropped, "AI · not tested" (beside
-  the mark at the owner's word, its word set small and quiet so that it does not read as a second mark), Price,
+  the mark at the owner's word, its word set small and quiet so that it does not read as a second mark), Tested
+  checks (on DIP BUY rows only, as in "Could add"; it cannot order the rows), Price,
   Growing, Next results, Swings, Past year. (One fact has one name on the page: "Dropped",
   "Growing" and "Swings" are the headings of "Dip candidates" and "Could add" too, and the rows of a stock's
   details; a stock without a mark is "NO MARK" in its row, in the legend and in its details, with the reason
