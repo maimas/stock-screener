@@ -24,6 +24,10 @@ import {casesFor} from "../sizing";
 import {JUMP_NOTE, jumpNote, jumpWithin} from "../price-jump";
 import {CHECK_AFTER_DAYS, dayAfter} from "../claude-view-record";
 import {shortDay} from "../claude-view";
+import {CheckWheelComponent} from "../check-wheel/check-wheel.component";
+import {WHEEL_HOW_TO_READ, WHEEL_NOTE, WHEEL_TITLE, wheelOf} from "../check-wheel/wheel";
+import {TestedChecksCellComponent} from "../cells/tested-checks/tested-checks-cell.component";
+import {TestedChecks, testedChecksOf} from "../tested-checks";
 
 type ContextLine = { mark: 'plus' | 'minus' | 'neutral', text: string };
 
@@ -123,7 +127,7 @@ const REVISION_DAYS = 20;
   // does for a reader who came by the keyboard. Not a stop for the Tab key.
   host: {tabindex: '-1'},
   standalone: true,
-  imports: [NgIf, NgForOf, DropReadingComponent, MoreComponent, MoreRestDirective, BusinessFactsComponent, ClaudeViewDetailComponent, FigTextComponent, MatTooltipModule],
+  imports: [NgIf, NgForOf, DropReadingComponent, MoreComponent, MoreRestDirective, BusinessFactsComponent, ClaudeViewDetailComponent, FigTextComponent, MatTooltipModule, CheckWheelComponent, TestedChecksCellComponent],
   templateUrl: "./signal-detail.component.html",
   styleUrls: ["./signal-detail.component.scss"]
 })
@@ -214,6 +218,13 @@ export class SignalDetailComponent implements OnChanges {
   /** Leads into the headlines of that week; they are shown until the news was read. */
   headlinesIntro = '';
   headlines: Headline[] = [];
+  /** The investor checklists on one round chart (check-wheel/): set when at least one check could be made. */
+  hasWheel = false;
+  readonly wheelTitle = WHEEL_TITLE;
+  readonly wheelNote = WHEEL_NOTE;
+  readonly wheelHowToRead = WHEEL_HOW_TO_READ;
+  /** For a DIP BUY, the two checklist results that passed their tests: shown apart from the wheel, as tested. */
+  testedChecks?: TestedChecks;
 
   ngOnChanges(): void {
     const stock = this.stock;
@@ -229,6 +240,8 @@ export class SignalDetailComponent implements OnChanges {
     this.lead = signal ? signal.headline : NO_VERDICT_TEXT[this.noVerdict];
 
     const isDipBuy = signal?.verdict === 'DIP BUY';
+    this.hasWheel = !!signal && !!wheelOf(stock);
+    this.testedChecks = this.hasWheel ? testedChecksOf(stock, signal) : undefined;
     const since = isDipBuy ? this.sinceFact(symbol, stock.quote?.price) : undefined;
     this.facts = signal ? [...verdictFacts(signal), ...(since ? [since] : [])] : [];
     this.tests = isDipBuy ? DIP_BUY_TEST_NOTES : [];

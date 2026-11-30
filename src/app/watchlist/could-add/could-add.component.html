@@ -157,6 +157,8 @@
               <!-- How much the price swings: the one measure of a stock's risk that the tests could use, so it stands
                    with what the mark rests on. A stock's risk used to stand only in its details on the Watchlist. -->
               <th scope="col" class="num" *ngIf="hasStockCases" [attr.aria-sort]="sortedAs('swings')" [attr.data-order]="wayOf('swings')"><button type="button" class="sort-head has-help" (click)="sortBy('swings', $event)" [matTooltip]="caseHelp.swings" matTooltipClass="multiline-tooltip">{{ caseColumns.swings }}<app-order-place [orders]="orders" column="swings"></app-order-place></button></th>
+              <!-- Tested, so beside the tested swing and apart from the untested "Against"; it cannot order the rows. -->
+              <th scope="col" class="checks-head" *ngIf="hasChecks"><span class="has-help" tabindex="0" [matTooltip]="checksHelp" matTooltipClass="multiline-tooltip">{{ checksColumn }}</span></th>
               <th scope="col" class="num starts" *ngIf="hasSizes" [attr.aria-sort]="sortedAs('size')" [attr.data-order]="wayOf('size')"><button type="button" class="sort-head has-help" (click)="sortBy('size', $event)" [matTooltip]="columnHelp.size" matTooltipClass="multiline-tooltip">{{ columns.size }}<app-order-place [orders]="orders" column="size"></app-order-place></button></th>
               <th scope="col" class="num two-lines" *ngIf="cashColumn" [attr.aria-sort]="sortedAs('cash')" [attr.data-order]="wayOf('cash')"><button type="button" class="sort-head has-help" (click)="sortBy('cash', $event)" [matTooltip]="columnHelp.cash" matTooltipClass="multiline-tooltip">{{ cashTitle }}<app-order-place [orders]="orders" column="cash"></app-order-place></button></th>
               <th scope="col" class="num" *ngIf="hasSizes" [attr.aria-sort]="sortedAs('bad')" [attr.data-order]="wayOf('bad')"><button type="button" class="sort-head has-help" (click)="sortBy('bad', $event)" [matTooltip]="columnHelp.bad" matTooltipClass="multiline-tooltip">{{ columns.bad }}<app-order-place [orders]="orders" column="bad"></app-order-place></button></th>
@@ -262,6 +264,7 @@
                 </ng-container>
                 <ng-template #noSwings>—</ng-template>
               </td>
+              <td class="checks" *ngIf="hasChecks"><app-tested-checks-cell [checks]="row.checks"></app-tested-checks-cell></td>
               <td class="num size starts" *ngIf="hasSizes" [class.together]="togetherSizes.has(row.symbol)" [matTooltip]="sizeTipOf(row)" matTooltipClass="multiline-tooltip">
                 <!-- The spaces stand between the parts, not inside them: a part never breaks, and a space inside one
                      kept the size on one line in a narrow box whatever the rule there allowed. With two or more
@@ -321,7 +324,7 @@
         <!-- The ticked stocks side by side, a column a stock and a row a fact (the owner: "some sort of way of
              comparing them against each other"). Under the table, not with the answer above it: a tick must not
              move the table. It draws nothing while nothing is ticked. -->
-        <app-compare-ticked class="compare-block" [comparison]="comparison" [names]="names" (open)="open.emit($event)"></app-compare-ticked>
+        <app-compare-ticked class="compare-block" [comparison]="comparison" [names]="names" [stocks]="stocks" (open)="open.emit($event)"></app-compare-ticked>
         <!-- In sight, by the owner's word: when the three cases were tested, and that it can be worse. -->
         <p class="caveat" *ngIf="hasSizes">{{ casesLimit }}</p>
 
