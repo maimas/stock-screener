@@ -1,7 +1,8 @@
 import {ComponentFixture, TestBed} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {provideHttpClient} from "@angular/common/http";
-import {provideHttpClientTesting} from "@angular/common/http/testing";
+import {HttpTestingController, provideHttpClientTesting} from "@angular/common/http/testing";
+import {MOVE_AI_ROUTE} from "./move-ai.service";
 import {Stock} from "../../api/microsoft-money.service";
 import {Recommendation} from "../recommendations";
 import {BuyMoveComponent, MoveSettings} from "./buy-move.component";
@@ -141,5 +142,79 @@ describe('BuyMoveComponent', () => {
     expect(all('.headline li.answer .line')[0].textContent).toBe('Buy nothing this week');
     expect(all('.headline li.nothing')[0].textContent).toContain('No cash to use');
     expect(all('table.lines').length).toBe(0);
+  });
+
+  describe('the AI\'s move', () => {
+    let http: HttpTestingController;
+    beforeEach(() => http = TestBed.inject(HttpTestingController));
+
+    /** The box's look-up of the AI's move for the move shown, answered with the server's word made for its fingerprint. */
+    const answerLookUp = (stateOf: (move: string) => Record<string, unknown>): void => {
+      const looked = http.match(req => req.method === 'GET' && req.url.startsWith(`${MOVE_AI_ROUTE}/p1`));
+      expect(looked.length).toBe(1, 'one look-up for the move shown');
+      const move = looked[0].request.params.get('move') ?? new URL(looked[0].request.urlWithParams, 'http://localhost').searchParams.get('move')!;
+      looked[0].flush({store: 'watchlist', ...stateOf(move)});
+      fixture.detectChanges();
+    };
+    const engineLines = () => box.move!.accounts.flatMap(a => a.lines.map(l => ({account: a.id, symbol: l.symbol, amount: l.amount})));
+    const aiAnswer = (move: string, buys: { portfolio: string, symbol: string, amount: number, why: string }[]) => ({
+      asked: '2026-11-29T15:10:00.000Z', move, decision: 'BUY', idea: 'Buy one calm stock now. Keep the rest as cash until results.',
+      buys, watch: ['Results are close for two picks.'], sources: [],
+    });
+
+    it('comes first: not asked yet, "Ask the AI" asks with each portfolio by its id, never its name', () => {
+      answerLookUp(() => ({state: 'none'}));
+      const first = all('.headline li')[0];
+      expect(first.classList).toContain('ai');
+      expect(first.textContent).toContain('The AI has not decided this week\'s buy yet.');
+      expect(first.querySelector('.tag')!.textContent).toBe('AI · not tested');
+      (first.querySelector('button.ask') as HTMLButtonElement).click();
+      const asked = http.expectOne(req => req.method === 'POST' && req.url === MOVE_AI_ROUTE);
+      expect(JSON.stringify(asked.request.body)).not.toMatch(/First|Second/);
+      expect((asked.request.body.accounts as { id: string }[]).map(a => a.id)).toEqual(['p1', 'p2']);
+      asked.flush({store: 'watchlist', state: 'asking'}, {status: 202, statusText: 'Accepted'});
+      fixture.detectChanges();
+      expect(all('.headline li.ai')[0].textContent).toContain('The AI is deciding this week\'s buy');
+    });
+
+    it('once answered, the box shows the AI\'s move with its reasons, the engine\'s split beside it, and one click uses either', () => {
+      const pick = engineLines()[0];
+      answerLookUp(move => ({state: 'done', answer: aiAnswer(move, [{portfolio: pick.account, symbol: pick.symbol, amount: 1000, why: 'Its tested bad case is the smallest.'}])}));
+      expect(all('.headline li.ai')[0].textContent).toContain('Buy one calm stock now.');
+      expect(all('.headline li.answer .line')[0].textContent).toBe(`Buy $1,000 in ${pick.account === 'p1' ? 'First' : 'Second'} (the AI's amounts) · keep $12,000 as cash`);
+      expect(all('.headline li.answer .tag')[0].textContent).toBe('AI');
+      expect(all('table.lines thead th.beside-head')[0].textContent!.trim()).toBe('Engine');
+      const row = all(`section.account[data-account="${pick.account}"] table.lines tbody tr[data-symbol="${pick.symbol}"]`)[0];
+      expect(row.querySelector('td.why')!.textContent).toContain('Its tested bad case is the smallest.');
+      expect(row.querySelector('td.beside')!.textContent!.trim()).toMatch(/^\$[\d,]+$/);
+      const other = all('.headline li.other')[0];
+      expect(other.textContent).toMatch(/The engine's split: buy \$[\d,]+ in/);
+      const use = other.querySelector('button.use') as HTMLButtonElement;
+      use.focus();
+      use.click();
+      fixture.detectChanges();
+      expect(all('.headline li.answer .tag')[0].textContent).toBe('Estimate');
+      expect(all('.headline li.other')[0].textContent).toMatch(/The AI's move: buy \$1,000 in/);
+      expect(all('table.lines thead th.beside-head')[0].textContent!.trim()).toBe('AI');
+      expect(document.activeElement).toBe(all('.headline li.other button.use')[0], 'the keyboard stays on "Use it"');
+      all('.headline li.other button.use')[0].click();
+      fixture.detectChanges();
+      expect(all('.headline li.answer .tag')[0].textContent).toBe('AI');
+    });
+
+    it('flags the AI\'s amounts that break a rule, and never changes them', () => {
+      answerLookUp(move => ({state: 'done', answer: aiAnswer(move, [{portfolio: 'p2', symbol: 'AAA', amount: 9000, why: 'All in.'}])}));
+      expect(all('.headline li.answer .line')[0].textContent).toContain('Buy $9,000 in Second (the AI\'s amounts)');
+      expect(all('p.flag').map(f => f.textContent)).toContain('Second: $9,000 is $5,000 more than its $4,000 of cash to use.');
+    });
+
+    it('the AI\'s "buy nothing" is the answer, with its reason', () => {
+      answerLookUp(move => ({state: 'done', answer: {...aiAnswer(move, []), decision: 'NOTHING', idea: 'Results are close for every pick: wait a week.'}}));
+      expect(all('.headline li.answer .line')[0].textContent).toBe('Buy nothing this week');
+      expect(all('.headline li.answer .tag')[0].textContent).toBe('AI');
+      expect(all('.headline li.nothing').length).toBe(0, 'said once, in the line of the AI');
+      expect(all('.headline li.ai')[0].textContent).toContain('Results are close for every pick: wait a week.');
+      expect(all('.headline li.other')[0].textContent).toMatch(/The engine's split: buy \$/);
+    });
   });
 });

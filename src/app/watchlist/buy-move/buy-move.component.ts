@@ -26,12 +26,14 @@ import {scoreboardOf, ScoreboardView, SHADOW_STATUS_KEY} from "../buy-plan/score
 import {StoreService} from "../store.service";
 import {buildMove, checkMove, Move, MoveAmount, MoveInput, moveWith} from "./move";
 import {moveInputFor, MovePortfolio, MoveSources, togetherOf} from "./move-input";
-import {AccountView, LineRow, MOVE_TITLE, MoveView, moveViewOf} from "./move-view";
+import {AccountView, AI_AMOUNTS, LineRow, MOVE_TITLE, MoveView, MoveViewOptions, moveViewOf, SPLIT_WHY} from "./move-view";
+import {AI_TIP, aiAmountsOf, AiLine, aiLineOf, AiMove, aiMoveRequestOf, AiStep, aiWhysOf, otherMoveText} from "./move-ai";
+import {MoveAiService} from "./move-ai.service";
 import {AngleGroup, anglesOf} from "./angles";
 import {holdingNotesOf, MoveNote, planAgainstOf} from "./plan-meets-move";
 import {HoldingPlan, holdingPlans, PlanStep} from "../plan";
 
-type Column = 'symbol' | 'amount' | 'shares' | 'watch' | 'bad' | 'typical' | 'good' | 'against' | 'group';
+type Column = 'symbol' | 'amount' | 'beside' | 'shares' | 'watch' | 'bad' | 'typical' | 'good' | 'against' | 'group';
 /** The columns a first click orders from the top (A first, the smallest first, buy some first). */
 const FROM_THE_TOP = new Set<Column>(['symbol', 'watch', 'group']);
 
@@ -113,6 +115,20 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   really?: { rows: ExposureRow[], funds: string[] };
   scoreboard?: ScoreboardView;
 
+  /** The AI's line, first in the box: its idea, or where its answer stands. */
+  aiLine?: AiLine;
+  /** The move not in use, in a line under the answer, with "Use it": the engine's split, or the AI's move. */
+  other?: { text: string, use: 'ai' | 'engine', tag: 'AI' | 'Estimate', tip: string };
+  /** Whose move is in use while the owner typed no amounts: the AI's once it answered, unless the owner chose the engine's. */
+  use: 'ai' | 'engine' = 'ai';
+  private aiAnswer?: AiMove;
+  private aiStep?: AiStep;
+  private aiReason?: string;
+  /** The move whose AI answer was last looked up, by its fingerprint. */
+  private aiLookedFor = '';
+  private aiRequest?: { body: Record<string, unknown>, fingerprint: string };
+  private aiWatching?: Subscription;
+
   private seen?: LookThrough;
   private groups = new Map<string, TiedGroup>();
   private viewsState: ViewsState = {views: {}, history: {}, failed: {}};
@@ -121,7 +137,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   private angleCache = new Map<string, AngleGroup[]>();
 
   constructor(private readonly store: StoreService, private readonly views: ClaudeViewService,
-              private readonly host: ElementRef<HTMLElement>) {
+              private readonly moveAi: MoveAiService, private readonly host: ElementRef<HTMLElement>) {
   }
 
   ngOnInit(): void {
@@ -141,6 +157,37 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.watching?.unsubscribe();
+    this.aiWatching?.unsubscribe();
+  }
+
+  /**
+   * "Ask the AI": the move asked about, every portfolio counted by its id, never its name. The answer is kept by the
+   * server and looked up again for this same move (its fingerprint) when the page comes back.
+   */
+  askAi(): void {
+    const request = this.aiRequest;
+    if (!request) {
+      return;
+    }
+    this.aiStep = 'asking';
+    this.aiReason = undefined;
+    this.work();
+    this.moveAi.ask(request.body).subscribe(step => {
+      this.aiStep = step;
+      if (step === 'asking') {
+        this.followAi(this.shownId, request.fingerprint);
+      }
+      this.work();
+      this.focusOnceShown(box => box.querySelector<HTMLElement>('.headline li.ai button.ask') ?? box.querySelector<HTMLElement>('.headline li.ai .line'));
+    });
+  }
+
+  /** One click uses the other move: the AI's or the engine's. The keyboard stays on "Use it", now for the first one. */
+  useMove(which: 'ai' | 'engine'): void {
+    this.use = which;
+    this.own = undefined;
+    this.work();
+    this.focusOnceShown(box => box.querySelector<HTMLElement>('.headline li.other button.use'));
   }
 
   ngOnChanges(): void {
@@ -198,6 +245,16 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   backToMove(): void {
     this.own = undefined;
     this.work();
+  }
+
+  /** "Back to the AI's move" or "Back to the engine's split", after amounts typed. */
+  get backTo(): string {
+    return this.use === 'ai' && this.answered ? 'Back to the AI\'s move' : 'Back to the engine\'s split';
+  }
+
+  /** The AI answered about the move shown. */
+  private get answered(): AiMove | undefined {
+    return this.aiAnswer && this.aiAnswer.move === this.aiRequest?.fingerprint ? this.aiAnswer : undefined;
   }
 
   /** A stock's ×: one the owner put back goes back out; any other is left out of the move by them. */
@@ -258,6 +315,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       const pick = this.move?.plan.picks.find(p => p.symbol === row.symbol);
       const group = this.groups.get(row.symbol);
       const via = this.seen?.exposures.find(e => e.symbol === row.symbol)?.viaFunds ?? [];
+      const aiBuy = this.answered?.buys.find(b => b.portfolio === account && b.symbol === row.symbol);
       found = anglesOf({
         symbol: row.symbol, stock, stockCase: this.cases[row.symbol], amount: row.amount, marked: !!candidate,
         ...(pick ? {fit: pick.score.notes.fit} : {}),
@@ -266,6 +324,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
         ...(candidate?.watch ? {watch: candidate.watch} : {}),
         ...(via.length ? {through: via.map(v => `${money(v.dollars)} through ${v.fund}`).join(', ')} : {}),
         ...(stock ? {resultsInDays: daysUntilEarnings(stock)} : {}),
+        ...(aiBuy ? {ai: aiBuy.why} : {}),
         now: new Date(),
       });
       this.angleCache.set(key, found);
@@ -304,7 +363,8 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       return a.rows;
     }
     return inOrders(a.rows, this.orders.map(order => ({
-      keyOf: (row: LineRow) => order.column === 'symbol' ? row.symbol : order.column === 'group' ? row.group ?? '~' : row.n[order.column],
+      keyOf: (row: LineRow) => order.column === 'symbol' ? row.symbol : order.column === 'group' ? row.group ?? '~'
+        : order.column === 'beside' ? row.beside?.n ?? 0 : row.n[order.column],
       direction: order.direction,
     })), row => row.symbol);
   }
@@ -364,8 +424,27 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     };
     this.input = moveInputFor(sources);
     const engine = buildMove(this.input);
-    this.move = this.own ? moveWith(this.input, engine, this.own) : engine;
-    const flags = this.own ? checkMove(this.input, this.own) : [];
+    this.aiRequest = aiMoveRequestOf(engine, this.input, {shown: this.shownId, stocks: this.stocks, names: this.names, now: new Date()});
+    if ((this.aiRequest?.fingerprint ?? '') !== this.aiLookedFor) {
+      this.lookUpAi();
+    }
+    // The AI's answer first, once there is one for this move; the engine re-checks its amounts and flags, never fixes.
+    const ai = this.answered;
+    const aiInUse = !this.own && this.use === 'ai' && !!ai;
+    const amounts = this.own ?? (aiInUse ? aiAmountsOf(ai!) : undefined);
+    this.move = amounts ? moveWith(this.input, engine, amounts) : engine;
+    const flags = amounts ? checkMove(this.input, amounts) : [];
+    const aiMove = ai ? (aiInUse ? this.move : moveWith(this.input, engine, aiAmountsOf(ai))) : undefined;
+    const keyed = (m: Move) => Object.fromEntries(m.accounts.flatMap(a => a.lines.map(l => [`${a.id}:${l.symbol}`, l.amount])));
+    const aiOptions: Partial<MoveViewOptions> = !ai || this.own ? {} : aiInUse
+      ? {whose: AI_AMOUNTS, whys: aiWhysOf(ai), beside: {label: 'Engine', whose: 'The engine', amounts: keyed(engine)},
+        ...(ai.decision === 'NOTHING' ? {nothingWhy: ai.idea} : {})}
+      : {beside: {label: 'AI', whose: 'The AI', amounts: keyed(aiMove!)}};
+    this.other = ai && !this.own
+      ? aiInUse ? {text: otherMoveText(engine, 'The engine\'s split'), use: 'engine', tag: 'Estimate', tip: SPLIT_WHY}
+        : {text: otherMoveText(aiMove!, 'The AI\'s move'), use: 'ai', tag: 'AI', tip: AI_TIP}
+      : undefined;
+    this.aiLine = this.aiRequest || ai ? aiLineOf(ai, this.aiStep, this.aiReason) : undefined;
     const resultsIn: Record<string, number | undefined> = {};
     candidates.forEach(symbol => {
       const stock = this.stocks.get(symbol);
@@ -380,12 +459,60 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
         plan[symbol] = {...(against ? {against} : {}), ...(p.add ? {add: p.add.label} : {})};
       }
     });
-    this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, plan, ...(this.own ? {whose: 'your amounts'} : {})});
+    this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, plan, ...aiOptions, ...(this.own ? {whose: 'your amounts'} : {})});
     this.notes.emit(shown ? holdingNotesOf(this.move, plans, {id: shown.id, name: shown.name}) : {});
     this.groups = groupBySymbol(this.tied);
     const together = togetherOf(sources);
     this.seen = lookThroughOf(together);
     this.really = this.reallyOwned(together);
+  }
+
+  /** The AI's answer kept for the move now shown, looked up once that move (its fingerprint) changes. */
+  private lookUpAi(): void {
+    const fingerprint = this.aiRequest?.fingerprint ?? '';
+    const shown = this.shownId;
+    this.aiLookedFor = fingerprint;
+    this.aiWatching?.unsubscribe();
+    this.aiWatching = undefined;
+    this.aiStep = this.aiReason = undefined;
+    if (!fingerprint || !shown) {
+      return;
+    }
+    this.aiWatching = this.moveAi.look(shown, fingerprint).subscribe(state => {
+      if (state && fingerprint === this.aiLookedFor) {
+        this.takeAi(state, shown, fingerprint);
+      }
+    });
+  }
+
+  private takeAi(state: { state: string, reason?: string, answer?: AiMove }, shown: string, fingerprint: string): void {
+    if (state.answer) {
+      this.aiAnswer = state.answer;
+    }
+    this.aiStep = state.state === 'asking' ? 'asking' : state.state === 'failed' ? 'failed' : undefined;
+    this.aiReason = state.state === 'failed' ? state.reason : undefined;
+    if (state.state === 'asking') {
+      this.followAi(shown, fingerprint);
+    }
+    this.work();
+  }
+
+  /** Where the AI's answer stands, every two seconds, until it is answered. */
+  private followAi(shown: string, fingerprint: string): void {
+    this.aiWatching?.unsubscribe();
+    this.aiWatching = this.moveAi.follow(shown, fingerprint).subscribe(state => {
+      if (fingerprint !== this.aiLookedFor) {
+        return;
+      }
+      if (state.answer) {
+        this.aiAnswer = state.answer;
+      }
+      this.aiStep = state.state === 'asking' ? 'asking' : state.state === 'failed' ? 'failed' : undefined;
+      this.aiReason = state.state === 'failed' ? state.reason : undefined;
+      if (state.state !== 'asking') {
+        this.work();
+      }
+    });
   }
 
   /** "What you really own": the largest shares of everything counted once its funds are opened up, now and after buying. */

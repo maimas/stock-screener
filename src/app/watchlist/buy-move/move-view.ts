@@ -12,6 +12,8 @@ import {againstOf} from './angles';
 
 export const MOVE_TITLE = 'This week\'s buy';
 export const NOTHING = 'Buy nothing this week';
+/** Whose amounts the move shows while they are the AI's. */
+export const AI_AMOUNTS = 'the AI\'s amounts';
 
 export type LineRow = {
   symbol: string
@@ -31,6 +33,8 @@ export type LineRow = {
   watch?: PickRow['watch']
   against: { text: string, tip: string, count: number }
   group?: string
+  /** The other move's amount of this stock in this portfolio, beside this one's: the engine's, or the AI's. */
+  beside?: { text: string, n: number }
   /** The figures of the row, for an order by a column. */
   n: Record<'amount' | 'shares' | 'bad' | 'typical' | 'good' | 'watch' | 'against', number>
 };
@@ -68,6 +72,8 @@ export type MoveView = {
   alternatives: AlternativeRow[]
   /** What the amounts shown break, said in sight (the engine re-checks; it never fixes). */
   flags: string[]
+  /** The heading of the column with the other move's amounts ("Engine", "AI"); none while there is no other move. */
+  beside?: string
 };
 
 export type MoveViewOptions = {
@@ -81,9 +87,18 @@ export type MoveViewOptions = {
    * YOUR CALL), or the "add" of its row.
    */
   plan?: Record<string, { against?: { tag: string, text: string }, add?: string }>
+  /** The AI's reason for each of its amounts, by "id:SYMBOL": the row's why while the AI's move is shown. */
+  whys?: Record<string, string>
+  /**
+   * The other move beside the one shown: its column's heading, who it is in a sentence ("The engine"), and its amounts
+   * by "id:SYMBOL". What it buys that the shown move does not is said under that portfolio.
+   */
+  beside?: { label: string, whose: string, amounts: Record<string, number> }
+  /** Why these amounts buy nothing, when the AI said to buy nothing this week. */
+  nothingWhy?: string
 };
 
-const SPLIT_WHY = 'The engine\'s split: the picks shared out by each portfolio\'s room, each sized so that it carries the same ' +
+export const SPLIT_WHY = 'The engine\'s split: the picks shared out by each portfolio\'s room, each sized so that it carries the same ' +
   'share of that portfolio\'s risk, within its cash, its "Most I can lose on one stock" and its loss budget for this purchase. ' +
   'The split itself was not tested: the shadow books record it forward (#13).';
 
@@ -98,12 +113,15 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const alternatives = planView.alternatives.filter(a => !a.mine);
 
   if (move.nothing || !buying.length) {
+    const why = o.nothingWhy ?? move.nothing;
     return {
-      answer: {text: NOTHING, tag: from?.tag ?? 'Context', tip: move.nothing ?? ''},
+      answer: {text: NOTHING, tag: o.whose === AI_AMOUNTS ? 'AI' : from?.tag ?? 'Context', tip: why ?? ''},
       ...(from ? {from} : {}),
-      nothing: move.nothing ?? 'Nothing to buy.',
+      // The AI's own "buy nothing" is said once, in its line above; any other says why here.
+      ...(o.whose === AI_AMOUNTS ? {} : {nothing: why ?? 'Nothing to buy.'}),
       accounts: move.accounts.map(a => accountView(a, [], o)),
       leftOut, alternatives: [], flags,
+      ...(o.beside ? {beside: o.beside.label} : {}),
     };
   }
 
@@ -111,7 +129,7 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const whose = o.whose ? ` (${o.whose})` : '';
   const answer = {
     text: `Buy ${money(move.invested)} in ${listed(names)}${whose} · keep ${money(move.kept)} as cash`,
-    tag: (o.whose === 'the AI\'s amounts' ? 'AI' : o.whose ? 'Context' : 'Estimate') as Tag,
+    tag: (o.whose === AI_AMOUNTS ? 'AI' : o.whose ? 'Context' : 'Estimate') as Tag,
     tip: o.whose ? `The amounts ${o.whose === 'your amounts' ? 'you typed' : 'the AI gave'}, re-checked by the engine against every ` +
       'portfolio\'s cash, limit and loss budget; what breaks a rule is said under this line, never changed.' : SPLIT_WHY,
   };
@@ -130,7 +148,9 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
   const accounts = move.accounts.map(a => accountView(a, a.lines.map(l => {
     const pick = picks.get(l.symbol);
     const row = pickRows.get(l.symbol);
-    const brief = row?.brief ?? 'Your amount';
+    const aiWhy = o.whys?.[`${a.id}:${l.symbol}`];
+    const brief = aiWhy ? aiWhy.replace(/[.!?]+$/, '') : row?.brief ?? 'Your amount';
+    const besideAmount = o.beside?.amounts[`${a.id}:${l.symbol}`] ?? 0;
     const said = againstOf({stockCase: o.cases?.[l.symbol], resultsInDays: o.resultsIn?.[l.symbol]});
     const planSays = o.plan?.[l.symbol];
     const against = planSays?.against
@@ -153,10 +173,14 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
       ...(tone ? {typicalTone: tone} : {}),
       good: signedMoney(l.good),
       brief,
-      more: [`${brief}.`, pick?.why, l.amountWhy, l.placeWhy, vsAdd].filter(it => !!it).join(' '),
+      more: aiWhy
+        ? [`${brief}.`, `${o.beside?.whose ?? 'The engine'}: ${besideAmount ? `${money(besideAmount)} here.` : 'none here.'}`, row?.brief ? `${row.brief}.` : '',
+          pick?.why, vsAdd].filter(it => !!it).join(' ')
+        : [`${brief}.`, pick?.why, l.amountWhy, l.placeWhy, vsAdd].filter(it => !!it).join(' '),
       ...(row?.watch ? {watch: row.watch} : {}),
       against: {text: againstText(against.tags), tip: against.tip, count: against.tags.length},
       ...(pick?.tied ? {group: pick.tied} : {}),
+      ...(o.beside ? {beside: {text: besideAmount ? money(besideAmount) : '—', n: besideAmount}} : {}),
       n: {
         amount: l.amount, shares: l.shares, bad: l.bad, typical: l.typical, good: l.good,
         watch: row?.n.watch ?? 99, against: against.tags.length,
@@ -164,11 +188,12 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
     };
   }), o));
 
-  return {answer, ...(from ? {from} : {}), risk, accounts, leftOut, alternatives, flags};
+  return {answer, ...(from ? {from} : {}), risk, accounts, leftOut, alternatives, flags, ...(o.beside ? {beside: o.beside.label} : {})};
 }
 
 function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOptions): AccountView {
   const keep = a.keep ? ` Less the ${money(a.keep)} you keep outside stocks.` : '';
+  const besides = onlyBeside(a, o);
   const within = -a.bad <= a.budget + 1;
   const small = a.lines.filter(l => l.partShare);
   return {
@@ -187,11 +212,34 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
     budgetPercent: a.budgetPercent,
     wholeShares: a.wholeShares,
     rows,
-    ...(a.none ? {none: a.none} : {}),
-    notBought: a.notBought.map(n => n.why),
+    ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
+    notBought: [...a.notBought.map(n => n.why), ...(besides.also ? [besides.also] : [])],
     ...(small.length ? {partShare: `Less than one share: ${small.map(l => `${l.symbol} ${money(l.amount)} (a share is ${money(l.price ?? 0)})`).join(', ')}. ` +
         'It takes a broker that sells parts of a share.'} : {}),
   };
+}
+
+/**
+ * What the other move buys in this portfolio and the one shown does not, in one sentence a portfolio: "The engine also
+ * buys GOOGL $763 and VRT $358 here." under its stocks, or, where the one shown buys nothing, in place of that line:
+ * "The AI buys nothing here; the engine buys RIVN $244 and VST $245."
+ */
+function onlyBeside(a: Move['accounts'][number], o: MoveViewOptions): { also?: string, none?: string } {
+  if (!o.beside) {
+    return {};
+  }
+  const only = Object.entries(o.beside.amounts)
+    .filter(([key, amount]) => key.startsWith(`${a.id}:`) && amount >= 1 && !a.lines.some(l => `${a.id}:${l.symbol}` === key))
+    .map(([key, amount]) => `${key.slice(a.id.length + 1)} ${money(amount)}`);
+  if (!only.length) {
+    return {};
+  }
+  const other = o.beside.whose;
+  if (a.lines.length) {
+    return {also: `${other} also buys ${listed(only)} here.`};
+  }
+  const shown = o.whose === AI_AMOUNTS ? 'The AI buys' : o.whose === 'your amounts' ? 'Your amounts buy' : 'The engine buys';
+  return {none: `${shown} nothing here; ${other.charAt(0).toLowerCase()}${other.slice(1)} buys ${listed(only)}.`};
 }
 
 /** "3", or "2.81": whole shares as a whole number, parts of a share to two decimals. */

@@ -7,9 +7,23 @@
       <!-- The answer first: how much, where, the cash kept; then the bad case against the loss budgets, and where the
            picks came from. Each line ends on what it rests on; its reason is at the pointer and the keyboard. -->
       <ul class="headline" aria-live="polite">
+        <!-- The AI concludes first (not tested): its idea, what could go wrong, its sources; the engine checks its amounts. -->
+        <li class="ai" data-key="ai" *ngIf="aiLine as ai">
+          <span class="tag" data-tag="AI" tabindex="0" [matTooltip]="ai.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>AI · not tested</span>
+          <span class="idea"><app-more key="move-ai-idea" [text]="ai.text"></app-more></span>
+          <span class="asked" *ngIf="ai.asked">{{ ai.asked }}<ng-container *ngFor="let src of ai.sources; let i = index"><span class="sep" aria-hidden="true">·</span><a
+            class="source" [href]="src.url" target="_blank" rel="noopener noreferrer" [matTooltip]="src.title">source {{ i + 1 }}<span class="visually-hidden">: {{ src.title }}</span></a></ng-container></span>
+          <button type="button" class="ask" *ngIf="ai.canAsk" (click)="askAi()">Ask the AI</button>
+        </li>
         <li class="answer" data-key="answer">
           <span class="line" tabindex="0" [matTooltip]="v.answer.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ v.answer.text }}</span>
           <span class="tag" [attr.data-tag]="v.answer.tag" [matTooltip]="tagHelp[v.answer.tag]">{{ v.answer.tag }}</span>
+        </li>
+        <!-- The move not in use, one click away. -->
+        <li class="other" data-key="other" *ngIf="other as o">
+          <span class="line" tabindex="0" [matTooltip]="o.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ o.text }}</span>
+          <span class="tag" [attr.data-tag]="o.tag" [matTooltip]="tagHelp[o.tag]">{{ o.tag }}</span>
+          <button type="button" class="use link" (click)="useMove(o.use)">Use it</button>
         </li>
         <li *ngIf="v.nothing" class="nothing" data-key="nothing" role="status">{{ v.nothing }}</li>
         <li *ngIf="v.risk as r" data-key="risk">
@@ -32,7 +46,7 @@
       </fieldset>
 
       <p class="own" *ngIf="own" role="status">
-        Figures of your amounts. <button type="button" class="link" (click)="backToMove()">Back to the engine's split</button>
+        Figures of your amounts. <button type="button" class="link" (click)="backToMove()">{{ backTo }}</button>
       </p>
       <p class="flag" role="alert" *ngFor="let f of v.flags">{{ f }}</p>
 
@@ -69,6 +83,7 @@
                 <tr>
                   <th scope="col" [attr.aria-sort]="sortedAs('symbol')" [attr.data-order]="wayOf('symbol')"><button type="button" class="sort-head" (click)="sortBy('symbol', $event)">Stock<app-order-place [orders]="orders" column="symbol"></app-order-place></button></th>
                   <th scope="col" class="num" [attr.aria-sort]="sortedAs('amount')" [attr.data-order]="wayOf('amount')"><button type="button" class="sort-head" (click)="sortBy('amount', $event)" matTooltip="How much to buy. Type your own amount: the engine checks it, and never changes it.">Buy<app-order-place [orders]="orders" column="amount"></app-order-place></button></th>
+                  <th scope="col" class="num beside-head" *ngIf="v.beside" [attr.aria-sort]="sortedAs('beside')" [attr.data-order]="wayOf('beside')"><button type="button" class="sort-head" (click)="sortBy('beside', $event)" [matTooltip]="v.beside === 'AI' ? 'What the AI would buy here instead (not tested).' : 'What the engine\'s split buys here instead.'">{{ v.beside }}<app-order-place [orders]="orders" column="beside"></app-order-place></button></th>
                   <th scope="col" class="num" [attr.aria-sort]="sortedAs('shares')" [attr.data-order]="wayOf('shares')"><button type="button" class="sort-head" (click)="sortBy('shares', $event)" matTooltip="Shares at today's price.">Shares<app-order-place [orders]="orders" column="shares"></app-order-place></button></th>
                   <th scope="col" class="why-head">Why</th>
                   <th scope="col" class="against-head" [attr.aria-sort]="sortedAs('against')" [attr.data-order]="wayOf('against')"><button type="button" class="sort-head" (click)="sortBy('against', $event)" matTooltip="What speaks against it: the case against the stock, and results due within 3 weeks.">Against<app-order-place [orders]="orders" column="against"></app-order-place></button></th>
@@ -88,6 +103,7 @@
                     <input type="number" min="0" step="50" [value]="row.amount" (change)="setAmount(a.id, row.symbol, $event)"
                            [attr.aria-label]="'Buy ' + row.symbol + ' in ' + a.name + ', dollars'">
                   </td>
+                  <td class="num beside quiet" *ngIf="row.beside as b">{{ b.text }}</td>
                   <td class="num shares" [class.part]="row.partShare"><span tabindex="0" [matTooltip]="row.sharesTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.sharesText }}</span></td>
                   <td class="why"><app-more [key]="'move-why-' + row.symbol" [text]="row.more"></app-more></td>
                   <td class="against">
@@ -111,7 +127,7 @@
                 </tr>
                 <!-- Every angle on the stock: what it rests on, each figure's reason at the pointer and the keyboard. -->
                 <tr class="angles-row" *ngIf="isOpen(a.id, row.symbol)" [id]="'angles-' + a.id + '-' + row.symbol">
-                  <td colspan="11">
+                  <td [attr.colspan]="v.beside ? 12 : 11">
                     <div class="angles">
                       <section class="angle-group" *ngFor="let g of anglesFor(a.id, row); trackBy: byTag" [attr.data-tag]="g.tag">
                         <h4><span class="tag" [attr.data-tag]="g.tag" [matTooltip]="tagHelp[g.tag]">{{ g.title }}</span></h4>

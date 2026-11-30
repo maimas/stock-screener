@@ -46,6 +46,59 @@
   max-width: var(--measure);
 }
 
+// The AI's idea, first: a reading line under its tag, kept to a measure; its day and sources quiet after it.
+.headline li.ai {
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+
+.headline li.ai .idea {
+  max-width: var(--measure);
+}
+
+.headline li.ai .asked {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0 6px;
+  font-size: var(--text-meta);
+  color: var(--ink-3);
+}
+
+.headline li.ai .source {
+  color: var(--link);
+}
+
+// The move not in use: one quiet line under the answer, one click to use it instead.
+.headline li.other {
+  font-size: var(--text-meta);
+}
+
+.ask {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--link);
+  border-radius: 4px;
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-meta);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.ask:hover {
+  background: var(--row-hover);
+}
+
+.use {
+  min-height: 24px;
+}
+
+// The other move's amount beside this one's: a quiet figure, read across from "Buy".
+td.beside {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .headline .line {
   cursor: help;
 }
@@ -617,6 +670,8 @@ span[tabindex]:focus-visible,
 .leave:focus-visible,
 .sort-head:focus-visible,
 .add-these:focus-visible,
+.ask:focus-visible,
+.source:focus-visible,
 .more-block summary:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;

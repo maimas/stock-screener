@@ -56,7 +56,59 @@ test('the answer comes first: how much, where, the cash kept; then the bad case 
     await expect(tip).toBeVisible();
     expect((await tip.innerText()).trim().length).toBeGreaterThan(20);
   }
-  await expect(box.locator('ul.headline .tag').first()).toHaveText(/^(Tested|Estimate|Context|AI)$/);
+  await expect(box.locator('ul.headline li.answer .tag')).toHaveText(/^(Tested|Estimate|Context|AI)$/);
+});
+
+test('the AI\'s move comes first: asked with portfolio ids, its answer used, the engine\'s split beside it, one key uses either', async ({page}) => {
+  // Stands in for the server and Claude Code: nothing is asked of either. Made-up reason, idea and source.
+  let asked: any;
+  await page.route(/\/claude\/buy-move/, async route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      asked = request.postDataJSON();
+      return route.fulfill({status: 202, json: {store: 'watchlist', state: 'asking', asking: {portfolio: asked.portfolio, move: 'x'}}});
+    }
+    const move = new URL(request.url()).searchParams.get('move');
+    if (!asked) {
+      return route.fulfill({json: {store: 'watchlist', state: 'none'}});
+    }
+    const first = asked.lines[0];
+    return route.fulfill({json: {store: 'watchlist', state: 'done', answer: {
+      asked: '2026-11-29T15:10:00.000Z', move, decision: 'BUY', idea: 'A made-up idea for the test. It buys one stock and keeps the rest as cash.',
+      buys: [{portfolio: first.account, symbol: first.symbol, amount: 500, why: 'A made-up reason for the test.'}],
+      watch: ['A made-up risk.'], sources: [{title: 'Example news', url: 'https://news.example.com/a'}],
+    }}});
+  });
+  const box = await moveOrSkip(page);
+  const ai = box.locator('ul.headline li').first();
+  await expect(ai).toHaveClass(/\bai\b/);
+  await expect(ai).toContainText('The AI has not decided this week\'s buy yet.');
+  await expect(ai.locator('.tag')).toHaveText('AI · not tested');
+  await ai.getByRole('button', {name: 'Ask the AI'}).click();
+  expect(asked.accounts.map((a: { id: string }) => a.id)).toEqual(['e2e-1']);
+  expect(JSON.stringify(asked)).not.toContain('Practice');
+  expect(asked.stocks.length).toBeGreaterThan(0);
+  expect(Object.keys(asked.stocks[0].facts).length, 'every figure of the stock').toBeGreaterThan(3);
+
+  await expect(ai).toContainText('A made-up idea for the test.', {timeout: 15_000});
+  await expect(ai.locator('a.source')).toHaveAttribute('href', 'https://news.example.com/a');
+  const answer = box.locator('ul.headline li.answer');
+  await expect(answer.locator('.line')).toHaveText(/^Buy \$500 in Practice \(the AI's amounts\) · keep \$[\d,]+ as cash$/);
+  await expect(answer.locator('.tag')).toHaveText('AI');
+  await expect(box.locator('table.lines thead th.beside-head')).toHaveText('Engine');
+  await expect(rowsOf(box).first().locator('td.why')).toContainText('A made-up reason for the test.');
+
+  const use = box.locator('ul.headline li.other button.use');
+  await expect(box.locator('ul.headline li.other .line')).toHaveText(/^The engine's split: buy \$[\d,]+ in Practice · keep \$[\d,]+ as cash$/);
+  await use.focus();
+  await page.keyboard.press('Enter');
+  await expect(answer.locator('.tag')).toHaveText('Estimate');
+  await expect(box.locator('ul.headline li.other .line')).toHaveText(/^The AI's move: buy \$500 in Practice · keep \$[\d,]+ as cash$/);
+  await expect(box.locator('table.lines thead th.beside-head')).toHaveText('AI');
+  await expect(use).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(answer.locator('.tag')).toHaveText('AI');
+  await expect(use).toBeFocused();
 });
 
 test('each portfolio shows its cash to use, what it buys, the cash kept and its bad case against its loss budget', async ({page}) => {

@@ -85,4 +85,39 @@ describe('moveViewOf', () => {
     expect(view.flags).toContain('Second: $9,000 is $5,000 more than its $4,000 of cash to use.');
     expect(view.accounts[1].within).toBe(false);
   });
+
+  it('the AI\'s move: each row says the AI\'s reason, the engine\'s amount beside it, and what the engine buys that the AI does not', () => {
+    const engine = buildMove(input());
+    const kept = engine.accounts[0].lines[0];
+    const dropped = engine.accounts.flatMap(a => a.lines.map(l => ({account: a.id, l}))).find(it => it.l.symbol !== kept.symbol)!;
+    const amounts = [{account: 'p1', symbol: kept.symbol, amount: 1000}];
+    const move = moveWith(input(), engine, amounts);
+    const beside = Object.fromEntries(engine.accounts.flatMap(a => a.lines.map(l => [`${a.id}:${l.symbol}`, l.amount])));
+    const view = moveViewOf(move, {
+      flags: checkMove(input(), amounts), whose: 'the AI\'s amounts',
+      whys: {[`p1:${kept.symbol}`]: 'Its tested bad case is the smallest.'},
+      beside: {label: 'Engine', whose: 'The engine', amounts: beside},
+    });
+    expect(view.answer.tag).toBe('AI');
+    expect(view.answer.text).toContain('(the AI\'s amounts)');
+    expect(view.beside).toBe('Engine');
+    const row = view.accounts[0].rows[0];
+    expect(row.brief).toBe('Its tested bad case is the smallest');
+    expect(row.more).toMatch(/^Its tested bad case is the smallest\. The engine: /);
+    expect(row.beside).toEqual({text: `$${Math.round(kept.amount).toLocaleString('en-US')}`, n: kept.amount});
+    // What the engine buys and the AI does not: one sentence a portfolio, never one a stock.
+    const where = view.accounts.find(a => a.id === dropped.account)!;
+    const said = [...where.notBought, where.none ?? ''].filter(it => /engine/.test(it));
+    expect(said.length).toBe(1);
+    expect(said[0]).toContain(`${dropped.l.symbol} $${Math.round(dropped.l.amount).toLocaleString('en-US')}`);
+    expect(said[0]).toMatch(where.rows.length ? /^The engine also buys .+ here\.$/ : /^The AI buys nothing here; the engine buys .+\.$/);
+  });
+
+  it('the AI\'s "buy nothing": the answer says so, tagged AI, its reason at the pointer and not said twice', () => {
+    const engine = buildMove(input());
+    const move = moveWith(input(), engine, []);
+    const view = moveViewOf(move, {flags: [], whose: 'the AI\'s amounts', nothingWhy: 'Results are close for every pick: wait a week.'});
+    expect(view.answer).toEqual(jasmine.objectContaining({text: NOTHING, tag: 'AI', tip: 'Results are close for every pick: wait a week.'}));
+    expect(view.nothing).toBeUndefined('the AI\'s line above says why');
+  });
 });
