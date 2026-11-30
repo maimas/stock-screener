@@ -124,7 +124,7 @@ about that:
 - **"Keep outside stocks"**, the third field of the box, is a second limit of your own: the share of the portfolio
   to keep in cash, the one part that cannot fall with your stocks. It is empty until you enter a share. Under the
   fields the page says what that share is in dollars and whether your cash covers it ("20% of this portfolio is
-  $2,000: your cash is $500 short of it."). The split in "Could add" only uses what is above it. It is your
+  $2,000: your cash is $500 short of it."). "This week's buy" only uses what is above it. It is your
   number, like the limit: no test is behind it. What it costs is the result of the money that is not in stocks.
   - The plan's line HOLD BACK ("You set 20% to keep outside stocks; your cash is 9.9%: $10,100 short.") waits
     until the cash is more than a tenth short: the amount to keep is a share of what the portfolio is worth, so it
@@ -136,8 +136,7 @@ about that:
   - While HOLD BACK shows, BUY stays a line with its sizes, but it is not named in "To do today": with the cash
     under what you keep there is nothing to buy with.
   - While a stock has no price, the portfolio is worth more than could be counted, so the amount to keep is the
-    least it can be: the sentence says "at least" and does not say that the cash covers it, and "Could add" splits
-    nothing until the price loads.
+    least it can be: the sentence says "at least" and does not say that the cash covers it.
 - **How far your stocks are one bet** is said with the explanations of "What you own" (behind "How to read this
   box"), from what each stock is worth today and the year of daily prices the page loads: where the money is ("85%
   of your stock money is in Technology: 7 of your 9 stocks."), how many separate bets the stocks moved like, and
@@ -164,8 +163,8 @@ The first line, WHAT'S NEW, makes a daily look short: it compares today with the
 (`src/app/watchlist/whats-new.ts`). It states facts, not a tested signal, and it needs the log to have an earlier
 day, which the daily recorder provides. A stock marked DIP BUY that day whose figures did not load today is named in
 one sentence of the line ("AMD, ARM, BE and 3 more could not be checked today."), never "no longer to buy" and never a
-chip of its own: a failed batch of quotes is not a change of mark. "Could add" names the
-same stocks above its table ("Not in this table: …, marked DIP BUY when last checked"), since they cannot be sized
+chip of its own: a failed batch of quotes is not a change of mark. "This week's buy" names the
+same stocks ("Not checked today: …, marked DIP BUY when last checked"), since they cannot be sized
 (`unchecked` in `src/app/watchlist/portfolio-plan.ts`).
 
 What could be added, and at what size, is shown whether the money is there or not: the cash counts toward what the
