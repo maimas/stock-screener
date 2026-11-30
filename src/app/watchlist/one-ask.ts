@@ -25,14 +25,19 @@ const MOVE_COST = 'what to buy this week across the portfolios counted (up to ab
 const STANDS_COST = 'a word on each stock you hold (about 20 cents, under a minute)';
 const UNTESTED = 'Not tested. It runs through Claude Code on this computer; the engine re-checks every amount it gives.';
 
-export function oneAsk(move: AskState, stands: AskState): OneAsk {
+/** Said first at the button while the page asks by itself (the owner, 2026-11-29: "AI needs to trigger automatically"). */
+export const ASKS_ITSELF = 'The page asks the AI by itself when what it was asked about has changed: a new day, another stock held, ' +
+  'another buy (at most 3 times a day for each).';
+
+export function oneAsk(move: AskState, stands: AskState, itself = false): OneAsk {
   const busy = move.busy || stands.busy;
   const askMove = move.can && !busy, askStands = stands.can && !busy;
   const can = move.can || stands.can;
   const asks = [move.can ? MOVE_COST : '', stands.can ? STANDS_COST : ''].filter(it => !!it);
   const not = [!move.can && move.why ? `The buy: ${move.why}.` : '', !stands.can && stands.why ? `Your holdings: ${stands.why}.` : ''].filter(it => !!it);
+  const lead = itself ? [ASKS_ITSELF] : [];
   const tip = can
-    ? [`A click asks: ${asks.join(', and ')}.`, ...not, UNTESTED].join(' ')
-    : [not.length ? `Nothing to ask now. ${not.join(' ')}` : 'Nothing to ask now.', UNTESTED].join(' ');
+    ? [...lead, `A click asks${itself ? ' now' : ''}: ${asks.join(', and ')}.`, ...not, UNTESTED].join(' ')
+    : [...lead, not.length ? `Nothing to ask now. ${not.join(' ')}` : 'Nothing to ask now.', UNTESTED].join(' ');
   return {can, busy, label: !move.can && stands.can ? ASK_HOLDINGS : ASK_BOTH, tip, move: askMove, stands: askStands};
 }

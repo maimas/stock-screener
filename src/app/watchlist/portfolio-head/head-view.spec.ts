@@ -96,11 +96,57 @@ describe('headOf: the portfolio now and after the steps', () => {
     expect(headOf(sources({buys: []}))!.figures.some(it => it.key === 'budget')).toBeFalse();
   });
 
+  // The buy holds an estimate against its loss budget (the stocks do not all fall together); the head said every stock
+  // at its tested bad case at once, a larger figure, and could call a purchase "over" that the buy's own rows called
+  // within. Given the buy's figure, the head says that one, as the table under it does.
+  it('holds the buy\'s own estimate against the loss budget when it is given it', () => {
+    const f = figure(sources({bad: -410, budget: 500}), 'budget');
+    expect(f.after).toBe('−$410 of $500');
+    expect([f.over, f.tag]).toEqual([false, 'Estimate']);
+    expect(f.meter).toBeCloseTo(82, 0);
+    expect(f.tip).toContain('Every one at its bad case at once: −$552.');
+    expect(figure(sources({bad: -510, budget: 500}), 'budget').over).toBeTrue();
+    expect(figure(sources(), 'budget').tag).withContext('without it, as before').toBe('Tested');
+  });
+
+  // The table under the head shows each stock's bad case in whole dollars and adds those: the head adds the same.
+  it('adds the bad cases as the whole dollars each row shows', () => {
+    const odd = sources({holdings: [{symbol: 'AAA', value: 1001, cases: cases(33)}, {symbol: 'BBB', value: 1001, cases: cases(33)}, {symbol: 'CCC', value: 1001, cases: cases(33)}], buys: []});
+    // 330.33 each: three rows of $330 add to $990, not to the $991 of the unrounded sum.
+    expect(figure(odd, 'bad').now).toBe('−$990');
+  });
+
   it('says the cash today and after, without calling it better or worse', () => {
     const f = figure(sources(), 'cash');
     expect(f.now).toBe('$10,000');
     expect(f.after).toBe('$13,033');
     expect(f.change).toBe('same');
+  });
+
+  // A review, 2026-11-30: amounts typed over the cash left "$1,500" where the cash after the buys was 1,500 below zero.
+  it('keeps the minus of cash that the buys take below zero, and says by how much', () => {
+    const f = figure(sources({limitPercent: 20, buys: [{symbol: 'EEE', amount: 11500, badPercent: 23}]}), 'cash');
+    expect([f.now, f.after, f.change, f.over]).toEqual(['$10,000', '−$1,500', 'worse', true]);
+    expect(f.tip).toContain('The buys cost $1,500 more than there is cash.');
+  });
+
+  // The same review: with a stock that has no price the plan says NO PRICE and no SELL SOME (the worth is not
+  // known), while the head still drew the sale and named the stock over the limit.
+  it('counts no sale and names no stock over the limit while a stock held has no price', () => {
+    const head = headOf(sources({unpriced: true}))!;
+    expect(head.steps.sell).toEqual([]);
+    expect(head.after.cash).withContext('the cash less the buy: nothing is freed').toBe(7600);
+    const limit = head.figures.find(f => f.key === 'limit')!;
+    expect([limit.now, limit.after, limit.change]).toEqual(['not known', 'not known', 'same']);
+    expect(limit.tip).toContain('has no price today');
+    expect(head.chips.map(chip => chip.key)).not.toContain('limit-AAA');
+    expect(head.after.segments.find(part => part.symbol === 'AAA')!.value).toBe(13600);
+  });
+
+  it('adds what the buy could lose as the whole dollars each of its rows shows', () => {
+    // 41% of $2,250 and of $1,150 are 922.5 and 471.5 dollars: the rows show 923 and 472.
+    const buys = [{symbol: 'EEE', amount: 2250, badPercent: 41}, {symbol: 'FFF', amount: 1150, badPercent: 41}];
+    expect(figure(sources({buys, bad: -900}), 'budget').tip).toContain('Every one at its bad case at once: −$1,395.');
   });
 
   it('says "today" figures alone when no step changes anything', () => {

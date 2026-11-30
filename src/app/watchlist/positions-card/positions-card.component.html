@@ -20,6 +20,16 @@
             <button type="button" class="link-button" data-opens="rename" (click)="startNaming('rename')">Rename</button>
             <button type="button" class="link-button danger" data-opens="delete" [attr.aria-label]="'Delete the portfolio ' + activeName"
                     (click)="naming = 'delete'">Delete</button>
+            <!-- The bar: every portfolio as one file, out and in (the two stood under "What you own", which is a part
+                 of the view's table now). -->
+            <ng-container *ngIf="part === 'bar'">
+              <button type="button" class="link-button" (click)="exportBook.emit()"
+                      [matTooltip]="savedText + ' Export saves all your portfolios as one file: a backup, or the way to move them to another computer.'"
+                      matTooltipClass="multiline-tooltip">Export</button>
+              <button type="button" class="link-button" (click)="barFile.click()"
+                      matTooltip="Replaces all portfolios with the ones in an exported file. You can undo it.">Import</button>
+              <input #barFile type="file" accept="application/json,.json" hidden (change)="readImport(barFile)">
+            </ng-container>
           </ng-container>
           <!-- Deleting a portfolio takes every holding of an account with it, and the way back (Undo in the notice)
                is gone at the next change. So this one act is asked about once, in place, naming what goes; the
@@ -430,5 +440,8 @@
       <input #file type="file" accept="application/json,.json" hidden (change)="readImport(file)">
     </p>
     </ng-container>
+    <!-- The bar: said in sight only when the portfolios are NOT kept in the database (the development server, or a
+         database that is not answering). Where they are kept when all is well is at the pointer on "Export". -->
+    <p class="note saved bar-saved warn" *ngIf="part === 'bar' && (savedIn === 'browser' || savedIn === 'memory')" role="status">{{ savedText }}</p>
   </mat-card-content>
 </mat-card>

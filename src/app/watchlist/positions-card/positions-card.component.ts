@@ -14,9 +14,9 @@ import {PortfolioView, PositionRow} from "../portfolio-view";
 import {asks, HoldingPlan, holdingPlans, PlanStep, saidInRows, StepKind} from "../plan";
 import {CASES_CARD_NOTE, CASES_LIMIT, EVIDENCE, severalCardNote, takeProfitBrief, takeProfitFigures, takeProfitOffer} from "../evidence";
 import {CASH_LABEL, DEFAULT_LIMIT_PERCENT, KEEP_OUT_LABEL, LIMIT_LABEL, NO_GAP_UNDER, OWN_TABLE, PLAN_BOX, TAKE_PROFIT_LABEL} from "../sizing";
-import {Fact, LOSING_MONEY_TIP, sizingFor} from "../recommendations";
+import {Fact, LOSING_MONEY_TIP, sizingFor, toSell} from "../recommendations";
 import {oneBetOf} from "../concentration";
-import {portfolioAsked, StandsRequest} from "../portfolio-ai";
+import {planSent, portfolioAsked, StandsRequest} from "../portfolio-ai";
 import {money, shareCount, shareText, signedMoney, signedPercent, signedWholeMoney} from "../format";
 import {againstMarket, againstMarketFacts, againstMarketLines} from "../market-compare";
 import {DEFAULT_SORT, positionKey, readsFromTheTop, RowSort, SortColumn, sortedRows} from "../position-sort";
@@ -253,7 +253,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
    */
   private offerQuestion(): void {
     const id = this.book?.active;
-    const can = this.part !== 'bar' && !!this.ai && !!id && this.stockMap.size > 0 && (this.view?.rows.length ?? 0) > 0;
+    const can = (this.part !== 'bar' || this.asksAi) && !!this.ai && !!id && this.stockMap.size > 0 && (this.view?.rows.length ?? 0) > 0;
     if (can && this.offered?.portfolio === id) {
       return;
     }
@@ -284,12 +284,21 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
         const stock = this.stockMap.get(it.symbol);
         return stock && it.value > 0 ? [{stock, value: it.value}] : [];
       });
+      // What the plan says of each stock, in its own words, so that the AI's word can speak to the step: the share the
+      // plan would keep of a stock it says to sell down, and the weeks held. Words and shares, never dollars.
+      const selling = new Map(toSell(sizing).map(sell => [sell.symbol, sell] as const));
       const part = portfolioAsked({
         portfolio: id,
         held: held.map(it => {
           const position = this.portfolio.positions[it.symbol];
           const paid = position ? position.shares * position.price : 0;
-          return {symbol: it.symbol, value: it.value, gainPercent: paid > 0 ? (it.value / paid - 1) * 100 : undefined};
+          const days = this.view.rows.find(row => row.symbol === it.symbol)?.view.daysHeld;
+          const plan = planSent(this.plans.get(it.symbol));
+          return {
+            symbol: it.symbol, value: it.value, gainPercent: paid > 0 ? (it.value / paid - 1) * 100 : undefined,
+            ...(plan ? {plan} : {}), ...(selling.has(it.symbol) ? {keepValue: selling.get(it.symbol)!.keep} : {}),
+            ...(days !== undefined ? {weeks: Math.floor(days / 7)} : {}),
+          };
         }),
         worth: sizing?.portfolioValue, cash: this.portfolio.cash, limitPercent: sizing?.limitPercent,
         bets: oneBetOf(weighted).bets, stocks: this.stockMap, tied: this.groups, now: new Date(), context,
@@ -419,6 +428,11 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
    * you own" (`own`: the holdings). `all` is both in one box, with the plan's lines between them.
    */
   @Input() part: 'all' | 'bar' | 'own' = 'all';
+  /**
+   * The bar offers the AI's service the question about the portfolio shown (what it holds, with the plan's step on
+   * each stock), now that "What you own" is a part of the view's one table and no placement of this box.
+   */
+  @Input() asksAi = false;
   /** The bar: the owner's other portfolios that "This week's buy" can count and spend from, and the ones it does. */
   @Input() others: { id: string, name: string }[] = [];
   @Input() countWith: string[] = [];

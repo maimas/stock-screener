@@ -38,6 +38,17 @@ export type HeadSources = {
   buys: HeadBuy[]
   /** "Loss budget for this purchase", in dollars; none while not known. */
   budget?: number
+  /**
+   * What 1 in 10 half-years would end below for what the buy buys here, in dollars (negative), as the buy itself holds
+   * it against that budget (an estimate: the stocks do not all fall together). None: every stock at its own tested bad
+   * case at once is held against the budget.
+   */
+  bad?: number
+  /**
+   * A stock held has no price today: what the portfolio is worth is not known, so the plan says no SELL SOME (NO
+   * PRICE stands in its place) and the head counts no sale either.
+   */
+  unpriced?: boolean
   tied: TiedGroups
   /** Chips worked out elsewhere (`notesOf`): they follow this module's own. */
   notes?: Chip[]
@@ -73,6 +84,10 @@ export type HeadView = {
 };
 
 export const CASH = 'Cash';
+/** In place of the stocks over the limit while a price is missing. */
+export const NOT_KNOWN = 'not known';
+/** Cash after the steps: with its minus when the buys cost more than there is. */
+export const cashText = (cash: number): string => cash < -0.5 ? `−${money(-cash)}` : money(Math.max(0, cash));
 /** From this share of the portfolio in one group the head says so; from the second, in the warning's colour. */
 export const GROUP_SAID = 40;
 export const GROUP_HOT = 50;
@@ -90,7 +105,7 @@ export function headOf(s: HeadSources): HeadView | undefined {
     return undefined;
   }
   const limit = worth * s.limitPercent / 100;
-  const sell = toSell({portfolioValue: worth, limitPercent: s.limitPercent, holdings: s.holdings});
+  const sell = s.unpriced ? [] : toSell({portfolioValue: worth, limitPercent: s.limitPercent, holdings: s.holdings});
   const buys = s.buys.filter(b => b.amount > 0);
 
   const kept = new Map(sell.map(it => [it.symbol, it.keep] as const));
@@ -107,7 +122,8 @@ export function headOf(s: HeadSources): HeadView | undefined {
   const side = (parts: Part[], cashThere: number): Side => ({worth, cash: cashThere, segments: segmentsOf(parts, cashThere, worth, groups)});
   const topNow = topGroup(held, worth, groups), topAfter = topGroup(after, worth, groups);
   const badNow = badOf(held), badAfter = badOf(after);
-  const bought = buys.reduce((sum, b) => sum + b.amount * (b.badPercent ?? 0) / 100, 0);
+  // Each stock's bad case in whole dollars, as its row of the table shows it: the sum is the sum of that column.
+  const bought = buys.reduce((sum, b) => sum + Math.round(Math.abs(b.amount * (b.badPercent ?? 0) / 100)), 0);
   const changes = sell.length > 0 || buys.length > 0;
 
   const figures: Figure[] = [];
@@ -117,7 +133,11 @@ export function headOf(s: HeadSources): HeadView | undefined {
       change: better((topAfter?.percent ?? 0) - (topNow?.percent ?? 0)), meter: topAfter?.percent ?? 0, tag: 'Estimate', tip: GROUP_TIP,
     });
   }
-  figures.push({
+  figures.push(s.unpriced ? {
+    key: 'limit', label: 'Over your limit', now: NOT_KNOWN, after: NOT_KNOWN, change: 'same', tag: 'Tested',
+    tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}". One of your stocks has no price today, ` +
+      'so what the portfolio is worth, and with it the limit in dollars, is not known: the plan says NO PRICE first.',
+  } : {
     key: 'limit', label: 'Over your limit', now: sell.length ? sell.map(it => it.symbol).join(', ') : 'none', after: 'none',
     change: sell.length ? 'better' : 'same', tag: 'Tested',
     tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}" (${money(limit)}). ` +
@@ -132,15 +152,24 @@ export function headOf(s: HeadSources): HeadView | undefined {
     });
   }
   if (buys.length > 0 && s.budget !== undefined && s.budget > 0) {
+    // The figure the buy's own rows hold against the budget (the table's "together about −$719 of your $2,620 loss
+    // budget"): the head said every stock at its tested bad case at once, a larger figure, and could flag a purchase
+    // "over" that the buy itself called within.
+    const against = s.bad !== undefined ? -s.bad : bought;
     figures.push({
-      key: 'budget', label: 'Loss budget', now: '', after: `${signedMoney(-bought)} of ${money(s.budget)}`,
-      change: 'same', meter: Math.min(100, bought / s.budget * 100), over: bought > s.budget + 1, tag: 'Tested',
-      tip: 'The tested bad cases of what "This week\'s buy" buys here, against the loss budget for this purchase.',
+      key: 'budget', label: 'Loss budget', now: '', after: `${signedMoney(-against)} of ${money(s.budget)}`,
+      change: 'same', meter: Math.min(100, against / s.budget * 100), over: against > s.budget + 1, tag: s.bad !== undefined ? 'Estimate' : 'Tested',
+      tip: s.bad !== undefined
+        ? 'What 1 in 10 half-years would end below for what this week\'s buy buys here (each stock\'s tested bad case, combined by how ' +
+          `they moved together), against the loss budget for this purchase. Every one at its bad case at once: ${signedMoney(-bought)}.`
+        : 'The tested bad cases of what "This week\'s buy" buys here, against the loss budget for this purchase.',
     });
   }
+  const short = cashAfter < -0.5;
   figures.push({
-    key: 'cash', label: CASH, now: money(cash), after: money(cashAfter), change: 'same', tag: 'Context',
-    tip: 'The cash today, and after the steps: what selling down frees, less what the buys cost.',
+    key: 'cash', label: CASH, now: money(cash), after: cashText(cashAfter), change: short ? 'worse' : 'same', ...(short ? {over: true} : {}), tag: 'Context',
+    tip: 'The cash today, and after the steps: what selling down frees, less what the buys cost.' +
+      (short ? ` The buys cost ${money(-cashAfter)} more than there is cash.` : ''),
   });
 
   const chips: Chip[] = sell.map(it => {
@@ -187,10 +216,10 @@ function segmentsOf(parts: Part[], cash: number, worth: number, groups: ReturnTy
   return segments;
 }
 
-type Top = { letter: string, percent: number, symbols: string[] };
+export type Top = { letter: string, percent: number, symbols: string[] };
 
 /** The group with most of the portfolio's money in it: its letter, its share of everything, its stocks held. */
-function topGroup(parts: Part[], worth: number, groups: ReturnType<typeof groupBySymbol>): Top | undefined {
+export function topGroup(parts: { symbol: string, value: number }[], worth: number, groups: ReturnType<typeof groupBySymbol>): Top | undefined {
   const sums = new Map<string, { value: number, symbols: string[] }>();
   parts.filter(p => p.value > 0).forEach(p => {
     const g = groups.get(p.symbol);
@@ -210,7 +239,8 @@ function topGroup(parts: Part[], worth: number, groups: ReturnType<typeof groupB
 }
 
 const groupSaid = (top: Top | undefined): string => top ? `${top.letter} ${Math.round(top.percent)}%` : 'none';
-const badOf = (parts: Part[]): number => parts.reduce((sum, p) => sum + p.value * (p.bad ?? 0) / 100, 0);
+/** Each stock's bad case in whole dollars, added: what the rows of the table under the head show, and their sum. */
+const badOf = (parts: Part[]): number => parts.reduce((sum, p) => sum + Math.round(p.value * (p.bad ?? 0) / 100), 0);
 /** A figure that is better when it is smaller: by more than a rounding. */
 const better = (change: number): Figure['change'] => change < -0.5 ? 'better' : change > 0.5 ? 'worse' : 'same';
 

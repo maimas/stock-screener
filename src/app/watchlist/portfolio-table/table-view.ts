@@ -1,0 +1,706 @@
+/**
+ * The one table of the Portfolio view (the owner, 2026-11-29: "more of a table format with AI sugestions and
+ * considerations of the protfolio plus watchlist info - the portfolio needs to clearly show positions plus sugestion
+ * and new additions if any"): what the portfolio holds, a stock a row, then what this week's buy adds to it, then the
+ * stocks marked DIP BUY it leaves out. Each row says the position, its risk, what the Watchlist says of the stock,
+ * what the tested plan says to do and what the portfolio's AI suggests beside it.
+ *
+ * Nothing is worked out here that the page does not already work out: a holding's figures are `portfolioView`'s, its
+ * step the plan's (`holdingPlans`), what to sell `toSell`'s, a purchase's amounts the buy move's (the engine's split,
+ * the AI's, the owner's), the Watchlist AI's word the Watchlist's own cell (`cellOf`). This module lays them side by
+ * side, so that a figure said twice on the view is the same figure. No Angular.
+ */
+import type {Stock} from '../../api/microsoft-money.service';
+import type {Tag} from '../buy-plan/mix-model';
+import type {LineRow, MoveView} from '../buy-move/move-view';
+import type {MoveNote} from '../buy-move/plan-meets-move';
+import {caseOf, StockCase} from '../case-against';
+import {cellOf, pickIn, ViewsState} from '../claude-view';
+import {money, signedPercent, signedWholeMoney} from '../format';
+import {asks, HoldingPlan} from '../plan';
+import {heldSuggestion, heldToday, planSent, Reading} from '../portfolio-ai';
+import type {PortfolioView, PositionRow} from '../portfolio-view';
+import {cashText, GROUP_SAID, topGroup} from '../portfolio-head/head-view';
+import {sizingFor, toSell} from '../recommendations';
+import {daysUntilEarnings, signalFor} from '../signal';
+import {LIMIT_LABEL} from '../sizing';
+import {dipBuySince, SnapshotLog} from '../snapshot-log';
+import {factsOf, StockFacts} from '../stock-facts';
+import {groupBySymbol, groupTip, TiedGroups} from '../tied-groups';
+
+/** The columns a row can be ordered by. */
+export type TableColumn = 'symbol' | 'group' | 'value' | 'percent' | 'result' | 'market' | 'versus' | 'bad' | 'good' | 'mark' | 'watch'
+  | 'holders' | 'plan' | 'ai';
+/** The columns a first click orders from the top (A first, the plan's order, "buy some" first). */
+export const FROM_THE_TOP: ReadonlySet<TableColumn> = new Set<TableColumn>(['symbol', 'group', 'plan', 'watch', 'mark']);
+
+/** What "Point out" can keep in sight: the rows it is about stay, the others fade. */
+export type FilterKey = 'decide' | 'differs' | 'over' | 'behind' | 'soon' | 'big';
+export const FILTERS: readonly { key: FilterKey, label: string, tip: string, ai?: true }[] = [
+  {key: 'decide', label: 'To decide', tip: 'The rows the plan asks something of: to sell some, your call, to buy.'},
+  {key: 'differs', label: 'AI differs from the plan', tip: 'The rows where the portfolio\'s AI would do something else than the plan says. Not tested.', ai: true},
+  {key: 'over', label: 'Over your limit', tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}".`},
+  {key: 'behind', label: 'Behind the market', tip: 'A result under the market\'s over the same time.'},
+  {key: 'soon', label: 'Results within 3 weeks', tip: 'The price often jumps on the day of the results, either way.'},
+  {key: 'big', label: 'In your biggest group', tip: 'The stocks of the group that most of this portfolio\'s money moves with.'},
+];
+/** Results this close are an event risk: the same three weeks the head's chip and "This week's buy" use. */
+export const SOON_DAYS = 21;
+
+export type Tone = '' | 'gain' | 'loss';
+
+/** What the plan says to do with a row's stock. */
+export type PlanSaid = {
+  /** "SELL SOME", "KEEP", "BUY", "NOT THIS WEEK"... */
+  verb: string
+  /** The class the verb is drawn with: the plan's kind of step, or "buy", "later". */
+  kind: string
+  /** The plan asks for something on this stock: its verb is filled. */
+  asks: boolean
+  /** The dollars that go with the verb: what to sell. (What to buy is the row's `amount`, a field.) */
+  amount?: string
+  /** "keep $9,700", "add 8.4% ($840)", "your level: up 18%", "this week $500". */
+  notes: { text: string, kind: 'plain' | 'buy' | 'level' | 'move' }[]
+  tip: string
+};
+
+/** What the portfolio's AI suggests on a row; not tested. */
+export type AiSaid = {
+  /** "wait until Dec 20", "fine", "buy more: $2,800", "agrees", "not this one". */
+  text: string
+  /** Its few words of why, for a stock held. */
+  short: string
+  /** `differs`: it would do something else than the plan says. */
+  tone: 'agrees' | 'differs' | 'plain'
+  /** At the pointer: who says it and that it is not tested, then `why`. */
+  tip: string
+  /** Its reason alone, for the row's details, where who says it stands over it. */
+  why: string
+  /** Its amount for a stock to add, where it is not the one in use: "use it" types it in. */
+  use?: { account: string, symbol: string, amount: number }
+  /** Its amount is the one in use. */
+  inUse?: boolean
+  /** Asked when the portfolio held other stocks. */
+  old?: boolean
+};
+
+export type WatchSaid = { word: string, cls: 'buy' | 'wait' | 'avoid' | 'none', place: string, from: string, stale: boolean, tip: string, why: string };
+export type MarkSaid = { verdict: string, cls: 'dip' | 'watch' | 'pass' | 'none', dropped: string, tip: string };
+
+export type TableRow = {
+  /** `${part}:${account}:${symbol}`. */
+  key: string
+  part: 'held' | 'add' | 'later'
+  /** The id of the portfolio the row is about. */
+  account: string
+  symbol: string
+  name: string
+  /** Marked DIP BUY today. */
+  fresh: boolean
+  group?: { letter: string, index: number }
+  groupTip: string
+  value: string
+  valueTip: string
+  percent: string
+  result: string
+  resultTone: Tone
+  resultTip: string
+  market: string
+  versus: string
+  versusTone: Tone
+  bad: string
+  badTip: string
+  /** Over "Most I can lose on one stock". */
+  over: boolean
+  good: string
+  goodTip: string
+  mark?: MarkSaid
+  watch?: WatchSaid
+  holders?: { percent: number, text: string, tip: string }
+  plan: PlanSaid
+  /** The dollars in use for a stock to add. */
+  amount?: number
+  ai?: AiSaid
+  weighed: string
+  weighedTip: string
+  weighedWarns: boolean
+  /** A stock left out that can be put back among the picks. */
+  putBack?: boolean
+  is: Record<FilterKey, boolean>
+  n: Partial<Record<TableColumn, number | string>>
+};
+
+export type TotalRow = {
+  label: string
+  value: string
+  percent: string
+  result: string
+  resultTone: Tone
+  market: string
+  versus: string
+  versusTone: Tone
+  /** Where the three before it are about fewer stocks than the row counts, or cannot be said. */
+  compareTip: string
+  bad: string
+  good: string
+  /** What the two sums are, after them. */
+  says: string
+  saysTip: string
+  /** The purchase is over its loss budget. */
+  over: boolean
+  tag?: Tag
+};
+
+export type TableSection = {
+  key: string
+  part: 'held' | 'add' | 'later'
+  account: string
+  title: string
+  /** After the title, quieter: how many, how much. */
+  facts: string
+  tag?: Tag
+  tip: string
+  rows: TableRow[]
+  total?: TotalRow
+  /** The cash of the portfolio, after its holdings: today, its share, and what it is after the steps. */
+  cash?: { value: string, percent: string, after: string, short?: string }
+  /** Under the section's rows, a sentence each. */
+  notes: string[]
+};
+
+export type FilterChip = { key: FilterKey, label: string, tip: string, count: number };
+
+export type TableView = {
+  sections: TableSection[]
+  filters: FilterChip[]
+  /** The portfolio's AI has said something of a row. */
+  hasAi: boolean
+  /** A row has a result to compare with the market's. */
+  hasMarket: boolean
+  /** A stock of the table is in a group. */
+  hasGroups: boolean
+};
+
+/** A stock the buy leaves out, as the buy says it. */
+export type LeftSource = { symbol: string, why: string, putBack: boolean };
+
+/** The AI's buy, as the table reads it: its dollars and reasons by "id:SYMBOL". */
+export type AiBuys = { amounts: Record<string, number>, whys: Record<string, string>, nothing: boolean, idea: string };
+
+export type TableSources = {
+  /** The portfolio shown. */
+  shown: { id: string, name: string }
+  /** What it holds, as "What you own" had it; none while the page has none. */
+  own?: PortfolioView
+  cash: number
+  /** The cash after the steps, as the head of the view draws it. */
+  cashAfter?: number
+  plans: ReadonlyMap<string, HoldingPlan>
+  stocks: ReadonlyMap<string, Stock>
+  names: Record<string, string>
+  tied: TiedGroups
+  /** What the Watchlist's AI said of each stock, as its own column keeps it. */
+  views: ViewsState
+  /** What the portfolio's AI said of the stocks held; `readingOld`: what it was not told of, when asked of other holdings. */
+  reading?: Reading
+  readingOld?: string
+  /** This week's buy as the box would print it (the amounts in use), the engine's own amounts and the AI's. */
+  moveView?: MoveView
+  /** What each portfolio counted is worth, by its id. */
+  worths: Record<string, number>
+  /** The dollars each portfolio counted holds of a stock, by the portfolio's id then the symbol. */
+  heldBy?: Record<string, Record<string, number>>
+  engine: Record<string, number>
+  ai?: AiBuys
+  left: LeftSource[]
+  /** Where the buy and the plan say different things of a stock held. */
+  notes: Record<string, MoveNote>
+  /** The stocks that got their mark today. */
+  fresh: ReadonlySet<string>
+  log?: SnapshotLog
+  today: string
+  /** The S&P 500 now, for the market since a stock was marked. */
+  indexNow?: number
+};
+
+export const DASH = '—';
+const NOT_MEASURED = 'Only stocks marked DIP BUY were measured in the tests; this one is not marked now.';
+/** The plan's verbs in the order the plan itself lists its steps: what asks for something first. */
+const PLAN_ORDER = ['NO PRICE', 'SELL SOME', 'YOUR CALL', 'BUY', 'KEEP', 'NO OPINION', 'NOT THIS WEEK'];
+const WATCH_ORDER = ['BUY SOME', 'WAIT', 'AVOID'];
+/** Two amounts closer than this are the same suggestion: $25, or a fiftieth of the larger. */
+const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(25, Math.max(a, b) * 0.02);
+
+const tone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.05 ? '' : value > 0 ? 'gain' : 'loss';
+const percentOf = (value: number | undefined): string => value === undefined ? DASH : `${value.toFixed(1)}%`;
+const sentence = (text: string): string => /[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+/** Who says a thing and that it is not tested, at the pointer; in a row's details that stands over the reason. */
+const HELD_AI = 'Portfolio AI, told what this portfolio holds; not tested. ';
+const BUY_AI = 'Portfolio AI, told what every portfolio counted holds; not tested. ';
+const WATCH_AI = 'Watchlist AI, asked about this stock alone (never about what you own); not tested. ';
+const voiced = (lead: string, why: string): { tip: string, why: string } => ({tip: lead + why, why});
+
+export function tableOf(s: TableSources): TableView {
+  const groups = groupBySymbol(s.tied);
+  const own = s.own;
+  const worth = own?.portfolioValue;
+  const limitKnown = (own?.summary.unpriced.length ?? 0) === 0;
+  const sizing = own ? sizingFor(own) : undefined;
+  const selling = new Map((limitKnown ? toSell(sizing) : []).map(it => [it.symbol, it] as const));
+  const priced = (own?.rows ?? []).flatMap(row => row.view.value !== undefined && row.view.value > 0 ? [{symbol: row.symbol, value: row.view.value}] : []);
+  const top = worth ? topGroup(priced, worth, groups) : undefined;
+  const bigGroup = top && top.percent >= GROUP_SAID ? top : undefined;
+  const context = {log: s.log, today: s.today};
+
+  const watchOf = (symbol: string): WatchSaid | undefined => {
+    const cell = cellOf(s.views.views[symbol], s.today, false, s.views.failed[symbol], pickIn(symbol, s.views, s.today, s.tied));
+    if (!cell.word) {
+      return undefined;
+    }
+    const cls = cell.word === 'BUY SOME' ? 'buy' : cell.word === 'WAIT' ? 'wait' : cell.word === 'AVOID' ? 'avoid' : 'none';
+    return {
+      word: cell.word.toUpperCase(), cls, place: cell.place ? `${cell.place.at} ${cell.place.of}` : '', from: cell.from, stale: cell.stale,
+      ...voiced(WATCH_AI, `${cell.short ? `${sentence(cell.short)} ` : ''}${cell.tip}`),
+    };
+  };
+
+  // A stock's facts (how far it dropped, how many of its holders are in profit) are worked out once a stock: the
+  // second of them reads a year of prices, and a row asks for them three times.
+  const factsKept = new Map<Stock, StockFacts | undefined>();
+  const factsFor = (stock: Stock | undefined): StockFacts | undefined => {
+    if (!stock) {
+      return undefined;
+    }
+    if (!factsKept.has(stock)) {
+      factsKept.set(stock, factsOf(stock));
+    }
+    return factsKept.get(stock);
+  };
+
+  const markOf = (stock: Stock | undefined, verdict?: string): MarkSaid | undefined => {
+    const signal = stock ? signalFor(stock) : null;
+    const said = verdict ?? signal?.verdict;
+    const facts = factsFor(stock);
+    if (!said && !facts?.dropped) {
+      return undefined;
+    }
+    return {
+      verdict: said ?? 'NO MARK', cls: said === 'DIP BUY' ? 'dip' : said === 'WATCH' ? 'watch' : said === 'PASS' ? 'pass' : 'none',
+      dropped: facts?.dropped ?? '', tip: [signal?.headline, facts?.droppedTip].filter(Boolean).join(' '),
+    };
+  };
+
+  const holdersOf = (stock: Stock | undefined): TableRow['holders'] => {
+    const facts = factsFor(stock);
+    const percent = facts?.holders ? Number(facts.holders.replace('%', '')) : NaN;
+    return Number.isFinite(percent) ? {percent, text: facts!.holders, tip: facts!.holdersTip} : undefined;
+  };
+
+  const groupOf = (symbol: string) => {
+    const g = groups.get(symbol);
+    return g ? {letter: g.letter, index: g.index} : undefined;
+  };
+
+  const nameOf = (symbol: string): string => {
+    const name = s.names[symbol] || s.stocks.get(symbol)?.quote?.displayName || '';
+    return name && name !== symbol ? name : '';
+  };
+
+  const watchKey = (watch: WatchSaid | undefined): number => {
+    const at = watch ? WATCH_ORDER.indexOf(watch.word) : -1;
+    return at < 0 ? 9 : at;
+  };
+
+  // ---- what the portfolio holds ----
+
+  const heldRow = (row: PositionRow): TableRow => {
+    const stock = s.stocks.get(row.symbol);
+    const plan = s.plans.get(row.symbol);
+    const sell = selling.get(row.symbol);
+    const v = row.view;
+    const over = !!row.risk?.overBudget && limitKnown;
+    const stockCase = caseOf(stock, context);
+    const resultsIn = stock ? daysUntilEarnings(stock) : undefined;
+    const soon = resultsIn !== undefined && resultsIn >= 0 && resultsIn <= SOON_DAYS;
+    const group = groupOf(row.symbol);
+    const versus = v.gainPercent !== undefined && v.indexPercent !== undefined ? v.gainPercent - v.indexPercent : undefined;
+    const note = s.notes[row.symbol];
+    const position = v.position;
+    const mark = markOf(stock, row.verdict), watch = watchOf(row.symbol), holders = holdersOf(stock);
+    const belowHigh = stock ? signalFor(stock)?.belowHigh : undefined;
+
+    const notes: PlanSaid['notes'] = [];
+    // Beside the verb, one thing about buying more of it: what this week's buy does with it ("this week $500", "not
+    // this week") where the buy speaks of it, else what the plan's size alone would add. Both stood side by side
+    // ("add 3.5% ($1,951) · not this week") and read as two answers; the other is at the pointer.
+    if (plan?.kind === 'trim' && sell) {
+      notes.push({text: `keep ${money(sell.keep)}`, kind: 'plain'});
+    }
+    if (plan?.level) {
+      notes.push({text: plan.level.label, kind: 'level'});
+    }
+    if (note) {
+      notes.push({text: note.text, kind: 'move'});
+    } else if (plan?.add && plan.kind !== 'trim') {
+      notes.push({text: plan.add.label, kind: 'buy'});
+    }
+    const planSaid: PlanSaid = plan ? {
+      verb: plan.verb, kind: plan.kind, asks: asks(plan),
+      ...(plan.kind === 'trim' && sell ? {amount: money(sell.free)} : {}),
+      notes,
+      tip: `${plan.verb}: ${plan.text}` + (plan.kind === 'trim' && sell ? `\nSelling ${money(sell.free)} of it leaves ${money(sell.keep)}: the most that fits your limit.` : '') +
+        (plan.level ? `\n${plan.level.verb}: ${plan.level.text}` : '') + (plan.add ? `\n${plan.add.verb}: ${plan.add.text}` : '') + (note ? `\n${note.tip}` : ''),
+    } : {verb: DASH, kind: 'none', asks: false, notes: [], tip: 'The plan is worked out once every price has loaded.'};
+
+    const answered = s.reading?.held?.[row.symbol];
+    const said = answered ? heldToday(answered, planSent(plan), s.today) : undefined;
+    let ai: AiSaid | undefined;
+    if (said) {
+      const suggestion = heldSuggestion(said);
+      const differs = suggestion.differs || (said.word === 'RETHINK' && plan?.kind === 'hold');
+      const agrees = !differs && (said.act === 'SELL NOW' || (said.word === 'FINE' && plan?.kind === 'hold'));
+      ai = {
+        text: suggestion.text, short: said.short, tone: differs ? 'differs' : agrees ? 'agrees' : 'plain',
+        ...voiced((s.readingOld ? `${s.readingOld}: this word was for those. ` : '') + HELD_AI, `${sentence(said.short)} ${sentence(said.why)}` +
+          (said.act === 'WAIT' ? ' The plan\'s step stays as it is: the stock is over your limit for as long as you wait.' : '')),
+        ...(s.readingOld ? {old: true} : {}),
+      };
+    }
+
+    // The one fact that weighs most on the row, from the page's own figures: what asks for something first.
+    const weeks = v.daysHeld === undefined ? undefined : Math.floor(v.daysHeld / 7);
+    const against = stockCase?.against[0];
+    const [weighed, weighedTip, weighedWarns]: [string, string, boolean] =
+      plan?.kind === 'missing' ? ['no price today', plan.text, true]
+        : over ? [`over your limit of ${money(own?.budget)}`, `Its tested bad half-year would cost ${signedWholeMoney(-(row.risk?.loss ?? 0)).replace('−', '')}; ` +
+          `"${LIMIT_LABEL}" is ${money(own?.budget)}.`, true]
+          : plan?.kind === 'review' ? [`held ${weeks} weeks: past the tested 26`, plan.text, true]
+            : plan?.level ? [plan.level.label.replace('your level: ', '') + ': at your level', plan.level.text, false]
+              : soon ? [resultsIn === 0 ? 'results today' : `results in ${resultsIn} day${resultsIn === 1 ? '' : 's'}`,
+                'Results within 3 weeks: the price often jumps on the day, either way. An event risk, not a tested signal.', false]
+                : stockCase?.beyondTests ? ['beyond what the tests saw', 'It dropped further or swings more than 19 in 20 of the tested stocks: the tested cases fit it less well.', false]
+                  : bigGroup && group?.letter === bigGroup.letter ? [`group ${bigGroup.letter} is ${Math.round(bigGroup.percent)}% of the portfolio`,
+                    `It moved closely with ${bigGroup.symbols.filter(it => it !== row.symbol).join(', ') || 'no other holding'} over the past year. A fact about the past year, not a tested reason to sell.`, false]
+                    : against ? [against.tag, against.text, false]
+                      : plan?.kind === 'hold' && v.week !== undefined && !v.beyondTested ? [`week ${v.week} of the tested 26`, plan.text, false]
+                        : plan?.kind === 'outside' ? ['the tests do not cover it', plan.text, false]
+                          : [DASH, '', false];
+
+    const paid = [
+      `${shares(position.shares)} ${position.shares === 1 ? 'share' : 'shares'}`, `paid ${position.price.toFixed(2)} a share`,
+      ...(v.price === undefined ? [] : [`${v.price.toFixed(2)} now`]), ...(position.day ? [`bought ${dayText(position.day)}`] : []),
+    ].join(' · ');
+
+    return {
+      key: `held:${s.shown.id}:${row.symbol}`, part: 'held', account: s.shown.id, symbol: row.symbol, name: nameOf(row.symbol), fresh: false,
+      ...(group ? {group} : {}), groupTip: groupTip(row.symbol, s.tied),
+      value: money(v.value), valueTip: paid,
+      percent: percentOf(v.weightPercent),
+      result: signedPercent(v.gainPercent), resultTone: tone(v.gainPercent),
+      resultTip: v.gain === undefined ? 'No price today.' : `${signedWholeMoney(v.gain)} since you bought it.`,
+      market: signedPercent(v.indexPercent),
+      versus: signedPercent(versus), versusTone: tone(versus),
+      bad: row.risk && row.cases ? signedWholeMoney(-row.risk.loss) : DASH,
+      badTip: row.risk && row.cases ? `In tests, 1 in 10 stocks like this lost ${row.cases.lossPercent}% or more after 6 months. Here that would be the amount shown` +
+        (row.risk.ofPortfolioPercent === undefined ? '' : ` (${row.risk.ofPortfolioPercent.toFixed(1)}% of this portfolio)`) +
+        (row.risk.overBudget === undefined || !limitKnown ? '.' : `, which is ${row.risk.overBudget ? 'over' : 'within'} your limit of ${money(own?.budget)}.`)
+        : NOT_MEASURED,
+      over,
+      good: row.risk && row.cases ? signedWholeMoney(row.risk.gain) : DASH,
+      goodTip: row.risk && row.cases ? `In tests, 1 in 10 stocks like this gained ${row.cases.gainPercent}% or more after 6 months. Here that would be the amount shown.` : NOT_MEASURED,
+      ...(mark ? {mark} : {}), ...(watch ? {watch} : {}), ...(holders ? {holders} : {}),
+      plan: planSaid,
+      ...(ai ? {ai} : {}),
+      weighed, weighedTip, weighedWarns,
+      is: {
+        decide: planSaid.asks, differs: ai?.tone === 'differs', over, behind: versus !== undefined && versus < -0.05, soon,
+        big: !!bigGroup && group?.letter === bigGroup.letter,
+      },
+      n: {
+        symbol: row.symbol, ...(group ? {group: group.index} : {}),
+        ...(v.value !== undefined ? {value: v.value} : {}), ...(v.weightPercent !== undefined ? {percent: v.weightPercent} : {}),
+        ...(v.gainPercent !== undefined ? {result: v.gainPercent} : {}), ...(v.indexPercent !== undefined ? {market: v.indexPercent} : {}),
+        ...(versus !== undefined ? {versus} : {}),
+        ...(row.risk && row.cases ? {bad: row.risk.loss, good: row.risk.gain} : {}),
+        ...(belowHigh !== undefined ? {mark: belowHigh} : {}),
+        watch: watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
+        plan: orderOf(PLAN_ORDER, planSaid.verb),
+        ...(ai ? {ai: ai.tone === 'differs' ? 0 : ai.tone === 'plain' ? 1 : 2} : {}),
+      },
+    };
+  };
+
+  // ---- what this week's buy adds, and what it leaves out ----
+
+  /** Since the Watchlist marked a stock DIP BUY: its result and the market's, from the daily log. */
+  const sinceMarked = (symbol: string): { result?: number, market?: number, tip: string } => {
+    const price = s.stocks.get(symbol)?.quote?.price;
+    const since = s.log ? dipBuySince(s.log, symbol, s.today) : undefined;
+    // Only when the log knew the stock before that day: its first day in the log can be the day it was bought.
+    const known = !!since && !!s.log && Object.keys(s.log.days).some(day => day < since.day && !!s.log!.days[day].s[symbol]);
+    if (!since || !known || typeof price !== 'number' || !(since.price > 0)) {
+      return {tip: 'Not held, so no result of yours. When it was marked DIP BUY is not in the daily log yet.'};
+    }
+    const indexNow = s.log?.days[s.today]?.spy ?? s.indexNow;
+    const days = Math.round((Date.parse(`${s.today}T12:00:00Z`) - Date.parse(`${since.day}T12:00:00Z`)) / 86_400_000);
+    return {
+      result: (price / since.price - 1) * 100,
+      ...(since.spy && indexNow ? {market: (indexNow / since.spy - 1) * 100} : {}),
+      tip: `Not held: its price since the Watchlist marked it DIP BUY on ${dayText(since.day)}` + (days === 0 ? ', today.' : `, ${days} day${days === 1 ? '' : 's'} ago.`),
+    };
+  };
+
+  const stockCells = (symbol: string, account: string, part: 'add' | 'later') => {
+    const stock = s.stocks.get(symbol);
+    const group = groupOf(symbol);
+    const since = sinceMarked(symbol);
+    const versus = since.result !== undefined && since.market !== undefined ? since.result - since.market : undefined;
+    const resultsIn = stock ? daysUntilEarnings(stock) : undefined;
+    const soon = resultsIn !== undefined && resultsIn >= 0 && resultsIn <= SOON_DAYS;
+    const mark = markOf(stock), watch = watchOf(symbol), holders = holdersOf(stock);
+    return {
+      soon, versus, group, watch, mark, holders,
+      cells: {
+        key: `${part}:${account}:${symbol}`, part, account, symbol, name: nameOf(symbol), fresh: s.fresh.has(symbol),
+        ...(group ? {group} : {}), groupTip: groupTip(symbol, s.tied),
+        result: signedPercent(since.result), resultTone: tone(since.result), resultTip: since.tip,
+        market: signedPercent(since.market), versus: signedPercent(versus), versusTone: tone(versus),
+        over: false,
+        ...(mark ? {mark} : {}), ...(watch ? {watch} : {}), ...(holders ? {holders} : {}),
+      },
+      n: {
+        symbol, ...(group ? {group: group.index} : {}),
+        ...(since.result !== undefined ? {result: since.result} : {}), ...(since.market !== undefined ? {market: since.market} : {}),
+        ...(versus !== undefined ? {versus} : {}),
+        ...(stock && signalFor(stock)?.belowHigh !== undefined ? {mark: signalFor(stock)!.belowHigh} : {}),
+        watch: watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
+      } as TableRow['n'],
+    };
+  };
+
+  /** Where else the AI would buy a stock: the other portfolios counted, each with its amount. */
+  const elsewhere = (accountId: string, symbol: string): { account: string, name: string, amount: number }[] =>
+    Object.entries(s.ai?.amounts ?? {}).flatMap(([key, amount]) => {
+      const at = key.lastIndexOf(':');
+      const account = key.slice(0, at);
+      return key.slice(at + 1) === symbol && account !== accountId && amount > 0
+        ? [{account, name: s.moveView?.accounts.find(a => a.id === account)?.name ?? 'another portfolio', amount}] : [];
+    });
+
+  const addRow = (accountId: string, accountWorth: number, heldThere: number, line: LineRow): TableRow => {
+    const base = stockCells(line.symbol, accountId, 'add');
+    const key = `${accountId}:${line.symbol}`;
+    const engine = s.engine[key] ?? 0;
+    const aiAmount = s.ai?.amounts[key];
+    let ai: AiSaid | undefined;
+    if (s.ai) {
+      const why = s.ai.whys[key] ? ` ${sentence(s.ai.whys[key])}` : s.ai.nothing ? ` ${sentence(s.ai.idea)}` : '';
+      const amount = aiAmount ?? 0;
+      const inUse = amount > 0 && sameAmount(amount, line.amount) && !sameAmount(amount, engine);
+      const use = amount > 0 && !sameAmount(amount, line.amount) ? {use: {account: accountId, symbol: line.symbol, amount}} : {};
+      const there = amount > 0 || s.ai.nothing ? [] : elsewhere(accountId, line.symbol);
+      const thereSum = there.reduce((sum, it) => sum + it.amount, 0);
+      const thereName = there.length === 1 ? there[0].name : `${there.length} other portfolios`;
+      ai = amount <= 0 && there.length
+        ? {text: `in ${thereName}: ${money(thereSum)}`, short: '', tone: 'differs',
+          ...voiced(BUY_AI, `It would buy ${money(thereSum)} of it in ${thereName}, none here.` +
+            (s.ai.whys[`${there[0].account}:${line.symbol}`] ? ` ${sentence(s.ai.whys[`${there[0].account}:${line.symbol}`])}` : ''))}
+        : amount <= 0
+        ? {text: s.ai.nothing ? 'buy nothing this week' : 'not this one', short: '', tone: 'differs', ...voiced(BUY_AI, `It would buy none of it.${why}`)}
+        : engine <= 0
+          ? {text: `its own pick: ${money(amount)}`, short: '', tone: 'differs', ...voiced(BUY_AI, `It would buy ${money(amount)}; the engine's split buys none.${why}`), ...use, ...(inUse ? {inUse} : {})}
+          : sameAmount(amount, engine)
+            ? {text: 'agrees', short: '', tone: 'agrees', ...voiced(BUY_AI, `It would buy ${money(amount)}, as the engine's split does.${why}`)}
+            : {
+              text: `buy ${amount > engine ? 'more' : 'less'}: ${money(amount)}`, short: '', tone: 'differs',
+              ...voiced(BUY_AI, `It would buy ${money(amount)}; the engine's split buys ${money(engine)}.${why}`), ...use, ...(inUse ? {inUse} : {}),
+            };
+    }
+    const mine = !sameAmount(line.amount, engine) && !(aiAmount !== undefined && sameAmount(line.amount, aiAmount));
+    return {
+      ...base.cells,
+      value: `+${money(line.amount)}`,
+      valueTip: 'What this week\'s buy adds. ' + (heldThere > 0 ? `The portfolio that buys it holds ${money(heldThere)} of it today.` : 'The portfolio that buys it holds none of it today.'),
+      percent: accountWorth > 0 ? `${((heldThere + line.amount) / accountWorth * 100).toFixed(1)}% after` : DASH,
+      bad: line.bad, badTip: 'Its own tested bad case at this amount: 1 in 10 half-years ended worse.',
+      good: line.good, goodTip: 'Its own tested good case at this amount: 1 in 10 half-years ended better.',
+      plan: {
+        verb: 'BUY', kind: 'buy', asks: true,
+        notes: [
+          ...(mine ? [{text: 'your amount', kind: 'plain' as const}] : []),
+          ...(line.partShare ? [{text: 'under one share', kind: 'plain' as const}] : []),
+        ],
+        tip: `${line.more}\n${line.sharesTip}` +
+          (engine > 0 && !sameAmount(engine, line.amount) ? `\nThe engine's split buys ${money(engine)} here.` : ''),
+      },
+      amount: line.amount,
+      ...(ai ? {ai} : {}),
+      weighed: line.brief, weighedTip: line.against.count ? `Against it: ${line.against.tip}` : line.more, weighedWarns: false,
+      is: {decide: true, differs: ai?.tone === 'differs', over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
+        big: !!bigGroup && base.group?.letter === bigGroup.letter},
+      n: {
+        ...base.n, value: line.amount, ...(accountWorth > 0 ? {percent: (heldThere + line.amount) / accountWorth * 100} : {}),
+        bad: -line.n.bad, good: line.n.good, plan: orderOf(PLAN_ORDER, 'BUY'),
+        ...(ai ? {ai: ai.tone === 'differs' ? 0 : 2} : {}),
+      },
+    };
+  };
+
+  const laterRow = (left: LeftSource): TableRow => {
+    const base = stockCells(left.symbol, s.shown.id, 'later');
+    const aiAmount = Object.entries(s.ai?.amounts ?? {}).filter(([key]) => key.endsWith(`:${left.symbol}`)).reduce((sum, [, amount]) => sum + amount, 0);
+    const ai: AiSaid | undefined = s.ai && aiAmount > 0 ? {
+      text: `would buy ${money(aiAmount)}`, short: '', tone: 'differs',
+      ...voiced(BUY_AI, `It would buy ${money(aiAmount)} of it; the buy in use leaves it out. ` +
+        (Object.entries(s.ai.whys).find(([key]) => key.endsWith(`:${left.symbol}`))?.[1] ?? '')),
+    } : undefined;
+    // A stock the portfolio holds can be left out of the buy too (the plan would add to it, the buy does not): its row
+    // here says what is held, as its own row above does.
+    const heldRow = own?.rows.find(row => row.symbol === left.symbol);
+    const heldValue = heldRow?.view.value ?? 0;
+    return {
+      ...base.cells,
+      value: heldValue > 0 ? `holds ${money(heldValue)}` : 'not held',
+      valueTip: heldValue > 0 ? 'What this portfolio holds of it today: its own row is among your positions.' : 'This portfolio holds none of it.',
+      percent: heldValue > 0 ? percentOf(heldRow?.view.weightPercent) : DASH,
+      bad: DASH, badTip: 'No amount, so no case in dollars. Its tested cases are in its details.',
+      good: DASH, goodTip: 'No amount, so no case in dollars. Its tested cases are in its details.',
+      // "Not this week" is said of a stock a buy leaves out; while there is no buy at all (no cash yet), nothing is.
+      plan: s.moveView ? {verb: 'NOT THIS WEEK', kind: 'later', asks: false, notes: [], tip: left.why} : {verb: DASH, kind: 'none', asks: false, notes: [], tip: left.why},
+      ...(ai ? {ai} : {}),
+      weighed: left.why, weighedTip: left.why, weighedWarns: false,
+      ...(left.putBack ? {putBack: true} : {}),
+      is: {decide: false, differs: !!ai, over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
+        big: !!bigGroup && base.group?.letter === bigGroup.letter},
+      n: {
+        ...base.n, ...(heldValue > 0 ? {value: heldValue} : {}),
+        ...(heldValue > 0 && heldRow?.view.weightPercent !== undefined ? {percent: heldRow.view.weightPercent} : {}),
+        plan: orderOf(PLAN_ORDER, 'NOT THIS WEEK'), ...(ai ? {ai: 0} : {}),
+      },
+    };
+  };
+
+  // ---- the sections ----
+
+  const sections: TableSection[] = [];
+  if (own && own.rows.length > 0) {
+    const rows = own.rows.map(heldRow);
+    const sum = own.summary;
+    const priceable = own.rows.filter(row => row.view.value !== undefined);
+    const compared = priceable.filter(row => row.view.gain !== undefined && row.view.indexPercent !== undefined && row.view.cost > 0);
+    const everyCompared = compared.length > 0 && compared.length === priceable.length;
+    const cost = compared.reduce((total, row) => total + row.view.cost, 0);
+    const marketPercent = cost > 0 ? compared.reduce((total, row) => total + row.view.cost * row.view.indexPercent! / 100, 0) / cost * 100 : undefined;
+    const comparedGain = cost > 0 ? compared.reduce((total, row) => total + row.view.gain!, 0) / cost * 100 : undefined;
+    const versus = everyCompared && sum.gainPercent !== undefined && marketPercent !== undefined ? sum.gainPercent - marketPercent : undefined;
+    const marked = sum.togetherCount;
+    // The two sums add the whole dollars each row shows: a sum of the unrounded cases could be a dollar off the column.
+    const cased = own.rows.filter(row => row.risk && row.cases);
+    const badTogether = cased.reduce((total, row) => total + Math.round(row.risk!.loss), 0);
+    const goodTogether = cased.reduce((total, row) => total + Math.round(row.risk!.gain), 0);
+    const count = `${sum.count} stock${sum.count === 1 ? '' : 's'}`;
+    sections.push({
+      key: 'held', part: 'held', account: s.shown.id, title: 'Your positions',
+      facts: sum.value === undefined ? count : `${count} · ${money(sum.value)}`, tip: '', rows,
+      // One stock is its own sum: a row that adds it up would say its figures twice.
+      ...(sum.value !== undefined && sum.count > 1 ? {
+        total: {
+          label: sum.count === 2 ? 'Both' : `All ${sum.count}`,
+          value: money(sum.value), percent: worth ? percentOf(sum.value / worth * 100) : DASH,
+          result: signedPercent(sum.gainPercent), resultTone: tone(sum.gainPercent),
+          market: everyCompared ? signedPercent(marketPercent) : DASH,
+          versus: signedPercent(versus), versusTone: tone(versus),
+          compareTip: everyCompared ? 'The same money in the market, each purchase from its own day.'
+            : compared.length === 0 ? 'The market since you bought needs a purchase date on each stock.'
+              : `${compared.length} of your ${priceable.length} priced stocks have a purchase date: those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`,
+          bad: marked > 0 ? signedWholeMoney(-badTogether) : DASH,
+          good: marked > 0 ? signedWholeMoney(goodTogether) : DASH,
+          says: marked === 0 ? '' : marked === sum.count ? 'if every one had its bad, or its good, half-year at once'
+            : `the ${marked} marked DIP BUY, if ${marked === 1 ? 'it' : 'each'} had its bad, or its good, half-year at once`,
+          saysTip: 'Only a stock marked DIP BUY has tested cases. ' + (sum.togetherPercent === undefined ? '' : `The bad cases together are ${sum.togetherPercent.toFixed(1)}% of this portfolio.`),
+          over: false, tag: 'Tested',
+        },
+      } : {}),
+      ...(worth && (s.cash > 0 || Math.abs(s.cashAfter ?? 0) >= 1) ? {
+        cash: {
+          value: money(s.cash), percent: percentOf(s.cash / worth * 100),
+          after: s.cashAfter !== undefined && Math.abs(s.cashAfter - s.cash) >= 1 ? `${cashText(s.cashAfter)} after the steps` : '',
+          ...(s.cashAfter !== undefined && s.cashAfter < -0.5 ? {short: `The buys cost ${money(-s.cashAfter)} more than there is cash.`} : {}),
+        },
+      } : {}),
+      notes: [],
+    });
+  }
+
+  const several = (s.moveView?.accounts.length ?? 0) > 1;
+  (s.moveView?.accounts ?? []).forEach(account => {
+    const worthThere = s.worths[account.id] ?? 0;
+    const heldThere = (symbol: string): number => account.id === s.shown.id
+      ? own?.rows.find(row => row.symbol === symbol)?.view.value ?? 0 : s.heldBy?.[account.id]?.[symbol] ?? 0;
+    const rows = account.rows.map(line => addRow(account.id, worthThere, heldThere(line.symbol), line));
+    const notes = [account.bought, account.none, ...account.notBought, account.otherBuys, account.partShare].filter((it): it is string => !!it);
+    // A portfolio that buys nothing while the whole buy buys nothing has nothing of its own to say: why is said once,
+    // over the table. (What it bought this week still is.)
+    if (!rows.length && (!notes.length || (!!s.moveView?.nothing && !account.bought))) {
+      return;
+    }
+    const invested = rows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
+    // The sums add the whole dollars each row shows. A row rounds the size of its amount (a bad case of 922.5 dollars
+    // is shown as 923), so the sum rounds each the same way: rounding the signed amount gave a sum a dollar or two off.
+    const badSum = -account.rows.reduce((sum, line) => sum + Math.round(Math.abs(line.n.bad)), 0);
+    const goodSum = account.rows.reduce((sum, line) => sum + Math.round(Math.abs(line.n.good)), 0);
+    const where = several || account.id !== s.shown.id ? ` in ${account.name}` : '';
+    sections.push({
+      key: `add:${account.id}`, part: 'add', account: account.id, title: `New additions${where}`,
+      facts: rows.length ? `${rows.length} stock${rows.length === 1 ? '' : 's'} · buy ${account.investedText} of ${account.cashText} cash to use · keep ${account.keptText}`
+        : `${account.cashText} cash to use`,
+      tag: 'Estimate', tip: [account.cashTip, account.keptTip].join(' '), rows,
+      ...(rows.length ? {
+        total: {
+          label: rows.length === 1 ? 'This one' : rows.length === 2 ? 'Both' : `All ${rows.length}`,
+          value: `+${money(invested)}`,
+          // The sum of the column: each stock's share after its purchase, what is held of it counted, as its row says.
+          percent: worthThere > 0 ? `${rows.reduce((sum, row) => sum + Math.round(Number(row.n.percent ?? 0) * 10) / 10, 0).toFixed(1)}% after` : DASH,
+          result: '', resultTone: '', market: '', versus: '', versusTone: '', compareTip: '',
+          bad: signedWholeMoney(badSum), good: signedWholeMoney(goodSum),
+          says: `together about ${account.badText} of your ${account.budgetText} loss budget`,
+          saysTip: `${account.riskTip} The column adds every stock at its own tested bad case at once: ${signedWholeMoney(badSum)}.`,
+          over: !account.within, tag: 'Estimate',
+        },
+      } : {}),
+      notes,
+    });
+  });
+
+  if (s.left.length > 0) {
+    sections.push({
+      key: 'later', part: 'later', account: s.shown.id, title: s.moveView ? 'Not this week' : 'Marked DIP BUY',
+      facts: `${s.left.length} more marked DIP BUY on your Watchlist`, tip: 'The stocks marked DIP BUY that this week\'s buy leaves out, each with why.',
+      rows: s.left.map(laterRow), notes: [],
+    });
+  }
+
+  const all = sections.flatMap(section => section.rows);
+  const hasAi = all.some(row => !!row.ai);
+  return {
+    sections,
+    filters: FILTERS.filter(f => !f.ai || hasAi).map(f => ({key: f.key, label: f.label, tip: f.tip, count: all.filter(row => row.is[f.key]).length})),
+    hasAi,
+    hasMarket: all.some(row => row.n.market !== undefined),
+    hasGroups: all.some(row => !!row.group),
+  };
+}
+
+function orderOf(order: readonly string[], word: string): number {
+  const at = order.indexOf(word);
+  return at < 0 ? order.length : at;
+}
+
+function shares(count: number): string {
+  return new Intl.NumberFormat('en-US', {maximumFractionDigits: 5}).format(count);
+}
+
+/** "Nov 14, 2026" for a day of the calendar. */
+function dayText(day: string): string {
+  return new Date(`${day}T12:00:00`).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
+}

@@ -3,12 +3,14 @@ import {HttpClientTestingModule, HttpTestingController, TestRequest} from "@angu
 import {By} from "@angular/platform-browser";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {MatSnackBar} from "@angular/material/snack-bar";
-import {of, Subject} from "rxjs";
+import {of, Subject, throwError} from "rxjs";
 import {startsFolded, WatchlistTableComponent} from "./watchlist-table.component";
 import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.component";
 import {PageView} from "./page-view";
-import {BuyMoveComponent} from "./buy-move/buy-move.component";
-import {PositionsCardComponent} from "./positions-card/positions-card.component";
+import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
+import {PortfolioAiService} from "./portfolio-ai.service";
+import {AUTO_ASK, AUTO_COUNTS_KEY, BUSY_RETRY_MS, SETTLE_MS} from "./auto-ask";
+import {AiStep} from "./buy-move/move-ai";
 import {oneAsk} from "./one-ask";
 import {makeStock} from "./testing/fixtures";
 
@@ -873,7 +875,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   // portfolios, spends from the ones ticked, and keeps each portfolio's own settings with that portfolio.
   it('hands this week\'s buy the portfolios it counts, each with its own settings, and keeps them with each portfolio', () => {
     const fixture = create(), page = fixture.componentInstance;
-    const box = () => fixture.debugElement.query(By.directive(BuyMoveComponent)).componentInstance as BuyMoveComponent;
+    const box = () => fixture.debugElement.query(By.directive(PortfolioTableComponent)).componentInstance as PortfolioTableComponent;
     page.saveSettings({cash: 5000});
     const first = page.book.active, firstName = page.book.portfolios[0].name;
     page.addPortfolio('Savings');
@@ -923,7 +925,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(other.weekBuys).toEqual([{symbol: 'ACME', dollars: 500, day: page.today}, {symbol: 'BOLT', dollars: 100, day: page.today}]);
     page.saveCountWith([first]);
     fixture.detectChanges();
-    const box = fixture.debugElement.query(By.directive(BuyMoveComponent)).componentInstance as BuyMoveComponent;
+    const box = fixture.debugElement.query(By.directive(PortfolioTableComponent)).componentInstance as PortfolioTableComponent;
     expect(box.portfolios.find(p => p.id === first)!.boughtThisWeek).toEqual([{symbol: 'ACME', dollars: 500}, {symbol: 'BOLT', dollars: 100}]);
     expect(box.portfolios.find(p => p.id !== first)!.boughtThisWeek).toBeUndefined();
   });
@@ -969,21 +971,24 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
     const fixture = TestBed.createComponent(WatchlistTableComponent);
     fixture.componentRef.setInput('shows', 'portfolio');
     fixture.detectChanges();
-    const buy = fixture.debugElement.query(By.directive(BuyMoveComponent)).componentInstance as BuyMoveComponent;
-    const cards = fixture.debugElement.queryAll(By.directive(PositionsCardComponent)).map(it => it.componentInstance as PositionsCardComponent);
-    const own = cards.find(card => card.part === 'own')!;
+    const buy = fixture.debugElement.query(By.directive(PortfolioTableComponent)).componentInstance as PortfolioTableComponent;
+    const ai = TestBed.inject(PortfolioAiService);
     spyOn(buy, 'askAi');
-    spyOn(own, 'askAboutPortfolio');
-    return {fixture, it: fixture.componentInstance, buy, own, hidden: fixture.componentInstance as unknown as { onPortfolioAi(asking: boolean): void }};
+    // The question about what is held is taken, and answered when the test says so (`onPortfolioAi`).
+    const asked = spyOn(ai, 'askAbout').and.returnValue(of('asking'));
+    return {fixture, it: fixture.componentInstance, buy, asked, hidden: fixture.componentInstance as unknown as { onPortfolioAi(asking: boolean): void }};
   }
 
-  it('places the box twice: the bar first, "What you own" under the buy', () => {
+  // One table (prototype 4, layout U; the owner, 2026-11-29: "the portfolio needs to clearly show positions plus
+  // sugestion and new additions if any"): the box "What you own" and the box "This week's buy" are its parts now.
+  it('places the bar once, and one table in the box for what there is to do', () => {
     const {fixture} = page();
     const view = (fixture.nativeElement as HTMLElement).querySelector('.view-portfolio')!;
-    expect(Array.from(view.querySelectorAll('app-positions-card')).map(it => it.getAttribute('part'))).toEqual(['bar', 'own']);
-    // One box for what there is to do: the plan's steps about holdings, what you own, this week's buy, the notes on buying.
+    expect(Array.from(view.querySelectorAll('app-positions-card')).map(it => it.getAttribute('part'))).toEqual(['bar']);
+    expect(view.querySelector('app-buy-move')).withContext('the buy is a part of the table').toBeNull();
+    // One box for what there is to do: the two steps of the plan no row can say, the table, the notes on buying.
     expect(Array.from(view.querySelector('section.todo-box')!.children).map(it => it.tagName.toLowerCase()))
-      .toEqual(['h2', 'app-plan-card', 'app-positions-card', 'app-buy-move', 'app-plan-card']);
+      .toEqual(['h2', 'app-plan-card', 'app-portfolio-table', 'app-plan-card']);
   });
 
   // What there is to do is named once, at the top of the box: the plan's steps about holdings that ask for something,
@@ -1003,21 +1008,28 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
     Object.assign(view, {plan: [step('hold', 'KEEP', ['CCC'])], moveShown: {buys: [], ask: {can: false, busy: false, why: ''}}});
     fixture.detectChanges();
     expect(lead()).toBe('Nothing to do today');
+    // What the buy buys in another portfolio counted is in the table under it, so it is named here too.
+    Object.assign(view, {moveShown: {buys: [], ask: {can: false, busy: false, why: ''}, elsewhere: [{name: 'Savings', count: 2}]}});
+    fixture.detectChanges();
+    expect(lead()).toBe('To do: BUY 2 stocks in Savings');
+    Object.assign(view, {moveShown: {buys: [{symbol: 'DDD', amount: 500}], ask: {can: false, busy: false, why: ''}, elsewhere: [{name: 'Savings', count: 1}]}});
+    fixture.detectChanges();
+    expect(lead()).toBe('To do: BUY 1 stock · BUY 1 stock in Savings');
   });
 
   it('asks the buy alone when only the buy can be asked', () => {
-    const {it: view, buy, own} = page();
+    const {it: view, buy, asked} = page();
     view.ask = oneAsk(yes, no);
     view.askTheAi();
     expect(buy.askAi).toHaveBeenCalledTimes(1);
-    expect(own.askAboutPortfolio).not.toHaveBeenCalled();
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it('asks about the holdings first, and the buy once that is answered', () => {
-    const {it: view, buy, own, hidden} = page();
+    const {it: view, buy, asked, hidden} = page();
     view.ask = oneAsk(yes, yes);
     view.askTheAi();
-    expect(own.askAboutPortfolio).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledTimes(1);
     expect(buy.askAi).not.toHaveBeenCalled();
     expect(view.ask.busy).withContext('grey while either answers').toBeTrue();
     hidden.onPortfolioAi(true);
@@ -1027,12 +1039,232 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
   });
 
   it('asks about the holdings alone when the buy is answered already', () => {
-    const {it: view, buy, own, hidden} = page();
+    const {it: view, buy, asked, hidden} = page();
     view.ask = oneAsk(no, yes);
     view.askTheAi();
     hidden.onPortfolioAi(true);
     hidden.onPortfolioAi(false);
-    expect(own.askAboutPortfolio).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveBeenCalledTimes(1);
     expect(buy.askAi).not.toHaveBeenCalled();
   });
+
+  // A question that is not taken does not leave the button grey for good: the AI was busy with another question, is
+  // not set up on this computer, or refused. Only a refusal goes on to the buy; a busy reader would refuse that too.
+  it('gives the button back when the question about the holdings is not taken', () => {
+    for (const [step, thenBuy] of [['busy', 0], ['not-installed', 0], ['failed', 1]] as const) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({imports: [WatchlistTableComponent, HttpClientTestingModule, NoopAnimationsModule]});
+      const {it: view, buy, asked} = page();
+      asked.and.returnValue(of(step));
+      view.ask = oneAsk(yes, yes);
+      view.askTheAi();
+      expect(view['standsBusy']).withContext(step).toBeFalse();
+      expect(view['run']).withContext(step).toBeUndefined();
+      expect(view.ask.busy).withContext(step).toBeFalse();
+      expect(buy.askAi).withContext(step).toHaveBeenCalledTimes(thenBuy);
+    }
+  });
+
+  // A review, 2026-11-30: what is sent could not be put together (the day's prices failed to load), the question
+  // ended in an error nothing caught, and the button stayed grey until the page was loaded again.
+  it('gives the button back when the question about the holdings could not be put together', () => {
+    const {it: view, buy, asked} = page();
+    asked.and.returnValue(throwError(() => new Error('no prices')));
+    view.ask = oneAsk(yes, yes);
+    view.askTheAi();
+    expect(view['standsBusy']).toBeFalse();
+    expect(view['run']).toBeUndefined();
+    expect(view.ask.busy).toBeFalse();
+    expect(buy.askAi).not.toHaveBeenCalled();
+  });
+
+  // The same review: the answer about one portfolio started the buy's question about whichever was shown by then.
+  it('does not ask about the buy of another portfolio once the holdings are answered', () => {
+    const {it: view, buy, hidden} = page();
+    view.ask = oneAsk(yes, yes);
+    view.askTheAi();
+    hidden.onPortfolioAi(true);
+    view['run']!.portfolio = 'the portfolio shown a minute ago';
+    hidden.onPortfolioAi(false);
+    expect(buy.askAi).not.toHaveBeenCalled();
+    expect(view['run']).toBeUndefined();
+    expect(view.ask.busy).toBeFalse();
+  });
+
+  // And an answer that stops before the server took this window's question (another window's question ended) starts
+  // nothing: the buy waits for the answer to the question this window asked.
+  it('waits with the buy until its own question about the holdings was taken and answered', () => {
+    const {it: view, buy, asked, hidden} = page();
+    const taken = new Subject<AiStep>();
+    asked.and.returnValue(taken);
+    view.ask = oneAsk(yes, yes);
+    view.askTheAi();
+    hidden.onPortfolioAi(false);
+    expect(buy.askAi).withContext('not taken yet').not.toHaveBeenCalled();
+    taken.next('asking');
+    hidden.onPortfolioAi(true);
+    hidden.onPortfolioAi(false);
+    expect(buy.askAi).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks only what it is told to when the page asks by itself, and the buy by the look-first way of the table', () => {
+    const {it: view, buy, asked} = page();
+    const itself = spyOn(buy, 'askUnlessAnswered');
+    view.ask = oneAsk(yes, yes);
+    view.askTheAi({stands: false, move: true}, {move: 'move:p1:the buy shown', fingerprint: 'the buy shown', storage: undefined});
+    expect(asked).not.toHaveBeenCalled();
+    expect(itself).toHaveBeenCalledTimes(1);
+    expect(itself.calls.mostRecent().args[0]).withContext('the buy it means').toBe('the buy shown');
+    expect(buy.askAi).withContext('the way a click asks').not.toHaveBeenCalled();
+  });
+});
+
+// The owner, 2026-11-29: "AI needs to trigger automatically so that I don't have to click the button". The page asks
+// by itself a few seconds after the last change, what is out of date and no more, each thing once.
+describe('WatchlistTableComponent: the Portfolio view asks its AI by itself', () => {
+  const yes = {can: true, busy: false, why: ''};
+  const no = {can: false, busy: false, why: 'nothing to ask'};
+  function page(on: boolean) {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      imports: [WatchlistTableComponent, HttpClientTestingModule, NoopAnimationsModule],
+      providers: on ? [{provide: AUTO_ASK, useValue: true}] : [],
+    });
+    const fixture = TestBed.createComponent(WatchlistTableComponent);
+    fixture.componentRef.setInput('shows', 'portfolio');
+    fixture.detectChanges();
+    const view = fixture.componentInstance;
+    const buy = fixture.debugElement.query(By.directive(PortfolioTableComponent)).componentInstance as PortfolioTableComponent;
+    spyOn(buy, 'askAi');
+    // By itself the page asks through the table's look-first way; here the server keeps no answer, so it asks.
+    const itself = spyOn(buy, 'askUnlessAnswered').and.callFake((_?: string, told?: (step: AiStep | 'answered' | 'gone') => void) => told?.('asking'));
+    const ai = TestBed.inject(PortfolioAiService);
+    const asked = spyOn(ai, 'askAbout').and.returnValue(of('asking'));
+    const looked = spyOn(ai, 'refresh').and.returnValue(of(undefined));
+    spyOnProperty(view, 'working').and.returnValue(false);
+    // A buy that can be asked about, as "This week's buy" says it; nothing held, so no reading of holdings is wanted.
+    const offer = (key: string, can = true) => {
+      Object.assign(view, {moveShown: {buys: [{symbol: 'AAA', amount: 500}], ask: can ? yes : no, askKey: key}});
+      view['refreshAsk']();
+    };
+    return {fixture, view, buy, itself, asked, looked, offer};
+  }
+
+  it('asks nothing by itself unless the app turns it on', fakeAsync(() => {
+    const {buy, itself, asked, looked, offer} = page(false);
+    offer('p1=50|p1:AAA');
+    tick(SETTLE_MS * 3);
+    expect(buy.askAi).not.toHaveBeenCalled();
+    expect(itself).not.toHaveBeenCalled();
+    expect(asked).not.toHaveBeenCalled();
+    expect(looked).not.toHaveBeenCalled();
+  }));
+
+  it('asks about a buy once it has stood for a few seconds, and never the same buy twice', fakeAsync(() => {
+    const {view, buy, itself, looked, offer} = page(true);
+    offer('p1=50|p1:AAA');
+    tick(SETTLE_MS - 500);
+    expect(itself).withContext('not while it may still change').not.toHaveBeenCalled();
+    offer('p1=60|p1:AAA');
+    tick(SETTLE_MS - 500);
+    expect(itself).withContext('the wait starts again with every change').not.toHaveBeenCalled();
+    tick(500);
+    expect(itself).toHaveBeenCalledTimes(1);
+    // First it looked at what the server keeps: another window may have asked meanwhile.
+    expect(looked).toHaveBeenCalledTimes(1);
+    expect(buy.askAi).withContext('a click\'s way of asking is not the page\'s own').not.toHaveBeenCalled();
+    // The same buy again (the answer failed, the page was looked at again): not asked a second time by itself.
+    offer('p1=60|p1:AAA');
+    tick(SETTLE_MS * 2);
+    expect(itself).toHaveBeenCalledTimes(1);
+    expect(looked).withContext('nothing wanted: the server is not asked either').toHaveBeenCalledTimes(1);
+    // Another buy is another question.
+    offer('p1=60|p1:BBB');
+    tick(SETTLE_MS);
+    expect(itself).toHaveBeenCalledTimes(2);
+    view.ngOnDestroy();
+  }));
+
+  it('asks at most three buys a day by itself: the button asks beyond that', fakeAsync(() => {
+    const {view, buy, itself, offer} = page(true);
+    for (const key of ['a', 'b', 'c', 'd', 'e']) {
+      offer(`p1=50|p1:${key}`);
+      tick(SETTLE_MS);
+    }
+    expect(itself).toHaveBeenCalledTimes(3);
+    view.askTheAi();
+    expect(buy.askAi).withContext('a click still asks, at once').toHaveBeenCalledTimes(1);
+    view.ngOnDestroy();
+  }));
+
+  // Another window asked about this very buy since this one looked: the table takes that answer, nothing is asked,
+  // and nothing is counted against the day.
+  it('does not count a buy that turned out to be answered already', fakeAsync(() => {
+    const {view, itself, offer} = page(true);
+    itself.and.callFake((_?: string, told?: (step: AiStep | 'answered' | 'gone') => void) => told?.('answered'));
+    for (const key of ['a', 'b', 'c', 'd']) {
+      offer(`p1=50|p1:${key}`);
+      tick(SETTLE_MS);
+    }
+    expect(itself).withContext('none of them was a question that went out').toHaveBeenCalledTimes(4);
+    view.ngOnDestroy();
+  }));
+
+  // A review, 2026-11-30: a buy the AI was too busy for was counted as asked and never asked again by itself.
+  it('asks a buy again once the AI may be free, when it was busy with another question, and counts it only once it went out', fakeAsync(() => {
+    const {view, itself, offer} = page(true);
+    itself.and.callFake((_?: string, told?: (step: AiStep | 'answered' | 'gone') => void) => told?.('busy'));
+    offer('p1=50|p1:AAA');
+    tick(SETTLE_MS);
+    expect(itself).toHaveBeenCalledTimes(1);
+    expect(itself.calls.mostRecent().args[0]).withContext('the buy it means, by its fingerprint').toBe('p1=50|p1:AAA');
+    expect(localStorage.getItem(AUTO_COUNTS_KEY)).withContext('nothing went out').toBeNull();
+    tick(BUSY_RETRY_MS - 1000);
+    expect(itself).withContext('not before the AI may be free').toHaveBeenCalledTimes(1);
+    itself.and.callFake((_?: string, told?: (step: AiStep | 'answered' | 'gone') => void) => told?.('asking'));
+    tick(1000 + SETTLE_MS);
+    expect(itself).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem(AUTO_COUNTS_KEY)!).counts).toEqual({'move:p1': 1});
+    view.ngOnDestroy();
+    flush();
+  }));
+
+  // The buy shown is another one by the time its turn comes: nothing is asked in its place, and the first is not
+  // held to have been asked.
+  it('may ask a buy later that was gone when its turn came', fakeAsync(() => {
+    const {view, itself, offer} = page(true);
+    itself.and.callFake((_?: string, told?: (step: AiStep | 'answered' | 'gone') => void) => told?.('gone'));
+    offer('p1=50|p1:AAA');
+    tick(SETTLE_MS);
+    expect(itself).toHaveBeenCalledTimes(1);
+    offer('p1=50|p1:AAA');
+    tick(SETTLE_MS);
+    expect(itself).withContext('its turn comes again').toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem(AUTO_COUNTS_KEY)).toBeNull();
+    view.ngOnDestroy();
+  }));
+
+  it('does not ask while the Watchlist is the view shown, and asks once the Portfolio view is back', fakeAsync(() => {
+    const {fixture, view, itself, offer} = page(true);
+    fixture.componentRef.setInput('shows', 'watchlist');
+    fixture.detectChanges();
+    offer('p1=50|p1:AAA');
+    tick(SETTLE_MS * 2);
+    expect(itself).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('shows', 'portfolio');
+    fixture.detectChanges();
+    tick(SETTLE_MS);
+    expect(itself).toHaveBeenCalledTimes(1);
+    view.ngOnDestroy();
+    flush();
+  }));
+
+  it('asks nothing once the page is gone', fakeAsync(() => {
+    const {view, itself, looked, offer} = page(true);
+    offer('p1=50|p1:AAA');
+    view.ngOnDestroy();
+    tick(SETTLE_MS * 2);
+    expect(itself).not.toHaveBeenCalled();
+    expect(looked).not.toHaveBeenCalled();
+  }));
 });

@@ -16,6 +16,7 @@ import { DemoMaterialModule } from './demo-material-module';
 
 import { SharedModule } from './shared/shared.module';
 import { SpinnerComponent } from './shared/spinner.component';
+import { AUTO_ASK } from './watchlist/auto-ask';
 
 @NgModule({
   declarations: [
@@ -39,7 +40,9 @@ import { SpinnerComponent } from './shared/spinner.component';
     {
       provide: LocationStrategy,
       useClass: PathLocationStrategy
-    }
+    },
+    // The Portfolio view asks its AI by itself in the app (the owner, 2026-11-29); a test of a page does not.
+    { provide: AUTO_ASK, useValue: true }
   ],
   bootstrap: [AppComponent]
 })

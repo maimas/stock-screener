@@ -9,14 +9,15 @@
 <!-- The bar: which portfolio, and every setting the boxes under it work from, once (the owner, 2026-11-29: "a clean
      view of the portfolio - no noise"): its cash and limits, the loss budget of "This week's buy" and the portfolios it
      counts, and the view's one "Ask the AI". The same component as "What you own" below, its other part. -->
-<app-positions-card part="bar" [book]="book" [portfolio]="portfolio" [view]="positions"
+<app-positions-card #bar part="bar" [asksAi]="true" [book]="book" [portfolio]="portfolio" [view]="positions"
                     [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
-                    [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice === noticeInRow ? undefined : notice"
+                    [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
                     [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied"
                     [others]="moveOthers" [countWith]="portfolio.countWith ?? []" [moveBudgetPercent]="shownBudgetPercent" [ask]="ask"
                     (settings)="saveSettings($event)" (undo)="undoChange()" (selectPortfolio)="selectPortfolio($event)" (addPortfolio)="addPortfolio($event)"
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
-                    (countWithChange)="saveCountWith($event)" (moveBudget)="saveMoveSettings({id: shownId, planBudgetPercent: $event})" (askAi)="askTheAi()">
+                    (countWithChange)="saveCountWith($event)" (moveBudget)="saveMoveSettings({id: shownId, planBudgetPercent: $event})" (askAi)="askTheAi()"
+                    (exportBook)="exportBook()" (importBook)="importBook($event)">
   <!-- In the bar, of the plan: what changed since yesterday (on a day something did), and what its settings lack.
        When the plan cannot be worked out at all, that is said here, with "Try again". -->
   <app-plan-card [steps]="plan" [only]="barSteps" [record]="false" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
@@ -29,9 +30,10 @@
                     [names]="moveNames" (jump)="jumpToStock($event)"></app-portfolio-head>
 
 <!-- One box for what there is to do with the portfolio shown (the owner, 2026-11-29: "drive to action on the
-     portfolio rather than only surfacing info"): named once at its top, then "What you own" (a stock a row, each with
-     what the plan says about it; the plan's steps about holdings as lines over it) and "This week's buy" (which stocks
-     to buy, in which portfolio, how much and why; the plan's notes on buying and what it did in its test under it). -->
+     portfolio rather than only surfacing info"): named once at its top, then one table (prototype 4, layout U: "the
+     portfolio needs to clearly show positions plus sugestion and new additions if any"): what it holds, a stock a row
+     with what the plan says of it and what the AI suggests beside that; what this week's buy adds; what it leaves out.
+     The plan's notes on buying and what it did in its test stand under it. -->
 <section class="todo-box" aria-labelledby="todo-lead">
   <h2 class="todo-lead" id="todo-lead">
     <ng-container *ngIf="working || planTrouble; else said">Your portfolio</ng-container>
@@ -41,25 +43,18 @@
       <ng-template #nothingToDo>Nothing to do today</ng-template>
     </ng-template>
   </h2>
+  <!-- Of the plan's steps about holdings, the two no row can say: a stock without a price, and the price of a sell
+       order at the level set. What the plan says of each stock (sell some, your call, keep) is in its row. -->
   <app-plan-card class="own-lines" [steps]="plan" [only]="ownSteps" [record]="false" [loading]="working || !!planTrouble"
                  (open)="showStock($event)"></app-plan-card>
 
-  <!-- "What you own": what the portfolio shown holds, a stock a row, each with what the plan says about it. -->
-  <app-positions-card #own part="own" [book]="book" [portfolio]="portfolio" [view]="positions" [together]="positionsTogether" [bet]="positionsBet"
-                      [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
-                      [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
-                      [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied"
-                      [moveNotes]="moveNotes"
-                      (open)="showStock($event)" (remove)="removeFromOwn($event)" (undo)="undoChange()"
-                      (exportBook)="exportBook()" (importBook)="importBook($event)"></app-positions-card>
-
-  <!-- This week's buy: which stocks to buy, in which portfolio, how much, and why, across the portfolio shown and the
-       ones it counts (buy-move/). It keeps the Buy plan's tags, whys and controls. -->
-  <app-buy-move id="buy-move" tabindex="-1" [bare]="true" [portfolios]="movePortfolios" [fresh]="newlyMarked" [unchecked]="moveUnchecked"
-                [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="moveNames" [loading]="working" [today]="today"
-                [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan" (notes)="moveNotes = $event" (shown)="onMoveShown($event)"
-                (settings)="saveMoveSettings($event)"
-                (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-buy-move>
+  <app-portfolio-table id="buy-move" tabindex="-1" [bare]="true" [portfolios]="movePortfolios" [fresh]="newlyMarked" [unchecked]="moveUnchecked"
+                       [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="tableNames" [loading]="working && !noPrices" [today]="today"
+                       [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan"
+                       [ownView]="positions" [cashAfter]="head?.after?.cash" [log]="log" [indexNow]="indexNow" [detail]="ownDetailTemplate"
+                       [unvalued]="noPrices" [checking]="savedIn === 'checking'"
+                       (shown)="onMoveShown($event)" (settings)="saveMoveSettings($event)"
+                       (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-portfolio-table>
   <!-- Under the buy: the plan's notes on buying (cash held back, a fearful market, how many stocks), then what the plan
        did in its test, with the way to the tests. -->
   <app-plan-card class="buy-lines" [steps]="plan" [only]="buySteps" [loading]="working || !!planTrouble"
@@ -227,6 +222,20 @@
 <ng-template #detailTemplate let-row="row">
   <app-signal-detail [stock]="row" [noVerdict]="noVerdictFor(row)" [news]="newsFor(row)" [log]="log" [today]="today"
                      [back]="backFrom(symbolOf(row))" (goBack)="backToPlan()" (closeDetails)="closeStock(row)">
+    <ng-container *ngTemplateOutlet="stakeTemplate; context: {row: row}"></ng-container>
+  </app-signal-detail>
+</ng-template>
+
+<!-- The same details under a row of the Portfolio view's table: a stock held there shows what the portfolio shown
+     holds of it, with the forms that record a purchase or a sale. "Close these details" closes that row. -->
+<ng-template #ownDetailTemplate let-row="row">
+  <app-signal-detail [stock]="row" [noVerdict]="noVerdictFor(row)" [news]="newsFor(row)" [log]="log" [today]="today"
+                     (closeDetails)="closeInTable(row)">
+    <ng-container *ngTemplateOutlet="stakeTemplate; context: {row: row}"></ng-container>
+  </app-signal-detail>
+</ng-template>
+
+<ng-template #stakeTemplate let-row="row">
     <!-- The reader's stake in the stock: what the shown portfolio holds of it, and only for a stock that is held.
          The owner had the rest removed: first the parts that had nothing to say ("No size: it is not marked DIP
          BUY.", "Not in this portfolio." and the button "Enter what you hold": "I don't need it there"), then "Where
@@ -254,7 +263,6 @@
                         (save)="savePosition($event, stake.id)" (remove)="removePosition($event, stake.id)"
                         (trade)="recordTrade($event, false, stake.id)">
     </app-position-panel>
-  </app-signal-detail>
 </ng-template>
 
 <!-- In the table at the top only: which of the reader's lists the stock is in. A long name is cut with its end

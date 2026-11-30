@@ -8,7 +8,7 @@
  */
 import type {Stock} from '../../api/microsoft-money.service';
 import {money} from '../buy-plan/buy-plan';
-import {factsFor, FactsContext, shortDay, viewFailureText} from '../claude-view';
+import {factsFor, FactsContext, localDay, shortDay, viewFailureText} from '../claude-view';
 import {budgetOf} from './move';
 import type {Move, MoveAmount, MoveInput} from './move';
 
@@ -155,11 +155,20 @@ const WAITING: Record<AiStep | 'none', [string, boolean]> = {
 export function aiLineOf(ai: AiMove | undefined, step: AiStep | undefined, reason?: string): AiLine {
   if (ai && step !== 'asking') {
     const risks = ai.watch.length ? ` What could go wrong: ${ai.watch.join(' ')}` : '';
-    return {text: `${ai.idea}${risks}`, tip: AI_TIP, sources: ai.sources, canAsk: false, asked: `Asked ${shortDay(ai.asked.slice(0, 10))}`};
+    return {text: `${ai.idea}${risks}`, tip: AI_TIP, sources: ai.sources, canAsk: false, asked: `Asked ${shortDay(askedDay(ai.asked))}`};
   }
   const [waiting, canAsk] = WAITING[step ?? 'none'];
   const text = step === 'failed' && reason ? viewFailureText(reason) : waiting;
   return {text, tip: AI_TIP, sources: [], canAsk};
+}
+
+/**
+ * The day an answer was asked, on this computer's calendar: the first ten characters of its time are the day in
+ * London, which is tomorrow's for an evening here (the head said "Asked Nov 30" beside a table that said Nov 29).
+ */
+function askedDay(asked: string): string {
+  const when = new Date(asked);
+  return isNaN(when.getTime()) ? asked.slice(0, 10) : localDay(when);
 }
 
 /** The move not in use, in one line beside the one in use: "The engine's split: buy $5,100 in A and B · keep $2,400 as cash". */

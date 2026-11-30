@@ -24,9 +24,9 @@ mat-card-content {
   color: var(--ink);
 }
 
-// What the AI says has a colour of its own, the muted violet of "Could add": its reading, its column, its button.
+// What the AI says is in the page's ink (the owner chose "Ink" over the muted violet it had, 2026-11-29): its button here.
 :host {
-  --ai-ink: #6b4fa0;
+  --ai-ink: var(--ink);
 }
 
 // Today for the portfolio chosen. In a box too narrow for columns, one under the other in the order they are read:

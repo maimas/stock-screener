@@ -13,7 +13,7 @@ import {ProjectionRangeCellComponent} from "./cells/projection-range/projection-
 import {AnalystRecommendationCellComponent} from "./cells/analyst-recommendation/analyst-recommendation-cell.component";
 import {OwnershipCellComponent} from "./cells/ownership/ownership-cell.component";
 import {SectorDistributionWidgetComponent} from "./sector-distribution-widget/sector-distribution-widget.component";
-import {NgForOf, NgIf, NgSwitch, NgSwitchCase, NgSwitchDefault} from "@angular/common";
+import {NgForOf, NgIf, NgSwitch, NgSwitchCase, NgSwitchDefault, NgTemplateOutlet} from "@angular/common";
 import {MatButtonModule} from "@angular/material/button";
 import {MatButtonToggleModule} from "@angular/material/button-toggle";
 import {MatTooltipModule} from "@angular/material/tooltip";
@@ -96,7 +96,13 @@ import {
 import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
-import {BuyMoveComponent, MoveSettings, MoveShown} from "./buy-move/buy-move.component";
+import {MoveSettings, MoveShown} from "./buy-move/buy-move.component";
+import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
+import {
+  AUTO_ASK, autoAskOf, AutoKind, BUSY_RETRY_MS, counted, loadCounts, MOST_BUSY_RETRIES, moveKeyOf, saveCounts, SETTLE_MS, standsKeyOf, stepsAskedOf,
+} from "./auto-ask";
+import {MOST_HOLDINGS, newestReading, planSent, readingIsOld} from "./portfolio-ai";
+import {holdingPlans} from "./plan";
 import {HeadAi, PortfolioHeadComponent} from "./portfolio-head/portfolio-head.component";
 import {headOf, HeadView, notesOf} from "./portfolio-head/head-view";
 import {AskState, NOT_ASKABLE, oneAsk, OneAsk} from "./one-ask";
@@ -128,6 +134,16 @@ const PANE_STORAGE_KEY = 'watchlist.candidates';
 const UNDO_MS = 30_000;
 /** A holding as a stock's details show it: in which portfolio, and what that portfolio's forms need. */
 type Stake = { id: string, name: string, row: PositionRow, budget?: number, cash?: number, keep?: number };
+/**
+ * What the page asked the view's AI by itself: which reading of the holdings and which buy (their keys in what it
+ * already asked, and the buy's fingerprint), and where the day's count is kept.
+ */
+type AskedItself = { stands?: string, move?: string, fingerprint?: string, storage: Storage | undefined };
+/**
+ * One "Ask the AI", by a click or by the page itself: the portfolio it is about (an answer never starts a question
+ * about another one), whether the buy's AI follows the holdings' answer, and whether the server took the question.
+ */
+type AskRun = { portfolio: string, thenMove: boolean, taken: boolean, itself?: AskedItself };
 
 /** The link in a stock's details that returns to the portfolio's view, whose first box is "Your plan today". */
 const BACK_TO_PLAN = 'Back to your plan';
@@ -171,6 +187,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     NgSwitch,
     NgSwitchCase,
     NgSwitchDefault,
+    NgTemplateOutlet,
     SignalCellComponent,
     TestedChecksCellComponent,
     SignalDetailComponent,
@@ -180,7 +197,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanCardComponent,
     PlanEvidenceComponent,
     DipCandidatesComponent,
-    BuyMoveComponent,
+    PortfolioTableComponent,
     PortfolioHeadComponent,
     EarningsDateCellComponent,
     DebtEquityCellComponent,
@@ -476,8 +493,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   moveUnchecked: string[] = [];
   /** What each of those portfolios holds, by its id: a purchase of a stock held is added to it. */
   movePositions: Record<string, Record<string, Position>> = {};
-  /** Where "This week's buy" and the plan disagree on a stock held: what the move does with it, for its row. */
-  moveNotes: Record<string, { text: string, tip: string }> = {};
+  /** The names of the companies in the view's table, by symbol: the stocks held and the ones the buy could add. */
+  tableNames: Record<string, string> = {};
   /** The head of the Portfolio view: the shown portfolio today and after the steps, its risks; none while it is worth nothing. */
   head?: HeadView;
   /** What the AI concluded about the buy, for the head; none until it was asked. */
@@ -486,15 +503,25 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   private moveShown: MoveShown = {buys: [], ask: NOT_ASKABLE};
   /** The view's one "Ask the AI", in the bar: what a click asks (the buy, the holdings, or both, one after the other). */
   ask: OneAsk = oneAsk(NOT_ASKABLE, NOT_ASKABLE);
-  /** The notice of a removal asked about in a row of "What you own": it stands in that row, so the bar does not repeat it. */
-  noticeInRow?: BookNotice;
-  /** The buy's AI is asked once the holdings' AI has answered: the reader takes one question at a time. */
-  private thenAskMove = false;
+  /**
+   * The question the page has out about the holdings, and what follows its answer: the buy's AI is asked once the
+   * holdings' AI has answered (the reader takes one question at a time), about the same portfolio and in the same
+   * way (by a click, or by itself). None while nothing of the page's own is out.
+   */
+  private run?: AskRun;
   private standsBusy = false;
   private readonly portfolioAi = inject(PortfolioAiService);
   private aiWatch?: Subscription;
-  @ViewChild(BuyMoveComponent) private buyMove?: BuyMoveComponent;
-  @ViewChild('own') private ownCard?: PositionsCardComponent;
+  /**
+   * The page asks the view's AI by itself (the owner, 2026-11-29: "AI needs to trigger automatically so that I don't
+   * have to click the button"): auto-ask.ts says when. What it asked since it was opened is not asked again by itself.
+   */
+  private readonly asksItself = inject(AUTO_ASK);
+  private readonly askedItself = new Set<string>();
+  private readonly busyLooks = new Map<string, number>();
+  private askTimer?: ReturnType<typeof setTimeout>;
+  private gone = false;
+  @ViewChild(PortfolioTableComponent) private buyMove?: PortfolioTableComponent;
   /** "Find a stock", above the lists: every stock in the lists, what is typed, and what is said when nothing fits. */
   findable: Findable[] = [];
   findText = '';
@@ -507,7 +534,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   private casesCache = new WeakMap<Stock, TestedCases | null>();
   /** Every stock of the page by symbol, a new map with each load: the Portfolio view's two boxes read it for their own AI. */
   stocksBySymbol = new Map<string, Stock>();
-  private indexNow?: number;
+  indexNow?: number;
   /** One year of S&P 500 closes, to compare each position with the index since it was bought. */
   private indexHistory?: ChartSeries;
 
@@ -597,6 +624,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       this.loadStoredBook();
       this.loadStoredLists();
       this.loadStoredLog();
+      this.considerAsking();
     }
   }
 
@@ -647,10 +675,14 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     } else {
       window.scrollTo({top: 0});
     }
+    // The Portfolio view came into sight: its AI is asked now if it was waiting for that.
+    this.considerAsking();
   }
 
   /** The top bar outlives the page: a page that is gone must not answer its "Reload prices" any more. */
   ngOnDestroy(): void {
+    this.gone = true;
+    clearTimeout(this.askTimer);
     this.reloads.unsubscribe();
     this.aiWatch?.unsubscribe();
   }
@@ -1704,6 +1736,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       return found ? [[symbol, found] as const] : [];
     }));
     this.moveNames = Object.fromEntries([...moveSymbols].map(symbol => [symbol, companyName(this.stocksBySymbol.get(symbol))]));
+    this.tableNames = {...this.moveNames, ...Object.fromEntries(this.positions.rows.map(row => [row.symbol, companyName(this.stocksBySymbol.get(row.symbol))]))};
     this.moveUnchecked = shown.unchecked;
     this.newlyMarked = new Set(this.opportunities.filter(it => it.isNew).map(it => it.symbol));
     this.refreshHead();
@@ -1730,48 +1763,206 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const id = activeOf(this.book).id;
     const holds = this.positions.rows.length > 0;
     const stands: AskState = {
-      can: holds && this.portfolioAi.canAsk(id), busy: this.standsBusy || this.thenAskMove,
+      can: holds && this.portfolioAi.canAsk(id), busy: this.standsBusy || !!this.run?.thenMove,
       why: holds ? '' : 'this portfolio holds nothing',
     };
-    this.ask = oneAsk(this.moveShown.ask, stands);
+    this.ask = oneAsk(this.moveShown.ask, stands, this.asksItself);
+    this.considerAsking();
   }
 
   /**
    * "Ask the AI": the holdings first (under a minute), then the buy (minutes). One after the other, because the
-   * reader on this computer answers one question at a time.
+   * reader on this computer answers one question at a time. `only` and `itself`: the page asking by itself asks what
+   * is out of date and no more; a click asks whatever can be asked.
    */
-  askTheAi(): void {
-    const {move, stands} = this.ask;
-    if (stands && this.ownCard) {
-      this.thenAskMove = move;
+  askTheAi(only?: { stands: boolean, move: boolean }, itself?: AskedItself): void {
+    const move = this.ask.move && (only?.move ?? true), stands = this.ask.stands && (only?.stands ?? true);
+    const run: AskRun = {portfolio: activeOf(this.book).id, thenMove: stands && move, taken: false, ...(itself ? {itself} : {})};
+    if (stands) {
+      this.run = run;
       this.standsBusy = true;
-      this.ownCard.askAboutPortfolio();
+      // Not taken: the AI is busy with another question, is not set up here, or the question was refused.
+      const notTaken = (step: string) => {
+        this.standsBusy = false;
+        if (this.run === run) {
+          this.run = undefined;
+        }
+        if (run.thenMove && step === 'failed') {
+          this.askMove(run);
+        }
+        this.refreshAsk();
+      };
+      this.portfolioAi.askAbout(run.portfolio).subscribe({
+        next: step => {
+          this.toldItself(run, 'stands', step);
+          if (step === 'asking') {
+            run.taken = true;   // `onPortfolioAi` follows it from here, and asks about the buy once it has answered
+          } else {
+            notTaken(step);
+          }
+        },
+        // What is sent could not be put together (the prices of the day failed to load): the button is free again.
+        error: () => notTaken('not-asked'),
+      });
     } else if (move) {
-      this.buyMove?.askAi();
+      this.askMove(run);
     }
     this.refreshAsk();
+  }
+
+  /**
+   * The buy's AI, about the portfolio the question was started for: another portfolio shown by now is not asked in
+   * its place. By a click it is asked at once; by itself the table first looks at what the server keeps for this buy
+   * (another window may have asked meanwhile), and asks only when there is no answer and none under way.
+   */
+  private askMove(run: AskRun): void {
+    const shown = activeOf(this.book).id === run.portfolio ? this.buyMove : undefined;
+    if (!run.itself) {
+      shown?.askAi();
+    } else if (shown) {
+      shown.askUnlessAnswered(run.itself.fingerprint, step => this.toldItself(run, 'move', step));
+    } else {
+      this.toldItself(run, 'move', 'gone');
+    }
   }
 
   /** The AI on the holdings started or stopped answering: the button follows, and the buy's AI is asked once it is free. */
   private onPortfolioAi(asking: boolean): void {
     const was = this.standsBusy;
     this.standsBusy = asking;
-    if (was && !asking && this.thenAskMove) {
-      this.thenAskMove = false;
-      this.buyMove?.askAi();
+    const run = this.run;
+    if (was && !asking && run?.taken) {
+      this.run = undefined;
+      if (run.thenMove) {
+        this.askMove(run);
+      }
     }
+    this.refreshHead();
     this.refreshAsk();
   }
 
-  /** A holding removed by its row's button: its notice, with Undo, stands in that row. */
-  removeFromOwn(symbol: string): void {
-    this.removePosition(symbol);
-    this.noticeInRow = this.notice;
+  // ---- the page asks by itself ----
+
+  /** Looks, a few seconds after the last change, whether the view's AI should be asked without a click. */
+  private considerAsking(): void {
+    if (!this.asksItself || this.gone) {
+      return;
+    }
+    clearTimeout(this.askTimer);
+    this.askTimer = setTimeout(() => this.askByItself(), SETTLE_MS);
+  }
+
+  /** Which reading of what is held, and which buy, the page would ask about now. */
+  private wantedNow(): { stands?: string, move?: string } {
+    const id = activeOf(this.book).id;
+    // The stocks the AI would be told of: the ones with a price whose figures the page has, as many as the server
+    // takes. A reading of exactly these is of what is held now (a stock without a price never is in a reading).
+    const held = this.positions.rows.filter(row => row.view.value !== undefined && row.view.value > 0 && this.stocksBySymbol.has(row.symbol))
+      .map(row => row.symbol).slice(0, MOST_HOLDINGS);
+    const plans = holdingPlans(this.plan);
+    const reading = newestReading(this.portfolioAi.state$.value, id);
+    const stands = standsKeyOf({
+      portfolio: id, today: this.today, held, steps: stepsAskedOf(held, symbol => planSent(plans.get(symbol))),
+      ...(reading ? {reading, readingDay: localDay(new Date(reading.asked))} : {}),
+    });
+    const move = moveKeyOf(id, this.moveShown.askKey);
+    return {...(stands ? {stands} : {}), ...(move ? {move} : {})};
+  }
+
+  /** What `autoAskOf` says of the page as it is now, with the keys of what is wanted. */
+  private askableNow(): { now: { stands: boolean, move: boolean }, wanted: { stands?: string, move?: string }, id: string, storage: Storage | undefined } {
+    const id = activeOf(this.book).id;
+    const wanted = this.wantedNow();
+    const storage = typeof localStorage === 'undefined' ? undefined : localStorage;
+    const now = autoAskOf({
+      on: this.asksItself, inSight: this.shows === 'portfolio' && document.visibilityState === 'visible',
+      ready: !this.working && !this.planTrouble && !this.noPrices, ask: this.ask, portfolio: id,
+      ...(wanted.stands ? {standsKey: wanted.stands} : {}), ...(wanted.move ? {moveKey: wanted.move} : {}),
+      tried: this.askedItself, counts: loadCounts(storage), today: this.today,
+    });
+    return {now, wanted, id, storage};
+  }
+
+  private askByItself(): void {
+    if (this.gone) {
+      return;
+    }
+    const first = this.askableNow().now;
+    if (!first.stands && !first.move) {
+      return;
+    }
+    // What the server keeps may be newer than what this window knows (another window asked meanwhile): looked at
+    // again first, and what is still wanted after that is asked.
+    this.portfolioAi.refresh().subscribe(() => {
+      if (this.gone) {
+        return;
+      }
+      const {now, wanted, id, storage} = this.askableNow();
+      if (!now.stands && !now.move) {
+        return;
+      }
+      if (now.stands) {
+        this.askedItself.add(wanted.stands!);
+      }
+      if (now.move) {
+        this.askedItself.add(wanted.move!);
+      }
+      this.askTheAi(now, {
+        ...(now.stands ? {stands: wanted.stands!} : {}),
+        ...(now.move ? {move: wanted.move!, fingerprint: this.moveShown.askKey!} : {}),
+        storage,
+      });
+    });
+  }
+
+  /**
+   * How a question the page asked by itself went. One that went out counts toward the day's few. One the AI was too
+   * busy for is asked again once it may be free, a few times at most; one that was never asked (the answer was there
+   * already, the buy or the portfolio shown is another by now) is not counted, and may be asked in its turn.
+   */
+  private toldItself(run: AskRun, kind: AutoKind, step: string): void {
+    const itself = run.itself;
+    const key = kind === 'stands' ? itself?.stands : itself?.move;
+    if (!itself || !key) {
+      return;
+    }
+    // The buy that waited for the holdings' answer is not asked when that question was not taken: it waits with it.
+    const waiting = kind === 'stands' && run.thenMove && step !== 'asking' && step !== 'failed' ? itself.move : undefined;
+    if (step === 'asking') {
+      saveCounts(itself.storage, counted(loadCounts(itself.storage), this.today, kind, run.portfolio));
+    } else if (step === 'busy') {
+      const looks = (this.busyLooks.get(key) ?? 0) + 1;
+      this.busyLooks.set(key, looks);
+      if (looks <= MOST_BUSY_RETRIES) {
+        setTimeout(() => {
+          this.askedItself.delete(key);
+          if (waiting) {
+            this.askedItself.delete(waiting);
+          }
+          this.considerAsking();
+        }, BUSY_RETRY_MS);
+      }
+    } else if (step === 'gone') {
+      this.askedItself.delete(key);
+    } else if (waiting) {
+      this.askedItself.delete(waiting);
+    }
+  }
+
+  /** "Close these details" under a row of the Portfolio view's table. */
+  closeInTable(stock: Stock): void {
+    this.buyMove?.closeRow(this.symbolOf(stock));
   }
 
   /** The plan's lines by where the view places them: what the settings lack, the steps about holdings, the notes on buying. */
   readonly barSteps: StepKind[] = ['news', 'setup'];
-  readonly ownSteps: StepKind[] = ['missing', 'trim', 'review', 'level', 'order'];
+  /**
+   * Over the table, of the steps about holdings: the two no row can say (a stock without a price; the price of a sell
+   * order at the level set). SELL SOME, YOUR CALL and YOUR LEVEL are said in each stock's own row of the table.
+   */
+  readonly ownSteps: StepKind[] = ['missing', 'order'];
+  /** The steps about holdings that the head of the box counts when they ask for something. */
+  private readonly holdingSteps: StepKind[] = ['missing', 'trim', 'review', 'level', 'order'];
   readonly buySteps: StepKind[] = ['reserve', 'timing', 'spread'];
 
   /**
@@ -1784,13 +1975,16 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       return [];
     }
     const stocks = (n: number) => `${n} ${n === 1 ? 'stock' : 'stocks'}`;
-    const parts = this.plan.filter(step => asks(step) && this.ownSteps.includes(step.kind))
+    const parts = this.plan.filter(step => asks(step) && this.holdingSteps.includes(step.kind))
       .map(step => ({verb: step.verb, kind: step.kind as string, count: stocks(step.items.length)}));
     const buys = this.moveShown.buys.length;
-    return buys > 0 ? [...parts, {verb: 'BUY', kind: 'buy', count: stocks(buys)}] : parts;
+    // What the buy buys in the other portfolios counted is in the table too, so it is named here: "Nothing to do
+    // today" stood over five stocks to buy in another portfolio.
+    const elsewhere = (this.moveShown.elsewhere ?? []).map(it => ({verb: 'BUY', kind: 'buy', count: `${stocks(it.count)} in ${it.name}`}));
+    return [...parts, ...(buys > 0 ? [{verb: 'BUY', kind: 'buy', count: stocks(buys)}] : []), ...elsewhere];
   }
 
-  readonly byVerb = (_: number, part: { verb: string }) => part.verb;
+  readonly byVerb = (_: number, part: { verb: string, count: string }) => `${part.verb} ${part.count}`;
 
   /** The loss budget for this purchase of the portfolio shown, as the bar's field shows it. */
   get shownBudgetPercent(): number | undefined {
@@ -1801,7 +1995,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** The head: the shown portfolio as it is and after what the plan says to sell down and the move buys, with its risks. */
   private refreshHead(): void {
     const sizing = this.sizing;
-    this.headAi = this.moveShown.ai;
+    this.headAi = this.aiConcluded();
     if (!sizing) {
       this.head = undefined;
       return;
@@ -1818,16 +2012,33 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     });
     this.head = headOf({
       holdings: sizing.holdings, cash: this.portfolio.cash ?? 0, limitPercent: sizing.limitPercent,
-      buys: this.moveShown.buys, ...(this.moveShown.budget !== undefined ? {budget: this.moveShown.budget} : {}), tied: this.tied,
+      buys: this.moveShown.buys, ...(this.moveShown.budget !== undefined ? {budget: this.moveShown.budget} : {}),
+      ...(this.moveShown.bad !== undefined ? {bad: this.moveShown.bad} : {}), tied: this.tied,
+      ...(this.positions.rows.some(row => row.view.value === undefined) ? {unpriced: true} : {}),
       notes: notesOf({steps: this.plan, held, resultsIn, beyondTests}),
     });
   }
 
-  /** A chip of the head was chosen: its stock's row, in "What you own" or in "This week's buy", comes into view with the keyboard on it. */
+  /**
+   * What the view's AI concluded, for the head: of what is held (while that reading is of the stocks held now), then of
+   * this week's buy, or where that question stands.
+   */
+  private aiConcluded(): HeadAi | undefined {
+    const reading = newestReading(this.portfolioAi.state$.value, activeOf(this.book).id);
+    const stands = reading && !readingIsOld(reading, this.positions.rows.map(row => row.symbol)) ? reading.stands.why : '';
+    const move = this.moveShown.ai;
+    if (!stands) {
+      return move;
+    }
+    return {
+      text: [stands, move?.text].filter(Boolean).join(' '), ...(move?.asked ? {asked: move.asked} : {}),
+      sources: [...(move?.sources ?? []), ...reading!.sources].slice(0, 4),
+    };
+  }
+
+  /** A chip of the head was chosen: its stock's row in the view's table comes into view with the keyboard on it. */
   jumpToStock(symbol: string): void {
-    const label = `Open details for ${symbol}`;
-    const buttons = Array.from(document.querySelectorAll<HTMLElement>('app-positions-card button.symbol, app-buy-move button.symbol'));
-    const found = buttons.find(it => it.getAttribute('aria-label') === label || it.textContent?.trim() === symbol);
+    const found = document.querySelector<HTMLElement>(`app-portfolio-table button.toggle[data-symbol="${symbol}"]`);
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     found?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'center'});
     found?.focus({preventScroll: true});

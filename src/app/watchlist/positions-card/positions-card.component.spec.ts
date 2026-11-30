@@ -2,7 +2,7 @@ import {Component} from "@angular/core";
 import {fakeAsync, flush, TestBed, tick} from "@angular/core/testing";
 import {By} from "@angular/platform-browser";
 import {MatTooltip} from "@angular/material/tooltip";
-import {BookNotice, PortfolioSettings, PositionsCardComponent} from "./positions-card.component";
+import {BookNotice, PortfolioSettings, PositionsCardComponent, SavedIn} from "./positions-card.component";
 import {SortColumn} from "../position-sort";
 import {PortfolioBook} from "../portfolio-book";
 import {PositionRow, Reserve} from "../portfolio-view";
@@ -1646,8 +1646,8 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
   };
 
   // The button goes while the AI reads ("asking"), and the keyboard's place went with it, to the top of the page. It
-  // stays in the part that answers, on its heading; what the AI says there is in its own colour, the dark gold of the
-  // star in "Could add".
+  // stays in the part that answers, on its heading; what the AI says there is in the page's ink (the owner chose "Ink"
+  // over the muted violet it had, 2026-11-29), told apart by its tag and its "AI" cap, not by a hue.
   it('keeps the keyboard on the AI\'s part when its button is pressed, and sets its heading in the AI\'s colour', () => {
     const t = shown(new Map());
     t.ai.offer('p2', () => of({portfolio: 'p2', holdings: [], candidates: [], cashShare: 5}));
@@ -1659,7 +1659,7 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     t.fixture.detectChanges();
     const heading = t.el.querySelector<HTMLElement>('.ai-stands h3')!;
     expect(document.activeElement).toBe(heading);
-    expect(getComputedStyle(heading).color).toBe('rgb(107, 79, 160)');
+    expect(getComputedStyle(heading).color).toBe('rgb(31, 42, 48)');
     // Five reviews found the wait of minutes one still sentence: a dot pulses before it (still where the reader
     // asked for less motion).
     const asking = t.el.querySelector<HTMLElement>('.ai-stands .ai-asking')!;
@@ -1799,13 +1799,17 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
   standalone: true,
   imports: [PositionsCardComponent],
   template: `
-    <app-positions-card [part]="part" [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="[]" [toDo]="{}"
-                        [savedIn]="'database'" [notice]="notice" [others]="others" [countWith]="countWith"
+    <app-positions-card [part]="part" [asksAi]="asksAi" [stocks]="stocks" [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="plan" [toDo]="{}"
+                        [savedIn]="savedIn" [notice]="notice" [others]="others" [countWith]="countWith"
                         [moveBudgetPercent]="budget" [ask]="ask" (countWithChange)="counted.push($event)"
                         (moveBudget)="budgets.push($event)" (askAi)="asks = asks + 1"></app-positions-card>`,
 })
 class PageWithAPart {
   part: 'bar' | 'own' = 'bar';
+  asksAi = false;
+  stocks = new Map<string, Stock>();
+  plan: PlanStep[] = [];
+  savedIn: SavedIn = 'database';
   book: PortfolioBook = {v: 2, active: 'p2', portfolios: [{v: 1, id: 'p1', name: 'Brokerage', positions: {}}, {v: 1, id: 'p2', name: 'Retirement', positions: {}}]};
   card = cardWith([row('AMD'), row('AMZN', {marked: false})], {cash: 500});
   notice?: BookNotice;
@@ -1850,6 +1854,41 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     expect(el.querySelector('table')).not.toBeNull();
     expect(el.querySelector('.settings')).toBeNull();
     expect(el.querySelector('.names')).toBeNull();
+  });
+
+  // "What you own" is a part of the view's one table now (prototype 4, 2026-11-29): the bar is the one placement of
+  // this box, and it offers the AI the question about the portfolio shown when the page tells it to.
+  it('the bar offers the question about the portfolio when told to, with the plan\'s step on each stock held', () => {
+    const ai = TestBed.inject(PortfolioAiService);
+    const {page, fixture} = placed(it => it.stocks = new Map([['AMD', makeStock({symbol: 'AMD'})], ['AMZN', makeStock({symbol: 'AMZN'})]]));
+    expect(ai.canAsk('p2')).withContext('not unless it is told to').toBeFalse();
+    page.asksAi = true;
+    page.plan = [
+      {kind: 'review', verb: 'YOUR CALL', text: 'Keep or sell: your call.', why: 'Why.', items: [{symbol: 'AMD'}]},
+      {kind: 'hold', verb: 'KEEP', text: 'Keep it.', why: 'Why.', items: [{symbol: 'AMZN'}]},
+    ];
+    fixture.detectChanges();
+    expect(ai.canAsk('p2')).toBeTrue();
+    ai.askAbout('p2').subscribe();
+    const http = TestBed.inject(HttpTestingController);
+    http.match(req => !req.url.endsWith('/stands')).forEach(req => req.flush({}));
+    const sent = http.expectOne('/claude/portfolio/stands');
+    expect(sent.request.body.portfolio).toBe('p2');
+    expect((sent.request.body.holdings as { symbol: string, plan?: string }[]).map(h => [h.symbol, h.plan])).toEqual([['AMD', 'YOUR CALL'], ['AMZN', 'KEEP']]);
+    expect(JSON.stringify(sent.request.body)).withContext('never the portfolio\'s name').not.toContain('Retirement');
+    sent.flush({store: 'watchlist', state: 'asking'}, {status: 202, statusText: 'Accepted'});
+    fixture.destroy();
+    expect(ai.canAsk('p2')).withContext('withdrawn with the bar').toBeFalse();
+  });
+
+  it('the bar has "Export" and "Import" among its links, and says where the portfolios are kept only when that is not the database', () => {
+    const {el, page, fixture} = placed();
+    const links = Array.from(el.querySelectorAll('.manage .link-button')).map(it => it.textContent?.trim());
+    expect(links).toEqual(['New portfolio', 'Rename', 'Delete', 'Export', 'Import']);
+    expect(el.querySelector('.bar-saved')).withContext('saved in the database: nothing to warn of').toBeNull();
+    page.savedIn = 'browser';
+    fixture.detectChanges();
+    expect(el.querySelector('.bar-saved')?.textContent).toContain('Saved in this browser only');
   });
 
   it('the bar hands on the loss budget for this purchase, and keeps what was there when it is not above 0', () => {

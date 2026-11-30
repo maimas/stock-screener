@@ -1,0 +1,378 @@
+<!-- The one table of the Portfolio view: what the portfolio holds, what this week's buy adds, what it leaves out. -->
+<mat-card class="ptable" [class.bare]="bare" aria-labelledby="ptable-title">
+  <mat-card-content>
+    <h3 class="visually-hidden" id="ptable-title">Your positions and this week's buy</h3>
+    <p class="empty waiting" *ngIf="loading" aria-busy="true">Working it out from today's prices.</p>
+
+    <ng-container *ngIf="!loading && table as t">
+      <ng-container *ngIf="t.sections.length; else nothingHere">
+        <!-- Over the table: what to point out in it, and where the view's AI stands. -->
+        <div class="tools">
+          <span class="tools-label" id="point-out">Point out</span>
+          <span class="chips" role="group" aria-labelledby="point-out">
+            <button type="button" class="fchip" *ngFor="let f of t.filters; trackBy: byKey" [class.on]="filter === f.key" [disabled]="!f.count"
+                    [attr.aria-pressed]="filter === f.key" [attr.data-filter]="f.key" (click)="pointOut(f.key)" [matTooltip]="f.tip"
+                    matTooltipClass="multiline-tooltip">{{ f.label }} <b>{{ f.count }}</b></button>
+          </span>
+          <button type="button" class="link" *ngIf="filter" (click)="pointOut(undefined)">show all</button>
+          <span class="grow"></span>
+          <span class="ai-status" *ngIf="aiStatus as status" role="status" [attr.aria-busy]="status.busy"><span class="ai-cap"
+            [matTooltip]="tagHelp['AI']">AI</span>&ngsp;<span class="dots" *ngIf="status.busy" aria-hidden="true"></span>{{ status.text }}</span>
+          <button type="button" class="link plan-order" *ngIf="tableOrders.length" (click)="planOrder()">back to the plan's order</button>
+        </div>
+
+        <!-- What the buy says before its rows: why it buys nothing, the move not in use, what the amounts break. -->
+        <ul class="buy-lines" *ngIf="view as v">
+          <li class="nothing" *ngIf="v.nothing" role="status"><span class="who">This week's buy</span>&ngsp;{{ v.nothing }}</li>
+          <li class="other" data-key="other" *ngIf="other as o">
+            <span class="line" tabindex="0" [matTooltip]="o.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ o.text }}</span>&ngsp;
+            <span class="tag" [attr.data-tag]="o.tag" [matTooltip]="tagHelp[o.tag]">{{ o.tag }}</span>&ngsp;
+            <button type="button" class="use link" (click)="useMove(o.use)">{{ o.use === 'ai' ? 'Use the AI\'s amounts' : 'Back to the engine\'s split' }}</button>
+          </li>
+          <li class="own" *ngIf="own" role="status">The amounts are yours now: the engine re-checks them and changes none.
+            <button type="button" class="link" (click)="backToMove()">{{ backTo }}</button></li>
+          <li class="flag" role="alert" *ngFor="let f of v.flags">{{ f }}</li>
+          <li class="left-by-you" *ngFor="let s of leaveOut" role="status">You left out <span [matTooltip]="nameOf(s)">{{ s }}</span>: the buy is
+            shared out again without it.
+            <button type="button" class="link" (click)="putBack(s)" [attr.data-symbol]="s" [attr.aria-label]="'Put ' + s + ' back into this week\'s buy'">Put back</button></li>
+        </ul>
+        <p class="needs-cash" *ngIf="!view && left.length > 0">{{ needsCashLead }}</p>
+
+        <div class="table-scroll">
+          <a class="skip-over" href="" (click)="skipRows($event)">Skip the table</a>
+          <table class="rows lines">
+            <caption class="visually-hidden">What this portfolio holds, what this week's buy adds to it and what it leaves out: a stock a row,
+              with its position, its risk, what the Watchlist says of it, what the plan says to do and what the AI suggests</caption>
+            <thead>
+            <!-- What each run of columns is about. -->
+            <tr class="bands" aria-hidden="true">
+              <th [attr.colspan]="6 + (t.hasGroups ? 1 : 0)">Your position</th>
+              <th colspan="2" class="band">Risk</th>
+              <th colspan="3" class="band">From the Watchlist</th>
+              <th [attr.colspan]="2 + (showAi ? 1 : 0)" class="band">What to do</th>
+              <th></th>
+            </tr>
+            <tr class="cols">
+              <th scope="col" [attr.aria-sort]="ariaOf('symbol')" [attr.data-order]="wayIn('symbol')"><button type="button" class="sort-head up" (click)="orderBy('symbol', $event)">Stock<app-order-place [orders]="tableOrders" column="symbol"></app-order-place></button></th>
+              <th scope="col" *ngIf="t.hasGroups" [attr.aria-sort]="ariaOf('group')" [attr.data-order]="wayIn('group')"><button type="button" class="sort-head up" (click)="orderBy('group', $event)" [matTooltip]="groupHelp" matTooltipClass="multiline-tooltip">Group<app-order-place [orders]="tableOrders" column="group"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('value')" [attr.data-order]="wayIn('value')"><button type="button" class="sort-head" (click)="orderBy('value', $event)" matTooltip="What your shares are worth at today's price; for a stock to add, the dollars to buy.">Value<app-order-place [orders]="tableOrders" column="value"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('percent')" [attr.data-order]="wayIn('percent')"><button type="button" class="sort-head" (click)="orderBy('percent', $event)" matTooltip="How much of this portfolio is in the stock; for a stock to add, after the purchase.">% of total<app-order-place [orders]="tableOrders" column="percent"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('result')" [attr.data-order]="wayIn('result')"><button type="button" class="sort-head" (click)="orderBy('result', $event)" matTooltip="Since you bought it, as a part of what you paid. For a stock you do not hold: since the Watchlist marked it DIP BUY." matTooltipClass="multiline-tooltip">Result<app-order-place [orders]="tableOrders" column="result"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('market')" [attr.data-order]="wayIn('market')"><button type="button" class="sort-head" (click)="orderBy('market', $event)" matTooltip="What the market (the S&P 500, an index of 500 large US companies) did over the same time." matTooltipClass="multiline-tooltip">The market<app-order-place [orders]="tableOrders" column="market"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('versus')" [attr.data-order]="wayIn('versus')"><button type="button" class="sort-head" (click)="orderBy('versus', $event)" matTooltip="Against the market: its result less the market's over the same time. +31% against +12% is +19%." matTooltipClass="multiline-tooltip">Against it<app-order-place [orders]="tableOrders" column="versus"></app-order-place></button></th>
+              <th scope="col" class="num band" [attr.aria-sort]="ariaOf('bad')" [attr.data-order]="wayIn('bad')"><button type="button" class="sort-head" (click)="orderBy('bad', $event)" matTooltip="What a bad half-year could cost: in tests, 1 in 10 stocks like it lost this much or more. Only a stock marked DIP BUY has one." matTooltipClass="multiline-tooltip">Bad case<app-order-place [orders]="tableOrders" column="bad"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('good')" [attr.data-order]="wayIn('good')"><button type="button" class="sort-head" (click)="orderBy('good', $event)" matTooltip="What a good half-year could add: in tests, 1 in 10 stocks like it gained this much or more." matTooltipClass="multiline-tooltip">Good case<app-order-place [orders]="tableOrders" column="good"></app-order-place></button></th>
+              <th scope="col" class="band" [attr.aria-sort]="ariaOf('mark')" [attr.data-order]="wayIn('mark')"><button type="button" class="sort-head" (click)="orderBy('mark', $event)" matTooltip="The page's tested mark, and how far the price is below its highest of the past year. A click orders by the drop." matTooltipClass="multiline-tooltip">Mark · dropped<app-order-place [orders]="tableOrders" column="mark"></app-order-place></button></th>
+              <th scope="col" [attr.aria-sort]="ariaOf('watch')" [attr.data-order]="wayIn('watch')"><button type="button" class="sort-head up" (click)="orderBy('watch', $event)" [matTooltip]="watchHead" matTooltipClass="multiline-tooltip">Watchlist AI<app-order-place [orders]="tableOrders" column="watch"></app-order-place></button></th>
+              <th scope="col" [attr.aria-sort]="ariaOf('holders')" [attr.data-order]="wayIn('holders')"><button type="button" class="sort-head" (click)="orderBy('holders', $event)" [matTooltip]="holdersHelp" matTooltipClass="multiline-tooltip"><span class="roomy">Holders in profit</span><span class="tight" aria-hidden="true">In profit</span><app-order-place [orders]="tableOrders" column="holders"></app-order-place></button></th>
+              <th scope="col" class="band" [attr.aria-sort]="ariaOf('plan')" [attr.data-order]="wayIn('plan')"><button type="button" class="sort-head up" (click)="orderBy('plan', $event)" matTooltip="For a stock you hold: the tested plan's step. For a stock to add: the engine's split of your cash, an estimate. Type your own amount: the engine checks it and never changes it." matTooltipClass="multiline-tooltip">The plan<app-order-place [orders]="tableOrders" column="plan"></app-order-place></button></th>
+              <th scope="col" class="ai-head" *ngIf="showAi" [attr.aria-sort]="ariaOf('ai')" [attr.data-order]="wayIn('ai')"><button type="button" class="sort-head up" (click)="orderBy('ai', $event)" matTooltip="The AI's own suggestion beside the plan's, told what you hold. Not tested: it changes no step of the plan and no amount until you use it." matTooltipClass="multiline-tooltip"><span class="ai-cap" aria-hidden="true">AI</span>Portfolio AI<app-order-place [orders]="tableOrders" column="ai"></app-order-place></button></th>
+              <th scope="col" class="wm-head"><span matTooltip="The one fact that weighs most on the row, from the page's own figures: what asks for something first." matTooltipClass="multiline-tooltip" tabindex="0" appTipOnFocus>Weighed most</span></th>
+              <th scope="col" class="act"><span class="visually-hidden">Record a sale or a purchase, leave out, put back</span></th>
+            </tr>
+            </thead>
+
+            <tbody *ngFor="let section of t.sections; trackBy: bySection" [attr.data-part]="section.key">
+            <!-- The part's own line: what it is, how many, how much; what can be done with the whole of it. -->
+            <tr class="sep">
+              <th [attr.colspan]="columns" scope="rowgroup">
+                <span class="sep-line">
+                  <button type="button" class="fold" *ngIf="section.part === 'later'; else plainTitle" (click)="toggleLeft()" [attr.aria-expanded]="leftOpen"><span
+                    class="mark" aria-hidden="true">{{ leftOpen ? '▾' : '▸' }}</span> {{ section.title }} ({{ section.rows.length }})</button>
+                  <ng-template #plainTitle><span class="sep-title" tabindex="-1">{{ section.title }}</span></ng-template>&ngsp;
+                  <span class="sep-facts" [attr.tabindex]="section.tip ? 0 : null" [matTooltip]="section.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ section.facts }}</span>&ngsp;
+                  <span class="tag" *ngIf="section.tag as tag" [attr.data-tag]="tag" [matTooltip]="tagHelp[tag]">{{ tag }}</span>&ngsp;
+                  <ng-container *ngIf="section.part === 'add' && accountOf(section) as a">
+                    <span class="sep-facts" *ngIf="section.rows.length">· result since the Watchlist marked each</span>&ngsp;
+                    <label class="budget" *ngIf="a.id !== shownId">Loss budget
+                      <input type="number" [id]="'move-budget-' + a.id" min="0.5" max="50" step="0.5" [value]="a.budgetPercent" (change)="setBudget(a, $event)"
+                             [attr.aria-label]="'Loss budget for this purchase, in % of ' + a.name"><span class="unit">%</span></label>&ngsp;
+                    <button type="button" class="add-these" *ngIf="a.rows.length && recording?.id !== a.id" (click)="record(a)">I bought these: record them</button>
+                  </ng-container>
+                </span>
+              </th>
+            </tr>
+            <tr class="note-row" *ngIf="section.part === 'add' && budgetNote?.id === section.account">
+              <td [attr.colspan]="columns" role="status">{{ budgetNote?.text }}</td>
+            </tr>
+            <tr class="form-row" *ngIf="section.part === 'add' && recording?.id === section.account && recording as r">
+              <td [attr.colspan]="columns">
+                <app-purchases-form [lines]="r.lines" [today]="today" [cash]="r.cash" [keep]="r.keep" [portfolio]="r.name" [intro]="r.intro"
+                                    (trades)="recorded($event)" (cancel)="cancelRecording()"></app-purchases-form>
+              </td>
+            </tr>
+
+            <ng-container *ngIf="section.part !== 'later' || leftOpen">
+            <ng-container *ngFor="let row of rowsIn(section); trackBy: byRow">
+            <tr [class]="'srow ' + row.part + ' ' + filterClass(row)" [class.opened]="isRowOpen(row)" [attr.data-symbol]="row.symbol" (click)="rowClicked(row, $event)">
+              <th scope="row" class="stock">
+                <button type="button" class="toggle symbol" [attr.data-symbol]="row.symbol" [attr.aria-expanded]="isRowOpen(row)"
+                        [attr.aria-controls]="isRowOpen(row) ? 'details-' + row.key : null"
+                        [attr.aria-label]="(isRowOpen(row) ? 'Close the details of ' : 'Open details for ') + row.symbol" (click)="toggleRow(row)"
+                        [matTooltip]="keyOn === row.key ? keyTip(row) : row.name" matTooltipClass="multiline-tooltip" appTipOnFocus
+                        (focus)="keyFocus(row, $event)" (blur)="keyOn = undefined"><span class="mark" aria-hidden="true">{{ isRowOpen(row) ? '▾' : '▸' }}</span>{{ row.symbol }}</button><span
+                  class="new-mark" *ngIf="row.fresh">new<span class="visually-hidden">: marked DIP BUY today</span></span><span
+                  class="visually-hidden" *ngIf="filterClass(row) === 'hit'"> (pointed out)</span>
+              </th>
+              <td class="group-cell" *ngIf="t.hasGroups" [matTooltip]="row.groupTip" matTooltipClass="multiline-tooltip">
+                <span class="tied-tag" *ngIf="row.group as g; else noGroup" role="img" [attr.aria-label]="'Group ' + g.letter"><i [class]="'g' + g.index" aria-hidden="true"></i>{{ g.letter }}</span>
+                <ng-template #noGroup><span class="tied-tag none" role="img" aria-label="In no group">—</span></ng-template>
+              </td>
+              <td class="num value" [class.quiet]="row.part !== 'held'" [matTooltip]="row.valueTip" matTooltipClass="multiline-tooltip">{{ row.value }}</td>
+              <td class="num" [class.quiet]="row.part !== 'held'">{{ row.percent }}</td>
+              <td [class]="'num ' + row.resultTone" [matTooltip]="row.resultTip" matTooltipClass="multiline-tooltip">{{ row.result }}</td>
+              <td class="num quiet">{{ row.market }}</td>
+              <td [class]="'num versus ' + row.versusTone">{{ row.versus }}</td>
+              <td class="num band" [class.loss]="row.bad !== '—'" [class.quiet]="row.bad === '—'" [class.over]="row.over" [matTooltip]="row.badTip" matTooltipClass="multiline-tooltip">{{ row.bad }}</td>
+              <td class="num" [class.gain]="row.good !== '—'" [class.quiet]="row.good === '—'" [matTooltip]="row.goodTip" matTooltipClass="multiline-tooltip">{{ row.good }}</td>
+              <td class="band mark-cell">
+                <ng-container *ngIf="row.mark as m; else nothing"><span [class]="'verdict verdict-pill ' + m.cls" [matTooltip]="m.tip"
+                  matTooltipClass="multiline-tooltip">{{ m.verdict }}</span>&ngsp;<span class="dropped" *ngIf="m.dropped">{{ m.dropped }}</span></ng-container>
+              </td>
+              <td class="watch-cell">
+                <span class="wai" *ngIf="row.watch as w; else nothing" [class]="'wai ' + w.cls" [class.stale]="w.stale" tabindex="0" [matTooltip]="w.tip"
+                      matTooltipClass="multiline-tooltip" appTipOnFocus><span class="ai-cap" aria-hidden="true">AI</span>{{ w.word }}</span>&ngsp;<span
+                  class="place" *ngIf="row.watch?.place || row.watch?.from">{{ row.watch?.from || row.watch?.place }}</span>
+              </td>
+              <td class="holders-cell">
+                <span class="holders" *ngIf="row.holders as h; else nothing" [class.low]="h.percent < 50" [matTooltip]="h.tip" matTooltipClass="multiline-tooltip"><i
+                  aria-hidden="true"><b [style.width.px]="barOf(h.percent)"></b></i>{{ h.text }}</span>
+              </td>
+              <td class="band plan-cell" [matTooltip]="row.plan.tip" matTooltipClass="multiline-tooltip">
+                <span [class]="'plan-verb ' + row.plan.kind" [class.asks]="row.plan.asks">{{ row.plan.verb }}</span>&ngsp;
+                <b class="plan-amount" *ngIf="row.plan.amount">{{ row.plan.amount }}</b>&ngsp;
+                <span class="amount" *ngIf="row.part === 'add'"><span class="unit" aria-hidden="true">$</span><input type="text" inputmode="numeric" autocomplete="off"
+                  class="amount-field" [value]="amountText(row)" [style.width.ch]="amountText(row).length + 1.5" [attr.data-key]="row.account + ':' + row.symbol"
+                  (change)="typeAmount(row, $event)" (keydown.enter)="enterAmount(row, $event)" [attr.aria-label]="'Buy ' + row.symbol + ', dollars'"></span>&ngsp;
+                <ng-container *ngFor="let note of row.plan.notes"><span [class]="'plan-note ' + note.kind">{{ note.text }}</span>&ngsp;</ng-container>
+              </td>
+              <td class="ai-cell" *ngIf="showAi" [class.old]="row.ai?.old">
+                <ng-container *ngIf="row.ai as said; else noAi">
+                  <span [class]="'ai-said ' + said.tone" tabindex="0" [matTooltip]="said.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ said.text }}</span>&ngsp;
+                  <span class="ai-short" *ngIf="said.short">{{ said.short }}</span>&ngsp;
+                  <span class="in-use" *ngIf="said.inUse">in use</span>&ngsp;
+                  <button type="button" class="link use-it" *ngIf="said.use" (click)="useAiAmount(row)"
+                          [attr.aria-label]="'Use the AI\'s amount for ' + row.symbol">use it</button>
+                </ng-container>
+                <ng-template #noAi><span class="quiet">{{ aiNone(row) }}</span></ng-template>
+              </td>
+              <td class="wm" [class.warns]="row.weighedWarns"><span [attr.tabindex]="row.weighedTip ? 0 : null" [matTooltip]="row.weighedTip"
+                matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.weighed }}</span></td>
+              <td class="act">
+                <button type="button" class="act-main" *ngIf="row.part === 'held' && row.plan.asks && row.plan.kind !== 'missing'" (click)="openRow(row)"
+                        matTooltip="Opens its details: record the sale under &quot;What you own of it&quot;. Nothing is sold here."
+                        [attr.aria-label]="'Record a sale of ' + row.symbol">Sold…</button>
+                <ng-container *ngIf="row.part !== 'held'">
+                  <button type="button" class="add act-main" *ngIf="priceOf(row.symbol)" (click)="startBuying(row.account, row.symbol)" [attr.data-add]="row.account + ':' + row.symbol"
+                          [attr.aria-expanded]="isBuying(row.account, row.symbol)" [matTooltip]="addTip"
+                          [attr.aria-label]="'Bought ' + row.symbol + ': record a purchase you made'">Bought…</button>&ngsp;
+                  <button type="button" class="leave" *ngIf="row.part === 'add'" (click)="leave(row.symbol)" [attr.data-symbol]="row.symbol"
+                          [attr.aria-label]="'Leave ' + row.symbol + ' out of this week\'s buy'" matTooltip="Leave it out">×</button>&ngsp;
+                  <button type="button" class="link put-back" *ngIf="row.putBack" (click)="putBack(row.symbol)"
+                          [attr.aria-label]="'Put ' + row.symbol + ' back into this week\'s buy'">Put back</button>
+                </ng-container>
+              </td>
+            </tr>
+            <!-- Under a row that is open: why each voice says what it says, then the stock's details as the Watchlist shows them. -->
+            <tr class="details-row" *ngIf="isRowOpen(row)" [id]="'details-' + row.key">
+              <td [attr.colspan]="columns">
+                <div class="details">
+                  <dl class="voices">
+                    <div class="voice">
+                      <dt>The plan <span class="tag" [attr.data-tag]="row.part === 'held' ? 'Tested' : row.part === 'add' ? 'Estimate' : 'Context'"
+                        [matTooltip]="tagHelp[row.part === 'held' ? 'Tested' : row.part === 'add' ? 'Estimate' : 'Context']">{{ row.part === 'held' ? 'Tested' : row.part === 'add' ? 'Estimate' : 'Context' }}</span></dt>
+                      <dd>{{ row.plan.tip }}</dd>
+                    </div>
+                    <div class="voice ai" *ngIf="row.ai as said">
+                      <dt><span class="ai-cap" aria-hidden="true">AI</span>Portfolio AI <span class="quiet">· not tested</span></dt>
+                      <dd><b>{{ said.text }}.</b> {{ said.why }}</dd>
+                    </div>
+                    <div class="voice ai" *ngIf="row.watch as w">
+                      <dt><span class="ai-cap" aria-hidden="true">AI</span>Watchlist AI <span class="quiet">· not tested</span></dt>
+                      <dd><b>{{ w.word }}<ng-container *ngIf="w.place"> · {{ w.place }}</ng-container>.</b> {{ w.why }}</dd>
+                    </div>
+                    <div class="voice" *ngIf="row.weighedTip && row.part === 'held'">
+                      <dt>Weighed most</dt>
+                      <dd><b>{{ row.weighed }}.</b> {{ row.weighedTip }}</dd>
+                    </div>
+                  </dl>
+                  <!-- Every angle on a stock to add: what its amount rests on, each figure's reason at the pointer. -->
+                  <div class="angles" *ngIf="row.part !== 'held'">
+                    <section class="angle-group" *ngFor="let g of anglesOfRow(row); trackBy: byTag" [attr.data-tag]="g.tag">
+                      <h4><span class="tag" [attr.data-tag]="g.tag" [matTooltip]="tagHelp[g.tag]">{{ g.title }}</span></h4>
+                      <dl>
+                        <div *ngFor="let x of g.angles" class="angle" [class.against]="x.against">
+                          <dt>{{ x.label }}</dt>
+                          <dd><span tabindex="0" [matTooltip]="g.tag + ': ' + x.why" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ x.value }}</span><span
+                            class="visually-hidden" *ngIf="x.against"> (against it)</span></dd>
+                        </div>
+                      </dl>
+                    </section>
+                  </div>
+                  <!-- The stock's details, as its row on the Watchlist opens to them: why its mark, the business, why it
+                       dropped, the context, and what you own of it with the forms that record a purchase or a sale. -->
+                  <div class="stock-details" *ngIf="detail && stockOf(row) as stock">
+                    <ng-container *ngTemplateOutlet="detail; context: {row: stock}"></ng-container>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <!-- Under the row whose "Bought" was clicked: the purchase, filled in from that row. -->
+            <tr class="form-row" *ngIf="row.part !== 'held' && isBuying(row.account, row.symbol) && buyingIn(row.account) as into">
+              <td [attr.colspan]="columns">
+                <app-purchase-form [symbol]="row.symbol" [held]="into.held[row.symbol]" [price]="priceOf(row.symbol)" [dollars]="row.amount"
+                                   [today]="today" [cash]="into.cash" [keep]="into.keep" [portfolio]="into.name"
+                                   [draft]="drafts.get(row.account + ':' + row.symbol)" (typed)="drafts.set(row.account + ':' + row.symbol, $event)"
+                                   (trade)="bought(row.account, $event)" (cancel)="cancelBuying(row.account, row.symbol)"></app-purchase-form>
+              </td>
+            </tr>
+            </ng-container>
+
+            <!-- The part summed up: its columns added, and what the two "case" sums are. -->
+            <tr class="total" *ngIf="section.total as sum">
+              <th scope="row">{{ sum.label }}</th>
+              <td *ngIf="t.hasGroups"></td>
+              <td class="num">{{ sum.value }}</td>
+              <td class="num" [class.quiet]="section.part !== 'held'">{{ sum.percent }}</td>
+              <td [class]="'num ' + sum.resultTone">{{ sum.result }}</td>
+              <td class="num quiet" [matTooltip]="sum.compareTip" matTooltipClass="multiline-tooltip">{{ sum.market }}</td>
+              <td [class]="'num versus ' + sum.versusTone"><span [attr.tabindex]="sum.compareTip ? 0 : null" [matTooltip]="sum.compareTip"
+                matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.versus }}</span></td>
+              <td class="num band loss">{{ sum.bad }}</td>
+              <td class="num gain">{{ sum.good }}</td>
+              <td class="says band" [attr.colspan]="columns - 8 - (t.hasGroups ? 1 : 0)" [class.over]="sum.over">
+                <span [attr.tabindex]="sum.saysTip ? 0 : null" [matTooltip]="sum.saysTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.says }}</span>&ngsp;
+                <span class="tag" *ngIf="sum.says && sum.tag as tag" [attr.data-tag]="tag" [matTooltip]="tagHelp[tag]">{{ tag }}</span>
+              </td>
+            </tr>
+            <tr class="cash" *ngIf="section.cash as cash">
+              <th scope="row">Cash</th>
+              <td *ngIf="t.hasGroups"></td>
+              <td class="num">{{ cash.value }}</td>
+              <td class="num">{{ cash.percent }}</td>
+              <td class="quiet" [attr.colspan]="columns - 3 - (t.hasGroups ? 1 : 0)"><span [class.short]="cash.short">{{ cash.after }}</span><span
+                class="short" *ngIf="cash.short as short">&ngsp;{{ short }}</span></td>
+            </tr>
+            <tr class="note-row" *ngFor="let note of section.notes">
+              <td [attr.colspan]="columns">{{ note }}</td>
+            </tr>
+            </ng-container>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- In sight, by the owner's word: when the cases were tested, and that it can be worse. -->
+        <p class="caveat">{{ casesLimit }}</p>
+        <p class="note from" *ngIf="view?.from as f">
+          <span class="line" tabindex="0" [matTooltip]="f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.text }}</span>
+          <span class="tag" [attr.data-tag]="f.tag" [matTooltip]="tagHelp[f.tag]">{{ f.tag }}</span>
+          <ng-container *ngIf="f.also as a"><span class="sep" aria-hidden="true">·</span><span class="line" tabindex="0" [matTooltip]="a.tip"
+            matTooltipClass="multiline-tooltip" appTipOnFocus>{{ a.text }}</span>
+            <span class="tag" [attr.data-tag]="a.tag" [matTooltip]="tagHelp[a.tag]">{{ a.tag }}</span></ng-container>
+        </p>
+        <p class="note how" tabindex="-1">{{ howToRecord }}</p>
+        <p class="note warn" *ngIf="unpricedText">{{ unpricedText }}</p>
+      </ng-container>
+      <ng-template #nothingHere>
+        <p class="empty" *ngIf="checking; else none" aria-busy="true">Looking for your portfolios on this computer.</p>
+        <ng-template #none><p class="empty">{{ emptyText }}</p></ng-template>
+      </ng-template>
+    </ng-container>
+    <ng-template #nothing><span class="quiet" aria-hidden="true">—</span></ng-template>
+
+    <p class="unchecked" *ngIf="!loading && uncheckedSays" role="status">{{ uncheckedSays }}</p>
+
+    <!-- What stands behind the table, closed until asked for. -->
+    <div class="folds" *ngIf="!loading && table?.sections?.length">
+      <details class="more-block" *ngIf="view?.alternatives?.length">
+        <summary>Other ways to split the same money</summary>
+        <div class="table-scroll">
+          <table class="ways">
+            <caption class="visually-hidden">The same stocks split by other rules, with the same figures</caption>
+            <thead>
+            <tr>
+              <th scope="col">Way to split</th>
+              <th scope="col" class="num">Bad case</th>
+              <th scope="col" class="num">Good case</th>
+              <th scope="col" class="num">All at their bad case</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let w of view?.alternatives ?? []" [class.this-plan]="w.plan">
+              <th scope="row"><span tabindex="0" [matTooltip]="w.rule" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ w.name }}</span></th>
+              <td class="num loss">{{ w.bad }}</td>
+              <td class="num gain">{{ w.good }}</td>
+              <td class="num loss">{{ w.plainBad }}</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="more-block" *ngIf="really as r">
+        <summary>What you really own</summary>
+        <div class="table-scroll">
+          <table class="really">
+            <caption class="visually-hidden">The largest shares of what you own with the funds opened up, now and after this buy</caption>
+            <thead>
+            <tr>
+              <th scope="col">Stock</th>
+              <th scope="col" class="num">Now</th>
+              <th scope="col" class="num">After this buy</th>
+              <th scope="col">Through funds</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let e of r.rows" [class.bought]="e.bought">
+              <th scope="row">{{ e.symbol }}</th>
+              <td class="num">{{ e.now }}</td>
+              <td class="num">{{ e.after }}</td>
+              <td>{{ e.through || '—' }}</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="board-note">Seen of each fund: <span *ngFor="let f of r.funds; let last = last">{{ f }}{{ last ? '.' : '; ' }}</span></p>
+      </details>
+
+      <details class="more-block" *ngIf="scoreboard as board">
+        <summary>Rule scoreboard</summary>
+        <p class="board-note">{{ board.note }}</p>
+        <div class="table-scroll">
+          <table class="scoreboard">
+            <caption class="visually-hidden">How each way of buying did, a week bought on paper and judged 26 weeks later</caption>
+            <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num">Weeks</th>
+              <th scope="col" class="num">Judged</th>
+              <th scope="col" class="num">Average</th>
+              <th scope="col" class="num">1 in 10</th>
+              <th scope="col" class="num">Lost money</th>
+              <th scope="col" class="num">Against the market</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr *ngFor="let r of board.rows" [class.early]="r.tooEarly">
+              <th scope="row">{{ r.name }}</th>
+              <td class="num">{{ r.weeks }}</td>
+              <td class="num">{{ r.scored }}</td>
+              <td class="num">{{ r.average }}</td>
+              <td class="num">{{ r.oneInTen }}</td>
+              <td class="num">{{ r.lost }}</td>
+              <td class="num">{{ r.market }}</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <app-about class="about" key="portfolio-table.about" label="How to read this table">
+        <p class="note">{{ about }}</p>
+        <dl class="tag-key">
+          <div *ngFor="let t of tagKey"><dt><span class="tag" [attr.data-tag]="t.tag">{{ t.tag }}</span></dt><dd>{{ t.means }}</dd></div>
+        </dl>
+      </app-about>
+    </div>
+  </mat-card-content>
+</mat-card>

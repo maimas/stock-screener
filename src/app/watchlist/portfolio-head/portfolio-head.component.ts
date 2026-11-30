@@ -6,7 +6,7 @@ import {TipOnFocusDirective} from "../tip-on-focus.directive";
 import {MoreComponent} from "../more/more.component";
 import {TAG_HELP} from "../buy-plan/buy-plan-view";
 import {money} from "../buy-plan/buy-plan";
-import {Chip, Figure, HeadView, Segment, Side} from "./head-view";
+import {Chip, Figure, HeadView, NOT_KNOWN, Segment, Side} from "./head-view";
 
 /** What the AIs concluded, for the head: the buy's idea, and the reading of the portfolio as it stands. */
 export type HeadAi = { text: string, asked?: string, sources?: { title: string, url: string }[] };
@@ -42,6 +42,7 @@ export class PortfolioHeadComponent {
   readonly tagHelp = TAG_HELP;
   readonly aiTip = HEAD_AI_TIP;
   readonly notAsked = HEAD_NOT_ASKED;
+  readonly notKnown = NOT_KNOWN;
 
   readonly byKey = (_: number, it: { key: string }) => it.key;
   readonly bySymbol = (_: number, it: Segment) => it.symbol;

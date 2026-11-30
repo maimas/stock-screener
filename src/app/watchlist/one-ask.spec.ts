@@ -1,4 +1,4 @@
-import {ASK_BOTH, ASK_HOLDINGS, AskState, oneAsk} from './one-ask';
+import {ASK_BOTH, ASK_HOLDINGS, ASKS_ITSELF, AskState, oneAsk} from './one-ask';
 
 describe('oneAsk: one "Ask the AI" for the buy and the holdings', () => {
   const yes: AskState = {can: true, busy: false, why: ''};
@@ -38,5 +38,15 @@ describe('oneAsk: one "Ask the AI" for the buy and the holdings', () => {
     expect(tip).toContain('20 cents');
     expect(tip).toContain('Not tested');
     expect(oneAsk(no(''), yes).tip).not.toContain('$3');
+  });
+
+  // The owner, 2026-11-29: "AI needs to trigger automatically so that I don't have to click the button".
+  it('says first that the page asks by itself, where it does, and that a click asks now', () => {
+    const tip = oneAsk(yes, yes, true).tip;
+    expect(tip.startsWith(ASKS_ITSELF)).toBeTrue();
+    expect(ASKS_ITSELF).toContain('at most 3 times a day');
+    expect(tip).toContain('A click asks now: what to buy this week');
+    expect(oneAsk(no('already answered for this buy'), no('this portfolio holds nothing'), true).tip).toContain(`${ASKS_ITSELF} Nothing to ask now.`);
+    expect(oneAsk(yes, yes).tip).withContext('nothing of it where the page does not ask by itself').not.toContain('by itself');
   });
 });

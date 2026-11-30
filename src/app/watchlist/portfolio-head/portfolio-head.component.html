@@ -40,7 +40,7 @@
             <dd>
               <span class="meter" *ngIf="f.meter !== undefined" aria-hidden="true"><i [class.over]="f.over" [style.width.%]="f.meter"></i></span>
               <ng-container *ngIf="moved(f); else one"><span class="was">{{ f.now }}</span><span class="to" aria-hidden="true"> → </span><span [class]="'now ' + f.change">{{ f.after }}</span></ng-container>
-              <ng-template #one><span class="now" [class.worse]="f.over || (f.key === 'limit' && f.now !== 'none')">{{ f.now || f.after }}</span></ng-template>
+              <ng-template #one><span class="now" [class.worse]="f.over || (f.key === 'limit' && f.now !== 'none' && f.now !== notKnown)">{{ f.now || f.after }}</span></ng-template>
             </dd>
           </div>
         </dl>

@@ -1,6 +1,7 @@
 # This week's buy: how it picks, sizes and explains
 
-"This week's buy", the first box of the Portfolio view, says which of the stocks marked DIP BUY to buy, in which of
+"This week's buy", the "New additions" of the Portfolio view's one table (a box of its own until 2026-11-29), says
+which of the stocks marked DIP BUY to buy, in which of
 the owner's portfolios, how much of each, how much each keeps as cash, how a bad half-year of the purchase looks
 against each portfolio's loss budget, and why, for every number. The owner asked for a box that picks on 2026-11-28
 ("we are looking to revolutionize so that the best decision is made on picking for a buy along with risk mitigation
@@ -9,7 +10,8 @@ the AI working out the conclusion and the engine checking it. Until that day the
 one portfolio, the "Buy plan"; its engine is the one below, and it still sizes each portfolio's part of the move.
 
 The code: the engine for one portfolio in `src/app/watchlist/buy-plan/`, the move across portfolios and its box in
-`src/app/watchlist/buy-move/` (pure TypeScript, no Angular, except the box itself). The recorder runs the same
+`src/app/watchlist/buy-move/` (pure TypeScript, no Angular, except the box itself); the table that shows it is
+`src/app/watchlist/portfolio-table/`, which extends that box. The recorder runs the same
 engine each week for the shadow books (`tools/shadow/`).
 
 None of the plan's own choices was tested: its weights, its model of a fall and its budget are choices, and every
@@ -150,7 +152,8 @@ this way, a sector fund more.
 
 ## The AI's move (`tools/claude/buy-move.js`)
 
-"Ask the AI" in the box asks the AI for the move, through the installed Claude Code like the app's other AI
+The page asks the AI for the move by itself, once for each buy ("Ask the AI" in the bar asks at once), through the
+installed Claude Code like the app's other AI
 questions (a recipe of the reader service: web search only, no files, at most $3 and seven minutes a run; never an
 API key). It is sent the counted portfolios by id, never by name, each with its value, cash to use, loss budget,
 limit for one stock and holdings; and each candidate with its figures, each marked tested or not

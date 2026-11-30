@@ -47,6 +47,24 @@ export class PortfolioAiService {
     });
   }
 
+  /**
+   * Looks again at what the server keeps, and resolves once it is known here. Before the page asks by itself: another
+   * window may have asked the same thing since this one last looked, and a question costs minutes and money.
+   */
+  refresh(): Observable<void> {
+    return this.look().pipe(
+      tap(state => {
+        if (state) {
+          this.state$.next(state);
+          if (state.asking) {
+            this.followOn();
+          }
+        }
+      }),
+      map(() => undefined),
+    );
+  }
+
   /** What the page knows beside a stock, for its figures: the daily log, the day, the state of the market. */
   context(): Observable<FactsContext> {
     const known = (): FactsContext => ({log: loadLog(), today: localDay(new Date())});

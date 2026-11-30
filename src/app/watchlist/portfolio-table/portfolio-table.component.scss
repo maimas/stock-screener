@@ -1,0 +1,1153 @@
+// The one table of the Portfolio view: what is held, what this week's buy adds, what it leaves out. A dense table
+// first (one line a row at a desktop width), every explanation at the pointer, a stock's details under its row.
+:host {
+  display: block;
+  // The AI's look on this view: no hue of its own (the owner chose "Ink" over the violet, 2026-11-29): the page's ink,
+  // a solid "AI" cap, a cool grey wash.
+  --ai: var(--ink);
+  --ai-wash: #f3f5f7;
+  --ai-line: #cdd5da;
+  --amber-wash: #fdf6ec;
+  --amber-line: #ecd3ae;
+  --loss-wash: #fdf1f1;
+  --loss-line: #f0c4c4;
+}
+
+.ptable {
+  margin-bottom: 16px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+// Inside the "To do" box: no card of its own.
+.ptable.bare {
+  margin: 0;
+  box-shadow: none;
+  background: none;
+}
+
+.ptable.bare ::ng-deep .mat-mdc-card-content,
+.ptable.bare > mat-card-content {
+  padding: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.empty {
+  margin: 8px 0 0;
+  font-size: var(--text-body);
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.quiet {
+  color: var(--ink-3);
+}
+
+.loss {
+  color: var(--loss);
+}
+
+.gain {
+  color: var(--gain);
+}
+
+.grow {
+  flex: 1;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+// What a figure rests on: the small tinted tag every box of the view uses.
+.tag {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: var(--text-micro);
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.tag[data-tag="Tested"] {
+  color: var(--dip);
+  background: var(--dip-wash);
+  box-shadow: inset 0 0 0 1px var(--dip-line);
+}
+
+.tag[data-tag="Estimate"] {
+  color: var(--watch);
+  background: var(--watch-wash);
+  box-shadow: inset 0 0 0 1px var(--watch-line);
+}
+
+.tag[data-tag="AI"] {
+  color: var(--ai);
+  background: var(--ai-wash);
+  box-shadow: inset 0 0 0 1px var(--ai-line);
+}
+
+// The mark of an AI's word, wherever one stands: a solid cap, so that it is never read as a tested figure.
+.ai-cap {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ai);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 16px;
+  color: #fff;
+  vertical-align: 1px;
+}
+
+// ---- over the table: what to point out, where the AI stands ----
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fchip {
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  font: inherit;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.fchip b {
+  margin-left: 2px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fchip:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+
+.fchip.on {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+.fchip.on b {
+  color: var(--brand-ink);
+}
+
+.fchip:disabled {
+  border-color: var(--line);
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.fchip:disabled b {
+  color: var(--ink-3);
+}
+
+.ai-status {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-2);
+}
+
+// Three dots that take turns while the AI answers; still for a reader who asked for less motion.
+.dots {
+  display: inline-block;
+  width: 18px;
+  height: 6px;
+  margin-right: 6px;
+  background: radial-gradient(circle 3px, var(--ai) 98%, transparent) 0 50% / 6px 6px repeat-x;
+  animation: asking 1.2s steps(3, end) infinite;
+}
+
+@keyframes asking {
+  from {
+    clip-path: inset(0 12px 0 0);
+  }
+
+  to {
+    clip-path: inset(0 -6px 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots {
+    animation: none;
+  }
+}
+
+// What the buy says before its rows.
+.buy-lines {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.buy-lines li {
+  max-width: 120ch;
+}
+
+.buy-lines li .tag,
+.buy-lines li .link {
+  margin-left: 8px;
+}
+
+.buy-lines .who {
+  margin-right: 8px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.buy-lines .nothing {
+  font-size: var(--text-body);
+  color: var(--ink);
+}
+
+.buy-lines .line {
+  cursor: help;
+}
+
+.buy-lines .own,
+.buy-lines .left-by-you {
+  color: var(--warn);
+}
+
+.buy-lines .flag {
+  font-weight: 600;
+  color: var(--loss);
+}
+
+.needs-cash {
+  margin: 6px 0 0;
+  font-size: var(--text-body);
+}
+
+// ---- the table ----
+
+// It may be wider than a small window: it scrolls inside the box, the page never does.
+.table-scroll {
+  position: relative;
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.skip-over {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-over:focus {
+  position: static;
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: var(--text-meta);
+}
+
+table {
+  border-collapse: collapse;
+  font-size: var(--text-data);
+}
+
+table.rows {
+  width: 100%;
+}
+
+th,
+td {
+  padding: 5px 12px 5px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right;
+}
+
+// The first column of a run of columns: set off from the run before it.
+.band {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+thead th {
+  border-bottom-color: var(--line-strong);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--ink-2);
+  vertical-align: bottom;
+}
+
+thead tr.bands th {
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+thead tr.cols th[aria-sort],
+thead tr.cols th[data-order] {
+  padding-right: 22px;
+}
+
+.sort-head {
+  position: relative;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.sort-head::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 4px);
+  border: 4px solid transparent;
+}
+
+th[aria-sort="ascending"] .sort-head::after {
+  margin-top: -6px;
+  border-bottom-color: currentColor;
+}
+
+th[aria-sort="descending"] .sort-head::after {
+  margin-top: -2px;
+  border-top-color: currentColor;
+}
+
+// On the way to a click: which way the column would go first.
+th:not([aria-sort]) .sort-head:hover::after {
+  margin-top: -2px;
+  border-top-color: var(--line-strong);
+}
+
+th:not([aria-sort]) .sort-head.up:hover::after {
+  margin-top: -6px;
+  border-top-color: transparent;
+  border-bottom-color: var(--line-strong);
+}
+
+.wm-head span {
+  cursor: help;
+}
+
+// A part's own line.
+tr.sep th {
+  padding: 12px 0 5px;
+  border-bottom-color: var(--line-strong);
+  white-space: normal;
+}
+
+tbody:first-of-type tr.sep th {
+  padding-top: 8px;
+}
+
+.sep-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.sep-title,
+.fold {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fold {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.fold .mark {
+  display: inline-block;
+  width: 1em;
+  color: var(--ink-3);
+}
+
+.sep-facts {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.sep-facts[tabindex] {
+  cursor: help;
+}
+
+.sep .budget {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.sep .budget input {
+  width: 4.5em;
+  font: inherit;
+  font-size: var(--text-data);
+}
+
+.add-these {
+  min-height: 24px;
+  margin-left: auto;
+  padding: 0 10px;
+  border: 1px solid var(--link);
+  border-radius: 4px;
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-meta);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.add-these:hover {
+  background: var(--row-hover);
+}
+
+// A stock's row: the whole of it opens its details.
+tr.srow {
+  cursor: pointer;
+}
+
+tr.srow:hover,
+tr.srow.opened {
+  background: var(--row-hover);
+}
+
+tr.srow.opened > th,
+tr.srow.opened > td {
+  border-bottom-color: transparent;
+}
+
+// "Point out": the rows it is not about fade; nothing is taken away.
+tr.srow.off {
+  opacity: 0.38;
+}
+
+tr.srow.off:hover,
+tr.srow.off:focus-within {
+  opacity: 1;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: baseline;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.toggle .mark {
+  display: inline-block;
+  width: 1.1em;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.new-mark {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--dip-wash);
+  box-shadow: inset 0 0 0 1px var(--dip-line);
+  font-size: var(--text-micro);
+  line-height: 16px;
+  color: var(--dip);
+}
+
+td.versus {
+  font-weight: 600;
+}
+
+td.loss.over {
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--loss);
+}
+
+.mark-cell .dropped {
+  margin-left: 6px;
+  color: var(--ink-2);
+}
+
+// The Watchlist AI's word: a tinted tag as the marks are, with the AI's cap in front of it.
+.wai {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px 0 0;
+  border-radius: 9px;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--ink-2);
+  background: transparent;
+  outline: 1px dashed var(--line-strong);
+  outline-offset: -1px;
+}
+
+.wai .ai-cap {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  border-radius: 9px 0 0 9px;
+  line-height: 18px;
+  vertical-align: 0;
+}
+
+.wai.buy {
+  color: var(--dip);
+  background: var(--dip-wash);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--dip-line);
+}
+
+.wai.wait {
+  color: var(--warn);
+  background: var(--amber-wash);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--amber-line);
+}
+
+.wai.avoid {
+  color: var(--loss);
+  background: var(--loss-wash);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--loss-line);
+}
+
+// A view more than a week old: quieter, with its day after it.
+.wai.stale {
+  opacity: 0.6;
+}
+
+.watch-cell .place {
+  margin-left: 6px;
+  font-size: var(--text-meta);
+  color: var(--ink-3);
+}
+
+// Holders in profit: a short bar and the figure, green from half and red under it.
+.holders {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gain);
+}
+
+.holders.low {
+  color: var(--loss);
+}
+
+.holders i {
+  display: inline-block;
+  width: 28px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.holders i b {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+// The plan's word, its dollars, and what goes with them.
+.plan-cell {
+  cursor: help;
+}
+
+.plan-verb.later {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.plan-amount {
+  margin-left: 6px;
+  font-weight: 600;
+}
+
+.plan-cell .amount {
+  display: inline-flex;
+  align-items: baseline;
+  margin-left: 6px;
+}
+
+.plan-cell .amount .unit {
+  margin-right: 2px;
+  font-weight: 600;
+}
+
+// The dollars to buy are a field, drawn as the figure they are until the pointer or the keyboard is on them.
+.amount-field {
+  min-width: 3ch;
+  padding: 0 1px 0 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: text;
+}
+
+tr.srow:hover .amount-field,
+.amount-field:focus {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+// The ring of the keyboard's place hugs the field: drawn outside it, it lay over the dollar sign before the figure.
+.amount-field:focus-visible {
+  outline-offset: -1px;
+}
+
+.plan-note {
+  margin-left: 6px;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+.plan-note.buy {
+  color: var(--dip);
+}
+
+.plan-note.move {
+  color: var(--ink-3);
+}
+
+// The portfolio AI's suggestion: in the ink, on its own wash; heavier where it would do something else than the plan.
+th.ai-head,
+td.ai-cell {
+  padding-left: 8px;
+  background: var(--ai-wash);
+}
+
+.ai-said {
+  cursor: help;
+}
+
+.ai-said.differs {
+  font-weight: 600;
+}
+
+.ai-said.agrees {
+  color: var(--ink-2);
+}
+
+// The AI's few words, cut where they are long (whole at the pointer): a cell does not wrap, so a long answer would
+// widen the table past its box.
+.ai-short {
+  display: inline-block;
+  max-width: 26ch;
+  margin-left: 6px;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.ai-cell.old .ai-said,
+.ai-cell.old .ai-short {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.in-use {
+  margin-left: 6px;
+  font-size: var(--text-meta);
+  color: var(--ink-3);
+}
+
+.use-it {
+  min-height: 24px;
+  margin-left: 6px;
+  font-size: var(--text-meta);
+}
+
+// The fact that weighs most: one line, cut with its end at the pointer where it is long. Wider only where a window
+// has the room: at 1920 less a scroll bar the table must still fit its box.
+td.wm {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+
+td.wm.warns {
+  color: var(--loss);
+}
+
+td.wm span[tabindex] {
+  cursor: help;
+}
+
+td.act {
+  padding-right: 0;
+  text-align: right;
+}
+
+.act-main {
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--link);
+  border-radius: 4px;
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-meta);
+  color: var(--link);
+  cursor: pointer;
+}
+
+.act-main:hover {
+  background: var(--row-hover);
+}
+
+.leave {
+  min-width: 24px;
+  min-height: 24px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-heading);
+  line-height: 1;
+  color: var(--ink-3);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.leave:hover {
+  color: var(--loss);
+}
+
+.put-back {
+  min-height: 24px;
+  margin-left: 8px;
+  font-size: var(--text-meta);
+}
+
+// A part summed up, and the cash after it.
+tr.total th,
+tr.total td {
+  border-top: 1px solid var(--line-strong);
+  font-weight: 600;
+}
+
+tr.total td.says {
+  font-weight: 400;
+  white-space: normal;
+  color: var(--ink-2);
+}
+
+tr.total td.says.over {
+  color: var(--loss);
+}
+
+tr.total td.says span[tabindex] {
+  cursor: help;
+}
+
+tr.total td.says .tag {
+  margin-left: 8px;
+}
+
+tr.cash th {
+  font-weight: 600;
+}
+
+// The buys cost more than there is cash: the figure after the steps is below zero, and says so.
+tr.cash td .short {
+  color: var(--loss);
+  font-weight: 600;
+}
+
+tr.total td.versus span[tabindex] {
+  cursor: help;
+}
+
+.sep-title:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+tr.note-row td {
+  white-space: normal;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+// ---- under a row that is open ----
+
+tr.details-row > td,
+tr.form-row > td {
+  padding: 0 0 12px;
+  white-space: normal;
+  background: var(--surface-2);
+}
+
+tr.form-row > td {
+  padding: 8px 12px 12px;
+}
+
+.details {
+  padding: 8px 12px 0;
+  font-family: var(--font-text);
+  cursor: auto;
+}
+
+// Why each voice says what it says: the plan, the two AIs, the fact that weighs most. Side by side where there is room.
+.voices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px 28px;
+  margin: 0 0 4px;
+}
+
+.voice dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.voice dt .ai-cap {
+  margin-right: 0;
+}
+
+.voice dt .quiet {
+  font-weight: 400;
+}
+
+.voice dd {
+  margin: 2px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--ink-2);
+  max-width: 78ch;
+}
+
+.voice dd b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.voice.ai {
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--ai-wash);
+  box-shadow: inset 0 0 0 1px var(--ai-line);
+}
+
+.angles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 28px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.angle-group h4 {
+  margin: 0 0 4px;
+  font-size: var(--text-meta);
+  font-weight: 500;
+}
+
+.angle-group dl {
+  margin: 0;
+}
+
+.angle {
+  display: grid;
+  grid-template-columns: minmax(9em, max-content) minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 2px 0;
+  font-size: var(--text-meta);
+  line-height: 1.45;
+}
+
+.angle dt {
+  color: var(--ink-2);
+}
+
+.angle dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.angle dd span[tabindex] {
+  border-bottom: 1px dotted var(--line-strong);
+  cursor: help;
+}
+
+.angle.against dd {
+  font-weight: 600;
+  color: var(--loss);
+}
+
+// The stock's details as the Watchlist shows them: they size themselves from the room they are given.
+.stock-details {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  container-type: inline-size;
+}
+
+// ---- under the table ----
+
+.caveat,
+.note {
+  margin: 6px 0 0;
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.note.from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.note.from .line {
+  cursor: help;
+}
+
+.note.from .sep {
+  color: var(--ink-3);
+}
+
+.note.warn,
+.unchecked {
+  color: var(--warn);
+}
+
+.unchecked {
+  margin: 6px 0 0;
+  font-size: var(--text-meta);
+}
+
+.folds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 28px;
+  margin-top: 8px;
+}
+
+.more-block {
+  font-size: var(--text-body);
+}
+
+.more-block summary {
+  cursor: pointer;
+  color: var(--link);
+}
+
+.more-block[open] {
+  flex-basis: 100%;
+}
+
+.more-block th,
+.more-block td {
+  padding-right: 14px;
+}
+
+.ways .this-plan th,
+.ways .this-plan td,
+.really .bought th {
+  font-weight: 600;
+}
+
+.board-note {
+  margin: 6px 0 0;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.scoreboard .early td {
+  color: var(--ink-3);
+}
+
+.about {
+  display: block;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  max-width: var(--measure);
+}
+
+.about .note {
+  margin: 6px 0;
+}
+
+.tag-key {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 6px 0 0;
+}
+
+.tag-key div {
+  display: contents;
+}
+
+.tag-key dd {
+  margin: 0;
+}
+
+// Where the table is wider than its box it scrolls inside it: the stock at the left and what can be done at the right
+// stay in place, so a row is never read without its name or its buttons.
+tbody th[scope="row"],
+thead tr.cols th:first-child,
+tbody td.act,
+thead tr.cols th.act {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface);
+}
+
+tbody th[scope="row"],
+thead tr.cols th:first-child {
+  left: 0;
+}
+
+tbody td.act,
+thead tr.cols th.act {
+  right: 0;
+  padding-left: 8px;
+}
+
+tr.srow:hover > th[scope="row"],
+tr.srow:hover > td.act,
+tr.srow.opened > th[scope="row"],
+tr.srow.opened > td.act {
+  background: var(--row-hover);
+}
+
+// A part's name stays in sight too (its line is as wide as the table, so the name is what is held in place).
+.sep-title,
+.fold {
+  position: sticky;
+  left: 0;
+}
+
+.tight {
+  display: none;
+}
+
+@media (min-width: 2200px) {
+  td.wm {
+    max-width: 340px;
+  }
+}
+
+// Under a window of 1920: the same columns, closer together, and the fact that weighs most cut sooner. The widths
+// are those of the window, a scroll bar of 15 counted: the table was measured to fit at each from 1536 up.
+@media (max-width: 1919px) {
+  th,
+  td {
+    padding-right: 8px;
+  }
+
+  .band {
+    padding-left: 8px;
+  }
+
+  td.wm {
+    max-width: 150px;
+  }
+
+  .ai-short {
+    display: none;
+  }
+}
+
+// Narrower still: the longest heading in its short form, the bar of "Holders in profit" and what to keep beside
+// SELL SOME left to the pointer and to the row's details, so that the table fits a window of 1536.
+@media (max-width: 1699px) {
+  .roomy {
+    display: none;
+  }
+
+  .tight {
+    display: inline;
+  }
+
+  .holders i,
+  .plan-note.plain {
+    display: none;
+  }
+
+  td.wm {
+    max-width: 122px;
+  }
+}

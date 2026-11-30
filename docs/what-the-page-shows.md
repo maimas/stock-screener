@@ -8,7 +8,7 @@ The app has two views, with a link to each in the bar at the top.
 
 | View | Address | Its question | What it holds |
 |---|---|---|---|
-| Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do ("What you own" and "This week's buy"), and "How the plan was tested" |
+| Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), and "How the plan was tested" |
 | Watchlist | `/watchlist` | What is on sale? | "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP BUY as a table) and "Your lists" under it, with each stock's details |
 
 The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP BUY on the Watchlist
@@ -31,12 +31,20 @@ twice and one stock with two amounts. It is now:
 1. **The bar.** Which portfolio (a button each; another portfolio's button says what its plan expects there), and
    every setting once: Cash, "Most I can lose on one stock", "Keep outside stocks", "Take a profit at", the "Loss
    budget" of this week's buy for this portfolio, and "Also count" (the other portfolios the buy counts and spends
-   from). One "Ask the AI" for the view: it asks the AI on the holdings, then the buy's AI (one after the other:
-   the reader on this computer answers one question at a time); its label and tip say what a click asks and what
-   it costs, and it is grey with the reason when nothing can be asked. Under the fields: what the plan says the
+   from). The page asks the view's AI by itself (the owner, 2026-11-29: "AI needs to trigger automatically so that
+   I don't have to click the button"): the AI on the holdings, then the buy's AI (one after the other: the reader
+   on this computer answers one question at a time), a few seconds after the view is in sight with today's prices
+   and what the AI last answered is out of date (no reading of today, another stock held, a step of the plan that
+   is not the one it was asked with, another buy). Each thing once, at most three times a day for each question
+   and portfolio; a question the AI was too busy for is asked again after a moment, and a buy changed by hand ("×",
+   "Put back") is asked about by the button only. "Ask the
+   AI" in the bar asks at once; its label and tip say what a click asks and what it costs, and it is grey with the
+   reason when nothing can be asked. "Export" and "Import" stand with the portfolio's links; where the portfolios
+   are kept is said only when that is not the database. Under the fields: what the plan says the
    settings lack (START HERE, YOUR LIMIT), what changed since yesterday (nothing on a day nothing did), a notice
    with its Undo, and, when the plan cannot be worked out, that with "Try again".
-2. **The head.** What the buy's AI concluded, tagged "AI · not tested", with when it was asked and its sources.
+2. **The head.** What the AI concluded, tagged "AI · not tested": of what is held, then of this week's buy, with
+   when it was asked and its sources.
    The risks as chips, each a jump to its stock's row: a stock over your limit (red, tested), a group of stocks
    that moved together from two fifths of the portfolio (amber; red from half; a fact about the past year, not a
    tested reason to sell), results within 3 weeks, holdings that swing beyond what the tests saw, a holding at
@@ -46,13 +54,40 @@ twice and one stock with two amounts. It is now:
    is over your limit, all at their bad case (buying with cash makes it larger: cash cannot fall), the purchase
    against its loss budget, the cash. Nothing in the head is a new reason to buy or sell.
 3. **One box for what there is to do.** Its first line names it once: "To do: SELL SOME 1 stock · BUY 4 stocks",
-   or "Nothing to do today". Then its two parts:
-   - **What you own**: the plan's steps about holdings as lines (NO PRICE, SELL SOME, YOUR CALL, YOUR LEVEL, ORDER
-     PRICE), the portfolio summed up in figures, the AI's reading of it once asked, and the table, a stock a row,
-     with what the plan says about each. One set of columns; how a stock was bought (shares, price paid, price
-     now, the day) is at the pointer on its value, and the button that removes it ends its row.
-   - **This week's buy** (below): the picks and the stocks left out, then the plan's notes on buying (HOLD BACK,
-     GOOD TIME, HOW MANY) and what the plan did in its test.
+   "To do: BUY 2 stocks in Savings" when the buy is in another portfolio it counts, or "Nothing to do today". Under
+   it, of the plan's steps about holdings, the two no row can say (NO PRICE, ORDER PRICE), then **one table**
+   (since 2026-11-29; the owner: "more of a table format with AI sugestions and considerations of the protfolio
+   plus watchlist info - the portfolio needs to clearly show positions plus sugestion and new additions if any"):
+   - **Its parts**: "Your positions" (a stock a row, then a row that sums them and a row for the cash), "New
+     additions" (what this week's buy buys, a part for each portfolio it buys in, each summed up against its loss
+     budget), and "Not this week" (the stocks marked DIP BUY the buy leaves out, each with why; closed until asked
+     for, open when the buy buys nothing).
+   - **Its columns**, in four runs named over them. *Your position*: Stock, Group, Value, % of total, Result, The
+     market (over the same time), Against it (the result less the market's). For a stock to add, Value is the
+     dollars the buy adds ("+$1,868") and % of total its share after the purchase, what is held of it counted;
+     the row of sums adds each column as its rows say it. For a stock not held, the result runs
+     from the day the Watchlist marked it DIP BUY. *Risk*: Bad case and Good case, in dollars; only a stock marked
+     DIP BUY has them. *From the Watchlist*: its mark with how far it dropped, the Watchlist AI's word as a tag, how
+     many of its holders are in profit. *What to do*: "The plan" (the tested plan's step for a stock held: SELL SOME
+     with what to sell and what to keep, YOUR CALL, KEEP, NO OPINION; for a stock to add, BUY with the dollars in
+     use, which can be typed over), "Portfolio AI" (its suggestion beside the plan's: "wait until Dec 20", "sell
+     now", "fine", "watch", "rethink"; for a stock to add "agrees", "buy more: $2,800" or "buy less" with "use it",
+     "not this one", or "in Savings: $700" where it would buy the stock in another portfolio counted; what it said
+     of a step is shown only while the plan still says that step, and a wait only before its day), and "Weighed
+     most" (the one fact of the page's own figures that weighs most on the row: over
+     your limit, held past the tested 26 weeks, results in 10 days, its group's share of the portfolio).
+   - **A row opens** on a click to the stock's details as the Watchlist shows them, under what each voice says and
+     why (the plan, the Portfolio AI, the Watchlist AI). A stock held has "What you own of it" there, with the
+     forms that record a purchase or a sale ("Sold…" in its row goes there); a stock not held has "Bought…".
+   - **Over it**: "Point out" (chips that fade the rows they are not about: to decide, where the AI differs from
+     the plan, over your limit, behind the market, results within 3 weeks, in your biggest group), and where the AI
+     stands. A click on a heading orders the rows of every part by it; Shift+click adds a column.
+   - **The plan stays the plan.** The AI's suggestion never changes a step or an amount by itself: its amounts stand
+     beside the engine's until "use it" (one row) or "Use the AI's amounts" (all). A stock the AI would wait to
+     sell is still over your limit, in red, with the plan's SELL SOME beside the AI's "wait until".
+   - Under it: the plan's notes on buying (HOLD BACK, GOOD TIME, HOW MANY) and what the plan did in its test.
+   Until that day the box had two tables, "What you own" and "This week's buy"; where a section below still names
+   one of them, read the part of the table.
 4. **How the plan was tested.**
 
 The plan itself did not change: the same steps fire on the same days. Its BUY line and "To do today: BUY." are no
@@ -222,7 +257,7 @@ its limits: [This week's buy](buy-plan.md).
 
 - The answer, in a few lines under the title, each with its tag and its reason at the pointer and the keyboard:
   - the AI's move, once asked: its idea in a sentence ("more" for the rest), when it was asked and its sources,
-    tagged "AI · not tested"; before that, "Ask the AI". The AI is asked by a click only (a run takes minutes);
+    tagged "AI · not tested"; before that, where its question stands. The page asks the AI by itself (see the bar);
   - the move in use: "Buy $8,995 in Practice and Savings · keep $1,005 as cash", with "(the AI's amounts)" or
     "(your amounts)" when it is not the engine's;
   - the other move, one click away: "The engine's split: buy … · keep …" with "Use it" (or the AI's, the other way);

@@ -69,7 +69,7 @@ function portfolioRoutes({
   const askAndKeep = async (kind, request) => {
     const headline = testedHeadline(figures);
     const outcome = kind === 'stands'
-      ? await untilFree(stands, standsPrompt(request, headline))
+      ? await untilFree(stands, standsPrompt(request, headline, localDay(now())))
       : await untilFree(mix, mixPrompt(request, headline));
     if (!outcome?.ok) {
       return outcome?.reason ?? 'failed';

@@ -61,6 +61,15 @@ export type MoveSettings = { id: string, planBudgetPercent?: number };
 export type MoveShown = {
   buys: { symbol: string, amount: number, badPercent?: number }[]
   budget?: number
+  /**
+   * What 1 in 10 half-years would end below for what it buys there, in dollars (negative): the estimate the buy itself
+   * holds against that budget, so that the head and the buy's own rows say one figure.
+   */
+  bad?: number
+  /** Which buy the AI would be asked about now (its fingerprint): the page asks about each once by itself. */
+  askKey?: string
+  /** What the move buys in the other portfolios counted: the head of the box names it, since its rows are in the table. */
+  elsewhere?: { name: string, count: number }[]
   ai?: { text: string, asked?: string, sources?: { title: string, url: string }[] }
   /** Whether the AI can be asked about the move now, for the view's one "Ask the AI". */
   ask: AskState
@@ -169,7 +178,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   /** Whose move is in use while the owner typed no amounts: the AI's once it answered, unless the owner chose the engine's. */
   use: 'ai' | 'engine' = 'ai';
   private aiAnswer?: AiMove;
-  private aiStep?: AiStep;
+  protected aiStep?: AiStep;
   private aiReason?: string;
   /** The move whose AI answer was last looked up, by its fingerprint. */
   private aiLookedFor = '';
@@ -177,14 +186,16 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   private aiWatching?: Subscription;
 
   private seen?: LookThrough;
-  private groups = new Map<string, TiedGroup>();
-  private viewsState: ViewsState = {views: {}, history: {}, failed: {}};
+  protected groups = new Map<string, TiedGroup>();
+  protected viewsState: ViewsState = {views: {}, history: {}, failed: {}};
+  /** The engine's own move, whichever amounts are shown: the table of the Portfolio view says it beside the AI's. */
+  protected engineMove?: Move;
   private viewsSeen = '';
   private watching?: Subscription;
   private angleCache = new Map<string, AngleGroup[]>();
 
   constructor(private readonly store: StoreService, private readonly views: ClaudeViewService,
-              private readonly moveAi: MoveAiService, private readonly host: ElementRef<HTMLElement>) {
+              protected readonly moveAi: MoveAiService, private readonly host: ElementRef<HTMLElement>) {
   }
 
   ngOnInit(): void {
@@ -209,9 +220,10 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
 
   /**
    * "Ask the AI": the move asked about, every portfolio counted by its id, never its name. The answer is kept by the
-   * server and looked up again for this same move (its fingerprint) when the page comes back.
+   * server and looked up again for this same move (its fingerprint) when the page comes back. `taken` is told how the
+   * server took the question: the page asking by itself counts a question only once it went out.
    */
-  askAi(): void {
+  askAi(taken?: (step: AiStep) => void): void {
     const request = this.aiRequest;
     if (!request) {
       return;
@@ -220,8 +232,11 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     this.aiReason = undefined;
     this.work();
     this.moveAi.ask(request.body).subscribe(step => {
+      taken?.(step);
       this.aiStep = step;
-      if (step === 'asking') {
+      // Busy: it may be answering this very buy, asked from another window. Followed too, so that its answer is taken
+      // here when it comes and the buy is not asked about a second time.
+      if (step === 'asking' || step === 'busy') {
         this.followAi(this.shownId, request.fingerprint);
       }
       this.work();
@@ -290,7 +305,12 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     if (this.budgetNote?.id === account) {
       this.budgetNote = undefined;
     }
-    const amount = Math.round(value);
+    this.typed(account, symbol, Math.round(value));
+  }
+
+  /** An amount for one stock in one portfolio, typed or taken over from the AI: every other line keeps the amount it shows. */
+  protected typed(account: string, symbol: string, amount: number): void {
+    const amounts = this.own ?? this.engineAmounts();
     // In place: the rows keep their order, and the keyboard its place (a row moved to the end took the focus with it).
     const at = amounts.findIndex(it => it.account === account && it.symbol === symbol);
     this.own = at < 0 ? [...amounts, {account, symbol, amount}] : amounts.map((it, i) => i === at ? {account, symbol, amount} : it);
@@ -308,8 +328,13 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     return this.use === 'ai' && this.answered ? 'Back to the AI\'s move' : 'Back to the engine\'s split';
   }
 
+  /** The question the AI would be asked about the buy shown, with its fingerprint; none while there is nothing to ask. */
+  protected get aiRequestNow(): { body: Record<string, unknown>, fingerprint: string } | undefined {
+    return this.aiRequest;
+  }
+
   /** The AI answered about the move shown. */
-  private get answered(): AiMove | undefined {
+  protected get answered(): AiMove | undefined {
     return this.aiAnswer && this.aiAnswer.move === this.aiRequest?.fingerprint ? this.aiAnswer : undefined;
   }
 
@@ -577,20 +602,22 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   readonly bySymbol = (_: number, row: { symbol: string }) => row.symbol;
   readonly byTag = (_: number, g: { tag: string }) => g.tag;
 
-  private engineAmounts(): MoveAmount[] {
+  protected engineAmounts(): MoveAmount[] {
     return (this.move?.accounts ?? []).flatMap(a => a.lines.map(l => ({account: a.id, symbol: l.symbol, amount: l.amount})));
   }
 
-  private focusOnceShown(find: (box: HTMLElement) => HTMLElement | null): void {
+  protected focusOnceShown(find: (box: HTMLElement) => HTMLElement | null): void {
     setTimeout(() => find(this.host.nativeElement)?.focus());
   }
 
-  private work(): void {
+  protected work(): void {
     this.angleCache.clear();
     this.checksCache.clear();
     this.groups = groupBySymbol(this.tied);
     if (this.loading || !this.portfolios.some(p => p.sizing)) {
-      this.move = this.view = this.input = undefined;
+      this.move = this.view = this.input = this.engineMove = undefined;
+      // No buy to ask about: the question, and with it the answer, of the portfolio shown before is not this one's.
+      this.aiRequest = undefined;
       // Nothing can be sized yet: the candidates are still listed, each with "Add" (the one way to record a first purchase).
       this.left = this.loading ? [] : this.shownCandidates().map(symbol => this.leftRow(symbol, NEEDS_CASH, false));
       this.notes.emit({});
@@ -609,6 +636,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     };
     this.input = moveInputFor(sources);
     const engine = buildMove(this.input);
+    this.engineMove = engine;
     this.aiRequest = aiMoveRequestOf(engine, this.input, {shown: this.shownId, stocks: this.stocks, names: this.names, now: new Date()});
     if ((this.aiRequest?.fingerprint ?? '') !== this.aiLookedFor) {
       this.lookUpAi();
@@ -662,6 +690,11 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     this.shown.emit({
       buys: (here?.lines ?? []).filter(l => l.amount > 0).map(l => ({symbol: l.symbol, amount: l.amount, badPercent: -l.bad / l.amount * 100})),
       ...(here ? {budget: here.budget} : {}),
+      ...(here && here.lines.some(l => l.amount > 0) ? {bad: here.bad} : {}),
+      // A buy changed by hand (a stock left out or put back) is asked about by the button only: the page asking by
+      // itself would pay for a question at every "×".
+      ...(this.aiRequest && !this.leaveOut.length && !this.putBackList.length ? {askKey: this.aiRequest.fingerprint} : {}),
+      ...elsewhereOf(this.move, shown?.id),
       ...(this.aiLine ? {ai: {text: this.aiLine.text, ...(this.aiLine.asked ? {asked: this.aiLine.asked} : {}), sources: this.aiLine.sources}} : {}),
       ask: {
         can: !!this.aiRequest && !!this.aiLine?.canAsk, busy: this.aiStep === 'asking',
@@ -693,7 +726,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     });
   }
 
-  private takeAi(state: { state: string, reason?: string, answer?: AiMove }, shown: string, fingerprint: string): void {
+  protected takeAi(state: { state: string, reason?: string, answer?: AiMove }, shown: string, fingerprint: string): void {
     if (state.answer) {
       this.aiAnswer = state.answer;
     }
@@ -715,7 +748,10 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       if (state.answer) {
         this.aiAnswer = state.answer;
       }
-      this.aiStep = state.state === 'asking' ? 'asking' : state.state === 'failed' ? 'failed' : undefined;
+      // A question that was not taken because the AI was busy stays "busy" until the server knows of an answer or of a
+      // failure of this buy: "none" then only says that what it was busy with was something else.
+      const wasBusy = this.aiStep === 'busy' && state.state === 'none';
+      this.aiStep = state.state === 'asking' ? 'asking' : state.state === 'failed' ? 'failed' : wasBusy ? 'busy' : undefined;
       this.aiReason = state.state === 'failed' ? state.reason : undefined;
       if (state.state !== 'asking') {
         this.work();
@@ -736,6 +772,12 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       funds: this.seen.funds.map(f => `${f.symbol}: its ${holdings(f.symbol)} largest holdings, ${f.seenPercent}% of it`),
     };
   }
+}
+
+/** What the move buys in the portfolios counted beside the one shown; nothing to say while it buys in none of them. */
+function elsewhereOf(move: Move, shown: string | undefined): { elsewhere?: { name: string, count: number }[] } {
+  const others = move.accounts.filter(a => a.id !== shown).map(a => ({name: a.name, count: a.lines.filter(l => l.amount > 0).length})).filter(it => it.count > 0);
+  return others.length ? {elsewhere: others} : {};
 }
 
 /** What of the Watchlist AI's views the move reads: each stock's newest word and day, and the comparisons kept. */
