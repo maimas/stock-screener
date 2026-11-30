@@ -4,14 +4,14 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {asks, PlanItem, PlanStep, saidInRows, StepKind, toDoVerbs} from "../plan";
 import {testedStrip} from "../tested-strip";
 import {COULD_ADD} from "../recommendations";
-import {BUY_PLAN} from "../buy-plan/buy-plan-view";
+import {MOVE_TITLE} from "../buy-move/move-view";
 
 /** How the line about what changed starts on a day nothing did (whats-new.ts writes it). */
 const NOTHING_CHANGED = 'Nothing changed';
 
 /** The boxes a sentence can name, as the plan's sentences write them (in quotes), and where each name leads. */
-type Box = 'could-add' | 'buy-plan';
-const BOX_NAMES: [string, Box][] = [[`"${COULD_ADD}"`, 'could-add'], [`"${BUY_PLAN}"`, 'buy-plan']];
+type Box = 'could-add' | 'buy-move';
+const BOX_NAMES: [string, Box][] = [[`"${COULD_ADD}"`, 'could-add'], [`"${MOVE_TITLE}"`, 'buy-move']];
 
 /** A piece of a step's sentence: plain words, or a box's name that leads to that box. */
 export type SentencePart = { text: string, box?: Box };
@@ -53,8 +53,8 @@ export class PlanCardComponent {
   @Output() tests = new EventEmitter<void>();
   /** Show the "Could add" box, which the BUY line points to: on a laptop it is two screens down. */
   @Output() couldAdd = new EventEmitter<void>();
-  /** Show the "Buy plan" box, which the BUY line names beside "Could add" (a review, 2026-11-29: only one was a way there). */
-  @Output() buyPlan = new EventEmitter<void>();
+  /** Show "This week's buy", which the BUY line names beside "Could add" (a review, 2026-11-29: only one was a way there). */
+  @Output() buyMove = new EventEmitter<void>();
 
   /**
    * What the plan did in its test, as figures with their names: the same strip as the Watchlist shows (the newest
@@ -122,7 +122,7 @@ export class PlanCardComponent {
   }
 
   /**
-   * A step's sentence in parts when it names a box in quotes ("Could add", "Buy plan"): the words between, and each
+   * A step's sentence in parts when it names a box in quotes ("Could add", "This week's buy"): the words between, and each
    * name as written. The page shows a name as a jump to its box; the sentence reads the same. The parts of a sentence
    * are kept, so the page keeps the nodes it drew for them (built anew, nothing in them could be clicked).
    */
@@ -155,7 +155,7 @@ export class PlanCardComponent {
 
   /** A box's name pressed: the page brings that box into view. */
   goTo(box: Box): void {
-    (box === 'buy-plan' ? this.buyPlan : this.couldAdd).emit();
+    (box === 'buy-move' ? this.buyMove : this.couldAdd).emit();
   }
 
   trackByPart(index: number, part: SentencePart): string {

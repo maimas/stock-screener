@@ -4,7 +4,7 @@ import {EVIDENCE, Figures, numberWord, takeProfitOffer, textsFor} from "./eviden
 import {money, orderPriceText, shareText, signedPercent as pct} from "./format";
 import {Addition, additions, addLabel, COULD_ADD} from "./recommendations";
 import {marketFear} from "./signal";
-import {BUY_PLAN} from "./buy-plan/buy-plan-view";
+import {MOVE_TITLE} from "./buy-move/move-view";
 
 /**
  * "Your plan today": the tested plan applied to one portfolio as a short list of steps, in everyday words.
@@ -333,11 +333,11 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
       text: fresh > 0
         ? `${stocks(fresh)} could be added: ` + (!limit ? `see "${COULD_ADD}".`
           : unpriced.length > 0 ? `see "${COULD_ADD}". ${fresh === 1 ? 'Its size waits' : 'Their sizes wait'} for the prices.`
-            // The Buy plan, beside it, splits the cash its own way; "Could add" is named first, its sizes being the
-            // plan's until pre-registered #13 decides between the two (blind review 62 found only one named).
-            // Within the 80 characters of a line: the box of the sizes, then the box that splits the cash, each with a
-            // verb (the owner, 2026-11-29, found "sizes in X, your cash split in Y" hard to read).
-            : `"${COULD_ADD}" sizes ${fresh === 1 ? 'it' : 'each'}, "${BUY_PLAN}" splits your cash.`)
+            // "This week's buy", first on the view, picks among them and splits the cash; "Could add" is named first,
+            // its sizes being the plan's until pre-registered #13 decides between the two (blind review 62 found only
+            // one named). Within the 80 characters of a line, each box with a verb (the owner, 2026-11-29, found
+            // "sizes in X, your cash split in Y" hard to read).
+            : `"${COULD_ADD}" sizes ${fresh === 1 ? 'it' : 'each'}, "${MOVE_TITLE}" picks.`)
         : `You could add to ${stocks(more.length)} you own: see "add" in ${more.length === 1 ? 'its row' : 'their rows'}.`,
       why: tested + (!limit ? 'Enter your cash to see the size of each.'
         : 'The size of each is a share of this portfolio, worked out so that a bad half-year would cost about the same for every ' +

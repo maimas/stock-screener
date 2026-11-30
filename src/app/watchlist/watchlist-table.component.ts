@@ -1731,7 +1731,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /** Brings "This week's buy" into view: the plan's BUY line names it beside "Could add". */
-  showBuyPlan(): void {
+  showBuyMove(): void {
     this.bringIntoView(document.getElementById('buy-move'));
   }
 

@@ -25,7 +25,7 @@
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
                     (exportBook)="exportBook()" (importBook)="importBook($event)">
   <app-plan-card [steps]="plan" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
-                 (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()" (buyPlan)="showBuyPlan()"></app-plan-card>
+                 (open)="showStock($event)" (tests)="showPlanTests()" (couldAdd)="showCouldAdd()" (buyMove)="showBuyMove()"></app-plan-card>
 </app-positions-card>
 
 <!-- The stocks marked DIP BUY that this portfolio does not hold, each with its size as a share of the portfolio.

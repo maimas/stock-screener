@@ -165,7 +165,7 @@ describe('PlanCardComponent, as shown', () => {
   // the sentence itself reads as it did.
   it('makes the name of the "Could add" box, where a line says it, a jump to that box', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: "Could add" sizes each, "Buy plan" splits your cash.';
+    const sentence = '2 stocks could be added: "Could add" sizes each, "This week\'s buy" picks.';
     Object.assign(fixture.componentInstance, {steps: [{...step('buy'), text: sentence}, step('timing')]});
     let asked = 0;
     fixture.componentInstance.couldAdd.subscribe(() => asked++);
@@ -181,23 +181,23 @@ describe('PlanCardComponent, as shown', () => {
     expect(asked).toBe(1);
   });
 
-  // A review (2026-11-29): the BUY line names both boxes, and only "Could add" led anywhere; at 1920 the Buy plan
-  // starts below the first screen.
-  it('makes "Buy plan" in the same sentence a jump to that box too', () => {
+  // A review (2026-11-29): the BUY line names both boxes, and only "Could add" led anywhere. Since that day the other
+  // box is "This week's buy", first on the view.
+  it('makes "This week\'s buy" in the same sentence a jump to that box too', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: "Could add" sizes each, "Buy plan" splits your cash.';
+    const sentence = '2 stocks could be added: "Could add" sizes each, "This week\'s buy" picks.';
     Object.assign(fixture.componentInstance, {steps: [{...step('buy'), text: sentence}]});
     const asked: string[] = [];
     fixture.componentInstance.couldAdd.subscribe(() => asked.push('could add'));
-    fixture.componentInstance.buyPlan.subscribe(() => asked.push('buy plan'));
+    fixture.componentInstance.buyMove.subscribe(() => asked.push('this week\'s buy'));
     fixture.detectChanges();
     const line: HTMLElement = fixture.nativeElement.querySelector('.step .text');
     expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe(sentence);
     const jumps = Array.from(line.querySelectorAll('button.jump')) as HTMLButtonElement[];
-    expect(jumps.map(it => it.textContent?.trim())).toEqual(['"Could add"', '"Buy plan"']);
+    expect(jumps.map(it => it.textContent?.trim())).toEqual(['"Could add"', '"This week\'s buy"']);
     jumps[1].click();
     jumps[0].click();
-    expect(asked).toEqual(['buy plan', 'could add']);
+    expect(asked).toEqual(['this week\'s buy', 'could add']);
   });
 
   // With no room for larger type, colour is what makes the lead the first thing seen: each verb in it wears the
@@ -216,7 +216,7 @@ describe('PlanCardComponent, as shown', () => {
   // between a press and its release can be clicked, and the same fault had made a table of the Watchlist dead.
   it('builds nothing anew when the page is looked at again: the lead, the lines and their stocks stay the same nodes', () => {
     const fixture = TestBed.createComponent(PlanCardComponent);
-    const sentence = '2 stocks could be added: "Could add" sizes each, "Buy plan" splits your cash.';
+    const sentence = '2 stocks could be added: "Could add" sizes each, "This week\'s buy" picks.';
     Object.assign(fixture.componentInstance, {
       steps: [{...step('trim'), items: [{symbol: 'ACME', label: 'keep $590'}]}, step('timing'), {...step('buy'), text: sentence}],
     });
