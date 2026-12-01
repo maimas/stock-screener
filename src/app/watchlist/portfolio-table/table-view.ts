@@ -13,6 +13,7 @@
 import type {Stock} from '../../api/microsoft-money.service';
 import type {Tag} from '../buy-plan/mix-model';
 import type {LineRow, MoveView} from '../buy-move/move-view';
+import {boughtSentence} from '../buy-move/move-view';
 import type {MoveNote} from '../buy-move/plan-meets-move';
 import type {Waiting} from '../broker/broker.service';
 import {cellOf, pickIn, ViewsState} from '../claude-view';
@@ -110,9 +111,9 @@ export type WatchSaid = { word: string, cls: 'buy' | 'wait' | 'avoid' | 'none', 
 export type MarkSaid = { verdict: string, cls: 'dip' | 'watch' | 'pass' | 'none', dropped: string, tip: string };
 
 export type TableRow = {
-  /** `${part}:${account}:${symbol}`. */
+  /** `${part}:${account}:${symbol}`; a row of "Waiting at Alpaca" is an order's, so its id stands where the symbol does. */
   key: string
-  part: 'held' | 'add' | 'later'
+  part: 'held' | 'add' | 'later' | 'ordered'
   /** The id of the portfolio the row is about. */
   account: string
   symbol: string
@@ -189,7 +190,7 @@ export type TotalRow = {
 
 export type TableSection = {
   key: string
-  part: 'held' | 'add' | 'later'
+  part: 'held' | 'add' | 'later' | 'ordered'
   account: string
   title: string
   /** After the title, quieter: how many, how much. */
@@ -215,12 +216,6 @@ export type TableView = {
   hasMarket: boolean
   /** A stock of the table is in a group. */
   hasGroups: boolean
-  /**
-   * The portfolio a broker keeps, shown: its orders still waiting that no row shows. A buy that was placed is one of
-   * the week's buys, so "This week's buy" proposes its stock no more and its row is gone; a row shows only the newest
-   * order of its stock. Each must still be seen, with a way to cancel it.
-   */
-  waitingApart: Waiting[]
 };
 
 /** A stock the buy leaves out, as the buy says it. */
@@ -270,7 +265,7 @@ export type TableSources = {
 export const DASH = '—';
 const NOT_MEASURED = 'Only stocks marked DIP BUY were measured in the tests; this one is not marked now.';
 /** The plan's verbs in the order the plan itself lists its steps: what asks for something first. */
-const PLAN_ORDER = ['NO PRICE', 'SELL SOME', 'YOUR CALL', 'BUY', 'KEEP', 'NO OPINION', 'NOT THIS WEEK'];
+const PLAN_ORDER = ['NO PRICE', 'SELL SOME', 'YOUR CALL', 'BUY', 'ORDERED', 'KEEP', 'NO OPINION', 'NOT THIS WEEK'];
 const WATCH_ORDER = ['BUY SOME', 'WAIT', 'AVOID'];
 /** Two amounts closer than this are the same suggestion: $25, or a fiftieth of the larger. */
 const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(25, Math.max(a, b) * 0.02);
@@ -494,7 +489,7 @@ export function tableOf(s: TableSources): TableView {
     return {kept: true, ...(order ? {order} : {}), ...(waiting ? {waiting} : {})};
   };
 
-  const stockCells = (symbol: string, account: string, part: 'add' | 'later') => {
+  const stockCells = (symbol: string, account: string, part: 'add' | 'later' | 'ordered') => {
     const stock = s.stocks.get(symbol);
     const group = groupOf(symbol);
     const since = sinceMarked(symbol);
@@ -624,6 +619,38 @@ export function tableOf(s: TableSources): TableView {
     };
   };
 
+  /**
+   * An order waiting at the broker, as a row: the stock as the Watchlist has it, what is left of the order in dollars,
+   * and "ORDERED" with its shares and price limit where the plan's word stands. Nothing on it is typed or recorded.
+   */
+  const orderedRow = (order: Waiting): TableRow => {
+    const base = stockCells(order.symbol, s.shown.id, 'ordered');
+    const left = Math.max(0, order.qty - order.filledQty);
+    const dollars = left * order.limitPrice;
+    const buy = order.side === 'buy';
+    const limit = `$${order.limitPrice.toFixed(2)}`;
+    const what = `${order.side} ${shares(left)} at ${limit}`;
+    const notYet = buy ? 'Not bought yet, so no case in dollars. Its tested cases are in its details.' : 'An order to sell: no case in dollars here.';
+    return {
+      ...base.cells,
+      key: `ordered:${s.shown.id}:${order.id}`, kept: true, waiting: order,
+      value: dollars > 0 ? money(dollars) : DASH,
+      valueTip: buy ? `${shares(left)} share${left === 1 ? '' : 's'} at a price limit of ${limit}: set aside for this order, not spent yet. It is not in the cash here.`
+        : `${shares(left)} share${left === 1 ? '' : 's'} at a price limit of ${limit}: what the sale brings at that price.`,
+      percent: DASH,
+      bad: DASH, badTip: notYet, good: DASH, goodTip: notYet,
+      plan: {
+        verb: 'ORDERED', kind: 'ordered', asks: false,
+        notes: [{text: what, kind: 'plain'}, ...(order.filledQty > 0 ? [{text: `${shares(order.filledQty)} of ${shares(order.qty)} filled`, kind: 'plain' as const}] : [])],
+        tip: `Alpaca has this order and has not filled it yet: ${what}. It fills at that price or better while the market is open, ` +
+          'and lapses at the close of the trading day if it has not. "Cancel order" takes it back.',
+      },
+      is: {decide: false, differs: false, over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
+        big: !!bigGroup && base.group?.letter === bigGroup.letter},
+      n: {...base.n, ...(dollars > 0 ? {value: dollars} : {}), plan: orderOf(PLAN_ORDER, 'ORDERED')},
+    };
+  };
+
   // ---- the sections ----
 
   const sections: TableSection[] = [];
@@ -690,7 +717,10 @@ export function tableOf(s: TableSources): TableView {
     const heldThere = (symbol: string): number => account.id === s.shown.id
       ? own?.rows.find(row => row.symbol === symbol)?.view.value ?? 0 : s.heldBy?.[account.id]?.[symbol] ?? 0;
     const rows = account.rows.map(line => addRow(account.id, worthThere, heldThere(line.symbol), line));
-    const notes = [account.bought, account.none, ...account.notBought, account.otherBuys, account.partShare].filter((it): it is string => !!it);
+    // On the portfolio a broker keeps, a buy that still waits there is one of the week's buys and not bought yet.
+    const waitingBuys = new Set(s.broker?.account === account.id ? s.broker.waiting.filter(order => order.side === 'buy').map(order => order.symbol) : []);
+    const bought = account.boughtOf && waitingBuys.size > 0 ? boughtSentence(account.boughtOf.list, account.boughtOf.bad, waitingBuys) : account.bought;
+    const notes = [bought, account.none, ...account.notBought, account.otherBuys, account.partShare].filter((it): it is string => !!it);
     // A portfolio that buys nothing while the whole buy buys nothing has nothing of its own to say: why is said once,
     // over the table. (What it bought this week still is.)
     if (!rows.length && (!notes.length || (!!s.moveView?.nothing && !account.bought))) {
@@ -732,17 +762,33 @@ export function tableOf(s: TableSources): TableView {
     });
   }
 
+  // The portfolio a broker keeps, shown: its orders still waiting that no row shows, each as a row of "Waiting at
+  // Alpaca", after what is held and before what to add. A buy that was placed is one of the week's buys, so "This
+  // week's buy" proposes its stock no more and its row is gone; a row shows only the newest order of its stock.
+  // "Not this week" is folded at first, so an order on one of its rows counts as not shown.
+  const onRows = new Set(sections.flatMap(section => section.rows).flatMap(row => row.waiting && row.part !== 'later' ? [row.waiting.id] : []));
+  const apart = s.broker?.account === s.shown.id ? s.broker.waiting.filter(order => !onRows.has(order.id)) : [];
+  if (apart.length > 0) {
+    const aside = apart.filter(order => order.side === 'buy').reduce((sum, order) => sum + Math.max(0, order.qty - order.filledQty) * order.limitPrice, 0);
+    const after = sections.reduce((at, section, index) => section.part === 'held' ? index + 1 : at, 0);
+    sections.splice(after, 0, {
+      key: `ordered:${s.shown.id}`, part: 'ordered', account: s.shown.id, title: 'Waiting at Alpaca',
+      facts: `${apart.length} order${apart.length === 1 ? '' : 's'}` + (aside > 0 ? ` · ${money(aside)} set aside` : ''),
+      tip: 'Orders Alpaca has taken and not filled yet. Each fills at its price limit or better while the market is open, and lapses at the ' +
+        'close of the trading day if it has not. The money of a buy that waits is set aside: it is not in the cash here, and it is cash ' +
+        'again when the order is cancelled or lapses.',
+      rows: apart.map(orderedRow), notes: [],
+    });
+  }
+
   const all = sections.flatMap(section => section.rows);
   const hasAi = all.some(row => !!row.ai);
-  // "Not this week" is folded at first, so an order on one of its rows counts as not shown.
-  const onRows = new Set(all.flatMap(row => row.waiting && row.part !== 'later' ? [row.waiting.id] : []));
   return {
     sections,
     filters: FILTERS.filter(f => !f.ai || hasAi).map(f => ({key: f.key, label: f.label, tip: f.tip, count: all.filter(row => row.is[f.key]).length})),
     hasAi,
     hasMarket: all.some(row => row.n.market !== undefined),
     hasGroups: all.some(row => !!row.group),
-    waitingApart: s.broker?.account === s.shown.id ? s.broker.waiting.filter(order => !onRows.has(order.id)) : [],
   };
 }
 

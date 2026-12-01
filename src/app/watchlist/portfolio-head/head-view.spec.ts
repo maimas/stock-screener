@@ -29,6 +29,22 @@ describe('headOf: what the drawing says of itself', () => {
     expect([worth.label, worth.now, worth.after, worth.change]).toEqual(['Worth', '$43,900', '$43,900', 'same']);
   });
 
+  // The practice account, 2026-11-30: buys waited at Alpaca, and the head called the account worth only its free cash.
+  it('counts the money set aside for buys waiting at the broker in what it is worth, and names it after the cash', () => {
+    const head = headOf(sources({aside: 6100}))!;
+    expect(head.figures.map(f => f.key)).toEqual(['worth', 'cash', 'aside', 'group', 'limit', 'bad', 'budget']);
+    const [worth, cash, aside] = head.figures;
+    expect([worth.now, worth.after]).toEqual(['$50,000', '$50,000']);
+    expect(worth.tip).toContain('$6,100 set aside for buys waiting at Alpaca');
+    expect(cash.now).withContext('the cash is what is free').toBe('$10,000');
+    expect([aside.label, aside.now, aside.after, aside.change, aside.tag]).toEqual(['In waiting orders', '$6,100', '$6,100', 'same', 'Context']);
+    // The shares and the limit are of the stocks and the free cash, as the plan counts them: nothing else moves.
+    const plain = headOf(sources())!;
+    expect(head.now).toEqual(plain.now);
+    expect(head.figures.filter(f => !['worth', 'aside'].includes(f.key))).toEqual(plain.figures.filter(f => f.key !== 'worth'));
+    expect(headOf(sources({aside: 0}))!.figures.map(f => f.key)).toEqual(plain.figures.map(f => f.key));
+  });
+
   it('marks today the stock the plan says to sell down, and after the steps what they add or take and what is new', () => {
     const head = headOf(sources())!;
     const now = (symbol: string) => head.now.segments.find(part => part.symbol === symbol)!;

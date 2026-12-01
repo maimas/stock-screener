@@ -441,6 +441,13 @@ describe('the one table of the Portfolio view', () => {
     // What it bought this week is still said, in a part of its own.
     const bought = tableOf(sources({moveView: {...nothing, accounts: [{...nothing.accounts[0], bought: 'Bought this week: EEE $500.'}]}}));
     expect(bought.sections.find(section => section.part === 'add')!.notes).toContain('Bought this week: EEE $500.');
+    // On the portfolio a broker keeps, a buy that still waits there is said as ordered, not as bought.
+    const account = {...nothing.accounts[0], bought: 'Bought this week: EEE $500.', boughtOf: {list: [{symbol: 'EEE', amount: 500}], bad: -100}};
+    const waits = {account: 'p1', waiting: [{id: 'o1', symbol: 'EEE', side: 'buy' as const, qty: 5, limitPrice: 100, filledQty: 0}]};
+    const ordered = tableOf(sources({moveView: {...nothing, accounts: [account]}, broker: waits}));
+    expect(ordered.sections.find(section => section.part === 'add')!.notes[0]).toMatch(/^Ordered this week, waiting at Alpaca: EEE \$500\. At their tested bad case /);
+    const filled = tableOf(sources({moveView: {...nothing, accounts: [account]}, broker: {account: 'p1', waiting: []}}));
+    expect(filled.sections.find(section => section.part === 'add')!.notes[0]).toBe('Bought this week: EEE $500.');
     // A portfolio whose picks went to another one says so, while the buy as a whole buys.
     const elsewhere = tableOf(sources({moveView: moveView([], {none: 'The picks went to Savings.'})}));
     expect(elsewhere.sections.find(section => section.part === 'add')!.notes).toEqual(['The picks went to Savings.']);
@@ -501,16 +508,35 @@ describe('the table of the portfolio a broker keeps', () => {
   });
 
   // Found on the stand-in server: a buy that was placed is proposed no more (it is one of the week's buys), so its
-  // row is gone, and the order could neither be seen nor cancelled.
-  it('a waiting order that no row shows is listed apart, for the broker\'s own table only', () => {
+  // row is gone, and the order could neither be seen nor cancelled. They were one line over the table at first; the
+  // owner, with their orders in that line (2026-11-30): "I am not seeing my alpaca orders". Each is a row now.
+  it('a waiting order that no row shows has a row of its own under "Waiting at Alpaca", for the broker\'s own table only', () => {
     const waiting = [
       {id: 'o3', symbol: 'ZZZ', side: 'buy' as const, qty: 3, limitPrice: 50, filledQty: 0},      // no row of the table is about ZZZ
       {id: 'o2', symbol: 'EEE', side: 'buy' as const, qty: 2, limitPrice: 300, filledQty: 0},     // on the row of EEE
       {id: 'o1', symbol: 'EEE', side: 'buy' as const, qty: 1, limitPrice: 290, filledQty: 0},     // an older one of EEE: the row shows the newest
+      {id: 'o0', symbol: 'YYY', side: 'buy' as const, qty: 8, limitPrice: 150.25, filledQty: 3},  // partly filled: 5 are left
     ];
-    expect(view({broker: {account: 'p1', waiting}}).waitingApart.map(order => order.id)).toEqual(['o3', 'o1']);
-    expect(view().waitingApart).toEqual([]);
-    expect(view({broker: {account: 'p9', waiting}}).waitingApart).withContext('another portfolio is shown').toEqual([]);
-    expect(tableOf(sources({own: undefined, broker: {account: 'p1', waiting}})).waitingApart.length).withContext('nothing held yet: still listed').toBe(3);
+    const table = view({broker: {account: 'p1', waiting}});
+    expect(table.sections.map(section => section.part)).withContext('after what is held, before what to add').toEqual(['held', 'ordered', 'add']);
+    const ordered = table.sections[1];
+    expect([ordered.key, ordered.title, ordered.facts]).toEqual(['ordered:p1', 'Waiting at Alpaca', '3 orders · $1,191 set aside']);
+    expect(ordered.rows.map(row => row.key)).toEqual(['ordered:p1:o3', 'ordered:p1:o1', 'ordered:p1:o0']);
+    const [first, , part] = ordered.rows;
+    expect([first.symbol, first.part, first.kept, first.waiting, first.value, first.plan.verb, first.plan.notes.map(note => note.text)])
+      .toEqual(['ZZZ', 'ordered', true, waiting[0], '$150', 'ORDERED', ['buy 3 at $50.00']]);
+    expect(first.valueTip).toContain('set aside');
+    expect([first.order, first.amount, first.putBack]).withContext('nothing to order, type or put back on it').toEqual([undefined, undefined, undefined]);
+    expect([part.value, part.plan.notes.map(note => note.text)]).toEqual(['$751', ['buy 5 at $150.25', '3 of 8 filled']]);
+    expect(first.n.value).withContext('ordered by its dollars under "Value"').toBe(150);
+
+    const has = (it: TableView) => it.sections.some(section => section.part === 'ordered');
+    expect(has(view())).toBe(false);
+    expect(has(view({broker: {account: 'p9', waiting}}))).withContext('another portfolio is shown').toBe(false);
+    expect(tableOf(sources({own: undefined, broker: {account: 'p1', waiting}})).sections.find(section => section.part === 'ordered')!.rows.length)
+      .withContext('nothing held yet: every order has a row').toBe(4);
+    // A sale that waits sets nothing aside.
+    const sale = view({broker: {account: 'p1', waiting: [{id: 's1', symbol: 'ZZZ', side: 'sell' as const, qty: 2, limitPrice: 40, filledQty: 0}]}}).sections[1];
+    expect([sale.facts, sale.rows[0].plan.notes.map(note => note.text)]).toEqual(['1 order', ['sell 2 at $40.00']]);
   });
 });

@@ -88,8 +88,16 @@ twice and one stock with two amounts. It is now:
    cannot be closed. When no answer comes, the panel says that the app does not know whether Alpaca took the order,
    offers nothing again by itself, and the page copies the account so that the order shows if it is there. An order still waiting at Alpaca stands in its row in place of the button
    ("waiting: buy 2 at $300.00") with "Cancel order"; one whose stock has no row any more (a buy placed is one of
-   the week's buys, so it is proposed no more) is said in a line over the table, "Waiting at Alpaca: …", with
-   the same link.
+   the week's buys, so it is proposed no more) has a row of its own in the part "Waiting at Alpaca", after the
+   positions and before the stocks to add: the stock as the Watchlist has it, the order's dollars under "Value",
+   "ORDERED buy 2 at $300.00" under "The plan" (with "3 of 8 filled" when part of it has filled), and "Cancel
+   order". The part's line says how many orders wait and how much they set aside. (They were one line of words
+   over the table at first; the owner, with orders in it, 2026-11-30: "I am not seeing my alpaca orders".)
+   A buy that still waits is not bought: the sentence under the stocks to add says "Ordered this week, waiting at
+   Alpaca: …" for it and "Bought this week: …" only for what has filled. And the strip counts the money set aside
+   in "Worth" and names it after the cash ("In waiting orders $600"), so the account is not called worth less
+   while its orders wait; the shares, the limit and the plan stay of the stocks and the free cash until an order
+   fills (a holding then) or is taken back (cash again).
 3. **One box for what there is to do.** It is named by the strip's "To do" line: "To do: SELL SOME 1 stock · BUY 4
    stocks", "To do: BUY 2 stocks in Savings" when the buy is in another portfolio it counts, or "Nothing to do
    today". In it, of the plan's steps about holdings, the two no row can say (NO PRICE, ORDER PRICE), then **one table**

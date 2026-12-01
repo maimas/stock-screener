@@ -26,7 +26,7 @@ test('copyOf takes Alpaca\'s shares and average price, and cash less the waiting
   });
   assert.equal(copy.cash, 9500);
   assert.deepEqual([copy.v, copy.id, copy.name], [1, 'alpaca-paper', 'Alpaca (practice)']);
-  assert.deepEqual(copy.broker, {name: 'alpaca-paper', syncedAt: now.toISOString()});
+  assert.deepEqual(copy.broker, {name: 'alpaca-paper', syncedAt: now.toISOString(), setAside: 500});
   assert.deepEqual(copy.positions, {AAA: {symbol: 'AAA', shares: 4, price: 50.25}});
   assert.equal('countWith' in copy, false);
 });
@@ -36,6 +36,17 @@ test('copyOf counts only what is left of a waiting buy, and never says less cash
   assert.equal(copyOf({account: account(1000), positions: [], orders: [part], now}).cash, 700);
   assert.equal(copyOf({account: account(100), positions: [], orders: [open('buy', 'BBB', 5, 100, '2026-11-20')], now}).cash, 0);
   assert.equal(copyOf({account: account(1000.129), positions: [], orders: [], now}).cash, 1000.13);
+});
+
+test('copyOf says what the waiting buys set aside, so that the page can say what the account is worth', () => {
+  const part = open('buy', 'BBB', 5, 100, '2026-11-20', {filledQty: 2, filledPrice: 100});
+  const copy = copyOf({account: account(1000), positions: [], orders: [part, open('buy', 'CCC', 1, 50.5, '2026-11-20'), open('sell', 'AAA', 3, 10, '2026-11-20')], now});
+  assert.deepEqual(copy.broker, {name: 'alpaca-paper', syncedAt: now.toISOString(), setAside: 350.5});
+  assert.equal(copy.cash, 649.5);
+  // More waiting than cash (Alpaca lends on a practice account): the cash is never below none, the amount is whole.
+  assert.equal(copyOf({account: account(100), positions: [], orders: [open('buy', 'BBB', 5, 100, '2026-11-20')], now}).broker.setAside, 500);
+  // Nothing waiting, or only a sale: no such figure.
+  assert.equal('setAside' in copyOf({account: account(), positions: [], orders: [open('sell', 'AAA', 3, 10, '2026-11-20')], now}).broker, false);
 });
 
 test('copyOf dates a holding from its fills, cost-weighted', () => {

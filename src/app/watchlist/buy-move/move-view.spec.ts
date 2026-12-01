@@ -1,5 +1,5 @@
 import {buildMove, MoveAccount, MoveInput, moveWith, checkMove} from './move';
-import {moveViewOf, MOVE_TITLE, NOTHING} from './move-view';
+import {boughtSentence, moveViewOf, MOVE_TITLE, NOTHING} from './move-view';
 import type {PlanCandidate} from '../buy-plan/buy-plan';
 import {FIGURES} from '../evidence.generated';
 
@@ -98,6 +98,18 @@ describe('moveViewOf', () => {
     expect(view.accounts[1].bought).toBe('Bought this week: EEE $250 and FFF $262. At their tested bad case −\u2060$163, taken from its ' +
       'loss budget for this week.');
     expect(view.accounts[0].bought).toBeUndefined();
+    expect(view.accounts[1].boughtOf).withContext('the same, as figures: the table words it again where orders still wait')
+      .toEqual({list: [{symbol: 'EEE', amount: 250}, {symbol: 'FFF', amount: 262}], bad: view.accounts[1].boughtOf!.bad});
+    expect(boughtSentence(view.accounts[1].boughtOf!.list, view.accounts[1].boughtOf!.bad)).toBe(view.accounts[1].bought!);
+  });
+
+  // The owner, 2026-11-30, with orders waiting at Alpaca and none filled: the page said "Bought this week".
+  it('a buy still waiting at the broker is ordered, not bought', () => {
+    const list = [{symbol: 'EEE', amount: 250}, {symbol: 'FFF', amount: 262}];
+    const tail = ' At their tested bad case −⁠$163, taken from its loss budget for this week.';
+    expect(boughtSentence(list, -163, new Set(['EEE', 'FFF']))).toBe('Ordered this week, waiting at Alpaca: EEE $250 and FFF $262.' + tail);
+    expect(boughtSentence(list, -163, new Set(['FFF']))).toBe('Bought this week: EEE $250. Ordered, waiting at Alpaca: FFF $262.' + tail);
+    expect(boughtSentence(list, -163, new Set(['ZZZ']))).withContext('an order of another stock').toBe('Bought this week: EEE $250 and FFF $262.' + tail);
   });
 
   // A review, 2026-11-29: two bad cases for the same buy in one box. "App's split" keeps its own name: it is the

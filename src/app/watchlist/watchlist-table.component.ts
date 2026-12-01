@@ -2134,6 +2134,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     });
     this.head = headOf({
       holdings: sizing.holdings, cash: this.portfolio.cash ?? 0, limitPercent: sizing.limitPercent,
+      ...(this.portfolio.broker?.setAside ? {aside: this.portfolio.broker.setAside} : {}),
       buys: this.moveShown.buys, ...(this.moveShown.budget !== undefined ? {budget: this.moveShown.budget} : {}),
       ...(this.moveShown.bad !== undefined ? {bad: this.moveShown.bad} : {}), tied: this.tied,
       ...(this.positions.rows.some(row => row.view.value === undefined) ? {unpriced: true} : {}),

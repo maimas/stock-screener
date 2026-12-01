@@ -646,14 +646,22 @@ describe('PortfolioTableComponent', () => {
       expect(host().querySelector('app-broker-order button.confirm')).toBeNull();
     });
 
-    it('a waiting order of a stock without a row is said over the table, with its Cancel order', () => {
+    // They were one line over the table; the owner, with orders in it (2026-11-30): "I am not seeing my alpaca
+    // orders". Each is a row of the table now, in a part of its own.
+    it('a waiting order of a stock without a row has a row under "Waiting at Alpaca", with its Cancel order', () => {
       let ordered = 0;
       box.ordered.subscribe(() => ordered++);
       kept();
-      expect(host().querySelector('.waiting-apart')).toBeNull();
+      expect(host().querySelector('tbody[data-part^="ordered"]')).toBeNull();
       kept([{id: 'o9', symbol: 'ZZZ', side: 'buy', qty: 2, limitPrice: 300, filledQty: 0}]);
-      expect(say(one('.waiting-apart'))).toBe('Waiting at Alpaca: buy 2 ZZZ at $300.00 Cancel order');
-      one('.waiting-apart button.cancel-order').click();
+      expect(say(one('tbody[data-part^="ordered"] tr.sep'))).toBe('Waiting at Alpaca 1 order · $600 set aside');
+      expect(symbolsIn('ordered')).toEqual(['ZZZ']);
+      const row = rowOf('ordered', 'ZZZ');
+      expect(say(row.querySelector('td.value'))).toBe('$600');
+      expect(say(row.querySelector('td.plan-cell'))).toBe('ORDERED buy 2 at $300.00');
+      expect(act('ordered', 'ZZZ')).withContext('the order is said in the row: the button alone').toBe('Cancel order');
+      expect(row.querySelector('button.order, button.add, button.leave, input')).withContext('nothing to order, record or type on it').toBeNull();
+      row.querySelector<HTMLButtonElement>('button.cancel-order')!.click();
       const asked = http.expectOne('/broker/orders/cancel');
       expect(asked.request.body).toEqual({id: 'o9'});
       asked.flush({canceled: true});

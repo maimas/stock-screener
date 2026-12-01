@@ -33,6 +33,11 @@ export type HeadSources = {
   holdings: Held[]
   /** The cash entered for the portfolio; 0 when none. */
   cash: number
+  /**
+   * On the portfolio a broker keeps: the dollars set aside for buys that wait there. They are not in `cash` (the plan
+   * sizes from money not promised) and not in a stock yet, and they are part of what the account is worth.
+   */
+  aside?: number
   /** "Most I can lose on one stock", in % of the portfolio. */
   limitPercent: number
   buys: HeadBuy[]
@@ -66,7 +71,7 @@ export type Segment = {
 export type Side = { worth: number, cash: number, segments: Segment[] };
 
 export type Figure = {
-  key: 'worth' | 'cash' | 'group' | 'limit' | 'bad' | 'budget'
+  key: 'worth' | 'cash' | 'aside' | 'group' | 'limit' | 'bad' | 'budget'
   label: string
   now: string
   after: string
@@ -135,11 +140,24 @@ export function headOf(s: HeadSources): HeadView | undefined {
   const changes = sell.length > 0 || buys.length > 0;
 
   // What it is all worth leads: every share in the head is a share of it. Selling and buying move money inside it.
+  // Money set aside for buys that wait at the broker is part of it and in no share: the shares, the limit and the plan
+  // are of the stocks and the free cash until an order fills (a holding then) or is taken back (cash again).
+  const aside = Math.max(0, s.aside ?? 0);
   const figures: Figure[] = [{
-    key: 'worth', label: 'Worth', now: money(worth), after: money(worth), change: 'same', tag: 'Context',
-    tip: 'What the portfolio is worth today: its stocks at today\'s prices plus its cash. The shares here are shares of it. ' +
-      'Selling and buying move money inside it; they do not change it.',
+    key: 'worth', label: 'Worth', now: money(worth + aside), after: money(worth + aside), change: 'same', tag: 'Context',
+    tip: aside > 0
+      ? `What the account is worth today: its stocks at today's prices, its cash, and ${money(aside)} set aside for buys waiting at Alpaca. ` +
+        `The shares here are shares of the stocks and the cash, ${money(worth)}, until those orders fill or are taken back.`
+      : 'What the portfolio is worth today: its stocks at today\'s prices plus its cash. The shares here are shares of it. ' +
+        'Selling and buying move money inside it; they do not change it.',
   }];
+  if (aside > 0) {
+    figures.push({
+      key: 'aside', label: 'In waiting orders', now: money(aside), after: money(aside), change: 'same', tag: 'Context',
+      tip: 'Set aside for the buys Alpaca has taken and not filled yet, each at its price limit. It is not in the cash here. ' +
+        'An order that fills turns it into a holding; one that is cancelled or lapses makes it cash again.',
+    });
+  }
   if (topNow || topAfter) {
     figures.push({
       key: 'group', label: 'Biggest group', now: groupSaid(topNow), after: groupSaid(topAfter),
@@ -227,7 +245,7 @@ export function headOf(s: HeadSources): HeadView | undefined {
   return {now, after: then2, figures, chips, steps: {sell, buys}, changes};
 }
 
-const FIGURE_ORDER: Figure['key'][] = ['worth', 'cash', 'group', 'limit', 'bad', 'budget'];
+const FIGURE_ORDER: Figure['key'][] = ['worth', 'cash', 'aside', 'group', 'limit', 'bad', 'budget'];
 
 /** A side's money by group: a letter's stocks together, the stocks in no group, the cash. */
 export type ShareKey = { key: string, name: string, cls: string };

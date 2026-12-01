@@ -657,19 +657,10 @@ tr.srow:hover .amount-field,
 }
 
 // The ring of the keyboard's place hugs the field: drawn outside it, it lay over the dollar sign before the figure.
-// The orders waiting at the broker that no row shows: one quiet line over the table, an order and its "Cancel order" together.
-.waiting-apart {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  margin: 0 0 8px;
+// A row of "Waiting at Alpaca": the order is a fact, not a step the plan asks for, so its word is quieter than a step's.
+.plan-verb.ordered {
+  font-weight: 500;
   color: var(--ink-2);
-  font-size: var(--text-data);
-}
-
-.waiting-apart .waiting {
-  color: var(--ink);
-  white-space: nowrap;
 }
 
 // A row of the portfolio a broker keeps: an order of its stock still waiting there, in place of the button.

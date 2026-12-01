@@ -254,13 +254,6 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     this.brokerService.cancel(order.id).subscribe(() => this.ordered.emit());
   }
 
-  /** "buy 2 ZZZ at $300.00": a waiting order said over the table, where no row is about its stock. */
-  waitingApartText(order: Waiting): string {
-    return `${order.side} ${order.qty} ${order.symbol} at $${order.limitPrice.toFixed(2)}`;
-  }
-
-  readonly byOrder = (_: number, order: Waiting) => order.id;
-
   /** The order of a row was placed: its panel closes, and the page asks for a fresh copy of the account. */
   orderDone(row: TableRow): void {
     this.ordering.delete(row.key);
@@ -402,7 +395,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   /** What a stock to add rests on, as "This week's buy" works it out: the tested figures, the estimates and the AI's reason. */
   anglesOfRow(row: TableRow): AngleGroup[] {
     // Without the facts no test used: the stock's own details, under these, say each of them.
-    return row.part === 'held' ? []
+    return row.part === 'held' || row.part === 'ordered' ? []
       : this.anglesFor(row.part === 'later' ? this.leftPart : row.account, {symbol: row.symbol, amount: row.amount ?? 0}).filter(group => group.tag !== 'Context');
   }
 

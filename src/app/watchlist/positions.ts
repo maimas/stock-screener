@@ -30,7 +30,14 @@ export function weekBuysOn(buys: WeekBuy[] | undefined, today: string): WeekBuy[
  * (tools/broker/broker-portfolio.js). `syncedAt` is when that copy was made. On such a portfolio the cash, the
  * holdings and the week's buys are the broker's, and the page changes none of them.
  */
-export type BrokerKept = { name: 'alpaca-paper', syncedAt: string };
+export type BrokerKept = {
+  name: 'alpaca-paper', syncedAt: string
+  /**
+   * Dollars set aside for buys that wait at the broker. The portfolio's cash is without them (the plan sizes from money
+   * not promised), so what the account is worth is its stocks, its cash and this. None when no buy waits.
+   */
+  setAside?: number
+};
 
 export type Portfolio = {
   v: 1
@@ -272,7 +279,8 @@ export function parsePortfolio(text: string): Portfolio | undefined {
   }
   // Kept only as the server writes it: any other value is dropped, and the portfolio is then one recorded by hand.
   if (isObject(raw.broker) && raw.broker.name === 'alpaca-paper' && typeof raw.broker.syncedAt === 'string' && !isNaN(Date.parse(raw.broker.syncedAt))) {
-    portfolio.broker = {name: 'alpaca-paper', syncedAt: raw.broker.syncedAt};
+    const aside = raw.broker.setAside;
+    portfolio.broker = {name: 'alpaca-paper', syncedAt: raw.broker.syncedAt, ...(typeof aside === 'number' && isFinite(aside) && aside > 0 ? {setAside: aside} : {})};
   }
   for (const key of Object.keys(raw.positions)) {
     const position = raw.positions[key];

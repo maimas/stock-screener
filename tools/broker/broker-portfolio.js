@@ -81,7 +81,8 @@ function weekBuysOf(orders, now) {
 
 /**
  * Alpaca's account as a portfolio. Its cash is the account's less the buys still waiting, so the plan sizes from money
- * not already promised; never below zero (the page reads no portfolio with less).
+ * not already promised; never below zero (the page reads no portfolio with less). What those buys set aside is said
+ * beside it (`broker.setAside`): without it the page would call the account worth that much less while they wait.
  * @param account    {cash}
  * @param positions  [{symbol, qty, avgPrice}]
  * @param orders     the adapter's orders, any order
@@ -97,7 +98,8 @@ function copyOf({account, positions, orders, now}) {
   }
   const weekBuys = weekBuysOf(orders, now);
   return {
-    v: 1, id: ACCOUNT_ID, name: ACCOUNT_NAME, broker: {name: ACCOUNT_ID, syncedAt: now.toISOString()},
+    v: 1, id: ACCOUNT_ID, name: ACCOUNT_NAME,
+    broker: {name: ACCOUNT_ID, syncedAt: now.toISOString(), ...(promised > 0 ? {setAside: cents(promised)} : {})},
     cash: Math.max(0, cents(account.cash - promised)), positions: held, ...(weekBuys.length ? {weekBuys} : {}),
   };
 }

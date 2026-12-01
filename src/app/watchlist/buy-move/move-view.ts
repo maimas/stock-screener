@@ -53,6 +53,8 @@ export type AccountView = {
   budgetPercent: number
   /** "Bought this week: ...": what was recorded from the box this week, and what it took of the loss budget. */
   bought?: string
+  /** The same as figures, for `boughtSentence`: where orders still wait at a broker, the table words it again. */
+  boughtOf?: { list: { symbol: string, amount: number }[], bad: number }
   rows: LineRow[]
   none?: string
   notBought: string[]
@@ -233,8 +235,10 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
       `${a.budgetPercent}% of ${a.name}` + (a.bought.length
         ? `; what it bought this week takes ${money(-a.boughtBad)} of it at their tested bad case, so ${money(a.budget)} is left.`
         : `, ${money(a.budget)}: yours to change here.`),
-    ...(a.bought.length ? {bought: `Bought this week: ${listed(a.bought.map(b => `${b.symbol} ${money(b.amount)}`))}. At their ` +
-      `tested bad case ${joined(signedMoney(a.boughtBad))}, taken from its loss budget for this week.`} : {}),
+    ...(a.bought.length ? {
+      bought: boughtSentence(a.bought, a.boughtBad),
+      boughtOf: {list: a.bought.map(b => ({symbol: b.symbol, amount: b.amount})), bad: a.boughtBad},
+    } : {}),
     budgetPercent: a.budgetPercent,
     rows,
     ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
@@ -307,6 +311,21 @@ function withTest(from: HeadLine | undefined): HeadLine | undefined {
 /** A signed amount inside a sentence: a word joiner keeps the minus with its dollars where the line wraps. */
 function joined(amount: string): string {
   return amount.replace('\u2212', '\u2212\u2060');
+}
+
+/**
+ * "Bought this week: EEE $250 and FFF $262. At their tested bad case −$163, taken from its loss budget for this week."
+ * On the portfolio a broker keeps, a buy that still waits there is not bought yet: the stocks in `waiting` are said as
+ * ordered. Their bad case is taken from the budget all the same: an order that fills is that purchase.
+ */
+export function boughtSentence(bought: readonly { symbol: string, amount: number }[], bad: number, waiting: ReadonlySet<string> = new Set()): string {
+  const said = (list: readonly { symbol: string, amount: number }[]) => listed(list.map(b => `${b.symbol} ${money(b.amount)}`));
+  const done = bought.filter(b => !waiting.has(b.symbol)), ordered = bought.filter(b => waiting.has(b.symbol));
+  const lead = [
+    done.length ? `Bought this week: ${said(done)}.` : '',
+    ordered.length ? `${done.length ? 'Ordered' : 'Ordered this week'}, waiting at Alpaca: ${said(ordered)}.` : '',
+  ].filter(Boolean).join(' ');
+  return `${lead} At their tested bad case ${joined(signedMoney(bad))}, taken from its loss budget for this week.`;
 }
 
 function listed(names: string[]): string {
