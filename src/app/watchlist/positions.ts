@@ -25,8 +25,17 @@ export function weekBuysOn(buys: WeekBuy[] | undefined, today: string): WeekBuy[
   return (buys ?? []).filter(b => b.day >= from && b.day <= today);
 }
 
+/**
+ * A portfolio whose record a broker keeps: the owner's practice account at Alpaca, copied in by the server
+ * (tools/broker/broker-portfolio.js). `syncedAt` is when that copy was made. On such a portfolio the cash, the
+ * holdings and the week's buys are the broker's, and the page changes none of them.
+ */
+export type BrokerKept = { name: 'alpaca-paper', syncedAt: string };
+
 export type Portfolio = {
   v: 1
+  /** Set on the one portfolio a broker keeps; none on a portfolio the owner records by hand. */
+  broker?: BrokerKept
   /** Cash held beside the positions, in dollars. The portfolio value is the positions at today's prices plus this. */
   cash?: number
   /** The most the user accepts to lose on one position in a bad case, as % of the portfolio. Theirs to choose. */
@@ -260,6 +269,10 @@ export function parsePortfolio(text: string): Portfolio | undefined {
   }
   if (typeof raw.savedAt === 'string' && !isNaN(Date.parse(raw.savedAt))) {
     portfolio.savedAt = raw.savedAt;
+  }
+  // Kept only as the server writes it: any other value is dropped, and the portfolio is then one recorded by hand.
+  if (isObject(raw.broker) && raw.broker.name === 'alpaca-paper' && typeof raw.broker.syncedAt === 'string' && !isNaN(Date.parse(raw.broker.syncedAt))) {
+    portfolio.broker = {name: 'alpaca-paper', syncedAt: raw.broker.syncedAt};
   }
   for (const key of Object.keys(raw.positions)) {
     const position = raw.positions[key];

@@ -1,10 +1,79 @@
 import {
   activeOf, addPortfolio, emptyBook, loadBook, parseBook, PortfolioBook, reconcile, removePortfolio, renamePortfolio,
-  saveBook, selectPortfolio, stamped, symbolsHeld, withActive, withSettings
+  saveBook, selectPortfolio, stamped, symbolsHeld, withActive, withSettings,
+  BROKER_ACCOUNT, isKeptByBroker, NamedPortfolio, withBrokerCopy,
 } from "./portfolio-book";
 import {Position, withPosition} from "./positions";
 
 const TODAY = '2026-11-21';
+
+// The owner's practice account at Alpaca as a portfolio (2026-11-30): the server copies it in; the page keeps its
+// record as the server gave it. Made-up symbols and round amounts.
+describe('a portfolio kept by the broker', () => {
+  const kept = {name: 'alpaca-paper' as const, syncedAt: '2026-11-20T20:05:00.000Z'};
+  const copy = (): NamedPortfolio => ({
+    v: 1, id: 'alpaca-paper', name: 'Alpaca (practice)', broker: kept, cash: 4400,
+    positions: {AAA: {symbol: 'AAA', shares: 4, price: 100, day: '2026-11-18'}}, weekBuys: [{symbol: 'AAA', dollars: 400, day: '2026-11-18'}],
+  });
+  const others = (): NamedPortfolio[] => [
+    {v: 1, id: 'p1', name: 'Brokerage', cash: 100, positions: {}, countWith: ['alpaca-paper', 'p3']},
+    {v: 1, id: 'p3', name: 'Savings', positions: {}, countWith: ['alpaca-paper']},
+  ];
+
+  it('parseBook keeps an Alpaca portfolio\'s broker field and drops a broker field with another name', () => {
+    const text = (broker: unknown) => JSON.stringify({v: 2, active: 'p1', portfolios: [others()[0], {...copy(), broker}]});
+    expect(parseBook(text(kept))!.portfolios[1].broker).toEqual(kept);
+    expect(parseBook(text({name: 'another', syncedAt: kept.syncedAt}))!.portfolios[1].broker).toBeUndefined();
+    expect(parseBook(text({name: 'alpaca-paper', syncedAt: 'yesterday'}))!.portfolios[1].broker).toBeUndefined();
+    expect(parseBook(text('alpaca-paper'))!.portfolios[1].broker).toBeUndefined();
+    expect(BROKER_ACCOUNT).toBe('alpaca-paper');
+  });
+
+  it('says which portfolio the broker keeps', () => {
+    expect(isKeptByBroker(copy())).toBeTrue();
+    expect(isKeptByBroker(others()[0])).toBeFalse();
+  });
+
+  it('withActive on the Alpaca portfolio keeps its broker field', () => {
+    const book: PortfolioBook = {v: 2, active: 'alpaca-paper', portfolios: [others()[1], copy()]};
+    const changed = withActive(book, {v: 1, positions: copy().positions, cash: 4400, lossBudgetPercent: 6});
+    expect(changed.portfolios[1].broker).toEqual(kept);
+    expect(changed.portfolios[1].lossBudgetPercent).toBe(6);
+    expect(withActive({...book, active: 'p3'}, {v: 1, positions: {}}).portfolios[0].broker).toBeUndefined();
+  });
+
+  it('withBrokerCopy replaces cash, holdings and week\'s buys and keeps the owner\'s settings', () => {
+    const older: NamedPortfolio = {
+      v: 1, id: 'alpaca-paper', name: 'Alpaca (practice)', broker: {name: 'alpaca-paper', syncedAt: '2026-11-19T20:00:00.000Z'}, cash: 1,
+      positions: {ZZZ: {symbol: 'ZZZ', shares: 1, price: 1}}, countWith: ['p1'],
+      lossBudgetPercent: 6, reservePercent: 10, takeProfitPercent: 50, planBudgetPercent: 4,
+    };
+    const book: PortfolioBook = {v: 2, active: 'p3', savedAt: '2026-11-19T00:00:00.000Z', portfolios: [others()[1], older, {v: 1, id: 'p4', name: 'Other', positions: {}}]};
+    const changed = withBrokerCopy(book, copy());
+    expect(changed.portfolios.map(it => it.id)).toEqual(['p3', 'alpaca-paper', 'p4']);
+    expect(changed.portfolios[1]).toEqual({...copy(), lossBudgetPercent: 6, reservePercent: 10, takeProfitPercent: 50, planBudgetPercent: 4});
+    expect([changed.active, changed.savedAt]).toEqual(['p3', '2026-11-19T00:00:00.000Z']);
+    expect(book.portfolios[1].cash).withContext('the book given is not changed').toBe(1);
+  });
+
+  it('withBrokerCopy appends a missing copy and takes it out of other portfolios\' countWith', () => {
+    const book: PortfolioBook = {v: 2, active: 'p1', portfolios: others()};
+    const changed = withBrokerCopy(book, copy());
+    expect(changed.portfolios.map(it => it.id)).toEqual(['p1', 'p3', 'alpaca-paper']);
+    expect(changed.portfolios[0].countWith).toEqual(['p3']);
+    expect('countWith' in changed.portfolios[1]).toBeFalse();
+    expect(changed.portfolios[2]).toEqual(copy());
+  });
+
+  // Review focus 1: a tab open with an older book saves after a sync. The copy put into the book survives the next
+  // change of the page (a setting, the choice of portfolio), which goes through withActive.
+  it('the copy put into the book survives the page\'s next change of that portfolio', () => {
+    const book = selectPortfolio(withBrokerCopy({v: 2, active: 'p1', portfolios: others()}, copy()), 'alpaca-paper');
+    const shown = activeOf(book);
+    const saved = withActive(book, {...shown, lossBudgetPercent: 7});
+    expect(activeOf(saved)).toEqual({...copy(), lossBudgetPercent: 7});
+  });
+});
 const NVDA = {symbol: 'NVDA', shares: 10, price: 100, day: '2026-11-01'};
 const AMD = {symbol: 'AMD', shares: 3, price: 400, day: TODAY};
 
