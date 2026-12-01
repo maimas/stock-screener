@@ -51,7 +51,10 @@ export function weekBuysHeld(portfolio: Portfolio): Portfolio {
 
 export function weekBuysOn(buys: WeekBuy[] | undefined, today: string): WeekBuy[] {
   const from = new Date(Date.parse(`${today}T12:00:00Z`) - (WEEK_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
-  return (buys ?? []).filter(b => b.day >= from && b.day <= today);
+  // Up to the day after today: a buy the server dated while its clock was already past midnight (a server in a zone
+  // ahead of this browser's) is this week's buy too. It was dropped as "not yet", and offered again.
+  const until = new Date(Date.parse(`${today}T12:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+  return (buys ?? []).filter(b => b.day >= from && b.day <= until);
 }
 
 /**

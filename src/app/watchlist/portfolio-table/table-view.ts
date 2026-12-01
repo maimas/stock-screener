@@ -414,6 +414,13 @@ export function tableOf(s: TableSources): TableView {
     if (plan?.kind === 'trim' && sell) {
       notes.push({text: `keep ${money(sell.keep)}`, kind: 'plain'});
     }
+    // At a broker a sale is whole shares: where what the plan frees is less than one share there is nothing to order.
+    // The row said SELL SOME with "Order…", which opened a panel that could only say so.
+    const underAShare = s.broker?.account === s.shown.id && plan?.kind === 'trim' && !!sell && sell.free > 0
+      && v.price !== undefined && sell.free + 0.5 < v.price;
+    if (underAShare) {
+      notes.push({text: 'under one share: nothing to order', kind: 'plain'});
+    }
     if (plan?.level) {
       notes.push({text: plan.level.label, kind: 'level'});
     }
@@ -452,7 +459,7 @@ export function tableOf(s: TableSources): TableView {
 
     return {
       key: `held:${s.shown.id}:${row.symbol}`, part: 'held', account: s.shown.id, symbol: row.symbol, name: nameOf(row.symbol), fresh: false,
-      ...atBroker(s.shown.id, row.symbol, plan?.kind === 'trim' && sell && sell.free > 0 ? {side: 'sell', dollars: sell.free, held: position.shares} : undefined),
+      ...atBroker(s.shown.id, row.symbol, plan?.kind === 'trim' && sell && sell.free > 0 && !underAShare ? {side: 'sell', dollars: sell.free, held: position.shares} : undefined),
       ...(group ? {group} : {}), groupTip: groupTip(row.symbol, s.tied),
       value: money(v.value), valueTip: paid,
       percent: percentOf(v.weightPercent),

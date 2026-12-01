@@ -1,5 +1,5 @@
 import {
-  afterSale, emptyPortfolio, parsePortfolio, Portfolio, positionProblem, purchaseProblem, saleProblem, viewOf, weekBuysHeld, withoutPosition,
+  afterSale, emptyPortfolio, parsePortfolio, Portfolio, positionProblem, purchaseProblem, saleProblem, viewOf, weekBuysHeld, weekBuysOn, withoutPosition,
   withPosition, withPurchase,
 } from "./positions";
 
@@ -59,6 +59,17 @@ describe('withPosition / withoutPosition', () => {
     expect(Object.keys(after.positions)).toEqual(['AMD']);
     expect(after.cash).toBe(500);
     expect(after.lossBudgetPercent).toBe(1);
+  });
+});
+
+describe('weekBuysOn', () => {
+  it('takes the buys of the past seven days, and one the server dated a day ahead of this browser', () => {
+    const buys = [
+      {symbol: 'AAA', dollars: 100, day: '2026-11-14'}, {symbol: 'BBB', dollars: 100, day: '2026-11-15'}, {symbol: 'CCC', dollars: 100, day: '2026-11-21'},
+      {symbol: 'DDD', dollars: 100, day: '2026-11-22'}, {symbol: 'EEE', dollars: 100, day: '2026-11-23'},
+    ];
+    expect(weekBuysOn(buys, TODAY).map(b => b.symbol)).toEqual(['BBB', 'CCC', 'DDD']);
+    expect(weekBuysOn(undefined, TODAY)).toEqual([]);
   });
 });
 

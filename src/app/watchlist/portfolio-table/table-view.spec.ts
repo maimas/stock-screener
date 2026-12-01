@@ -410,6 +410,21 @@ describe('the one table of the Portfolio view', () => {
     expect(rowOf(table, 'held:p1:DDD').n.watch).toBeUndefined();
   });
 
+  // At a broker a sale is whole shares: SELL SOME of less than one share had "Order…", and its panel could only say so.
+  it('offers no order for a sale of less than one share on the portfolio a broker keeps', () => {
+    // AAA: 100 shares at $200, its bad case $8,000 against a limit of $4,000: the plan frees $10,000, 50 shares.
+    const whole = tableOf(sources({broker: {account: 'p1', waiting: []}}));
+    expect(rowOf(whole, 'held:p1:AAA').order).toEqual({side: 'sell', dollars: 10_000, held: 100});
+    // One share at $20,000: the same $10,000 to free is half a share.
+    const one = position('AAA', 1, 15_000, 20_000, {day: '2026-09-01', cases: CASES, verdict: 'DIP BUY', index: 10});
+    const under = tableOf(sources({own: ownOf([one, ...ROWS.slice(1)]), broker: {account: 'p1', waiting: []}}));
+    const row = rowOf(under, 'held:p1:AAA');
+    expect(row.order).toBeUndefined();
+    expect(row.plan.notes.map(note => note.text)).toContain('under one share: nothing to order');
+    // On a portfolio recorded by hand nothing changes: a sale there can be of a part of a share.
+    expect(rowOf(tableOf(sources({own: ownOf([one, ...ROWS.slice(1)])})), 'held:p1:AAA').plan.notes.map(note => note.text)).not.toContain('under one share: nothing to order');
+  });
+
   // The strip names the biggest group at any share; the chip counted none of its stocks until it reached 40%.
   it('points out the stocks of the group the strip names, at any share', () => {
     const rows = [position('AAA', 30, 150, 200, {day: '2026-09-01'}), position('BBB', 60, 100, 110, {day: '2026-03-01'}), position('DDD', 30, 100, 100)];
