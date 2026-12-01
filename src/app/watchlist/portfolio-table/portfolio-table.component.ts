@@ -21,6 +21,7 @@ import {FACT_HELP} from "../stock-facts";
 import {AI_COLUMN, askedOn, newestReading, NO_AI_STATE, oldReadingNote, PortfolioAiState, Reading} from "../portfolio-ai";
 import {PortfolioAiService} from "../portfolio-ai.service";
 import {BrokerService, Waiting} from "../broker/broker.service";
+import {BrokerOrderComponent} from "../broker/broker-order.component";
 import {BuyMoveComponent, NOT_SIZED} from "../buy-move/buy-move.component";
 import {money} from "../format";
 import {MoveAiService} from "../buy-move/move-ai.service";
@@ -55,7 +56,7 @@ export type AiStatus = { text: string, busy: boolean };
   selector: "app-portfolio-table",
   standalone: true,
   imports: [NgIf, NgForOf, NgTemplateOutlet, MatCardModule, MatTooltipModule, AboutComponent, OrderPlaceComponent, TipOnFocusDirective,
-    PurchasesFormComponent, PurchaseFormComponent],
+    PurchasesFormComponent, PurchaseFormComponent, BrokerOrderComponent],
   templateUrl: "./portfolio-table.component.html",
   styleUrls: ["./portfolio-table.component.scss"],
 })
@@ -243,6 +244,12 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     if (row.waiting) {
       this.brokerService.cancel(row.waiting.id).subscribe(() => this.ordered.emit());
     }
+  }
+
+  /** The order of a row was placed: its panel closes, and the page asks for a fresh copy of the account. */
+  orderDone(row: TableRow): void {
+    this.ordering.delete(row.key);
+    this.ordered.emit();
   }
 
   /** "waiting: buy 2 at $300.00": an order of the row's stock that the broker has not filled yet. */

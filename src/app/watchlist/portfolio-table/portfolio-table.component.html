@@ -238,6 +238,14 @@
                                    (trade)="bought(row.account, $event)" (cancel)="cancelBuying(row.account, row.symbol)"></app-purchase-form>
               </td>
             </tr>
+            <!-- Under a row of the portfolio a broker keeps whose "Order…" was pressed: the order, prepared for the
+                 owner's confirmation. Placed, the panel closes and the page copies the account again. -->
+            <tr class="form-row" *ngIf="row.kept && row.order && ordering.has(row.key) && priceOf(row.symbol) as price">
+              <td [attr.colspan]="columns">
+                <app-broker-order [symbol]="row.symbol" [side]="row.order.side" [dollars]="row.order.dollars" [price]="price" [held]="row.order.held"
+                                  (done)="orderDone(row)" (cancel)="ordering.delete(row.key)"></app-broker-order>
+              </td>
+            </tr>
             </ng-container>
 
             <!-- The part summed up: its columns added, and what the two "case" sums are. -->

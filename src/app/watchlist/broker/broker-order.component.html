@@ -1,0 +1,28 @@
+<!-- An order at Alpaca, under its row: the two numbers that can be changed, each with what it comes from; the cost with
+     the limits' answer; then the buttons, last on the screen and for the Tab key. Nothing is sent before "Confirm order". -->
+<form (ngSubmit)="confirm()" (keydown.escape)="cancel.emit()" novalidate>
+  <p class="what">{{ what }}</p>
+  <div class="lines">
+    <label for="order-shares">Shares</label>
+    <input #sharesField id="order-shares" type="number" name="shares" min="1" step="1" inputmode="numeric" autocomplete="off" appFocusWhenShown
+           [value]="sharesText" (input)="typed('shares', sharesField.value)" [attr.aria-describedby]="'order-limits'">
+    <span class="says shares-line">{{ sharesLine }}</span>
+
+    <label for="order-limit">Price limit</label>
+    <input #limitField id="order-limit" type="number" name="limit" min="0.01" step="0.01" inputmode="decimal" autocomplete="off"
+           [value]="limitText" (input)="typed('limit', limitField.value)" [attr.aria-describedby]="'order-limits'">
+    <span class="says limit-line">the order fills at this price or better, today only</span>
+
+    <span class="cost">{{ costText }}</span>
+    <span class="limits" id="order-limits" role="status" [class.ok]="!problem && preview?.allowed" [class.wrong]="!!problem">{{ limitsLine }}</span>
+  </div>
+  <!-- What the owner's limits say no to, in their own words: no "Confirm order" then. -->
+  <ul class="reasons" *ngIf="reasons.length" role="alert">
+    <li *ngFor="let reason of reasons">{{ reason }}</li>
+  </ul>
+  <p class="said" role="status">{{ said }}</p>
+  <div class="actions">
+    <button mat-stroked-button type="submit" class="confirm" *ngIf="showConfirm" [disabled]="!canConfirm">Confirm order</button>
+    <button mat-button type="button" (click)="cancel.emit()">Cancel</button>
+  </div>
+</form>

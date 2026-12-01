@@ -57,7 +57,7 @@
                        [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan"
                        [ownView]="positions" [cashAfter]="head?.after?.cash" [log]="log" [indexNow]="indexNow" [detail]="ownDetailTemplate"
                        [unvalued]="noPrices" [checking]="savedIn === 'checking'" [broker]="brokerOfTable"
-                       (shown)="onMoveShown($event)" (settings)="saveMoveSettings($event)"
+                       (shown)="onMoveShown($event)" (settings)="saveMoveSettings($event)" (ordered)="syncBroker()"
                        (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-portfolio-table>
   <!-- Under the buy: the plan's notes on buying (cash held back, a fearful market, how many stocks), then what the plan
        did in its test, with the way to the tests. -->

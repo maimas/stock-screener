@@ -1,0 +1,176 @@
+import {Component, EventEmitter, Input, OnInit, Output} from "@angular/core";
+import {NgForOf, NgIf} from "@angular/common";
+import {FormsModule} from "@angular/forms";
+import {MatButtonModule} from "@angular/material/button";
+import {FocusWhenShownDirective} from "../focus-when-shown.directive";
+import {money} from "../format";
+import {BrokerService, Preview} from "./broker.service";
+
+/**
+ * An order at Alpaca, prepared under a row of the Portfolio table for the owner's confirmation: how many whole shares
+ * the row's amount comes to at the latest price, the price limit, what it costs, and whether the owner's limits allow
+ * it. Both numbers can be changed; every change asks the server again. Nothing is placed until "Confirm order" is
+ * pressed, and that sends the token of the last answer once: the server takes a token only once.
+ */
+@Component({
+  selector: "app-broker-order",
+  standalone: true,
+  // FormsModule: it is what makes the form's (ngSubmit) fire and keeps the browser from sending the form itself.
+  imports: [NgIf, NgForOf, FormsModule, MatButtonModule, FocusWhenShownDirective],
+  templateUrl: "./broker-order.component.html",
+  styleUrls: ["./broker-order.component.scss"],
+})
+export class BrokerOrderComponent implements OnInit {
+  @Input() symbol = '';
+  @Input() side: 'buy' | 'sell' = 'buy';
+  /** The amount in force for the row: the dollars in use for a buy, what the plan frees for a sale. */
+  @Input() dollars = 0;
+  /** The latest price: what the shares are worked out from, and where the price limit starts. */
+  @Input() price = 0;
+  /** For a sale: the shares held. A sale never asks for more. */
+  @Input() held?: number;
+  @Input() account = 'Alpaca (practice)';
+  /** The order was placed (true). */
+  @Output() done = new EventEmitter<boolean>();
+  @Output() cancel = new EventEmitter<void>();
+
+  /** What stands in the two fields, as typed. */
+  sharesText = '';
+  limitText = '';
+  /** The answer to the last question asked; none while it is on its way or nothing could be asked. */
+  preview?: Preview;
+  /** A preview is on its way. */
+  pending = false;
+  /** The order was sent and Alpaca has not answered yet. */
+  sending = false;
+  /** What became of the order. */
+  said = '';
+  private asked = 0;
+
+  constructor(private readonly broker: BrokerService) {
+  }
+
+  ngOnInit(): void {
+    this.sharesText = String(this.startShares);
+    this.limitText = this.price > 0 ? this.price.toFixed(2) : '';
+    this.ask();
+  }
+
+  /** The whole shares the amount comes to at the latest price; for a sale, never more than are held. */
+  private get wholeShares(): number {
+    return this.price > 0 ? Math.max(0, Math.floor(this.dollars / this.price + 1e-9)) : 0;
+  }
+
+  private get mostHeld(): number | undefined {
+    return this.side === 'sell' ? Math.max(0, Math.floor((this.held ?? 0) + 1e-9)) : undefined;
+  }
+
+  private get startShares(): number {
+    return this.mostHeld === undefined ? this.wholeShares : Math.min(this.wholeShares, this.mostHeld);
+  }
+
+  get shares(): number {
+    return Number(this.sharesText);
+  }
+
+  get limit(): number {
+    return Number(this.limitText);
+  }
+
+  get what(): string {
+    return `${this.side === 'buy' ? 'Buy' : 'Sell'} ${this.symbol} at ${this.account}`;
+  }
+
+  /** Where the shares come from: "$700 in use ÷ $300.00 = 2 whole shares; $100 left over". */
+  get sharesLine(): string {
+    const whole = this.wholeShares, source = this.side === 'buy' ? 'in use' : 'the plan frees';
+    const sum = `${money(this.dollars)} ${source} ÷ $${this.price.toFixed(2)} = ${whole} whole ${whole === 1 ? 'share' : 'shares'}`;
+    if (this.mostHeld !== undefined && whole > this.mostHeld) {
+      return `${sum}; you hold ${this.mostHeld}`;
+    }
+    const over = Math.round(this.dollars - whole * this.price);
+    return over >= 1 ? `${sum}; ${money(over)} left over` : sum;
+  }
+
+  /** What is wrong with what is typed, or that the amount buys no share; nothing when a preview can be asked for. */
+  get problem(): string {
+    if (this.startShares === 0 && this.sharesText === '0') {
+      return this.mostHeld === 0 ? `You hold no whole share of ${this.symbol}.` : `${money(this.dollars)} is less than one share at $${this.price.toFixed(2)}.`;
+    }
+    if (!Number.isInteger(this.shares) || this.shares <= 0) {
+      return 'Enter a whole number of shares above 0.';
+    }
+    if (this.mostHeld !== undefined && this.shares > this.mostHeld) {
+      return `You hold ${this.mostHeld} ${this.mostHeld === 1 ? 'share' : 'shares'}: enter ${this.mostHeld} or fewer.`;
+    }
+    return Number.isFinite(this.limit) && this.limit > 0 ? '' : 'Enter a price above 0.';
+  }
+
+  get costText(): string {
+    return this.problem ? '' : `${this.side === 'buy' ? 'Cost' : 'Sale'} $${(this.shares * this.limit).toFixed(2)}`;
+  }
+
+  /** Beside the cost: what is wrong, or that the limits allow the order. The limits' own reasons stand under it. */
+  get limitsLine(): string {
+    return this.problem || (this.preview?.allowed ? 'within your limits' : '');
+  }
+
+  get reasons(): string[] {
+    return this.problem || !this.preview || this.preview.allowed ? [] : this.preview.reasons;
+  }
+
+  /** "Confirm order" is there while an order can be placed or its preview is on its way; never for a refused one. */
+  get showConfirm(): boolean {
+    return !this.problem && (this.pending || this.sending || !!this.preview?.allowed);
+  }
+
+  get canConfirm(): boolean {
+    return !this.problem && !this.pending && !this.sending && !!this.preview?.allowed && !!this.preview.token;
+  }
+
+  typed(field: 'shares' | 'limit', value: string): void {
+    if (field === 'shares') {
+      this.sharesText = value.trim();
+    } else {
+      this.limitText = value.trim();
+    }
+    this.said = '';
+    this.ask();
+  }
+
+  /** Asks whether the limits allow the order as it stands. Only the answer to the last question counts. */
+  private ask(): void {
+    const mine = ++this.asked;
+    this.preview = undefined;
+    this.pending = false;
+    if (this.problem) {
+      return;
+    }
+    this.pending = true;
+    this.broker.preview({symbol: this.symbol, side: this.side, qty: this.shares, limitPrice: this.limit}).subscribe(answer => {
+      if (mine === this.asked) {
+        this.preview = answer;
+        this.pending = false;
+      }
+    });
+  }
+
+  /** The owner's "Confirm order": the one place an order is sent from. Its token is used once. */
+  confirm(): void {
+    const token = this.preview?.token;
+    if (!this.canConfirm || !token) {
+      return;
+    }
+    this.sending = true;
+    this.broker.place(token).subscribe(answer => {
+      this.sending = false;
+      if (answer.placed) {
+        this.said = 'Sent to Alpaca.';
+        this.done.emit(true);
+      } else {
+        this.ask();                                  // the token is used up, whatever the answer
+        this.said = `Alpaca did not take the order: ${answer.reason ?? 'no reason given'}`;
+      }
+    });
+  }
+}

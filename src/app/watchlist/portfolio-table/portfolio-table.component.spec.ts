@@ -599,6 +599,30 @@ describe('PortfolioTableComponent', () => {
       expect(all('td.act button.order')).toEqual([]);
     });
 
+    it('Order… opens the order under its row, with the row\'s amount, price and shares held; placed, it closes and the page is told', () => {
+      let ordered = 0;
+      box.ordered.subscribe(() => ordered++);
+      kept();
+      rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.order')!.click();
+      fixture.detectChanges();
+      const panel = one('tr.form-row app-broker-order');
+      expect(say(panel.querySelector('.what'))).toBe('Sell HHH at Alpaca (practice)');
+      expect(say(panel.querySelector('.shares-line'))).toMatch(/^\$7,683 the plan frees ÷ \$100\.00 = 76 whole shares/);
+      expect(rowOf('held', 'HHH').querySelector('button.order')!.getAttribute('aria-expanded')).toBe('true');
+      const preview = http.expectOne('/broker/preview');
+      expect(preview.request.body).toEqual({symbol: 'HHH', side: 'sell', qty: 76, limitPrice: 100});
+      preview.flush({allowed: true, dollars: 7600, token: 't1'});
+      fixture.detectChanges();
+      panel.querySelector<HTMLButtonElement>('button.confirm')!.click();
+      const order = http.expectOne('/broker/orders');
+      expect(order.request.body).toEqual({token: 't1', confirm: true});
+      expect(ordered).withContext('not before Alpaca answered').toBe(0);
+      order.flush({placed: true}, {status: 201, statusText: 'Created'});
+      fixture.detectChanges();
+      expect(ordered).toBe(1);
+      expect(host().querySelector('app-broker-order')).withContext('the panel closes').toBeNull();
+    });
+
     it('a waiting row shows the order and Cancel order, which cancels and emits ordered', () => {
       let ordered = 0;
       box.ordered.subscribe(() => ordered++);
