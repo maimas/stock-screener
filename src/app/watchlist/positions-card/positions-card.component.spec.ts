@@ -71,7 +71,7 @@ describe('PositionsCardComponent: a limit that reads like dollars typed into the
   it('says what a limit of a quarter or more comes to, and what to enter for that many dollars', () => {
     const worth = withLimit(50).view.portfolioValue!;
     expect(withLimit(50).limitWarning).toBe(`50% means you accept losing ${money(worth / 2)} on one stock: half the portfolio. ` +
-      `Meant $50? Enter ${Number((50 / worth * 100).toPrecision(2))}.`);
+      `Meant $50? Enter ${Number((50 / worth * 100).toPrecision(3))}.`);
     expect(withLimit(25).limitWarning).toContain('on one stock: a quarter of the portfolio.');
     expect(withLimit(30).limitWarning).toContain('on one stock: over a quarter of the portfolio.');
     expect(withLimit(60).limitWarning).toContain('on one stock: over half the portfolio.');

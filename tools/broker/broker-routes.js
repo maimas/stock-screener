@@ -38,8 +38,14 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
     const day = (await storage.read(LOG)).value?.days?.[localDay(now())];
     return Array.isArray(day) ? day : [];
   };
-  // The day's total is what was spent: placed buys. A sale spends nothing (the owner, 2026-11-30).
-  const spentToday = async () => (await today()).filter(e => e.placed && e.order?.side === 'buy').reduce((sum, e) => sum + e.dollars, 0);
+  // The day's total is what was spent: placed buys. A sale spends nothing (the owner, 2026-11-30). A buy that was
+  // cancelled spent nothing either: it counted on, so an order placed and taken back still used up "Most per day".
+  // (What had filled of an order before it was cancelled is not known here and is not counted.)
+  const spentToday = async () => {
+    const day = await today();
+    const cancelled = new Set(day.filter(e => e.canceled && e.ok).map(e => e.canceled));
+    return day.filter(e => e.placed && e.order?.side === 'buy' && !cancelled.has(e.id)).reduce((sum, e) => sum + e.dollars, 0);
+  };
   const note = async entry => {
     const day = localDay(now());
     await storage.merge(LOG, {days: {[day]: [...(await today()), {at: now().toISOString(), ...entry}]}});

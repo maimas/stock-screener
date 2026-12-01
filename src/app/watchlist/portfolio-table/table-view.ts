@@ -33,7 +33,7 @@ import {groupBySymbol, groupTip, TiedGroups} from '../tied-groups';
 export type TableColumn = 'symbol' | 'group' | 'value' | 'percent' | 'gain' | 'result' | 'market' | 'versus' | 'bad' | 'good' | 'mark' | 'watch'
   | 'holders' | 'plan' | 'ai';
 /** The columns a first click orders from the top (A first, the plan's order, "buy some" first). */
-export const FROM_THE_TOP: ReadonlySet<TableColumn> = new Set<TableColumn>(['symbol', 'group', 'plan', 'watch', 'mark']);
+export const FROM_THE_TOP: ReadonlySet<TableColumn> = new Set<TableColumn>(['symbol', 'group', 'plan', 'watch', 'ai']);
 
 /** What "Point out" can keep in sight: the rows it is about stay, the others fade. */
 export type FilterKey = 'decide' | 'differs' | 'over' | 'behind' | 'soon' | 'big';
@@ -43,7 +43,7 @@ export const FILTERS: readonly { key: FilterKey, label: string, tip: string, ai?
   {key: 'over', label: 'Over your limit', tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}".`},
   {key: 'behind', label: 'Behind the market', tip: 'A result under the market\'s over the same time.'},
   {key: 'soon', label: 'Results within 3 weeks', tip: 'The price often jumps on the day of the results, either way.'},
-  {key: 'big', label: 'In your biggest group', tip: 'The stocks of the group that most of this portfolio\'s money moves with.'},
+  {key: 'big', label: 'In your biggest group', tip: 'The stocks you hold of the group with the largest share of this portfolio\'s money: the one the strip names under "Biggest group".'},
 ];
 /** Results this close are an event risk: the same three weeks the head's chip and "This week's buy" use. */
 export const SOON_DAYS = 21;
@@ -167,6 +167,8 @@ export type TableRow = {
 export type TotalRow = {
   label: string
   value: string
+  /** What the sum under "Value" is, where it is not the column's rounded figures added. */
+  valueTip?: string
   percent: string
   gain: string
   gainTone: Tone
@@ -279,6 +281,14 @@ const sameAmount = (a: number, b: number): boolean => {
 const wholeDollars = (value: number): number => Math.sign(value) * Math.round(Math.abs(value));
 
 const tone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.05 ? '' : value > 0 ? 'gain' : 'loss';
+/**
+ * A holding's gain as its cell shows it: in whole dollars; one under half a dollar in cents, so that a small loss is
+ * not "$0" without a colour beside a red "−1.0%".
+ */
+const gainSaid = (gain: number | undefined): { text: string, tone: Tone } =>
+  gain !== undefined && Math.abs(gain) < 0.5 && Math.abs(gain) >= 0.005
+    ? {text: `${gain > 0 ? '+' : '−'}$${Math.abs(gain).toFixed(2)}`, tone: gain > 0 ? 'gain' : 'loss'}
+    : {text: signedWholeMoney(gain), tone: dollarTone(gain)};
 /** Dollars shown whole: under half a dollar is no gain and no loss. */
 const dollarTone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.5 ? '' : value > 0 ? 'gain' : 'loss';
 /** "$3,500 ahead of it", "$200 behind it", "level with it": the stocks' dollars against the market's, whole. */
@@ -316,7 +326,9 @@ export function tableOf(s: TableSources): TableView {
   const selling = new Map((limitKnown ? toSell(sizing) : []).map(it => [it.symbol, it] as const));
   const priced = (own?.rows ?? []).flatMap(row => row.view.value !== undefined && row.view.value > 0 ? [{symbol: row.symbol, value: row.view.value}] : []);
   const top = worth ? topGroup(priced, worth, groups) : undefined;
-  const bigGroup = top && top.percent >= GROUP_SAID ? top : undefined;
+  // The group the strip names under "Biggest group", at any share: the chip counted none while the strip named one
+  // at 35% (it waited for the 40% from which the strip's own chip speaks).
+  const bigGroup = top;
 
   const watchOf = (symbol: string): WatchSaid | undefined => {
     const cell = cellOf(s.views.views[symbol], s.today, false, s.views.failed[symbol], pickIn(symbol, s.views, s.today, s.tied));
@@ -372,9 +384,10 @@ export function tableOf(s: TableSources): TableView {
     return name && name !== symbol ? name : '';
   };
 
-  const watchKey = (watch: WatchSaid | undefined): number => {
+  /** Where a stock's word of the Watchlist AI stands in its order; no key for a stock without one (its cell is a dash). */
+  const watchKey = (watch: WatchSaid | undefined): { watch?: number } => {
     const at = watch ? WATCH_ORDER.indexOf(watch.word) : -1;
-    return at < 0 ? 9 : at;
+    return !watch ? {} : {watch: at < 0 ? 9 : at};
   };
 
   // ---- what the portfolio holds ----
@@ -443,7 +456,7 @@ export function tableOf(s: TableSources): TableView {
       ...(group ? {group} : {}), groupTip: groupTip(row.symbol, s.tied),
       value: money(v.value), valueTip: paid,
       percent: percentOf(v.weightPercent),
-      gain: signedWholeMoney(v.gain), gainTone: dollarTone(v.gain),
+      gain: gainSaid(v.gain).text, gainTone: gainSaid(v.gain).tone,
       gainTip: v.gain === undefined || v.value === undefined ? 'No price today.' : `Paid ${money(v.cost)}, worth ${money(v.value)} now. ` + (v.indexPercent === undefined
         ? (position.day ? 'What the market did since that day is not known: its prices have not loaded, or do not reach back that far.'
           : 'No purchase date: what the market did since is not known.')
@@ -475,8 +488,9 @@ export function tableOf(s: TableSources): TableView {
         ...(versus !== undefined ? {versus} : {}),
         ...(row.risk && row.cases ? {bad: row.risk.loss, good: row.risk.gain} : {}),
         ...(belowHigh !== undefined ? {mark: belowHigh} : {}),
-        watch: watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
-        plan: orderOf(PLAN_ORDER, planSaid.verb),
+        ...watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
+        // A dash has no place in an order: without a key its row comes last whichever way the column is ordered.
+        ...(planSaid.verb === DASH ? {} : {plan: orderOf(PLAN_ORDER, planSaid.verb)}),
         ...(ai ? {ai: ai.tone === 'differs' ? 0 : ai.tone === 'plain' ? 1 : 2} : {}),
       },
     };
@@ -538,7 +552,7 @@ export function tableOf(s: TableSources): TableView {
       n: {
         symbol, ...(group ? {group: group.index} : {}),
         ...(stock && signalFor(stock)?.belowHigh !== undefined ? {mark: signalFor(stock)!.belowHigh} : {}),
-        watch: watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
+        ...watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
       } as TableRow['n'],
     };
   };
@@ -639,7 +653,7 @@ export function tableOf(s: TableSources): TableView {
       n: {
         ...base.n, ...(heldValue > 0 ? {value: heldValue} : {}),
         ...(heldValue > 0 && heldRow?.view.weightPercent !== undefined ? {percent: heldRow.view.weightPercent} : {}),
-        plan: orderOf(PLAN_ORDER, 'NOT THIS WEEK'), ...(ai ? {ai: 0} : {}),
+        ...(s.moveView ? {plan: orderOf(PLAN_ORDER, 'NOT THIS WEEK')} : {}), ...(ai ? {ai: 0} : {}),
       },
     };
   };
@@ -707,6 +721,8 @@ export function tableOf(s: TableSources): TableView {
         total: {
           label: sum.count === 2 ? 'Both' : `All ${sum.count}`,
           value: money(sum.value), percent: worth ? percentOf(sum.value / worth * 100) : DASH,
+          valueTip: 'What they are worth together, added before any rounding: what "Worth" in the strip counts. It can be a dollar ' +
+            'off the rows added up, each of which is rounded to the dollar.',
           gain: signedWholeMoney(gainTogether), gainTone: dollarTone(gainTogether),
           gainTip: `Paid ${money(paidTogether)}, worth ${money(sum.value)} now. ` + (everyCompared && marketGain !== undefined
             ? `The same money in the market, each purchase from its own day: ${signedWholeMoney(marketGain)}. ${standsText(gainTogether, marketGain)}`
@@ -743,7 +759,10 @@ export function tableOf(s: TableSources): TableView {
       ? own?.rows.find(row => row.symbol === symbol)?.view.value ?? 0 : s.heldBy?.[account.id]?.[symbol] ?? 0;
     const rows = account.rows.map(line => addRow(account.id, worthThere, heldThere(line.symbol), line));
     // On the portfolio a broker keeps, a buy that still waits there is one of the week's buys and not bought yet.
-    const waitingBuys = new Set(s.broker?.account === account.id ? s.broker.waiting.filter(order => order.side === 'buy').map(order => order.symbol) : []);
+    // By stock, the dollars still waiting: of an order partly filled, what has filled is bought and the rest is ordered.
+    const waitingBuys = new Map<string, number>();
+    (s.broker?.account === account.id ? s.broker.waiting : []).filter(order => order.side === 'buy').forEach(order =>
+      waitingBuys.set(order.symbol, (waitingBuys.get(order.symbol) ?? 0) + Math.max(0, order.qty - order.filledQty) * order.limitPrice));
     const bought = account.boughtOf && waitingBuys.size > 0 ? boughtSentence(account.boughtOf.list, account.boughtOf.bad, waitingBuys) : account.bought;
     const notes = [bought, account.none, ...account.notBought, account.otherBuys, account.partShare].filter((it): it is string => !!it);
     // A portfolio that buys nothing while the whole buy buys nothing has nothing of its own to say: why is said once,
@@ -770,7 +789,8 @@ export function tableOf(s: TableSources): TableView {
           percent: worthThere > 0 ? `${rows.reduce((sum, row) => sum + Math.round(Number(row.n.percent ?? 0) * 10) / 10, 0).toFixed(1)}% after` : DASH,
           gain: '', gainTone: '', gainTip: '', result: '', resultTone: '', market: '', versus: '', versusTone: '', compareTip: '',
           bad: signedWholeMoney(badSum), good: signedWholeMoney(goodSum),
-          says: `together about ${account.badText} of your ${account.budgetText} loss budget`,
+          // With what the portfolio bought earlier this week, when it did: the bad case and the budget are the week's.
+          says: `${account.boughtOf ? 'with this week\'s earlier buys, together' : 'together'} about ${account.badText} of your ${account.budgetText} loss budget`,
           saysTip: `${account.riskTip} The column adds every stock at its own tested bad case at once: ${signedWholeMoney(badSum)}.`,
           over: !account.within, tag: 'Estimate',
         },
@@ -798,7 +818,8 @@ export function tableOf(s: TableSources): TableView {
     const after = sections.reduce((at, section, index) => section.part === 'held' ? index + 1 : at, 0);
     sections.splice(after, 0, {
       key: `ordered:${s.shown.id}`, part: 'ordered', account: s.shown.id, title: 'Waiting at Alpaca',
-      facts: `${apart.length} order${apart.length === 1 ? '' : 's'}` + (aside > 0 ? ` · ${money(aside)} set aside` : ''),
+      // "for them": the orders of this part. One on a stock's own row is not here, and the strip's figure counts all.
+      facts: `${apart.length} order${apart.length === 1 ? '' : 's'}` + (aside > 0 ? ` · ${money(aside)} set aside for ${apart.length === 1 ? 'it' : 'them'}` : ''),
       tip: 'Orders Alpaca has taken and not filled yet. Each fills at its price limit or better while the market is open, and lapses at the ' +
         'close of the trading day if it has not. The money of a buy that waits is set aside: it is not in the cash here, and it is cash ' +
         'again when the order is cancelled or lapses.',
@@ -810,7 +831,11 @@ export function tableOf(s: TableSources): TableView {
   const hasAi = all.some(row => !!row.ai);
   return {
     sections,
-    filters: FILTERS.filter(f => !f.ai || hasAi).map(f => ({key: f.key, label: f.label, tip: f.tip, count: all.filter(row => row.is[f.key]).length})),
+    // A chip counts stocks: one held that the buy leaves out has a row among the positions and one under "Not this
+    // week", and was counted twice.
+    filters: FILTERS.filter(f => !f.ai || hasAi).map(f => ({
+      key: f.key, label: f.label, tip: f.tip, count: new Set(all.filter(row => row.is[f.key]).map(row => row.symbol)).size,
+    })),
     hasAi,
     hasMarket: all.some(row => row.n.market !== undefined),
     hasGroups: all.some(row => !!row.group),

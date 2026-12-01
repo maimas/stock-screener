@@ -232,9 +232,9 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
     within,
     riskTip: `Estimate: 1 in 10 half-years would end below ${signedMoney(a.bad)} for what ${a.name} buys: each stock's tested ` +
       `bad case, combined by how they moved together over the past year. Its loss budget for this purchase is ` +
-      `${a.budgetPercent}% of ${a.name}` + (a.bought.length
-        ? `; what it bought this week takes ${money(-a.boughtBad)} of it at their tested bad case, so ${money(a.budget)} is left.`
-        : `, ${money(a.budget)}: yours to change here.`),
+      `${a.budgetPercent}% of ${a.name}, ${money(a.budget)}` + (a.bought.length
+        ? ': what it bought this week is counted in that bad case, with what it buys now.'
+        : ': yours to change here.'),
     ...(a.bought.length ? {
       bought: boughtSentence(a.bought, a.boughtBad),
       boughtOf: {list: a.bought.map(b => ({symbol: b.symbol, amount: b.amount})), bad: a.boughtBad},
@@ -314,18 +314,24 @@ function joined(amount: string): string {
 }
 
 /**
- * "Bought this week: EEE $250 and FFF $262. At their tested bad case −$163, taken from its loss budget for this week."
- * On the portfolio a broker keeps, a buy that still waits there is not bought yet: the stocks in `waiting` are said as
- * ordered. Their bad case is taken from the budget all the same: an order that fills is that purchase.
+ * "Bought this week: EEE $250 and FFF $262. At their tested bad case −$163: counted against the week's loss budget
+ * with what is bought now." On the portfolio a broker keeps, a buy that still waits there is not bought yet: the
+ * stocks in `waiting` are said as ordered. They count against the budget all the same: an order that fills is that
+ * purchase.
  */
-export function boughtSentence(bought: readonly { symbol: string, amount: number }[], bad: number, waiting: ReadonlySet<string> = new Set()): string {
+export function boughtSentence(bought: readonly { symbol: string, amount: number }[], bad: number,
+                               waiting: ReadonlySet<string> | ReadonlyMap<string, number> = new Set()): string {
   const said = (list: readonly { symbol: string, amount: number }[]) => listed(list.map(b => `${b.symbol} ${money(b.amount)}`));
-  const done = bought.filter(b => !waiting.has(b.symbol)), ordered = bought.filter(b => waiting.has(b.symbol));
+  // With the dollars that still wait by stock, an order partly filled is split: what filled is bought, the rest ordered.
+  const waits = (b: { symbol: string, amount: number }): number =>
+    waiting instanceof Map ? Math.min(b.amount, waiting.get(b.symbol) ?? 0) : waiting.has(b.symbol) ? b.amount : 0;
+  const done = bought.map(b => ({symbol: b.symbol, amount: b.amount - waits(b)})).filter(b => b.amount >= 0.5);
+  const ordered = bought.map(b => ({symbol: b.symbol, amount: waits(b)})).filter(b => b.amount >= 0.5);
   const lead = [
     done.length ? `Bought this week: ${said(done)}.` : '',
     ordered.length ? `${done.length ? 'Ordered' : 'Ordered this week'}, waiting at Alpaca: ${said(ordered)}.` : '',
   ].filter(Boolean).join(' ');
-  return `${lead} At their tested bad case ${joined(signedMoney(bad))}, taken from its loss budget for this week.`;
+  return `${lead} At their tested bad case ${joined(signedMoney(bad))}: counted against the week's loss budget with what is bought now.`;
 }
 
 /** A share's price to the cent: in whole dollars a $4.37 share read "$4", and 114.41 shares of it $458 for $500. */

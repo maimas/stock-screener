@@ -12,6 +12,8 @@ import type {MoveInput} from './move';
 import {EVIDENCE} from '../evidence';
 import {signalFor} from '../signal';
 import {casesOfSwings} from '../sizing';
+import type {TestedCases} from '../sizing';
+import type {Cases} from '../buy-plan/mix-model';
 
 /** One portfolio counted, as the page has it. */
 export type MovePortfolio = {
@@ -96,9 +98,15 @@ export function moveInputFor(s: MoveSources): MoveInput {
   // It was a DIP BUY when it was bought, so its swings' own case is used then; and the worst of the tested cases
   // when even its swings are not known, so that a purchase never counts as no risk.
   const worst = Math.max(...Object.values(EVIDENCE.cases).map(tested => tested.bad));
+  const worstCases = Object.values(EVIDENCE.cases).find(tested => tested.bad === worst)!;
+  const tested = (it: TestedCases | undefined): Cases | undefined => it ? {bad: it.lossPercent, typical: it.typicalPercent, good: it.gainPercent} : undefined;
+  /** The cases a purchase of this week is counted with in the week's mix (move.ts, `boughtIn`). */
+  const casesOf = (p: MovePortfolio & { sizing: SizingInput }, symbol: string): Cases =>
+    plan.candidates.find(c => c.symbol === symbol)?.cases ?? tested(p.sizing.holdings.find(h => h.symbol === symbol)?.cases)
+    ?? tested(casesOfSwings(s.stocks.get(symbol) ? signalFor(s.stocks.get(symbol)!) : null))
+    ?? {bad: worstCases.bad, typical: worstCases.typical, good: worstCases.good};
   const badOf = (p: MovePortfolio & { sizing: SizingInput }, symbol: string): number =>
-    p.sizing.holdings.find(h => h.symbol === symbol)?.cases?.lossPercent ?? plan.candidates.find(c => c.symbol === symbol)?.cases.bad
-    ?? casesOfSwings(s.stocks.get(symbol) ? signalFor(s.stocks.get(symbol)!) : null)?.lossPercent ?? worst;
+    p.sizing.holdings.find(h => h.symbol === symbol)?.cases?.lossPercent ?? casesOf(p, symbol).bad;
   const prices: Record<string, number> = {};
   plan.candidates.forEach(c => {
     const price = s.stocks.get(c.symbol)?.quote?.price;
@@ -120,7 +128,7 @@ export function moveInputFor(s: MoveSources): MoveInput {
         limitPercent: p.sizing.limitPercent,
         held: Object.fromEntries(p.sizing.holdings.map(h => [h.symbol, h.value])),
         ...(p.boughtThisWeek?.length ? {bought: p.boughtThisWeek.map(b => {
-          return {symbol: b.symbol, amount: b.dollars, badPercent: badOf(p, b.symbol)};
+          return {symbol: b.symbol, amount: b.dollars, badPercent: badOf(p, b.symbol), cases: casesOf(p, b.symbol)};
         })} : {}),
       };
     }),

@@ -76,6 +76,13 @@ export type BuyPlanInput = {
   keep?: number
   /** Dollars: the most the owner accepts losing on this purchase in a bad half-year. */
   lossBudget: number
+  /**
+   * What was bought this week already (recorded, or ordered at a broker): positions of the same mix. With them
+   * `lossBudget` is the week's whole budget, and the picks are sized so that a bad half-year of all of it together
+   * stays within it. Charged one by one at its own bad case instead, each purchase took far more of the budget than
+   * it had been planned at, and the plan shrank when it was bought row by row (an audit, 2026-12-01).
+   */
+  bought?: BoughtAlready[]
   /** The owner's limit for one stock: its bad case may cost at most this % of the portfolio. */
   limitPercent: number
   candidates: PlanCandidate[]
@@ -409,6 +416,9 @@ export function evaluateAmounts(input: BuyPlanInput, amounts: Record<string, num
   return mixFigures(mix, input, groupsOf(candidates, mix), 'your amounts');
 }
 
+/** A purchase of this week that is already made: a position of the mix whose amount is not the plan's to size. */
+export type BoughtAlready = { symbol: string, amount: number, cases: Cases };
+
 type Sized = { picks: Scored[], amounts: number[], capped: boolean[], limitedBy: 'budget' | 'cash' | 'limit' };
 
 function sizePicks(picks: Scored[], input: BuyPlanInput): Sized {
@@ -416,10 +426,37 @@ function sizePicks(picks: Scored[], input: BuyPlanInput): Sized {
   const rho = correlationMatrix(rawMatrix(symbols, input.correlation));
   const perDollar = picks.map(s => positionRisk({symbol: s.c.symbol, amount: 1, cases: s.c.cases}).spread);
   const w = equalRiskWeights(perDollar, rho);
+  // What was bought this week already is part of the mix the budget is for: the loss of a bad half-year is that of
+  // the picks at these amounts with those purchases, and the picks get what the budget still has room for.
+  const fixed = (input.bought ?? []).filter(b => b.amount > 0 && !symbols.includes(b.symbol));
+  const rhoAll = fixed.length ? correlationMatrix(rawMatrix([...symbols, ...fixed.map(b => b.symbol)], input.correlation)) : rho;
+  const lossWith = (amounts: number[]): number => -mixRisk([
+    ...picks.map((s, i) => positionRisk({symbol: s.c.symbol, amount: amounts[i], cases: s.c.cases})),
+    ...fixed.map(b => positionRisk({symbol: b.symbol, amount: b.amount, cases: b.cases})),
+  ], rhoAll).bad;
+  /** The largest part of these amounts, from none to `most` times them, whose bad half-year with the purchases fits the budget. */
+  const roomFor = (base: number[], most: number): number => {
+    if (lossWith(base.map(a => a * most)) <= input.lossBudget) {
+      return most;
+    }
+    if (lossWith(base.map(() => 0)) >= input.lossBudget) {
+      return 0;
+    }
+    let low = 0, high = most;
+    for (let i = 0; i < 60; i++) {
+      const mid = (low + high) / 2;
+      if (lossWith(base.map(a => a * mid)) <= input.lossBudget) {
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  };
   const atWeights = mixRisk(picks.map((s, i) => positionRisk({symbol: s.c.symbol, amount: w[i], cases: s.c.cases})), rho);
   const lossPerDollar = -atWeights.bad;
-  const byBudget = lossPerDollar > 0 ? input.lossBudget / lossPerDollar : Infinity;
-  let limitedBy: Sized['limitedBy'] = byBudget < input.cashToUse ? 'budget' : 'cash';
+  const byBudget = fixed.length ? roomFor(w, Math.max(0, input.cashToUse)) : lossPerDollar > 0 ? input.lossBudget / lossPerDollar : Infinity;
+  let limitedBy: Sized['limitedBy'] = byBudget < input.cashToUse - 1e-9 ? 'budget' : 'cash';
   const total = Math.min(input.cashToUse, byBudget);
 
   // The owner's limit for one stock: its bad case, with what is held of it, at most limitPercent of the portfolio.
@@ -447,6 +484,14 @@ function sizePicks(picks: Scored[], input: BuyPlanInput): Sized {
     }
   }
   // Moving money to the picks not at their limit can raise the risk: bring the plan back within the budget.
+  if (fixed.length) {
+    if (lossWith(amounts) > input.lossBudget + 1e-6) {
+      const factor = roomFor(amounts, 1);
+      amounts.forEach((_, i) => amounts[i] *= factor);
+      limitedBy = 'budget';
+    }
+    return {picks, amounts, capped, limitedBy};
+  }
   const mix = mixRisk(picks.map((s, i) => positionRisk({symbol: s.c.symbol, amount: amounts[i], cases: s.c.cases})), rho);
   if (-mix.bad > input.lossBudget && mix.bad < 0) {
     const factor = input.lossBudget / -mix.bad;

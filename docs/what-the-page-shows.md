@@ -113,6 +113,20 @@ twice and one stock with two amounts. It is now:
    (a limit to set), where "Nothing to do today" stood over an amber dot; a tab says BUY only where there is cash
    to use; the day is read from the clock, so a tab left open over midnight no longer counts from yesterday or
    writes the new day's prices into yesterday's entry of the log.
+   The week's loss budget is one budget for one mix: what a portfolio bought this week (recorded, or ordered at
+   Alpaca) and what "This week's buy" still buys are held to it together, as a bad half-year of all of it. The
+   row of sums says so ("with this week's earlier buys, together about −$990 of your $1,000 loss budget") and the
+   strip's "Loss budget" shows the same two figures. Each purchase used to be taken off the budget at its own bad
+   case, far more than the same stock took while it was planned in the mix, so the rest of the plan shrank after
+   every purchase: of four picks of $1,237 three of $952 were left after the first. Bought row by row, the plan
+   now keeps its size.
+   Smaller things the audit set right: a gain under half a dollar is shown in cents ("−$0.45", where "$0" stood
+   beside a red percent); the sum under "Value" says at the pointer that it is added before rounding; a "Point
+   out" chip counts a stock once (one held and left out of the buy has two rows); "In your biggest group" is the
+   group the strip names, at any share; a letter is called a group only when two of its stocks are there; a row
+   with a dash under "Watchlist AI" or "The plan" comes last whichever way the column is ordered, and a first
+   click on "Portfolio AI" puts the rows that differ first; of an order partly filled the sentence says what was
+   bought and what still waits; a buy that was cancelled no longer counts toward "Most per day".
 3. **One box for what there is to do.** It is named by the strip's "To do" line: "To do: SELL SOME 1 stock · BUY 4
    stocks", "To do: BUY 2 stocks in Savings" when the buy is in another portfolio it counts, or "Nothing to do
    today". In it, of the plan's steps about holdings, the two no row can say (NO PRICE, ORDER PRICE), then **one table**

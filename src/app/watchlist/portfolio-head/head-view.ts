@@ -343,6 +343,11 @@ export function topGroup(parts: { symbol: string, value: number }[], worth: numb
   });
   let top: Top | undefined;
   sums.forEach((sum, letter) => {
+    // A group is stocks that move together: one stock held of a letter is not a group here. (A single holding at half
+    // the portfolio was called "Group A is 50% of the portfolio … close to one bet".)
+    if (sum.symbols.length < 2) {
+      return;
+    }
     const percent = sum.value / worth * 100;
     if (!top || percent > top.percent) {
       top = {letter, percent, symbols: sum.symbols.sort()};

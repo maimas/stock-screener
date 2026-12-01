@@ -51,7 +51,11 @@ describe('moveInputFor', () => {
     // takes a bad case from the week's loss budget, the worst of the tested ones for want of its own. (It took none,
     // and the page said "At their tested bad case +$0".)
     const worst = Math.max(...Object.values(EVIDENCE.cases).map(tested => tested.bad));
-    expect(input.accounts[1].bought).toEqual([{symbol: 'AAA', amount: 400, badPercent: 23}, {symbol: 'ZZZ', amount: 100, badPercent: worst}]);
+    expect(input.accounts[1].bought).toEqual([
+      jasmine.objectContaining({symbol: 'AAA', amount: 400, badPercent: 23}), jasmine.objectContaining({symbol: 'ZZZ', amount: 100, badPercent: worst}),
+    ]);
+    // Each with the tested cases it is counted with in the week's mix: its own, and the worst tested ones for want of them.
+    expect(input.accounts[1].bought!.map(b => b.cases!.bad)).toEqual([23, worst]);
     expect(input.accounts[0].bought).toBeUndefined();
     // The portfolio a broker keeps is sized in whole shares: its orders are whole shares.
     expect(moveInputFor(sources({portfolios: [first, {...second, wholeShares: true}]})).accounts.map(a => !!a.wholeShares)).toEqual([false, true]);

@@ -19,10 +19,11 @@
  * `checkMove` re-checks any amounts (the AI's): cash, limit, loss budget, one share. It flags, it never fixes.
  */
 import {
-  Alternative, alternativesOf, BuyPlan, BuyPlanInput, buildBuyPlan, evaluateAmounts, LIMIT_NAME, money, PlanCandidate,
+  Alternative, alternativesOf, BoughtAlready, BuyPlan, BuyPlanInput, buildBuyPlan, evaluateAmounts, LIMIT_NAME, money, PlanCandidate,
   PlanConfig, PlanHolding, PlanMix, signedMoney,
 } from '../buy-plan/buy-plan';
 import {correlationMatrix, mixRisk, positionRisk} from '../buy-plan/mix-model';
+import type {Cases} from '../buy-plan/mix-model';
 
 /** One of the owner's portfolios, as the move sizes it. */
 export type MoveAccount = {
@@ -50,8 +51,11 @@ export type MoveAccount = {
   bought?: MoveBuy[]
 };
 
-/** A purchase of this week: its dollars and its tested bad case in %, when there is one. */
-export type MoveBuy = { symbol: string, amount: number, badPercent?: number };
+/**
+ * A purchase of this week: its dollars, its tested bad case in %, and the tested cases of its swings, with which it is
+ * counted in the week's mix.
+ */
+export type MoveBuy = { symbol: string, amount: number, badPercent?: number, cases?: Cases };
 
 export type MoveInput = {
   /** The portfolios counted, the one shown first. */
@@ -101,9 +105,12 @@ export type AccountMove = {
   kept: number
   /** Why that much stays cash. */
   keptWhy: string
-  /** Dollars, negative: 1 in 10 half-years end worse than this for this portfolio's lines (Estimate). */
+  /**
+   * Dollars, negative: 1 in 10 half-years end worse than this for this portfolio's lines together with what it bought
+   * this week (Estimate).
+   */
   bad: number
-  /** Dollars: "Loss budget for this purchase", less what this week's buys take of it at their tested bad case. */
+  /** Dollars: "Loss budget for this purchase", the week's whole: what `bad` is held against. */
   budget: number
   /** What it bought this week, recorded. */
   bought: MoveBuy[]
@@ -326,10 +333,10 @@ export function checkMove(input: MoveInput, amounts: MoveAmount[]): MoveFlag[] {
           `share (${money(price)}), and it buys whole shares only.`});
       }
     }
-    const bad = badOf(own.filter(it => known.has(it.symbol)), input);
-    if (-bad > budgetOf(a) + 1) {
-      flags.push({account: a.id, rule: 'budget', text: `${a.name}: a bad half-year of these, ${signedMoney(bad)}, is over its loss ` +
-        `budget for this purchase, ${money(budgetOf(a))}.`});
+    const bad = badOf(own.filter(it => known.has(it.symbol)), input, a.bought);
+    if (-bad > fullBudgetOf(a) + 1) {
+      flags.push({account: a.id, rule: 'budget', text: `${a.name}: a bad half-year of these${a.bought?.length ? ', with what it bought this week' : ''}, ` +
+        `${signedMoney(bad)}, is over its loss budget for this purchase, ${money(fullBudgetOf(a))}.`});
     }
   }
   where.forEach((names, symbol) => {
@@ -349,7 +356,8 @@ function householdOf(input: MoveInput, buyers: MoveAccount[]): BuyPlanInput {
     portfolioValue: value,
     cashToUse: sum(buyers.map(a => a.cashToUse)),
     ...(keep > 0 ? {keep} : {}),
-    lossBudget: sum(buyers.map(budgetOf)),
+    lossBudget: sum(buyers.map(fullBudgetOf)),
+    ...boughtIn(buyers),
     // Each portfolio's limit is its own (it holds down each pick where it is bought); together they allow the sum.
     limitPercent: value > 0 ? sum(buyers.map(a => a.limitPercent * a.value)) / value : 0,
     candidates: input.candidates.map(c => {
@@ -381,7 +389,8 @@ function accountInput(a: MoveAccount, symbols: string[], input: MoveInput, house
     portfolioValue: a.value,
     cashToUse: a.cashToUse,
     ...(a.keep ? {keep: a.keep} : {}),
-    lossBudget: budgetOf(a),
+    lossBudget: fullBudgetOf(a),
+    ...boughtIn([a]),
     limitPercent: a.limitPercent,
     candidates: symbols.map(symbol => {
       const c: PlanCandidate = {...candidateOf(input, symbol)!};
@@ -398,13 +407,38 @@ function accountInput(a: MoveAccount, symbols: string[], input: MoveInput, house
   };
 }
 
-/** The loss budget left for this week: the portfolio's, less what this week's buys take of it at their bad case. */
+/**
+ * The loss budget left for this week by the plainest count: the portfolio's, less what this week's buys lose each at
+ * its own bad case. A lower bound of the room there is (the buy itself is sized on the mix, see `boughtIn`): it says
+ * which portfolio has more room, what the AI is told, and when nothing more can be bought.
+ */
 export function budgetOf(a: MoveAccount): number {
   return Math.max(0, fullBudgetOf(a) - spentOf(a));
 }
 
-function fullBudgetOf(a: MoveAccount): number {
+/** The portfolio's loss budget for the week, whole. */
+export function fullBudgetOf(a: MoveAccount): number {
   return Math.max(0, a.value) * a.budgetPercent / 100;
+}
+
+/** The cases a purchase is counted with: its own; else its bad case in % both ways, so that it never counts as no risk. */
+function casesOfBuy(b: MoveBuy): Cases {
+  return b.cases ?? {bad: b.badPercent ?? 0, typical: 0, good: b.badPercent ?? 0};
+}
+
+/**
+ * What these portfolios bought this week, as positions of the mix their loss budget is for, a stock once. The week's
+ * buys and the new picks are held to the budget together: a bad half-year of all of it. (Each purchase used to be
+ * taken off the budget at its own bad case, which is far more than the same stock took while it was planned in the
+ * mix, so the rest of the plan shrank after every purchase.)
+ */
+function boughtIn(accounts: MoveAccount[]): { bought?: BoughtAlready[] } {
+  const bySymbol = new Map<string, BoughtAlready>();
+  accounts.forEach(a => (a.bought ?? []).filter(b => b.amount > 0).forEach(b => {
+    const was = bySymbol.get(b.symbol);
+    bySymbol.set(b.symbol, {symbol: b.symbol, amount: (was?.amount ?? 0) + b.amount, cases: was?.cases ?? casesOfBuy(b)});
+  }));
+  return bySymbol.size > 0 ? {bought: [...bySymbol.values()]} : {};
 }
 
 /** Dollars this week's buys lose all at their tested bad case. */
@@ -425,12 +459,17 @@ function capOf(a: MoveAccount, symbol: string, input: MoveInput): number {
   return Math.max(0, a.limitPercent / 100 * a.value / (c.cases.bad / 100) - (a.held[symbol] ?? 0));
 }
 
-/** Dollars, negative: a bad half-year of these amounts together. */
-function badOf(lines: { symbol: string, amount: number }[], input: MoveInput): number {
-  const positions = lines.flatMap(l => {
-    const c = candidateOf(input, l.symbol);
-    return c && l.amount > 0 ? [positionRisk({symbol: l.symbol, amount: l.amount, cases: c.cases})] : [];
-  });
+/** Dollars, negative: a bad half-year of these amounts together, with what the portfolio bought this week when given. */
+function badOf(lines: { symbol: string, amount: number }[], input: MoveInput, bought: MoveBuy[] = []): number {
+  const mine = new Set(lines.map(l => l.symbol));
+  const positions = [
+    ...lines.flatMap(l => {
+      const c = candidateOf(input, l.symbol);
+      return c && l.amount > 0 ? [positionRisk({symbol: l.symbol, amount: l.amount, cases: c.cases})] : [];
+    }),
+    ...(boughtIn([{bought} as MoveAccount]).bought ?? []).filter(b => !mine.has(b.symbol))
+      .map(b => positionRisk({symbol: b.symbol, amount: b.amount, cases: b.cases})),
+  ];
   if (!positions.length) {
     return 0;
   }
@@ -476,7 +515,8 @@ function accountOf(a: MoveAccount, lines: MoveLine[], notBought: AccountMove['no
   return {
     id: a.id, name: a.name, cashToUse: cash, ...(a.keep ? {keep: a.keep} : {}), lines, invested, kept,
     keptWhy: lines.length ? (kept < 1 ? 'All its cash to use is bought.' : keptWhy ?? '') : none || 'Nothing to buy here.',
-    bad: badOf(lines, input), budget: budgetOf(a), budgetPercent: a.budgetPercent, limitPercent: a.limitPercent,
+    // The bad case and the budget it is held against are the week's: what was bought this week is in both.
+    bad: badOf(lines, input, a.bought), budget: fullBudgetOf(a), budgetPercent: a.budgetPercent, limitPercent: a.limitPercent,
     bought: a.bought ?? [], boughtBad: -spentOf(a),
     wholeShares: !!a.wholeShares, notBought, ...(lines.length ? {} : {none: none || 'Nothing to buy here.'}),
   };

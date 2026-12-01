@@ -248,7 +248,7 @@
             <tr class="total" *ngIf="section.total as sum">
               <th scope="row">{{ sum.label }}</th>
               <td *ngIf="t.hasGroups"></td>
-              <td class="num">{{ sum.value }}</td>
+              <td class="num" [matTooltip]="sum.valueTip || ''" matTooltipClass="multiline-tooltip">{{ sum.value }}</td>
               <td class="num" [class.quiet]="section.part !== 'held'">{{ sum.percent }}</td>
               <td [class]="'num ' + sum.gainTone"><span [attr.tabindex]="sum.gainTip ? 0 : null" [matTooltip]="sum.gainTip"
                 matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.gain }}</span></td>

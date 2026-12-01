@@ -390,6 +390,35 @@ describe('the one table of the Portfolio view', () => {
     expect(table.sections[0].rows.reduce((total, row) => total + dollars(row.gain), 0)).toBe(dollars(sum.gain));
   });
 
+  it('shows a gain under half a dollar in cents, counts a stock once in a chip, and keeps a dash out of an order', () => {
+    // A loss of 45 cents: "$0" stood there without a colour, beside a red "−1.0%".
+    const small = position('LLL', 1, 45, 44.55, {day: '2026-10-01', index: 1});
+    // AAA is held and left out of the buy: a row among the positions and one under "Not this week".
+    const left = [{symbol: 'AAA', why: 'Left out.', putBack: true}];
+    const table = tableOf(sources({own: ownOf([...ROWS, small]), stocks: stocks(['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'LLL']),
+      moveView: moveView([line('EEE', 2000, -700, 1100)]), left}));
+    const l = rowOf(table, 'held:p1:LLL');
+    expect([l.gain, l.gainTone, l.result]).toEqual(['−$0.45', 'loss', '−1.0%']);
+    const count = (key: string) => table.filters.find(f => f.key === key)!.count;
+    const big = table.sections.flatMap(section => section.rows).filter(row => row.is.big);
+    expect(big.map(row => row.key)).withContext('three rows of group A among the positions and "Not this week", AAA twice')
+      .toEqual(jasmine.arrayContaining(['held:p1:AAA', 'held:p1:BBB', 'later:p1:AAA']));
+    expect(count('big')).withContext('the stocks of those rows, AAA once').toBe(new Set(big.map(row => row.symbol)).size);
+    expect(count('big')).toBeLessThan(big.length);
+    // DDD has no word of the Watchlist AI: no place in that order, so its row comes last either way.
+    expect(rowOf(table, 'held:p1:DDD').n.watch).toBeUndefined();
+  });
+
+  // The strip names the biggest group at any share; the chip counted none of its stocks until it reached 40%.
+  it('points out the stocks of the group the strip names, at any share', () => {
+    const rows = [position('AAA', 30, 150, 200, {day: '2026-09-01'}), position('BBB', 60, 100, 110, {day: '2026-03-01'}), position('DDD', 30, 100, 100)];
+    const table = tableOf(sources({own: ownOf(rows)}));   // AAA $6,000 and BBB $6,600: group A is 25% of $50,000
+    expect(table.filters.find(f => f.key === 'big')!.count).toBe(2);
+    // One stock held of a letter is no group: nothing to point out.
+    const one = tableOf(sources({own: ownOf([rows[0], rows[2]])}));
+    expect(one.filters.find(f => f.key === 'big')!.count).toBe(0);
+  });
+
   it('does not call two small amounts the same because they are $25 apart', () => {
     const view = moveView([line('EEE', 40, -14, 22), line('FFF', 1000, -300, 500)]);
     const engine = {'p1:EEE': 40, 'p1:FFF': 1000};
@@ -495,6 +524,10 @@ describe('the one table of the Portfolio view', () => {
     expect(ordered.sections.find(section => section.part === 'add')!.notes[0]).toMatch(/^Ordered this week, waiting at Alpaca: EEE \$500\. At their tested bad case /);
     const filled = tableOf(sources({moveView: {...nothing, accounts: [account]}, broker: {account: 'p1', waiting: []}}));
     expect(filled.sections.find(section => section.part === 'add')!.notes[0]).toBe('Bought this week: EEE $500.');
+    // An order partly filled: 2 of its 5 shares have filled ($200 bought), 3 still wait at $100 ($300 ordered).
+    const part = {account: 'p1', waiting: [{id: 'o1', symbol: 'EEE', side: 'buy' as const, qty: 5, limitPrice: 100, filledQty: 2}]};
+    const split = tableOf(sources({moveView: {...nothing, accounts: [account]}, broker: part}));
+    expect(split.sections.find(section => section.part === 'add')!.notes[0]).toMatch(/^Bought this week: EEE \$200\. Ordered, waiting at Alpaca: EEE \$300\. /);
     // A portfolio whose picks went to another one says so, while the buy as a whole buys.
     const elsewhere = tableOf(sources({moveView: moveView([], {none: 'The picks went to Savings.'})}));
     expect(elsewhere.sections.find(section => section.part === 'add')!.notes).toEqual(['The picks went to Savings.']);
@@ -567,7 +600,7 @@ describe('the table of the portfolio a broker keeps', () => {
     const table = view({broker: {account: 'p1', waiting}});
     expect(table.sections.map(section => section.part)).withContext('after what is held, before what to add').toEqual(['held', 'ordered', 'add']);
     const ordered = table.sections[1];
-    expect([ordered.key, ordered.title, ordered.facts]).toEqual(['ordered:p1', 'Waiting at Alpaca', '3 orders · $1,191 set aside']);
+    expect([ordered.key, ordered.title, ordered.facts]).toEqual(['ordered:p1', 'Waiting at Alpaca', '3 orders · $1,191 set aside for them']);
     expect(ordered.rows.map(row => row.key)).toEqual(['ordered:p1:o3', 'ordered:p1:o1', 'ordered:p1:o0']);
     const [first, , part] = ordered.rows;
     expect([first.symbol, first.part, first.kept, first.waiting, first.value, first.plan.verb, first.plan.notes.map(note => note.text)])

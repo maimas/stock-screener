@@ -67,6 +67,16 @@ describe('headOf: what the drawing says of itself', () => {
     expect(buys.after.segments.reduce((sum, part) => sum + part.percent, 0)).toBeCloseTo(100, 6);
   });
 
+  // A group is stocks that move together: a single holding at half the portfolio was called "Group A is 50% of the
+  // portfolio … close to one bet", and a buy of one stock of a letter read "Biggest group none → A 5%" in red.
+  it('calls a letter a group only when two of its stocks are there', () => {
+    const one = headOf(sources({holdings: [{symbol: 'AAA', value: 20_000, cases: cases(43)}, {symbol: 'CCC', value: 9_800}], buys: []}))!;
+    expect(one.figures.find(f => f.key === 'group')).toBeUndefined();
+    expect(one.chips.map(chip => chip.key)).not.toContain('group');
+    const two = headOf(sources({holdings: [{symbol: 'AAA', value: 20_000, cases: cases(43)}, {symbol: 'BBB', value: 6_200}], buys: []}))!;
+    expect(two.figures.find(f => f.key === 'group')!.now).toBe('A 72%');
+  });
+
   it('says the least it is worth when a stock held has no price', () => {
     const worth = figure(sources({unpriced: true}), 'worth');
     expect([worth.now, worth.after]).toEqual(['at least $43,900', 'at least $43,900']);

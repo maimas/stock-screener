@@ -95,8 +95,8 @@ describe('moveViewOf', () => {
     const bought = {...two, bought: [{symbol: 'EEE', amount: 250, badPercent: 41}, {symbol: 'FFF', amount: 262, badPercent: 23}]};
     const view = moveViewOf(buildMove(input({accounts: [one, bought]})), {flags: []});
     // The sign stays with its amount when the line wraps (it broke as "−" / "$225" at 1920 in a real browser).
-    expect(view.accounts[1].bought).toBe('Bought this week: EEE $250 and FFF $262. At their tested bad case −\u2060$163, taken from its ' +
-      'loss budget for this week.');
+    expect(view.accounts[1].bought).toBe('Bought this week: EEE $250 and FFF $262. At their tested bad case −\u2060$163: counted against ' +
+      'the week\'s loss budget with what is bought now.');
     expect(view.accounts[0].bought).toBeUndefined();
     expect(view.accounts[1].boughtOf).withContext('the same, as figures: the table words it again where orders still wait')
       .toEqual({list: [{symbol: 'EEE', amount: 250}, {symbol: 'FFF', amount: 262}], bad: view.accounts[1].boughtOf!.bad});
@@ -106,7 +106,7 @@ describe('moveViewOf', () => {
   // The owner, 2026-11-30, with orders waiting at Alpaca and none filled: the page said "Bought this week".
   it('a buy still waiting at the broker is ordered, not bought', () => {
     const list = [{symbol: 'EEE', amount: 250}, {symbol: 'FFF', amount: 262}];
-    const tail = ' At their tested bad case −⁠$163, taken from its loss budget for this week.';
+    const tail = ' At their tested bad case −⁠$163: counted against the week\'s loss budget with what is bought now.';
     expect(boughtSentence(list, -163, new Set(['EEE', 'FFF']))).toBe('Ordered this week, waiting at Alpaca: EEE $250 and FFF $262.' + tail);
     expect(boughtSentence(list, -163, new Set(['FFF']))).toBe('Bought this week: EEE $250. Ordered, waiting at Alpaca: FFF $262.' + tail);
     expect(boughtSentence(list, -163, new Set(['ZZZ']))).withContext('an order of another stock').toBe('Bought this week: EEE $250 and FFF $262.' + tail);

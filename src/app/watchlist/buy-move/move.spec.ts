@@ -170,21 +170,51 @@ describe('buildMove', () => {
 
   // A review, 2026-11-29: once a purchase was recorded, the box proposed the same buy again, with a fresh loss budget.
   describe('bought this week', () => {
-    it('takes the bad case of what a portfolio bought this week from its loss budget, and lists what it bought', () => {
+    it('holds what a portfolio bought this week and what it buys now to its loss budget together, and lists what it bought', () => {
       const bought = {...two, bought: [{symbol: 'EEE', amount: 1_000, badPercent: 41}, {symbol: 'FFF', amount: 500, badPercent: 23}]};
       const move = buildMove(input({accounts: [one, bought]}));
       const second = move.accounts[1];
-      expect(second.budget).withContext('5% of $30,000 less $410 and $115').toBeCloseTo(1_500 - 410 - 115, 6);
+      expect(second.budget).withContext('5% of $30,000: the week\'s whole budget').toBeCloseTo(1_500, 6);
       expect(second.bought).toEqual([{symbol: 'EEE', amount: 1_000, badPercent: 41}, {symbol: 'FFF', amount: 500, badPercent: 23}]);
       expect(second.boughtBad).toBeCloseTo(-525, 6);
-      expect(-second.bad).toBeLessThanOrEqual(second.budget + 1);
+      expect(-second.bad).withContext('a bad half-year of what was bought and what is bought now, together').toBeLessThanOrEqual(second.budget + 1);
+      expect(-second.bad).withContext('what was bought is in it').toBeGreaterThan(400);
       expect(move.accounts[0].bought).toEqual([]);
+    });
+
+    // An audit, 2026-12-01: each purchase was taken off the budget at its own bad case, far more than the same stock
+    // took while it was planned in the mix. Bought row by row (the only way at a broker), the plan shrank: of four
+    // picks of $1,237 the page had three of $952 left after the first, then two of $665.
+    it('keeps the rest of the plan when one of its picks is bought: the week is one mix', () => {
+      const tested = {bad: 31, typical: 3, good: 56};
+      const picks = ['AAA', 'BBB', 'CCC', 'DDD'].map(symbol => ({symbol, cases: tested, context: {}}));
+      const account: MoveAccount = {id: 'p1', name: 'First', value: 20_000, cashToUse: 10_000, budgetPercent: 5, limitPercent: 50, held: {}};
+      const week: MoveInput = {accounts: [account], candidates: picks, holdings: [], correlation: () => 0.2, owned: () => 0,
+        prices: {AAA: 10, BBB: 10, CCC: 10, DDD: 10}};
+      const plan = buildMove(week);
+      const planned = Object.fromEntries(plan.accounts[0].lines.map(l => [l.symbol, l.amount]));
+      expect(Object.keys(planned).sort()).toEqual(['AAA', 'BBB', 'CCC', 'DDD']);
+      expect(plan.accounts[0].kept).withContext('the budget, not the cash, sets the size').toBeGreaterThan(1_000);
+      let now = week;
+      for (const symbol of ['AAA', 'BBB', 'CCC']) {
+        // The stock is bought at the amount its row shows: it leaves the candidates and is one of the week's buys.
+        const before = now.accounts[0];
+        now = {...now, candidates: now.candidates.filter(c => c.symbol !== symbol), accounts: [{
+          ...before, cashToUse: before.cashToUse - planned[symbol],
+          bought: [...(before.bought ?? []), {symbol, amount: planned[symbol], badPercent: tested.bad, cases: tested}],
+        }]};
+        const after = buildMove(now).accounts[0];
+        expect(after.lines.length).withContext(`after ${symbol}`).toBe(now.candidates.length);
+        after.lines.forEach(l => expect(Math.abs(l.amount - planned[l.symbol])).withContext(`${l.symbol} after ${symbol}`).toBeLessThan(planned[l.symbol] * 0.02));
+        expect(-after.bad).withContext(`after ${symbol}`).toBeLessThanOrEqual(1_000 + 1);
+        expect(after.budget).toBe(1_000);
+      }
     });
 
     it('buys nothing more in a portfolio whose loss budget this week\'s buys have taken, and says so', () => {
       const spent = {...two, bought: [{symbol: 'EEE', amount: 4_000, badPercent: 41}]};
       const move = buildMove(input({accounts: [one, spent]}));
-      expect(move.accounts[1].budget).toBe(0);
+      expect(move.accounts[1].budget).withContext('the week\'s whole budget; the $1,640 bought is over it').toBe(1_500);
       expect(move.accounts[1].lines).toEqual([]);
       expect(move.accounts[1].none).toBe('Nothing more this week: its loss budget is used.');
       expect(move.accounts[0].lines.length).toBeGreaterThan(0);

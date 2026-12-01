@@ -1048,7 +1048,8 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     const part = percent >= 100 ? 'the whole portfolio' : percent > 50 ? 'over half the portfolio' : percent === 50 ? 'half the portfolio'
       : percent > WIDE_LIMIT ? 'over a quarter of the portfolio' : 'a quarter of the portfolio';
     return `${percent}% means you accept losing ${money(budget)} on one stock: ${part}. ` +
-      `Meant $${percent}? Enter ${Number((percent / worth * 100).toPrecision(2))}.`;
+      // To three figures: at two, "0.11" for $50 of $43,900 came to $48.
+      `Meant $${percent}? Enter ${Number((percent / worth * 100).toPrecision(3))}.`;
   }
 
   get limitText(): string {

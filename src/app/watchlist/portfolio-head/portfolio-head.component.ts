@@ -113,7 +113,7 @@ export class PortfolioHeadComponent implements OnDestroy {
 
   shareTip(share: Share): string {
     const what = share.key === 'cash' ? 'Cash' : share.key === 'aside' ? 'Set aside for the buys that wait at Alpaca: not cash, not a stock yet'
-      : share.key === 'alone' ? 'Stocks in no group' : `Group ${share.name}: stocks that moved closely together`;
+      : share.key === 'alone' ? 'Stocks in no group, or with too little price history to tell' : `Group ${share.name}: stocks that moved closely together`;
     const stocks = share.key === 'cash' || share.key === 'aside' || !share.symbols.length ? '' : `\n${share.symbols.join(', ')}`;
     return `${what}${stocks}\n${money(share.value)} · ${share.percent.toFixed(1)}% of the portfolio`;
   }

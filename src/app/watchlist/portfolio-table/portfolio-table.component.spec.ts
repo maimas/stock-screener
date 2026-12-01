@@ -654,7 +654,7 @@ describe('PortfolioTableComponent', () => {
       kept();
       expect(host().querySelector('tbody[data-part^="ordered"]')).toBeNull();
       kept([{id: 'o9', symbol: 'ZZZ', side: 'buy', qty: 2, limitPrice: 300, filledQty: 0}]);
-      expect(say(one('tbody[data-part^="ordered"] tr.sep'))).toBe('Waiting at Alpaca 1 order · $600 set aside');
+      expect(say(one('tbody[data-part^="ordered"] tr.sep'))).toBe('Waiting at Alpaca 1 order · $600 set aside for it');
       expect(symbolsIn('ordered')).toEqual(['ZZZ']);
       const row = rowOf('ordered', 'ZZZ');
       expect(say(row.querySelector('td.value'))).toBe('$600');
