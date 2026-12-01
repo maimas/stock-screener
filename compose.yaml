@@ -29,6 +29,9 @@ services:
       BACKUP_DIR: /backups
       READER_SOCKET: /run/reader/reader.sock
       TZ: ${SCREENER_TZ:-America/New_York}
+      # Paper trading at Alpaca: the keys of your own paper account, in the .env file next to this one (never committed).
+      ALPACA_KEY_ID: ${ALPACA_KEY_ID:-}
+      ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY:-}
     ports:
       # This computer only: the app does not answer another computer on the network.
       - "127.0.0.1:${SCREENER_PORT:-4200}:4200"
