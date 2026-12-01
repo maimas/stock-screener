@@ -9,7 +9,10 @@ import {MatCardModule} from "@angular/material/card";
 import {MatIconModule} from "@angular/material/icon";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Portfolio} from "../positions";
-import {NamedPortfolio, PortfolioBook} from "../portfolio-book";
+import {BROKER_ACCOUNT, isKeptByBroker, NamedPortfolio, PortfolioBook} from "../portfolio-book";
+import {BrokerSettings} from "../broker/broker.service";
+import {BrokerSettingsComponent} from "../broker/broker-settings.component";
+import {asOfText} from "../broker/as-of";
 import {PortfolioView, PositionRow} from "../portfolio-view";
 import {asks, HoldingPlan, holdingPlans, PlanStep, saidInRows, StepKind} from "../plan";
 import {CASES_CARD_NOTE, CASES_LIMIT, EVIDENCE, severalCardNote, takeProfitBrief, takeProfitFigures, takeProfitOffer} from "../evidence";
@@ -84,7 +87,7 @@ export const MARKET_SINCE_HELP = 'What the market (the S&P 500, an index of 500 
   standalone: true,
   imports: [
     NgIf, NgForOf, NgTemplateOutlet, FormsModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatIconModule, MatTooltipModule,
-    TipOnFocusDirective, SaysComponent, FocusWhenShownDirective, AboutComponent, OrderPlaceComponent,
+    TipOnFocusDirective, SaysComponent, FocusWhenShownDirective, AboutComponent, OrderPlaceComponent, BrokerSettingsComponent,
   ],
   templateUrl: "./positions-card.component.html",
   styleUrls: ["./positions-card.component.scss"]
@@ -445,6 +448,11 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
    * tab) and the same in words (at the pointer). No entry while a plan is not worked out yet: no dot then.
    */
   @Input() todoOf: Record<string, { kinds: string[], says: string }> = {};
+  /** The bar, for the portfolio a broker keeps: the owner's switch and limits for orders there; none while not known. */
+  @Input() brokerSettings?: BrokerSettings;
+  /** The broker did not answer the last time it was asked: what is shown is its last copy. */
+  @Input() brokerStale = false;
+  @Output() brokerChange = new EventEmitter<Partial<BrokerSettings>>();
   @Output() countWithChange = new EventEmitter<string[]>();
   @Output() moveBudget = new EventEmitter<number>();
   @Output() askAi = new EventEmitter<void>();
@@ -1377,6 +1385,24 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     return dots.length ? dots : ['none'];
   }
 
+  /**
+   * The portfolio shown is the one a broker keeps (the owner's practice account at Alpaca): its cash and holdings are
+   * the broker's, so the bar offers no rename, no delete and no typing of its cash, and it counts no other portfolio.
+   */
+  get kept(): boolean {
+    return isKeptByBroker(this.portfolio);
+  }
+
+  /** The other portfolios "Also count" can offer: never the broker's, which is not the owner's real money. */
+  get countable(): { id: string, name: string }[] {
+    return this.others.filter(other => other.id !== BROKER_ACCOUNT);
+  }
+
+  /** "as of 14:05": when the broker's portfolio was last copied, beside its cash. */
+  get asOf(): string {
+    return asOfText(this.portfolio.broker?.syncedAt ?? '', new Date(), this.brokerStale);
+  }
+
   /** The same in words: at the pointer on the tab, and after its name for a screen reader. */
   tabSays(portfolioId: string): string {
     return this.todoOf[portfolioId]?.says ?? '';
@@ -1387,6 +1413,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     const percent = (share: number) => `${+share.toFixed(2)}%`;
     const p = this.portfolio;
     return [
+      this.kept && this.brokerSettings ? `trading ${this.brokerSettings.enabled ? 'on' : 'off'}` : '',
       p.lossBudgetPercent == null ? 'limit not set' : `${percent(p.lossBudgetPercent)} a stock`,
       this.moveBudgetPercent !== undefined ? `${percent(this.moveBudgetPercent)} this week's buy` : '',
       p.reservePercent ? `keep ${percent(p.reservePercent)}` : '',
@@ -1398,7 +1425,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   get settingsTip(): string {
     const fields = [
       this.cashLabel, this.limitLabel, this.keepLabel, ...(this.profitLevels.length > 0 ? [this.profitLabel] : []),
-      ...(this.moveBudgetPercent !== undefined ? [this.moveBudgetLabel] : []), ...(this.others.length > 0 ? [this.countWithLabel] : []),
+      ...(this.moveBudgetPercent !== undefined ? [this.moveBudgetLabel] : []), ...(this.countable.length > 0 && !this.kept ? [this.countWithLabel] : []),
     ];
     const warning = this.problem || this.limitWarning;
     return `What the plan works from, to read and to change: ${fields.join(', ')}.` + (warning ? `\n${warning}` : '');

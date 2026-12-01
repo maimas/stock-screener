@@ -15,6 +15,7 @@
                     [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
                     [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied"
                     [others]="moveOthers" [countWith]="portfolio.countWith ?? []" [moveBudgetPercent]="shownBudgetPercent" [ask]="ask" [todoOf]="tabsToDo"
+                    [brokerSettings]="brokerSettings" [brokerStale]="brokerStale" (brokerChange)="changeBrokerSettings($event)"
                     (settings)="saveSettings($event)" (undo)="undoChange()" (selectPortfolio)="selectPortfolio($event)" (addPortfolio)="addPortfolio($event)"
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
                     (countWithChange)="saveCountWith($event)" (moveBudget)="saveMoveSettings({id: shownId, planBudgetPercent: $event})" (askAi)="askTheAi()"
@@ -262,7 +263,7 @@
     </div>
     <app-position-panel *ngIf="stakeOf(row) as stake" [stock]="row" [row]="stake.row" [cases]="casesOf(row)" [budget]="stake.budget"
                         [today]="today" [portfolio]="book.portfolios.length > 1 ? stake.name : ''" [cash]="stake.cash"
-                        [keep]="stake.keep"
+                        [keep]="stake.keep" [keptByBroker]="stake.kept"
                         (save)="savePosition($event, stake.id)" (remove)="removePosition($event, stake.id)"
                         (trade)="recordTrade($event, false, stake.id)">
     </app-position-panel>

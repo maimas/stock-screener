@@ -19,6 +19,7 @@ import {PortfolioAiService} from "../portfolio-ai.service";
 import {AI_COLUMN, NO_AI_STATE, Reading, STANDS_TITLE} from "../portfolio-ai";
 import {NO_GROUPS, TiedGroups} from "../tied-groups";
 import {OneAsk} from "../one-ask";
+import {BrokerSettings} from "../broker/broker.service";
 import {makeStock, reportedQuarters, weeklyPattern} from "../testing/fixtures";
 
 /** The AI's service as the page has it, with no network: the test answers what it asks. */
@@ -1802,12 +1803,16 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     <app-positions-card [part]="part" [asksAi]="asksAi" [stocks]="stocks" [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="plan" [toDo]="{}"
                         [savedIn]="savedIn" [notice]="notice" [others]="others" [countWith]="countWith"
                         [moveBudgetPercent]="budget" [ask]="ask" [todoOf]="todoOf" (countWithChange)="counted.push($event)"
+                        [brokerSettings]="brokerSettings" [brokerStale]="brokerStale" (brokerChange)="brokerChanges.push($event)"
                         (moveBudget)="budgets.push($event)" (askAi)="asks = asks + 1"><h2 strip-lead class="lead">To do</h2><p class="line">A line of the plan.</p><div
                         strip-body class="body">The head</div></app-positions-card>`,
 })
 class PageWithAPart {
   part: 'bar' | 'own' = 'bar';
   todoOf: Record<string, { kinds: string[], says: string }> = {};
+  brokerSettings?: BrokerSettings;
+  brokerStale = false;
+  brokerChanges: Partial<BrokerSettings>[] = [];
   asksAi = false;
   stocks = new Map<string, Stock>();
   plan: PlanStep[] = [];
@@ -2015,6 +2020,51 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     const order = Array.from(strip.children).map(it => it.className.split(' ')[0]);
     expect(order.indexOf('plan-lines')).toBeLessThan(order.indexOf('body'));
     expect(order.indexOf('strip-top')).toBe(0);
+  });
+
+  // The owner's practice account at Alpaca as a portfolio (2026-11-30): Alpaca keeps its record, so the page does not
+  // offer to change it, and it is kept apart from the owner's real accounts.
+  const alpaca = (page: PageWithAPart) => {
+    page.book = {...page.book, active: 'alpaca-paper', portfolios: [...page.book.portfolios, {v: 1, id: 'alpaca-paper', name: 'Alpaca (practice)', positions: {}}]};
+    page.card.portfolio = {...page.card.portfolio, broker: {name: 'alpaca-paper', syncedAt: new Date().toISOString()}};
+    page.brokerSettings = {enabled: false, mode: 'sim', maxOrderDollars: 1000, maxDayDollars: 2000, allowedSymbols: []};
+  };
+
+  it('the Alpaca portfolio has no Rename, Delete or Also count, and its cash cannot be typed', () => {
+    const {el} = placed(alpaca);
+    expect(Array.from(el.querySelectorAll('.manage .link-button')).map(it => it.textContent?.trim())).toEqual(['New portfolio', 'Export', 'Import']);
+    expect(el.querySelector('.count-with')).toBeNull();
+    expect((el.querySelector('input[name="cash"]') as HTMLInputElement).disabled).toBeTrue();
+    expect((el.querySelector('input[name="limit"]') as HTMLInputElement).disabled).withContext('its own limit stays the owner\'s').toBeFalse();
+    expect(el.querySelector('.kept-note')!.textContent!.trim()).toBe('Alpaca keeps this account\'s record. Place orders with "Order…" in the table.');
+  });
+
+  it('another portfolio\'s Also count does not list the Alpaca portfolio', () => {
+    const {el} = placed(page => page.others = [{id: 'p1', name: 'Brokerage'}, {id: 'alpaca-paper', name: 'Alpaca (practice)'}]);
+    expect(Array.from(el.querySelectorAll('.count-with label')).map(it => it.textContent?.trim())).toEqual(['Brokerage']);
+    expect(el.querySelector('.kept-note')).withContext('a portfolio recorded by hand says nothing of Alpaca').toBeNull();
+    expect(placed(page => page.others = [{id: 'alpaca-paper', name: 'Alpaca (practice)'}]).el.querySelector('.count-with')).toBeNull();
+  });
+
+  it('the as-of line shows the copy\'s time, and says Alpaca is not answering when stale', () => {
+    const {el, page, fixture} = placed(alpaca);
+    expect(el.querySelector('.as-of')!.textContent!.trim()).toMatch(/^· as of \d\d:\d\d$/);
+    page.brokerStale = true;
+    fixture.detectChanges();
+    expect(el.querySelector('.as-of')!.textContent!.trim()).toMatch(/^· as of \d\d:\d\d · Alpaca is not answering$/);
+    expect(placed().el.querySelector('.as-of')).toBeNull();
+  });
+
+  it('the Alpaca portfolio\'s settings hold the trading switch and its limits, and "Settings" says whether trading is on', () => {
+    const {el, page, fixture} = placed(alpaca);
+    expect(el.querySelector('.settings-said')!.textContent).toContain('trading off');
+    const trading = el.querySelector('.settings-panel app-broker-settings input[name="trading"]') as HTMLInputElement;
+    trading.click();
+    expect(page.brokerChanges).toEqual([{enabled: true, mode: 'alpaca-paper'}]);
+    page.brokerSettings = {...page.brokerSettings!, enabled: true};
+    fixture.detectChanges();
+    expect(el.querySelector('.settings-said')!.textContent).toContain('trading on');
+    expect(placed().el.querySelector('app-broker-settings')).withContext('no switch on a portfolio recorded by hand').toBeNull();
   });
 
   it('the bar says a notice with its Undo; "What you own" does not repeat it', () => {

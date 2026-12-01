@@ -9,6 +9,9 @@ import {SymbolSuggestComponent} from "../shared/symbol-suggest/symbol-suggest.co
 import {PageView} from "./page-view";
 import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
 import {PortfolioAiService} from "./portfolio-ai.service";
+import {PortfolioStoreService} from "./portfolio-store.service";
+import {NamedPortfolio, parseBook} from "./portfolio-book";
+import {BrokerService} from "./broker/broker.service";
 import {AUTO_ASK, AUTO_COUNTS_KEY, BUSY_RETRY_MS, SETTLE_MS} from "./auto-ask";
 import {AiStep} from "./buy-move/move-ai";
 import {oneAsk} from "./one-ask";
@@ -51,6 +54,46 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'section', 'app-plan-evidence']);
     expect(part(fixture, '.view-portfolio app-positions-card mat-card app-portfolio-head')).withContext('the head, in the strip').not.toBeNull();
     expect(part(fixture, '.view-portfolio app-positions-card .strip-top .todo-lead')).withContext('what to do, first in the strip').not.toBeNull();
+  });
+
+  // The owner's practice account at Alpaca (2026-11-30). The server copies it into the saved portfolios and answers
+  // with the copy; the page puts it into its own book and does not save the book back: the server already holds it.
+  it('a sync answer puts the copy in the book without saving the book to the store', () => {
+    const fixture = create();
+    const view = fixture.componentInstance;
+    const copy: NamedPortfolio = {
+      v: 1, id: 'alpaca-paper', name: 'Alpaca (practice)', broker: {name: 'alpaca-paper', syncedAt: '2026-11-20T20:05:00.000Z'},
+      cash: 4400, positions: {AAA: {symbol: 'AAA', shares: 4, price: 100}},
+    };
+    const waiting = [{id: 'o1', symbol: 'BBB', side: 'buy' as const, qty: 2, limitPrice: 300, filledQty: 0}];
+    const settings = {enabled: true, mode: 'alpaca-paper', maxOrderDollars: 1000, maxDayDollars: 2000, allowedSymbols: []};
+    const sync = spyOn(TestBed.inject(BrokerService), 'sync').and.returnValue(of({synced: true, portfolio: copy, waiting, settings}));
+    const save = spyOn(TestBed.inject(PortfolioStoreService), 'save').and.callThrough();
+    const first = view.book.portfolios.map(it => it.id);
+    view.syncBroker();
+    fixture.detectChanges();
+    expect(view.book.portfolios.map(it => it.id)).toEqual([...first, 'alpaca-paper']);
+    expect(view.book.portfolios[view.book.portfolios.length - 1].cash).toBe(4400);
+    expect(save).not.toHaveBeenCalled();
+    expect(parseBook(localStorage.getItem('watchlist.portfolios.v2')!)!.portfolios.map(it => it.id)).withContext('kept in this browser').toContain('alpaca-paper');
+    expect([view.brokerWaiting, view.brokerSettings, view.brokerStale] as unknown[]).toEqual([waiting, settings, false]);
+    expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tabrow .name')).some(it => it.textContent!.trim().startsWith('Alpaca (practice)')))
+      .withContext('a tab like the others').toBeTrue();
+    // Alpaca not answering: the last copy stays, and the page knows it is an older one.
+    sync.and.returnValue(of({synced: false, reason: 'not-answering', portfolio: copy, waiting: [], settings}));
+    view.syncBroker();
+    expect([view.brokerStale, view.brokerWaiting] as unknown[]).toEqual([true, []]);
+    // No keys and no copy: nothing changes.
+    sync.and.returnValue(of({synced: false, reason: 'not-configured', waiting: []}));
+    const before = view.book;
+    view.syncBroker();
+    expect(view.book).toBe(before);
+    // The Alpaca portfolio shown: it cannot be renamed or removed from the page.
+    view.selectPortfolio('alpaca-paper');
+    view.renamePortfolio('Mine');
+    view.removePortfolio();
+    expect(view.book.portfolios.map(it => it.name)).toContain('Alpaca (practice)');
+    expect(sync).withContext('the page does not copy by itself in a test').toHaveBeenCalledTimes(3);
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by

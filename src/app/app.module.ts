@@ -17,6 +17,7 @@ import { DemoMaterialModule } from './demo-material-module';
 import { SharedModule } from './shared/shared.module';
 import { SpinnerComponent } from './shared/spinner.component';
 import { AUTO_ASK } from './watchlist/auto-ask';
+import { AUTO_SYNC } from './watchlist/broker/broker.service';
 
 @NgModule({
   declarations: [
@@ -42,7 +43,9 @@ import { AUTO_ASK } from './watchlist/auto-ask';
       useClass: PathLocationStrategy
     },
     // The Portfolio view asks its AI by itself in the app (the owner, 2026-11-29); a test of a page does not.
-    { provide: AUTO_ASK, useValue: true }
+    { provide: AUTO_ASK, useValue: true },
+    // The page asks the server to copy the practice account from Alpaca by itself in the app; a test of a page does not.
+    { provide: AUTO_SYNC, useValue: true }
   ],
   bootstrap: [AppComponent]
 })

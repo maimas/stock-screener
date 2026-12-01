@@ -1648,8 +1648,19 @@ td.ai-cell.old .ai-word {
   margin: 8px 0 0;
 }
 
-.part-bar .note.saved {
+.part-bar .note.saved,
+.part-bar .kept-note {
   font-size: var(--text-data);
+}
+
+.part-bar .kept-note {
+  max-width: none;
+  margin: 8px 0 0;
+}
+
+// "as of 14:05" beside the cash of the portfolio a broker keeps.
+.as-of {
+  color: var(--ink-3);
 }
 
 .part-bar .plan-lines {

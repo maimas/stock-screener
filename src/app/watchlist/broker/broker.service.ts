@@ -1,4 +1,4 @@
-import {Injectable} from "@angular/core";
+import {Injectable, InjectionToken} from "@angular/core";
 import {HttpClient, HttpErrorResponse} from "@angular/common/http";
 import {catchError, map, Observable, of} from "rxjs";
 import {parsePortfolio} from "../positions";
@@ -15,6 +15,12 @@ export type SyncAnswer = { synced: boolean, reason?: string, portfolio?: NamedPo
 /** Whether the limits allow an order, with the token that places it when they do. */
 export type Preview = { allowed: boolean, dollars: number, reasons: string[], token?: string };
 export type Placed = { placed: boolean, reason?: string };
+
+/**
+ * Whether the page asks for a copy of the account by itself (when it starts, when it comes back into view, when the
+ * Alpaca portfolio is chosen). True in the app (app.module.ts); false elsewhere, so a test of a page sends nothing.
+ */
+export const AUTO_SYNC = new InjectionToken<boolean>('copy the account from Alpaca by itself', {providedIn: 'root', factory: () => false});
 
 export const NOT_REACHED = 'The app could not reach Alpaca.';
 export const NO_KEYS = 'Alpaca\'s keys are not set for this app.';

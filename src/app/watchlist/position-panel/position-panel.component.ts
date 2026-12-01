@@ -92,6 +92,11 @@ export class PositionPanelComponent implements OnChanges {
   @Input() cash?: number;
   /** The dollars the user keeps outside stocks, when they set such a share: a purchase that takes the cash under it is pointed out. */
   @Input() keep?: number | null;
+  /**
+   * The holding is in the portfolio a broker keeps (the practice account at Alpaca): its record is the broker's, so
+   * nothing here offers to change it. Orders are placed from the Portfolio view's table.
+   */
+  @Input() keptByBroker = false;
 
   /** A correction of what is recorded ("Edit"). */
   @Output() save = new EventEmitter<Position>();

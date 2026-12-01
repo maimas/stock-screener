@@ -285,10 +285,20 @@ describe('PositionPanelComponent, as shown: what can be done with a holding', ()
       (Array.from(el.querySelectorAll('button')).find(it => it.textContent?.trim() === label) as HTMLButtonElement).click();
       fixture.detectChanges();
     };
-    return {el, buttons, press};
+    return {el, buttons, press, fixture};
   }
 
   afterEach(() => TestBed.resetTestingModule());
+
+  // The owner's practice account at Alpaca (2026-11-30): Alpaca keeps the record of what it holds.
+  it('kept by the broker: no Bought more, Sold some or Edit', () => {
+    const {el, buttons, fixture} = shown({shares: 10});
+    expect(buttons()).toContain('Bought more');
+    fixture.componentRef.setInput('keptByBroker', true);
+    fixture.detectChanges();
+    expect(buttons().filter(label => ['Bought more', 'Sold some', 'Edit', 'Remove this holding'].includes(label ?? ''))).toEqual([]);
+    expect(el.querySelector('.kept-note')!.textContent!.trim()).toBe('Alpaca keeps this holding\'s record. Place orders with "Order…" in the Portfolio table.');
+  });
 
   it('offers, for a stock that is held: a purchase, a sale, a correction and taking it out, in that order', () => {
     expect(shown({shares: 10}).buttons()).toEqual(['Bought more', 'Sold some', 'Edit', 'Remove this holding']);

@@ -23,7 +23,8 @@
     </ul>
   </div>
   <!-- A purchase and a sale are what the plan asks for, so they come first; "Edit" corrects what is recorded. -->
-  <div class="actions">
+  <p class="kept-note" *ngIf="keptByBroker">Alpaca keeps this holding's record. Place orders with "Order…" in the Portfolio table.</p>
+  <div class="actions" *ngIf="!keptByBroker">
     <button mat-stroked-button type="button" data-opens="bought" (click)="startRecording('bought')">Bought more</button>
     <button mat-stroked-button type="button" data-opens="sold" (click)="startRecording('sold')">Sold some</button>
     <button mat-button type="button" data-opens="edit" (click)="startEdit()">Edit</button>

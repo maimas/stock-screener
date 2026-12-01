@@ -23,9 +23,12 @@
   <div class="manage">
     <ng-container *ngIf="naming === 'none'">
       <button type="button" class="link-button" data-opens="new" (click)="startNaming('new')">New portfolio</button>
-      <button type="button" class="link-button" data-opens="rename" (click)="startNaming('rename')">Rename</button>
-      <button type="button" class="link-button danger" data-opens="delete" [attr.aria-label]="'Delete the portfolio ' + activeName"
-              (click)="naming = 'delete'">Delete</button>
+      <!-- Not for the portfolio a broker keeps: the server puts it back under its own name, whatever the page does. -->
+      <ng-container *ngIf="!kept">
+        <button type="button" class="link-button" data-opens="rename" (click)="startNaming('rename')">Rename</button>
+        <button type="button" class="link-button danger" data-opens="delete" [attr.aria-label]="'Delete the portfolio ' + activeName"
+                (click)="naming = 'delete'">Delete</button>
+      </ng-container>
       <!-- The bar: every portfolio as one file, out and in (the two stood under "What you own", which is a part
            of the view's table now). -->
       <ng-container *ngIf="part === 'bar'">
@@ -63,10 +66,11 @@
     <!-- What each field is shows at the pointer and also while the field has the keyboard: above the field,
          since under it stand the sentences that say what the number just typed comes to. -->
     <label appTipOnFocus [matTooltip]="cashTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
-      <span>{{ cashLabel }}</span>
+      <!-- A portfolio a broker keeps: its cash is the broker's, said with when it was copied; it cannot be typed. -->
+      <span>{{ cashLabel }}<span class="as-of" *ngIf="kept" role="status"> · {{ asOf }}</span></span>
       <span class="field"><span class="unit">$</span>
         <input #cash type="number" name="cash" min="0" step="any" inputmode="decimal" autocomplete="off"
-               [value]="cashValue" (change)="setCash(cash)" [disabled]="savedIn === 'checking'"
+               [value]="cashValue" (change)="setCash(cash)" [disabled]="savedIn === 'checking' || kept"
                [attr.aria-describedby]="problem ? 'settings-problem' : null"></span>
     </label>
     <label appTipOnFocus [matTooltip]="limitTooltip" matTooltipPosition="above"
@@ -103,9 +107,9 @@
                [value]="moveBudgetPercent" (change)="setMoveBudget(moveBudget)" [disabled]="savedIn === 'checking'"
                [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
     </label>
-    <fieldset class="count-with" *ngIf="part === 'bar' && others.length">
+    <fieldset class="count-with" *ngIf="part === 'bar' && countable.length && !kept">
       <legend [matTooltip]="countWithTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">{{ countWithLabel }}</legend>
-      <label *ngFor="let o of others; trackBy: trackByOther"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
+      <label *ngFor="let o of countable; trackBy: trackByOther"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
     </fieldset>
   </div>
   <!-- An entry that was not taken: what was there stays, and this line says why. -->
@@ -151,6 +155,8 @@
               class="settings-said">{{ settingsSaid }}</span><span class="caret" aria-hidden="true">▾</span></button>
             <div class="settings-panel figures" id="portfolio-settings" role="group" aria-label="Settings of this portfolio" [hidden]="!settingsOpen">
               <ng-container *ngTemplateOutlet="fields"></ng-container>
+              <!-- The practice account at Alpaca: the switch and the two limits for orders there. -->
+              <app-broker-settings *ngIf="kept" [settings]="brokerSettings" (changed)="brokerChange.emit($event)"></app-broker-settings>
             </div>
           </div>
           <!-- One button for the view's AIs: what to buy, and a word on what is held. -->
@@ -160,6 +166,7 @@
       </div>
 
       <!-- A removal asked about in the table says so where the stock was (see the rows); every other notice here. -->
+      <p class="note kept-note" *ngIf="kept">Alpaca keeps this account's record. Place orders with "Order…" in the table.</p>
       <p class="notice" *ngIf="notice && !removedNotice" role="status">
         {{ notice.text }}
         <button type="button" class="link-button" *ngIf="notice.undo" (click)="undo.emit()">Undo</button>

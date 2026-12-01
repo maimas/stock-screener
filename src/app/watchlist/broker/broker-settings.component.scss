@@ -1,0 +1,78 @@
+// The switch and limits for orders at Alpaca, in the portfolio's "Settings" panel: rows like the fields over them,
+// a name at the left and its field at the right, under a hairline and a quiet heading.
+:host {
+  display: block;
+}
+
+.broker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--ink);
+  font-size: var(--text-data);
+}
+
+.on-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 3.5em;
+}
+
+.on-off input {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.field:hover {
+  border-color: var(--ink-3);
+}
+
+.field:focus-within {
+  outline: 2px solid var(--link);
+  border-color: var(--link);
+}
+
+.field input {
+  width: 96px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.unit {
+  color: var(--ink-3);
+  font-size: var(--text-data);
+}

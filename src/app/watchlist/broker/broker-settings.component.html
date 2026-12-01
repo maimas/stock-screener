@@ -1,0 +1,20 @@
+<!-- The switch and the two limits for orders at Alpaca. Each says at the pointer what it does; the limits apply to buys. -->
+<fieldset class="broker" *ngIf="settings as s">
+  <legend>Orders at Alpaca</legend>
+  <label class="row switch" appTipOnFocus [matTooltip]="tradingTip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+    <span>Trading</span>
+    <span class="on-off"><input type="checkbox" name="trading" [checked]="s.enabled" (change)="setTrading($event)">{{ s.enabled ? 'on' : 'off' }}</span>
+  </label>
+  <label class="row" appTipOnFocus [matTooltip]="orderTip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+    <span>Most per order</span>
+    <span class="field"><span class="unit">$</span>
+      <input #order type="number" name="max-order" min="1" step="any" inputmode="decimal" autocomplete="off"
+             [value]="s.maxOrderDollars" (change)="setLimit('maxOrderDollars', order)"></span>
+  </label>
+  <label class="row" appTipOnFocus [matTooltip]="dayTip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+    <span>Most per day</span>
+    <span class="field"><span class="unit">$</span>
+      <input #day type="number" name="max-day" min="1" step="any" inputmode="decimal" autocomplete="off"
+             [value]="s.maxDayDollars" (change)="setLimit('maxDayDollars', day)"></span>
+  </label>
+</fieldset>

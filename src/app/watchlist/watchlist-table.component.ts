@@ -41,8 +41,9 @@ import {money, shareCount} from "./format";
 import {Portfolio, Position, WeekBuy, weekBuysOn, withoutPosition, withPosition} from "./positions";
 import {
   activeOf, addPortfolio, loadBook, parseBook, PortfolioBook, reconcile, removePortfolio, renamePortfolio, saveBook,
-  NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive, withSettings
+  NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive, withSettings, BROKER_ACCOUNT, isKeptByBroker, withBrokerCopy
 } from "./portfolio-book";
+import {AUTO_SYNC, BrokerService, BrokerSettings, Waiting} from "./broker/broker.service";
 import {PortfolioStoreService} from "./portfolio-store.service";
 import {StoreService} from "./store.service";
 import {ListEditorComponent} from "./list-editor/list-editor.component";
@@ -133,7 +134,7 @@ const PANE_STORAGE_KEY = 'watchlist.candidates';
 /** How long a message with "Undo" stays: long enough to read it, look at what changed and reach the button. */
 const UNDO_MS = 30_000;
 /** A holding as a stock's details show it: in which portfolio, and what that portfolio's forms need. */
-type Stake = { id: string, name: string, row: PositionRow, budget?: number, cash?: number, keep?: number };
+type Stake = { id: string, name: string, row: PositionRow, budget?: number, cash?: number, keep?: number, kept: boolean };
 /**
  * What the page asked the view's AI by itself: which reading of the holdings and which buy (their keys in what it
  * already asked, and the buy's fingerprint), and where the day's count is kept.
@@ -519,6 +520,15 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * have to click the button"): auto-ask.ts says when. What it asked since it was opened is not asked again by itself.
    */
   private readonly asksItself = inject(AUTO_ASK);
+  /** The owner's practice account at Alpaca: the server copies it into the portfolios; the page asks it to. */
+  private readonly broker = inject(BrokerService);
+  private readonly syncsItself = inject(AUTO_SYNC);
+  /** The orders still waiting at Alpaca, as of the last copy. */
+  brokerWaiting: Waiting[] = [];
+  /** The owner's switch and limits for orders at Alpaca; none until a copy was asked for. */
+  brokerSettings?: BrokerSettings;
+  /** Alpaca did not answer the last time: the portfolio shown is its last copy. */
+  brokerStale = false;
   private readonly askedItself = new Set<string>();
   private readonly busyLooks = new Map<string, number>();
   private askTimer?: ReturnType<typeof setTimeout>;
@@ -612,6 +622,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.loadStoredBook();
     this.loadStoredLists();
     this.loadStoredLog();
+    if (this.syncsItself) {
+      this.syncBroker();
+    }
   }
 
   /**
@@ -627,6 +640,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       this.loadStoredLists();
       this.loadStoredLog();
       this.considerAsking();
+      if (this.syncsItself) {
+        this.syncBroker();
+      }
     }
   }
 
@@ -1184,7 +1200,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       const view = id === activeOf(this.book).id ? this.positions : this.plansById.get(id)?.view;
       const row = view?.rows.find(it => it.symbol === symbol);
       this.stakes.set(key, portfolio && view && row
-        ? {id, name: portfolio.name, row, budget: view.budget, cash: portfolio.cash, keep: view.reserve?.dollars} : undefined);
+        ? {id, name: portfolio.name, row, budget: view.budget, cash: portfolio.cash, keep: view.reserve?.dollars, kept: isKeptByBroker(portfolio)}
+        : undefined);
     }
     return this.stakes.get(key);
   }
@@ -1544,6 +1561,39 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   selectPortfolio(id: string): void {
     this.updateBook(selectPortfolio(this.book, id));
+    if (id === BROKER_ACCOUNT && this.syncsItself) {
+      this.syncBroker();
+    }
+  }
+
+  /**
+   * Asks the server to copy the practice account from Alpaca, and shows the copy. The server has already written it
+   * into the saved portfolios, so the page puts it into its own book and its browser copy and does NOT save the book
+   * back. Without keys, and before any copy, the answer has no portfolio and nothing changes. When Alpaca did not
+   * answer, the last copy is shown and the bar says so.
+   */
+  syncBroker(): void {
+    this.broker.sync().subscribe(answer => {
+      this.brokerWaiting = answer.waiting;
+      if (answer.settings) {
+        this.brokerSettings = answer.settings;
+      }
+      if (answer.portfolio) {
+        this.brokerStale = !answer.synced;
+        this.book = withBrokerCopy(this.book, answer.portfolio);
+        saveBook(this.book);
+        this.showBook();
+      }
+    });
+  }
+
+  /** The switch or a limit for orders at Alpaca was changed in the bar: the server keeps it and answers what is in force. */
+  changeBrokerSettings(change: Partial<BrokerSettings>): void {
+    this.broker.changeSettings(change).subscribe(kept => {
+      if (kept) {
+        this.brokerSettings = kept;
+      }
+    });
   }
 
   addPortfolio(name: string): void {
@@ -1551,11 +1601,17 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   renamePortfolio(name: string): void {
+    if (isKeptByBroker(activeOf(this.book))) {
+      return;                                       // the broker's portfolio keeps its name: the server would put it back
+    }
     this.updateBook(renamePortfolio(this.book, this.book.active, name));
   }
 
   /** Removes the portfolio being shown, with a way back: it may hold positions typed in by hand. */
   removePortfolio(): void {
+    if (isKeptByBroker(activeOf(this.book))) {
+      return;                                       // nor can it be removed from the page: the server would put it back
+    }
     const name = activeOf(this.book).name;
     this.updateBook(removePortfolio(this.book, this.book.active), {text: `Removed the portfolio "${name}".`, undo: this.book});
   }
@@ -1719,7 +1775,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.sizing = shown.sizing;
     // The owner's other portfolios, valued today, for "Also count what you own in"; the portfolio shown and the ones
     // it counts are what "This week's buy" spends from (each with its own cash, limit and loss budget).
-    this.moveOthers = plans.filter(it => it.portfolio.id !== shownId && it.plan.sizing).map(it => ({id: it.portfolio.id, name: it.portfolio.name}));
+    // The practice account is money that is not real: no portfolio can count it, and it counts none.
+    this.moveOthers = isKeptByBroker(activeOf(this.book)) ? []
+      : plans.filter(it => it.portfolio.id !== shownId && it.plan.sizing && !isKeptByBroker(it.portfolio)).map(it => ({id: it.portfolio.id, name: it.portfolio.name}));
     const counted = new Set(this.portfolio.countWith ?? []);
     const moving = plans.filter(it => it.portfolio.id === shownId || counted.has(it.portfolio.id))
       .sort((a, b) => (a.portfolio.id === shownId ? 0 : 1) - (b.portfolio.id === shownId ? 0 : 1));
