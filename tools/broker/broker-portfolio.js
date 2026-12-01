@@ -34,6 +34,12 @@ const isOpen = orderIsOpen;
 /** The dollars a waiting buy still has a claim on; nothing for an order without a price limit (placed elsewhere). */
 const promisedBy = order => order.limitPrice > 0 ? left(order) * order.limitPrice : 0;
 const dayOf = time => localDay(new Date(time));
+/**
+ * The US trading day a fill belongs to: its calendar day in New York. A holding's day is set beside the market's
+ * daily closes, which are stamped with that day; the server's own day would be the next one for a late fill on a
+ * server east of New York.
+ */
+const tradingDayOf = time => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(time));
 
 /**
  * The day a holding's money went in, from Alpaca's fills: the lots still held (a sale takes from the oldest), their
@@ -47,7 +53,7 @@ function dayHeld(symbol, shares, orders) {
   const lots = [];
   for (const fill of fills) {
     if (fill.side === 'buy') {
-      lots.push({shares: fill.filledQty, price: fill.filledPrice, day: dayOf(fill.filledAt || fill.createdAt)});
+      lots.push({shares: fill.filledQty, price: fill.filledPrice, day: tradingDayOf(fill.filledAt || fill.createdAt)});
       continue;
     }
     let sold = fill.filledQty;
@@ -123,7 +129,9 @@ function copyOf({account, positions, orders, now}) {
   const weekBuys = weekBuysOf(orders, now);
   return {
     v: 1, id: ACCOUNT_ID, name: ACCOUNT_NAME,
-    broker: {name: ACCOUNT_ID, syncedAt: now.toISOString(), ...(promised > 0 ? {setAside: cents(promised)} : {})},
+    // Never more than the cash there is: buys placed elsewhere on borrowed money would otherwise be counted into what
+    // the account is worth on top of all of its cash.
+    broker: {name: ACCOUNT_ID, syncedAt: now.toISOString(), ...(promised > 0 ? {setAside: cents(Math.min(promised, Math.max(0, account.cash)))} : {})},
     cash: Math.max(0, cents(account.cash - promised)), positions: held, ...(weekBuys.length ? {weekBuys} : {}),
   };
 }

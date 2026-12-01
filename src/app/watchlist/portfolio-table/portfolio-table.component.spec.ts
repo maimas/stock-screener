@@ -660,6 +660,16 @@ describe('PortfolioTableComponent', () => {
       expect(say(row.querySelector('td.value'))).toBe('$600');
       expect(say(row.querySelector('td.plan-cell'))).toBe('ORDERED buy 2 at $300.00');
       expect(act('ordered', 'ZZZ')).withContext('the order is said in the row: the button alone').toBe('Cancel order');
+      // An order just placed: "Order…" is off on its row until a fresh copy of the account comes.
+      const held = rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.order')!;
+      expect(held.disabled).toBeFalse();
+      box.orderDone({key: 'held:p1:HHH'} as never);
+      fixture.detectChanges();
+      expect(ordered).withContext('the page is asked to copy the account').toBe(1);
+      ordered = 0;
+      expect(rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.order')!.disabled).toBeTrue();
+      kept([{id: 'o9', symbol: 'ZZZ', side: 'buy', qty: 2, limitPrice: 300, filledQty: 0}]);
+      expect(rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.order')!.disabled).withContext('a fresh copy came').toBeFalse();
       expect(row.querySelector('button.order, button.add, button.leave, input')).withContext('nothing to order, record or type on it').toBeNull();
       row.querySelector<HTMLButtonElement>('button.cancel-order')!.click();
       const asked = http.expectOne('/broker/orders/cancel');

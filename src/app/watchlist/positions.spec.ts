@@ -1,5 +1,5 @@
 import {
-  afterSale, emptyPortfolio, parsePortfolio, Portfolio, positionProblem, purchaseProblem, saleProblem, viewOf, withoutPosition,
+  afterSale, emptyPortfolio, parsePortfolio, Portfolio, positionProblem, purchaseProblem, saleProblem, viewOf, weekBuysHeld, withoutPosition,
   withPosition, withPurchase,
 } from "./positions";
 
@@ -62,7 +62,33 @@ describe('withPosition / withoutPosition', () => {
   });
 });
 
+// An audit, 2026-12-01: a stock bought and sold again within the week stayed "this week's buy".
+describe('weekBuysHeld', () => {
+  const held = (shares: number): Portfolio => ({
+    ...emptyPortfolio(), positions: shares > 0 ? {AAA: {symbol: 'AAA', shares, price: 100}} : {},
+    weekBuys: [{symbol: 'AAA', dollars: 400, day: '2026-11-17'}, {symbol: 'AAA', dollars: 600, day: '2026-11-19'}],
+  });
+
+  it('keeps the week\'s buys of a stock within what is still held of it, the newest purchase last to go', () => {
+    const all = held(10);
+    expect(weekBuysHeld(all)).withContext('all of it still held: untouched, the same object').toBe(all);
+    expect(weekBuysHeld(held(7)).weekBuys).toEqual([{symbol: 'AAA', dollars: 100, day: '2026-11-17'}, {symbol: 'AAA', dollars: 600, day: '2026-11-19'}]);
+    expect(weekBuysHeld(held(4)).weekBuys).toEqual([{symbol: 'AAA', dollars: 400, day: '2026-11-19'}]);
+    expect('weekBuys' in weekBuysHeld(held(0))).withContext('all sold again').toBeFalse();
+    expect(weekBuysHeld(emptyPortfolio())).toEqual(emptyPortfolio());
+  });
+});
+
 describe('viewOf', () => {
+  // The market's prices are a day's closes: on the day of a purchase the last close is yesterday's, and the figure
+  // would be the market's whole day beside a stock bought minutes ago.
+  it('says nothing of the market on the day of the purchase, and compares from the next day', () => {
+    const today = viewOf({...NVDA, day: TODAY}, {price: 101, portfolioValue: 10_000, today: TODAY, indexThen: 750, indexNow: 690});
+    expect([today.daysHeld, today.indexPercent]).toEqual([0, undefined]);
+    const next = viewOf({...NVDA, day: '2026-11-20'}, {price: 101, portfolioValue: 10_000, today: TODAY, indexThen: 750, indexNow: 690});
+    expect(next.indexPercent).toBeCloseTo(-8, 6);
+  });
+
   it('works out cost, value, result, weight and time held for a priced position', () => {
     // 10 shares bought at 100 on Nov 1; now 80; a 10,000 portfolio; the S&P went from 750 to 690.
     const view = viewOf(NVDA, {price: 80, portfolioValue: 10_000, today: TODAY, indexThen: 750, indexNow: 690});

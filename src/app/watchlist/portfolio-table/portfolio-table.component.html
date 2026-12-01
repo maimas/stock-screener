@@ -165,7 +165,7 @@
                   <span class="waiting" *ngIf="row.waiting as w; else orderIt"><ng-container *ngIf="row.part !== 'ordered'">{{ waitingText(w) }}&ngsp;</ng-container><button type="button" class="link cancel-order"
                     (click)="cancelOrder(row)" [attr.aria-label]="'Cancel the order for ' + row.symbol + ' that is waiting at Alpaca'">Cancel order</button></span>
                   <ng-template #orderIt>
-                    <button type="button" class="act-main order" *ngIf="row.order && priceOf(row.symbol)" (click)="toggleOrder(row)" [attr.aria-expanded]="ordering.has(row.key)"
+                    <button type="button" class="act-main order" *ngIf="row.order && priceOf(row.symbol)" (click)="toggleOrder(row)" [disabled]="justPlaced(row)" [attr.aria-expanded]="ordering.has(row.key)"
                             matTooltip="Prepares the order at Alpaca: you see the shares, the price and the cost, and it is placed only when you confirm it."
                             [attr.aria-label]="(row.order.side === 'buy' ? 'Order a purchase of ' : 'Order a sale of ') + row.symbol + ' at Alpaca'">Order…</button>&ngsp;
                   </ng-template>

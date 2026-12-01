@@ -66,6 +66,12 @@ describe('BrokerOrderComponent: an order at Alpaca, prepared for the owner\'s co
     expect(confirm()!.disabled).toBeFalse();
   });
 
+  it('says the cost at the price as it is sent, to the cent', () => {
+    panel();
+    type('limit', '300.004');
+    expect(say('.cost')).toBe('Cost $600.00');
+  });
+
   // Seen on the stand-in: a row sized as 19 whole shares at $152.55 says "$2,898" and its order was for 18.
   it('takes an amount within half a dollar of a share as that share', () => {
     panel({dollars: 2898, price: 152.55});

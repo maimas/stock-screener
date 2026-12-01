@@ -75,7 +75,8 @@ describe('againstMarketLines (the line under the "What you own" headline)', () =
 
   it('counts that time in days for the first two weeks and in whole weeks after', () => {
     const time = (day: string) => /for (.*)\. The tests/.exec(lines(one(110, day))[1])![1];
-    expect(time('2026-11-21')).toBe('less than a day');
+    // Bought today: the market's prices are a day's closes, so there is nothing to stand beside it until tomorrow.
+    expect(lines(one(110, '2026-11-21'))[1]).toBeUndefined();
     expect(time('2026-11-20')).toBe('1 day');
     expect(time('2026-11-08')).toBe('13 days');
     expect(time('2026-11-07')).toBe('2 weeks');

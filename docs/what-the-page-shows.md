@@ -121,7 +121,15 @@ twice and one stock with two amounts. It is now:
    every purchase: of four picks of $1,237 three of $952 were left after the first. Bought row by row, the plan
    now keeps its size.
    Smaller things the audit set right: a gain under half a dollar is shown in cents ("−$0.45", where "$0" stood
-   beside a red percent); the sum under "Value" says at the pointer that it is added before rounding; a "Point
+   beside a red percent); the sum under "Value" adds the rows as they show them, like every other sum, and says
+   at the pointer what the stocks are worth to the cent (it was the sum before rounding, a dollar off its column);
+   "The market" says nothing on the day of a purchase and compares from that day's close on (the last close was
+   yesterday's, so it showed the market's whole day beside a stock bought minutes ago); a stock sold again within
+   the week is no longer one of the week's buys; a holding at Alpaca is dated by the trading day of its fill in
+   New York; what is set aside for waiting buys is never counted above the account's cash; "Order…" is off on a
+   row whose order was just placed until the account has been copied again; the cost in the order panel is at the
+   price as it is sent, to the cent; a fourth, fifth and sixth group have colours of their own; the help of
+   "Group" and of "Biggest group" says that the stocks of a letter moved closely together on average; a "Point
    out" chip counts a stock once (one held and left out of the buy has two rows); "In your biggest group" is the
    group the strip names, at any share; a letter is called a group only when two of its stocks are there; a row
    with a dash under "Watchlist AI" or "The plan" comes last whichever way the column is ordered, and a first

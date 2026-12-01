@@ -20,6 +20,35 @@ export type WeekBuy = { symbol: string, dollars: number, day: string };
 export const WEEK_DAYS = 7;
 
 /** The purchases of the past `WEEK_DAYS` days, today's included; none for none. */
+/**
+ * The week's buys, never more than what is still held of a stock at what was paid: a stock bought and sold again
+ * within the week is not this week's buy. A sale takes the older shares first, so the week's purchase goes last. (A
+ * sale left the week's buy standing: the stock was offered no more and its bad case stayed in the week's loss
+ * budget while none of it was held.) The portfolio given is not changed.
+ */
+export function weekBuysHeld(portfolio: Portfolio): Portfolio {
+  if (!portfolio.weekBuys?.length) {
+    return portfolio;
+  }
+  const room = new Map<string, number>();
+  const kept: WeekBuy[] = [];
+  // The newest purchases are the ones still held: the list is gone through from its end.
+  [...portfolio.weekBuys].reverse().forEach(buy => {
+    const held = portfolio.positions[buy.symbol];
+    const left = room.get(buy.symbol) ?? (held ? held.shares * held.price : 0);
+    const dollars = Math.round(Math.min(buy.dollars, Math.max(0, left)) * 100) / 100;
+    room.set(buy.symbol, left - dollars);
+    if (dollars > 0) {
+      kept.unshift(dollars === buy.dollars ? buy : {...buy, dollars});
+    }
+  });
+  if (kept.length === portfolio.weekBuys.length && kept.every((buy, i) => buy === portfolio.weekBuys![i])) {
+    return portfolio;
+  }
+  const {weekBuys, ...rest} = portfolio;
+  return kept.length ? {...rest, weekBuys: kept} : rest;
+}
+
 export function weekBuysOn(buys: WeekBuy[] | undefined, today: string): WeekBuy[] {
   const from = new Date(Date.parse(`${today}T12:00:00Z`) - (WEEK_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
   return (buys ?? []).filter(b => b.day >= from && b.day <= today);
@@ -198,7 +227,10 @@ export function viewOf(position: Position, o: {
     view.daysHeld = Math.max(0, Math.round((Date.parse(o.today) - Date.parse(position.day)) / 86_400_000));
     view.week = Math.floor(view.daysHeld / 7) + 1;
     view.beyondTested = view.daysHeld >= TESTED_DAYS;
-    if (isPositive(o.indexThen) && isPositive(o.indexNow)) {
+    // Not on the day of the purchase: the market's prices are a day's closes, so "since you bought" starts at that
+    // day's close. Until then the last close is yesterday's, and the figure would be the market's whole day beside a
+    // stock bought minutes ago.
+    if (view.daysHeld > 0 && isPositive(o.indexThen) && isPositive(o.indexNow)) {
       view.indexPercent = (o.indexNow / o.indexThen - 1) * 100;
     }
   }

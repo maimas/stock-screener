@@ -257,8 +257,18 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   /** The order of a row was placed: its panel closes, and the page asks for a fresh copy of the account. */
   orderDone(row: TableRow): void {
     this.ordering.delete(row.key);
+    // Until the page has copied the account again the row still looks as if nothing was ordered: "Order…" stays off
+    // for it meanwhile, so that a second click does not place the same order twice.
+    this.placedAt.set(row.key, this.broker);
     this.ordered.emit();
   }
+
+  /** The row's order was placed and no fresh copy of the account has come since. */
+  justPlaced(row: TableRow): boolean {
+    return this.placedAt.has(row.key) && this.placedAt.get(row.key) === this.broker;
+  }
+
+  private readonly placedAt = new Map<string, unknown>();
 
   /**
    * "waiting: buy 2 at $300.00": an order of the row's stock that the broker has not filled yet. Of an order partly

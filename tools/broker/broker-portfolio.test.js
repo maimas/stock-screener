@@ -70,8 +70,10 @@ test('copyOf says what the waiting buys set aside, so that the page can say what
   const copy = copyOf({account: account(1000), positions: [], orders: [part, open('buy', 'CCC', 1, 50.5, '2026-11-20'), open('sell', 'AAA', 3, 10, '2026-11-20')], now});
   assert.deepEqual(copy.broker, {name: 'alpaca-paper', syncedAt: now.toISOString(), setAside: 350.5});
   assert.equal(copy.cash, 649.5);
-  // More waiting than cash (Alpaca lends on a practice account): the cash is never below none, the amount is whole.
-  assert.equal(copyOf({account: account(100), positions: [], orders: [open('buy', 'BBB', 5, 100, '2026-11-20')], now}).broker.setAside, 500);
+  // More waiting than cash (Alpaca lends on a practice account): the cash is never below none, and what is set aside
+  // is never more than the cash there is, or the account would be called worth more than it holds.
+  const lent = copyOf({account: account(100), positions: [], orders: [open('buy', 'BBB', 5, 100, '2026-11-20')], now});
+  assert.deepEqual([lent.cash, lent.broker.setAside], [0, 100]);
   // Nothing waiting, or only a sale: no such figure.
   assert.equal('setAside' in copyOf({account: account(), positions: [], orders: [open('sell', 'AAA', 3, 10, '2026-11-20')], now}).broker, false);
 });
@@ -82,6 +84,13 @@ test('copyOf dates a holding from its fills, cost-weighted', () => {
     orders: [order('buy', 'AAA', 10, 300, '2026-11-10'), order('buy', 'AAA', 10, 100, '2026-11-02')], now,
   });
   assert.equal(copy.positions.AAA.day, '2026-11-08');                // weights 1000 and 3000
+});
+
+test('a holding is dated by the trading day of its fill in New York, whatever the server\'s own day is', () => {
+  // Filled at 19:30 in New York on Nov 18: after midnight in UTC and further east, still Nov 18's trading day.
+  const late = order('buy', 'AAA', 10, 100, '2026-11-18', {createdAt: '2026-11-19T00:25:00.000Z', filledAt: '2026-11-19T00:30:00.000Z'});
+  const copy = copyOf({account: account(), positions: [{symbol: 'AAA', qty: 10, avgPrice: 100}], orders: [late], now});
+  assert.equal(copy.positions.AAA.day, '2026-11-18');
 });
 
 test('copyOf leaves the day out when the fills do not account for every share', () => {

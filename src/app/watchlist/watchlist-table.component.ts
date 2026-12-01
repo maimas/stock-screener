@@ -38,7 +38,7 @@ import {SignalDetailComponent} from "./signal-detail/signal-detail.component";
 import {BookNotice, PortfolioSettings, PositionsCardComponent, SavedIn} from "./positions-card/positions-card.component";
 import {PositionPanelComponent, Trade} from "./position-panel/position-panel.component";
 import {money, shareCount} from "./format";
-import {Portfolio, Position, WeekBuy, weekBuysOn, withoutPosition, withPosition} from "./positions";
+import {Portfolio, Position, WeekBuy, weekBuysHeld, weekBuysOn, withoutPosition, withPosition} from "./positions";
 import {
   activeOf, addPortfolio, loadBook, parseBook, PortfolioBook, reconcile, removePortfolio, renamePortfolio, saveBook,
   NamedPortfolio, selectPortfolio, stamped, symbolsHeld, withActive, withSettings, BROKER_ACCOUNT, isKeptByBroker, withBrokerCopy
@@ -1505,6 +1505,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const before = this.book;
     let portfolio: Portfolio = also(this.portfolioById(id));
     trades.forEach(trade => portfolio = trade.holding ? withPosition(portfolio, trade.holding) : withoutPosition(portfolio, trade.symbol));
+    // What was sold again is no longer one of the week's buys.
+    portfolio = weekBuysHeld(portfolio);
     const change = trades.reduce((sum, trade) => sum + trade.cashChange, 0);
     let cashText = portfolio.cash === undefined ? '' : ' Cash was left as it was.';
     if (change !== 0) {
@@ -1526,7 +1528,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // The button pressed in a stock's details goes with the holding it stood under, and the keyboard fell to the page
     // (a review, 2026-11-28): it is put back on the row's own button, where Esc and Enter go on from.
     const details = (document.activeElement as HTMLElement | null)?.closest('tr.detail-row');
-    this.changeWithUndo(this.withIn(id, withoutPosition(this.portfolioById(id), symbol)),
+    this.changeWithUndo(this.withIn(id, weekBuysHeld(withoutPosition(this.portfolioById(id), symbol))),
       `Removed ${symbol} from what you own${this.inName(id)}.`, this.book);
     if (details) {
       setTimeout(() => {

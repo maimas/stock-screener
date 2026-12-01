@@ -266,6 +266,22 @@
   background-color: #d9588c;
 }
 
+// A fourth, a fifth and a sixth group have colours of their own too: they wore the grey of the stocks in no group.
+.bar > i.g3,
+.share i.g3 {
+  background-color: #1f8a8a;
+}
+
+.bar > i.g4,
+.share i.g4 {
+  background-color: #c96a12;
+}
+
+.bar > i.g5,
+.share i.g5 {
+  background-color: #2f6fd0;
+}
+
 .bar > i.cash,
 .share i.cash {
   background-color: #d5dde2;

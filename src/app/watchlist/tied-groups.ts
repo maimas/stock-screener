@@ -51,7 +51,7 @@ export const TIED_NOTE = 'Stocks with the same letter moved closely together ove
   'In a sell-off, stocks of different groups can still fall together. ' +
   'A fact about the past, not a tested reason to pick: whether spreading a purchase over groups lowers the risk was not tested.';
 /** What the heading of the column says where the pointer rests on it. */
-export const GROUP_HELP = 'Stocks with the same letter moved closely together over the past year. ' +
+export const GROUP_HELP = 'Stocks with the same letter moved closely together over the past year, on average: not every two of them as closely. ' +
   'A dash: it moved closely with none of the others. A fact about the past, not a tested reason to pick.';
 
 /**

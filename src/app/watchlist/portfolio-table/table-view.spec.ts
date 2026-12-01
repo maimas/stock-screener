@@ -122,7 +122,8 @@ describe('the one table of the Portfolio view', () => {
     const sum = tableOf(sources({own: ownOf(ROWS.slice(0, 3))})).sections[0].total!;
     // +$7,000 gained; the market: $1,500 + $1,200 + $250.
     expect(sum.gain).toBe('+$7,000');
-    expect(sum.gainTip).toBe('Paid $30,000, worth $37,000 now. The same money in the market, each purchase from its own day: +$2,950. $4,050 ahead of it.');
+    expect(sum.gainTip).toBe('Paid $30,000, worth $37,000 now. The same money in the market, each stock from the day it was bought (one bought in parts, from the average day of its money): +$2,950. ' +
+      '$4,050 ahead of it.');
   });
 
   it('says no gain for a stock not held', () => {
@@ -417,6 +418,18 @@ describe('the one table of the Portfolio view', () => {
     // One stock held of a letter is no group: nothing to point out.
     const one = tableOf(sources({own: ownOf([rows[0], rows[2]])}));
     expect(one.filters.find(f => f.key === 'big')!.count).toBe(0);
+  });
+
+  // The sum under "Value" was the sum before rounding: $1,000.40, $2,000.40 and $3,000.40 show as $1,000, $2,000 and
+  // $3,000 over a total of "$6,001".
+  it('adds the column under "Value" as its rows show it, and says the sum to the cent at the pointer', () => {
+    const rows = [position('AAA', 1, 900, 1000.4), position('BBB', 1, 1900, 2000.4), position('CCC', 1, 2900, 3000.4), position('DDD', 1, 40, 45.25)];
+    const table = tableOf(sources({own: ownOf(rows)}));
+    expect(table.sections[0].rows.map(row => row.value)).toEqual(['$1,000', '$2,000', '$3,000', '$45.25']);
+    const sum = table.sections[0].total!;
+    expect(sum.value).withContext('$1,000 + $2,000 + $3,000 + $45.25, in whole dollars like every sum of $100 or more').toBe('$6,045');
+    expect(table.sections[0].facts).toBe('4 stocks · $6,045');
+    expect(sum.valueTip).toBe('The rows added up as they show. To the cent your stocks are worth $6,046.45: what "Worth" in the strip counts.');
   });
 
   it('does not call two small amounts the same because they are $25 apart', () => {

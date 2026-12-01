@@ -40,7 +40,7 @@ export type FilterKey = 'decide' | 'differs' | 'over' | 'behind' | 'soon' | 'big
 export const FILTERS: readonly { key: FilterKey, label: string, tip: string, ai?: true }[] = [
   {key: 'decide', label: 'To decide', tip: 'The rows the plan asks something of: to sell some, your call, to buy.'},
   {key: 'differs', label: 'AI differs from the plan', tip: 'The rows where the portfolio\'s AI would do something else than the plan says. Not tested.', ai: true},
-  {key: 'over', label: 'Over your limit', tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}".`},
+  {key: 'over', label: 'Over your limit', tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}" by more than a tenth: the plan lets up to a tenth over pass.`},
   {key: 'behind', label: 'Behind the market', tip: 'A result under the market\'s over the same time.'},
   {key: 'soon', label: 'Results within 3 weeks', tip: 'The price often jumps on the day of the results, either way.'},
   {key: 'big', label: 'In your biggest group', tip: 'The stocks you hold of the group with the largest share of this portfolio\'s money: the one the strip names under "Biggest group".'},
@@ -458,7 +458,8 @@ export function tableOf(s: TableSources): TableView {
       percent: percentOf(v.weightPercent),
       gain: gainSaid(v.gain).text, gainTone: gainSaid(v.gain).tone,
       gainTip: v.gain === undefined || v.value === undefined ? 'No price today.' : `Paid ${money(v.cost)}, worth ${money(v.value)} now. ` + (v.indexPercent === undefined
-        ? (position.day ? 'What the market did since that day is not known: its prices have not loaded, or do not reach back that far.'
+        ? (v.daysHeld === 0 ? 'Bought today: what the market did since is said from tomorrow, against today\'s close.'
+          : position.day ? 'What the market did since that day is not known: its prices have not loaded, or do not reach back that far.'
           : 'No purchase date: what the market did since is not known.')
         : `The same money in the market from the same day: ${signedWholeMoney(v.cost * v.indexPercent / 100)}. ${standsText(v.gain, v.cost * v.indexPercent / 100)}`),
       result: signedPercent(v.gainPercent), resultTone: tone(v.gainPercent),
@@ -713,24 +714,31 @@ export function tableOf(s: TableSources): TableView {
     const badTogether = cased.reduce((total, row) => total + Math.round(row.risk!.loss), 0);
     const goodTogether = cased.reduce((total, row) => total + Math.round(row.risk!.gain), 0);
     const count = `${sum.count} stock${sum.count === 1 ? '' : 's'}`;
+    // The sum under "Value" adds the rows as they show them, like every other sum of the table (each in whole
+    // dollars; one under $100 with its cents): it was the sum before rounding and could be a dollar off the column.
+    // To the cent it is said at the pointer, where it differs: that is what "Worth" in the strip counts.
+    const valueShown = own.rows.reduce((total, row) => {
+      const value = row.view.value;
+      return total + (value === undefined ? 0 : Math.abs(value) < 100 ? Math.round(value * 100) / 100 : Math.round(value));
+    }, 0);
+    const toTheCent = sum.value === undefined ? '' : `$${sum.value.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
     sections.push({
       key: 'held', part: 'held', account: s.shown.id, title: 'Your positions',
-      facts: sum.value === undefined ? count : `${count} · ${money(sum.value)}`, tip: '', rows,
+      facts: sum.value === undefined ? count : `${count} · ${money(valueShown)}`, tip: '', rows,
       // One stock is its own sum: a row that adds it up would say its figures twice.
       ...(sum.value !== undefined && sum.count > 1 ? {
         total: {
           label: sum.count === 2 ? 'Both' : `All ${sum.count}`,
-          value: money(sum.value), percent: worth ? percentOf(sum.value / worth * 100) : DASH,
-          valueTip: 'What they are worth together, added before any rounding: what "Worth" in the strip counts. It can be a dollar ' +
-            'off the rows added up, each of which is rounded to the dollar.',
+          value: money(valueShown), percent: worth ? percentOf(sum.value / worth * 100) : DASH,
+          valueTip: `The rows added up as they show. To the cent your stocks are worth ${toTheCent}: what "Worth" in the strip counts.`,
           gain: signedWholeMoney(gainTogether), gainTone: dollarTone(gainTogether),
           gainTip: `Paid ${money(paidTogether)}, worth ${money(sum.value)} now. ` + (everyCompared && marketGain !== undefined
-            ? `The same money in the market, each purchase from its own day: ${signedWholeMoney(marketGain)}. ${standsText(gainTogether, marketGain)}`
+            ? `The same money in the market, each stock from the day it was bought (one bought in parts, from the average day of its money): ${signedWholeMoney(marketGain)}. ${standsText(gainTogether, marketGain)}`
             : 'The same money in the market needs, for each stock, a purchase date and the market\'s price on that day.'),
           result: signedPercent(sum.gainPercent), resultTone: tone(sum.gainPercent),
           market: everyCompared ? signedPercent(marketPercent) : DASH,
           versus: signedPercent(versus), versusTone: tone(versus),
-          compareTip: everyCompared ? 'The same money in the market, each purchase from its own day.'
+          compareTip: everyCompared ? 'The same money in the market, each stock from the day it was bought (one bought in parts, from the average day of its money).'
             : compared.length === 0 ? 'The market since you bought needs, for each stock, a purchase date and the market\'s price on that day.'
               : `${compared.length} of your ${priceable.length} priced stocks can be compared with the market (a purchase date, and the market\'s price on that day): those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`,
           bad: marked > 0 ? signedWholeMoney(-badTogether) : DASH,
@@ -786,7 +794,8 @@ export function tableOf(s: TableSources): TableView {
           label: rows.length === 1 ? 'This one' : rows.length === 2 ? 'Both' : `All ${rows.length}`,
           value: `+${money(invested)}`,
           // The sum of the column: each stock's share after its purchase, what is held of it counted, as its row says.
-          percent: worthThere > 0 ? `${rows.reduce((sum, row) => sum + Math.round(Number(row.n.percent ?? 0) * 10) / 10, 0).toFixed(1)}% after` : DASH,
+          // Each row's share as its cell prints it (toFixed), so that the sum is the column's.
+          percent: worthThere > 0 ? `${rows.reduce((sum, row) => sum + Number(Number(row.n.percent ?? 0).toFixed(1)), 0).toFixed(1)}% after` : DASH,
           gain: '', gainTone: '', gainTip: '', result: '', resultTone: '', market: '', versus: '', versusTone: '', compareTip: '',
           bad: signedWholeMoney(badSum), good: signedWholeMoney(goodSum),
           // With what the portfolio bought earlier this week, when it did: the bad case and the budget are the week's.

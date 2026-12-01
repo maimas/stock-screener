@@ -268,7 +268,8 @@ describe('PositionsCardComponent, in everyday words', () => {
 
   it('explains the cash: that it counts toward what the portfolio is worth, and that the plan\'s sizes do not depend on it', () => {
     expect(new PositionsCardComponent().cashTooltip).toBe(
-      'The cash in this account. The portfolio is worth your stocks at today\'s prices plus this cash. ' +
+      'The cash in this account. The portfolio is worth your stocks at today\'s prices plus this cash ' +
+      '(and, on the portfolio Alpaca keeps, the money set aside for buys that wait there). ' +
       'The sizes in the plan are shares of that worth; they do not depend on how much of it is cash.');
   });
 

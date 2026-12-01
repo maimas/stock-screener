@@ -111,7 +111,7 @@ export const cashText = (cash: number): string => cash < -0.5 ? `−${money(-cas
 export const GROUP_SAID = 40;
 export const GROUP_HOT = 50;
 
-const GROUP_TIP = 'Stocks under one letter moved closely together over the past year, so they are close to one bet. ' +
+const GROUP_TIP = 'Stocks under one letter moved closely together over the past year, on average (not every two of them as closely), so they are close to one bet. ' +
   'The share is of the whole portfolio, cash counted. A fact about the past year, not a tested reason to sell.';
 
 type Part = { symbol: string, value: number, bad?: number };

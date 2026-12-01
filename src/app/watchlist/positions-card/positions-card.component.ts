@@ -524,7 +524,8 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   readonly keepTooltip = 'The share of this portfolio you want to keep in cash, whatever the plan offers: cash is the part that ' +
     `cannot fall with your stocks. The plan says when you are under it, and "${MOVE_TITLE}" leaves that money unspent. ` +
     'Leave it empty to keep nothing back.';
-  readonly cashTooltip = 'The cash in this account. The portfolio is worth your stocks at today\'s prices plus this cash. ' +
+  readonly cashTooltip = 'The cash in this account. The portfolio is worth your stocks at today\'s prices plus this cash ' +
+    '(and, on the portfolio Alpaca keeps, the money set aside for buys that wait there). ' +
     'The sizes in the plan are shares of that worth; they do not depend on how much of it is cash.';
   /**
    * Shown in that field while it is empty. It showed the limit the plan starts from, a grey "10 %", and a review

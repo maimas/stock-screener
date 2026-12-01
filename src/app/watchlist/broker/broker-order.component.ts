@@ -136,7 +136,8 @@ export class BrokerOrderComponent implements OnInit, OnChanges {
   }
 
   get costText(): string {
-    const dollars = (this.shares * this.limit).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    // At the price as it is sent: to the cent. (A limit typed as 300.004 showed "$600.01" for an order of $600.00.)
+    const dollars = (this.shares * Math.round(this.limit * 100) / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
     return this.problem ? '' : `${this.side === 'buy' ? 'Cost' : 'Sale'} $${dollars}`;
   }
 
