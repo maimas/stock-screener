@@ -217,6 +217,27 @@ function computeVolatility(stock: Stock): number | null {
   return Math.sqrt(variance) * Math.sqrt(52) * 100;
 }
 
+/** The first day a series has a price for, YYYY-MM-DD; none when it has no stamps. */
+export function firstDayOf(series: ChartSeries | undefined): string | undefined {
+  return series?.timeStamps?.[0]?.slice(0, 10);
+}
+
+/**
+ * The close on or before a day from the finest history that reaches back to it: the series are given the finest
+ * first (a year of days, five years of weeks, then months). A holding bought more than a year ago had no market
+ * figure at all, and the page said it had "no purchase date" (an audit, 2026-12-01). From a week's or a month's close
+ * the figure is that of the last close before the purchase, up to a week (a month) earlier.
+ */
+export function closeOnOrBeforeIn(series: readonly (ChartSeries | undefined)[], day: string): number | undefined {
+  for (const one of series) {
+    const first = firstDayOf(one);
+    if (first !== undefined && first <= day) {
+      return closeOnOrBefore(one, day);
+    }
+  }
+  return undefined;
+}
+
 /**
  * The close on a calendar day (YYYY-MM-DD), or on the last trading day before it. Undefined when the history
  * starts after that day or is missing. Daily bars are stamped with their US trading day.

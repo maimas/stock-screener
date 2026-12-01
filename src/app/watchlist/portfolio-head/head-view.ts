@@ -12,6 +12,7 @@ import {money, signedMoney} from '../buy-plan/buy-plan';
 import type {PlanStep} from '../plan';
 import {Held, toSell, ToSell} from '../recommendations';
 import {LIMIT_LABEL} from '../sizing';
+import type {TestedCases} from '../sizing';
 import {groupBySymbol, TiedGroups} from '../tied-groups';
 
 /** What "This week's buy" buys in the portfolio shown: the dollars, and the stock's tested bad case in % of them. */
@@ -34,8 +35,9 @@ export type HeadSources = {
   /** The cash entered for the portfolio; 0 when none. */
   cash: number
   /**
-   * On the portfolio a broker keeps: the dollars set aside for buys that wait there. They are not in `cash` (the plan
-   * sizes from money not promised) and not in a stock yet, and they are part of what the account is worth.
+   * On the portfolio a broker keeps: the dollars set aside for buys that wait there. They are not in `cash` (the buy
+   * spends only money not promised) and not in a stock yet, and they are part of what the account is worth: the
+   * limit, every share and the bars are taken of stocks + cash + this, as the plan takes them (portfolio-view.ts).
    */
   aside?: number
   /** "Most I can lose on one stock", in % of the portfolio. */
@@ -61,6 +63,8 @@ export type HeadSources = {
 
 export type Segment = {
   symbol: string, value: number, percent: number, group?: { letter: string, index: number }, cash?: true
+  /** The money set aside for buys that wait at the broker: neither cash nor a stock yet. */
+  aside?: true
   /** After the steps: the dollars a step adds to this part or takes from it. */
   change?: number
   /** After the steps: a stock that is not held today. */
@@ -97,6 +101,8 @@ export type HeadView = {
 };
 
 export const CASH = 'Cash';
+/** The part of a bar that is the money set aside for buys waiting at the broker. */
+export const IN_ORDERS = 'In orders';
 /** In place of the stocks over the limit while a price is missing. */
 export const NOT_KNOWN = 'not known';
 /** Cash after the steps: with its minus when the buys cost more than there is. */
@@ -113,7 +119,11 @@ type Part = { symbol: string, value: number, bad?: number };
 export function headOf(s: HeadSources): HeadView | undefined {
   const held: Part[] = s.holdings.filter(h => h.value > 0).map(h => ({symbol: h.symbol, value: h.value, ...(h.cases ? {bad: h.cases.lossPercent} : {})}));
   const cash = Math.max(0, s.cash);
-  const worth = held.reduce((sum, p) => sum + p.value, 0) + cash;
+  // Money set aside for buys that wait at the broker is part of what the account is worth. It was left out of the
+  // limit, the shares and the bars at first, while "Worth" counted it: a holding at its limit was then told to SELL
+  // SOME only because a buy was waiting, and the bar said "cash 100%" beside "In waiting orders" (an audit, 2026-12-01).
+  const aside = Math.max(0, s.aside ?? 0);
+  const worth = held.reduce((sum, p) => sum + p.value, 0) + cash + aside;
   if (!(worth > 0)) {
     return undefined;
   }
@@ -132,30 +142,39 @@ export function headOf(s: HeadSources): HeadView | undefined {
   const cashAfter = cash + sell.reduce((sum, it) => sum + it.free, 0) - buys.reduce((sum, b) => sum + b.amount, 0);
 
   const groups = groupBySymbol(s.tied);
-  const side = (parts: Part[], cashThere: number): Side => ({worth, cash: cashThere, segments: segmentsOf(parts, cashThere, worth, groups)});
-  const topNow = topGroup(held, worth, groups), topAfter = topGroup(after, worth, groups);
+  // Buys that cost more than the cash (typed amounts, the AI's) leave more in stocks than the portfolio is worth
+  // today: the shares after are then of what there would be, so that they still add up to 100%.
+  const worthAfter = cashAfter < -0.5 ? worth - cashAfter : worth;
+  const side = (parts: Part[], cashThere: number, of: number): Side => ({worth, cash: cashThere, segments: segmentsOf(parts, cashThere, of, groups, aside)});
+  const topNow = topGroup(held, worth, groups), topAfter = topGroup(after, worthAfter, groups);
+  // After the steps the plan's own sale has brought its stock to the limit; a buy typed over the limit has not.
+  const overAfter = s.unpriced ? [] : toSell({
+    portfolioValue: worth, limitPercent: s.limitPercent,
+    holdings: after.map(p => ({symbol: p.symbol, value: p.value, ...(p.bad !== undefined ? {cases: {lossPercent: p.bad} as TestedCases} : {})})),
+  });
   const badNow = badOf(held), badAfter = badOf(after);
   // Each stock's bad case in whole dollars, as its row of the table shows it: the sum is the sum of that column.
   const bought = buys.reduce((sum, b) => sum + Math.round(Math.abs(b.amount * (b.badPercent ?? 0) / 100)), 0);
   const changes = sell.length > 0 || buys.length > 0;
 
   // What it is all worth leads: every share in the head is a share of it. Selling and buying move money inside it.
-  // Money set aside for buys that wait at the broker is part of it and in no share: the shares, the limit and the plan
-  // are of the stocks and the free cash until an order fills (a holding then) or is taken back (cash again).
-  const aside = Math.max(0, s.aside ?? 0);
+  // A stock held without a price today is not in it: the figure is then the least it is worth, and says so (the limit
+  // beside it already said "not known").
+  const worthSaid = (s.unpriced ? 'at least ' : '') + money(worth);
   const figures: Figure[] = [{
-    key: 'worth', label: 'Worth', now: money(worth + aside), after: money(worth + aside), change: 'same', tag: 'Context',
-    tip: aside > 0
-      ? `What the account is worth today: its stocks at today's prices, its cash, and ${money(aside)} set aside for buys waiting at Alpaca. ` +
-        `The shares here are shares of the stocks and the cash, ${money(worth)}, until those orders fill or are taken back.`
-      : 'What the portfolio is worth today: its stocks at today\'s prices plus its cash. The shares here are shares of it. ' +
-        'Selling and buying move money inside it; they do not change it.',
+    key: 'worth', label: 'Worth', now: worthSaid, after: worthSaid, change: 'same', tag: 'Context',
+    tip: (aside > 0
+      ? `What the account is worth today: its stocks at today's prices, its cash, and ${money(aside)} set aside for buys waiting at Alpaca. `
+      : 'What the portfolio is worth today: its stocks at today\'s prices plus its cash. ') +
+      'The shares here are shares of it. Selling and buying move money inside it; they do not change it.' +
+      (s.unpriced ? ' One of your stocks has no price today and is not counted, so it is worth more than this.' : ''),
   }];
   if (aside > 0) {
     figures.push({
       key: 'aside', label: 'In waiting orders', now: money(aside), after: money(aside), change: 'same', tag: 'Context',
-      tip: 'Set aside for the buys Alpaca has taken and not filled yet, each at its price limit. It is not in the cash here. ' +
-        'An order that fills turns it into a holding; one that is cancelled or lapses makes it cash again.',
+      tip: 'Set aside for the buys Alpaca has taken and not filled yet, each at its price limit. It is not in the cash here, ' +
+        'and it is part of what the account is worth. An order that fills turns it into a holding; one that is cancelled ' +
+        'or lapses makes it cash again.',
     });
   }
   if (topNow || topAfter) {
@@ -169,10 +188,11 @@ export function headOf(s: HeadSources): HeadView | undefined {
     tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}". One of your stocks has no price today, ` +
       'so what the portfolio is worth, and with it the limit in dollars, is not known: the plan says NO PRICE first.',
   } : {
-    key: 'limit', label: 'Over your limit', now: sell.length ? sell.map(it => it.symbol).join(', ') : 'none', after: 'none',
-    change: sell.length ? 'better' : 'same', tag: 'Tested',
-    tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}" (${money(limit)}). ` +
-      'The plan says to sell such a stock down to the limit: SELL SOME in its row.',
+    key: 'limit', label: 'Over your limit', now: sell.length ? sell.map(it => it.symbol).join(', ') : 'none',
+    after: overAfter.length ? overAfter.map(it => it.symbol).join(', ') : 'none',
+    change: overAfter.length < sell.length ? 'better' : overAfter.length > sell.length ? 'worse' : 'same', tag: 'Tested',
+    tip: `A stock whose tested bad half-year would cost more than "${LIMIT_LABEL}" (${money(limit)}) by more than a tenth: ` +
+      'the plan lets up to a tenth over pass. It says to sell such a stock down to the limit: SELL SOME in its row.',
   });
   if (badNow > 0 || badAfter > 0) {
     figures.push({
@@ -225,7 +245,7 @@ export function headOf(s: HeadSources): HeadView | undefined {
 
   // What a part of the drawing can say of itself: today, that the plan says to sell it down; after the steps, what
   // they add to it or take from it, and that it is a stock not held today.
-  const now = side(held, cash), then2 = side(after, cashAfter);
+  const now = side(held, cash, worth), then2 = side(after, cashAfter, worthAfter);
   const worthNow = new Map(held.map(p => [p.symbol, p.value] as const));
   const over = new Set(sell.map(it => it.symbol));
   now.segments.forEach(part => {
@@ -234,7 +254,7 @@ export function headOf(s: HeadSources): HeadView | undefined {
     }
   });
   then2.segments.forEach(part => {
-    const was = part.cash ? cash : worthNow.get(part.symbol);
+    const was = part.cash ? cash : part.aside ? aside : worthNow.get(part.symbol);
     if (was === undefined) {
       part.fresh = true;
     } else if (Math.abs(part.value - was) >= 0.5) {
@@ -261,15 +281,17 @@ export function shareKeys(view: Pick<HeadView, 'now' | 'after'>): ShareKey[] {
   parts.forEach(part => part.group && !letters.has(part.group.letter) && letters.set(part.group.letter, part.group.index));
   return [
     ...[...letters].map(([letter, index]) => ({key: letter, name: letter, cls: `g${index}`})),
-    ...(parts.some(part => !part.group && !part.cash) ? [{key: 'alone', name: 'no group', cls: 'alone'}] : []),
+    ...(parts.some(part => !part.group && !part.cash && !part.aside) ? [{key: 'alone', name: 'no group', cls: 'alone'}] : []),
     ...(parts.some(part => part.cash) ? [{key: 'cash', name: 'cash', cls: 'cash'}] : []),
+    ...(parts.some(part => part.aside) ? [{key: 'aside', name: 'in orders', cls: 'aside'}] : []),
   ];
 }
 
 /** What each of those comes to on one side: its dollars, its share of the portfolio, its stocks. */
 export function sharesOf(side: Side, keys: ShareKey[]): Share[] {
   return keys.map(key => {
-    const parts = side.segments.filter(part => key.key === 'cash' ? !!part.cash : key.key === 'alone' ? !part.group && !part.cash : part.group?.letter === key.key);
+    const parts = side.segments.filter(part => key.key === 'cash' ? !!part.cash : key.key === 'aside' ? !!part.aside
+      : key.key === 'alone' ? !part.group && !part.cash && !part.aside : part.group?.letter === key.key);
     return {
       ...key, value: parts.reduce((sum, part) => sum + part.value, 0), percent: parts.reduce((sum, part) => sum + part.percent, 0),
       symbols: parts.map(part => part.symbol),
@@ -277,8 +299,11 @@ export function sharesOf(side: Side, keys: ShareKey[]): Share[] {
   });
 }
 
-/** The parts of a bar: the groups first, the largest first, each group's stocks by size; then the others; cash last. */
-function segmentsOf(parts: Part[], cash: number, worth: number, groups: ReturnType<typeof groupBySymbol>): Segment[] {
+/**
+ * The parts of a bar: the groups first, the largest first, each group's stocks by size; then the others; then cash; and
+ * last, on the portfolio a broker keeps, the money set aside for the buys that wait there.
+ */
+function segmentsOf(parts: Part[], cash: number, worth: number, groups: ReturnType<typeof groupBySymbol>, aside = 0): Segment[] {
   const total = new Map<string, number>();
   parts.forEach(p => {
     const g = groups.get(p.symbol);
@@ -297,6 +322,9 @@ function segmentsOf(parts: Part[], cash: number, worth: number, groups: ReturnTy
   });
   if (cash > 0) {
     segments.push({symbol: CASH, value: cash, percent: cash / worth * 100, cash: true});
+  }
+  if (aside > 0) {
+    segments.push({symbol: IN_ORDERS, value: aside, percent: aside / worth * 100, aside: true});
   }
   return segments;
 }

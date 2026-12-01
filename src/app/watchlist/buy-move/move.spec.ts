@@ -228,6 +228,18 @@ describe('moveWith', () => {
     expect(other.nothing).toBeUndefined();
   });
 
+  // An audit, 2026-12-01: beside a typed $3,000 the row still said "$1,237: sized so that it carries the same share
+  // of the risk as every pick".
+  it('keeps the engine\'s reason only beside the engine\'s own amount', () => {
+    const base = buildMove(input);
+    const at = base.accounts.findIndex(a => a.lines.length > 0);
+    const id = base.accounts[at].id, line = base.accounts[at].lines[0];
+    const same = moveWith(input, base, [{account: id, symbol: line.symbol, amount: line.amount}]);
+    expect(same.accounts[at].lines[0].amountWhy).toBe(line.amountWhy);
+    const other = moveWith(input, base, [{account: id, symbol: line.symbol, amount: line.amount + 500}]);
+    expect(other.accounts[at].lines[0].amountWhy).toMatch(/^Not the engine's amount: its split buys \$[\d,]+ here\.$/);
+  });
+
   it('keeps an amount that breaks a rule as it is: the flags say so, the amounts are not fixed', () => {
     const base = buildMove(input);
     const over = moveWith(input, base, [{account: 'p2', symbol: 'AAA', amount: 5_000}]);

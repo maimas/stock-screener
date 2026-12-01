@@ -79,7 +79,7 @@ import {
 } from "./signal";
 import {caseOf, StockCase} from "./case-against";
 import {alsoFits, Findable, findMatches, notFound} from "./find-stock";
-import {costDistributionFor, trendFor, volatilityFor} from "./market-math";
+import {costDistributionFor, firstDayOf, trendFor, volatilityFor} from "./market-math";
 import {jumpNote, jumpWithin, PriceJump} from "./price-jump";
 import {CostDistributionCellComponent} from "./cells/cost-distribution/cost-distribution-cell.component";
 import {TrendCellComponent} from "./cells/trend/trend-cell.component";
@@ -436,7 +436,14 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   evidenceText = '';
   private evidenceNote = '';
   private copyNote = '';
-  readonly today = localDay(new Date());
+  /**
+   * The local calendar day, read from the clock each time. It was read once, when the page opened: a tab left open
+   * over midnight then counted the days held and the week's buys from yesterday, and a reload of the prices wrote
+   * the new day's readings into yesterday's entry of the daily log (an audit, 2026-12-01).
+   */
+  get today(): string {
+    return localDay(new Date());
+  }
   /** "Why it dropped" context per symbol, fetched once for each stock that is in a dip. */
   private dropNews = new Map<string, DropNews>();
   private newsRequested = new Set<string>();
@@ -553,6 +560,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   indexNow?: number;
   /** One year of S&P 500 closes, to compare each position with the index since it was bought. */
   private indexHistory?: ChartSeries;
+  /** The index before that year (weeks, then months), asked once and only when a holding was bought before it. */
+  private indexHistoryLong?: ChartSeries[];
+  private longAsked = false;
 
   readonly maxMeaningfulPe = MAX_MEANINGFUL_PE;
 
@@ -707,6 +717,30 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     clearTimeout(this.askTimer);
     this.reloads.unsubscribe();
     this.aiWatch?.unsubscribe();
+  }
+
+  /**
+   * A holding bought before the year of index prices has no market to stand beside: the longer history is asked for
+   * then, once. Nothing is asked while every purchase is inside the year.
+   */
+  private askLongHistory(): void {
+    const first = firstDayOf(this.indexHistory);
+    if (this.longAsked || !first) {
+      return;
+    }
+    const older = this.book.portfolios.some(portfolio => Object.values(portfolio.positions).some(position => !!position.day && position.day < first));
+    if (!older) {
+      return;
+    }
+    this.longAsked = true;
+    this.microsoftMoneyService.getIndexHistoryLong().subscribe(series => {
+      if (series.length === 0) {
+        this.longAsked = false;   // asked again with the next reload
+        return;
+      }
+      this.indexHistoryLong = series;
+      this.refreshPositions();
+    });
   }
 
   /** Loads (or reloads) the market backdrop and every list. Lists already on screen stay visible meanwhile. */
@@ -1584,11 +1618,13 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         this.brokerWaiting = answer.waiting;
       }
       this.brokerOff = !answer.synced && answer.reason === 'not-configured';
+      // Old whenever the copy could not be made, also when the app's own server did not answer and sent no copy
+      // along: what is on screen is then the copy the book already holds.
+      this.brokerStale = !answer.synced && !this.brokerOff;
       if (answer.settings) {
         this.brokerSettings = answer.settings;
       }
       if (answer.portfolio) {
-        this.brokerStale = !answer.synced;
         this.brokerCopy = answer.portfolio;
         this.book = withBrokerCopy(this.book, answer.portfolio);
         saveBook(this.book);
@@ -1770,9 +1806,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * as far as its button needs: what that plan expects.
    */
   private refreshPositions(): void {
+    this.askLongHistory();
     const context = {
       stocks: this.stocksBySymbol, today: this.today, log: this.log,
-      indexNow: this.indexNow, indexHistory: this.indexHistory, fear: this.fear,
+      indexNow: this.indexNow, indexHistory: this.indexHistory, indexHistoryLong: this.indexHistoryLong, fear: this.fear,
     };
     const shown = planFor(this.portfolio, context);
     this.positions = shown.view;
@@ -1798,8 +1835,12 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // Kept for a stock's details, which show the holding of the portfolio that holds the stock, whichever is shown.
     this.plansById = new Map(plans.map(it => [it.portfolio.id, it.plan]));
     this.stakes.clear();
-    this.toDo = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoVerbs(it.plan.steps)]));
-    this.planKinds = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoKinds(it.plan.steps)]));
+    // The plan's own BUY step stands whenever a stock marked DIP BUY is not held, whatever the cash. On a tab it said
+    // "to do: BUY" with a green dot for a portfolio that has nothing to spend, and the dot went grey once the tab was
+    // opened (the portfolio shown says what "This week's buy" buys). A tab says BUY only where there is cash to use.
+    const canBuy = (it: typeof plans[number]) => (it.portfolio.cash ?? 0) - (it.plan.view.reserve?.dollars ?? 0) >= 1;
+    this.toDo = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoVerbs(it.plan.steps.filter(step => step.kind !== 'buy' || canBuy(it)))]));
+    this.planKinds = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoKinds(it.plan.steps.filter(step => step.kind !== 'buy' || canBuy(it)))]));
     // The marked stocks as recommendations: sized for the portfolio being shown ("Could add"), and for every
     // portfolio where a stock's details say where it fits.
     this.recommendations = shown.recommendations;
@@ -1816,6 +1857,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       id: it.portfolio.id, name: it.portfolio.name, cash: it.portfolio.cash, keep: it.plan.view.reserve?.dollars ?? null,
       ...(it.portfolio.planBudgetPercent !== undefined ? {budgetPercent: it.portfolio.planBudgetPercent} : {}),
       ...(it.plan.sizing ? {sizing: it.plan.sizing} : {}),
+      // Orders at the broker are whole shares, so its portfolio is sized in whole shares.
+      ...(isKeptByBroker(it.portfolio) ? {wholeShares: true} : {}),
       ...boughtThisWeekOf(it.portfolio, this.today),
       recommendations: it.plan.recommendations,
     }));
@@ -2074,6 +2117,22 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // today" stood over five stocks to buy in another portfolio.
     const elsewhere = (this.moveShown.elsewhere ?? []).map(it => ({verb: 'BUY', kind: 'buy', count: `${stocks(it.count)} in ${it.name}`, elsewhere: true}));
     return [...parts, ...(buys > 0 ? [{verb: 'BUY', kind: 'buy', count: stocks(buys)}] : []), ...elsewhere];
+  }
+
+  /**
+   * The heading of the strip: whatever else the plan asks of the portfolio shown (a limit to set, cash to hold
+   * back), then `toDoParts`. It is what the tab says, in the tab's order: "Nothing to do today" stood over an amber
+   * dot and a line that asked for the limit (an audit, 2026-12-01).
+   */
+  get leadParts(): { verb: string, kind: string, count: string, elsewhere?: boolean }[] {
+    const parts = this.toDoParts;
+    if (this.working || this.planTrouble) {
+      return parts;
+    }
+    const lead = parts.filter(part => !part.elsewhere);
+    const also = this.plan.filter(step => asks(step) && step.kind !== 'buy' && !lead.some(part => part.kind === step.kind))
+      .map(step => ({verb: step.verb, kind: step.kind as string, count: ''}));
+    return [...also, ...parts];
   }
 
   readonly byVerb = (_: number, part: { verb: string, count: string }) => `${part.verb} ${part.count}`;

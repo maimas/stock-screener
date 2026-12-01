@@ -296,7 +296,8 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     // Not dollars ("abc", which a number field hands on as nothing) or less than 0: the amount stays, and the part says
     // why (a review, 2026-11-29: the row went without a word, and only "Back to" brought it back, losing every amount).
     // Emptied (to type again) or 0 took the row away with no "Put back" (another review, the same day): "×" leaves out.
-    if (field.validity?.badInput || field.value.trim() === '' || !Number.isFinite(value) || value <= 0) {
+    // Under 50 cents rounds to nothing, which would take the row away as 0 does.
+    if (field.validity?.badInput || field.value.trim() === '' || !Number.isFinite(value) || Math.round(value) < 1) {
       const was = amounts.find(it => it.account === account && it.symbol === symbol)?.amount ?? 0;
       field.value = String(was);
       this.budgetNote = {id: account, text: `${symbol}: type dollars above 0, or leave it out with ×. It stays at ${money(was)}.`};
@@ -635,6 +636,16 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
       leaveOut: this.leaveOut, putBack: this.putBackList,
     };
     this.input = moveInputFor(sources);
+    // A stock ordered or recorded since the amounts were typed is one of the week's buys now and is offered no more:
+    // it leaves the typed amounts too. Kept there, it stayed in the table with its amount beside the order that had
+    // already taken its cash, flagged "not among the stocks marked DIP BUY" and "more than the cash" (an audit, 2026-12-01).
+    if (this.own) {
+      const bought = new Set(this.input.accounts.flatMap(a => (a.bought ?? []).map(b => b.symbol)));
+      const left = this.own.filter(it => !bought.has(it.symbol));
+      if (left.length !== this.own.length) {
+        this.own = left.length > 0 ? left : undefined;
+      }
+    }
     const engine = buildMove(this.input);
     this.engineMove = engine;
     this.aiRequest = aiMoveRequestOf(engine, this.input, {shown: this.shownId, stocks: this.stocks, names: this.names, now: new Date()});

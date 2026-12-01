@@ -80,8 +80,8 @@ export function forecastsPath(ids: string[]): string {
 }
 
 /** One year of daily prices (open/high/low/close/volume) per instrument. */
-export function chartsPath(ids: string[]): string {
-  return `/service/Finance/Charts?apikey=${API_KEY}&${COMMON}&ids=${ids}&type=1Y&wrapodata=false`;
+export function chartsPath(ids: string[], type: '1Y' | '5Y' | 'All' = '1Y'): string {
+  return `/service/Finance/Charts?apikey=${API_KEY}&${COMMON}&ids=${ids}&type=${type}&wrapodata=false`;
 }
 
 /** Puts each earnings record on the stock it belongs to. */

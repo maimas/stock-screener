@@ -1074,6 +1074,17 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
     fixture.detectChanges();
     expect(lead()).toBe('Nothing to do today');
     expect(view.tabsToDo[view.shownId]).toEqual({kinds: [], says: 'nothing to do today'});
+    // Whatever else the plan asks (a limit to set) is in the heading as it is on the tab: "Nothing to do today" stood
+    // over an amber dot.
+    Object.assign(view, {plan: [step('setup', 'YOUR LIMIT', []), step('hold', 'KEEP', ['CCC'])]});
+    fixture.detectChanges();
+    expect(lead()).toBe('To do: YOUR LIMIT');
+    expect(view.tabsToDo[view.shownId]).toEqual({kinds: ['setup'], says: 'to do: YOUR LIMIT'});
+    Object.assign(view, {moveShown: {buys: [{symbol: 'DDD', amount: 500}], ask: {can: false, busy: false, why: ''}}});
+    fixture.detectChanges();
+    expect(lead()).toBe('To do: YOUR LIMIT · BUY 1 stock');
+    Object.assign(view, {plan: [step('hold', 'KEEP', ['CCC'])], moveShown: {buys: [], ask: {can: false, busy: false, why: ''}}});
+    fixture.detectChanges();
     // What the buy buys in another portfolio counted is in the table under it, so it is named here too.
     Object.assign(view, {moveShown: {buys: [], ask: {can: false, busy: false, why: ''}, elsewhere: [{name: 'Savings', count: 2}]}});
     fixture.detectChanges();

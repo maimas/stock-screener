@@ -9,6 +9,9 @@ import type {TiedGroups} from '../tied-groups';
 import type {WatchWord} from '../buy-plan/buy-plan';
 import {DEFAULT_BUDGET_PERCENT, planInputFor, PlanSources} from '../buy-plan/plan-input';
 import type {MoveInput} from './move';
+import {EVIDENCE} from '../evidence';
+import {signalFor} from '../signal';
+import {casesOfSwings} from '../sizing';
 
 /** One portfolio counted, as the page has it. */
 export type MovePortfolio = {
@@ -25,6 +28,11 @@ export type MovePortfolio = {
   recommendations: Recommendation[]
   /** What it bought this week from "This week's buy", recorded: not offered again, and taken from its loss budget. */
   boughtThisWeek?: { symbol: string, dollars: number }[]
+  /**
+   * It buys whole shares only: the portfolio a broker keeps, whose orders are whole shares. Sized in parts of a share,
+   * its table showed amounts of which only a part could be ordered ("buy $2,000" for orders that came to $1,010).
+   */
+  wholeShares?: boolean
 };
 
 export type MoveSources = {
@@ -83,8 +91,14 @@ export function moveInputFor(s: MoveSources): MoveInput {
   // What a portfolio bought this week is not offered again this week, in any portfolio (a review, 2026-11-29: the box
   // proposed what had just been recorded).
   const boughtNow = new Set(counted.flatMap(p => (p.boughtThisWeek ?? []).map(b => b.symbol)));
-  const badOf = (p: MovePortfolio & { sizing: SizingInput }, symbol: string): number | undefined =>
-    p.sizing.holdings.find(h => h.symbol === symbol)?.cases?.lossPercent ?? plan.candidates.find(c => c.symbol === symbol)?.cases.bad;
+  // A stock bought this week takes its tested bad case from the week's loss budget. Its cases are known only while it
+  // is marked DIP BUY: once the mark went (or its quote did not load), the purchase took $0 and the page said "+$0".
+  // It was a DIP BUY when it was bought, so its swings' own case is used then; and the worst of the tested cases
+  // when even its swings are not known, so that a purchase never counts as no risk.
+  const worst = Math.max(...Object.values(EVIDENCE.cases).map(tested => tested.bad));
+  const badOf = (p: MovePortfolio & { sizing: SizingInput }, symbol: string): number =>
+    p.sizing.holdings.find(h => h.symbol === symbol)?.cases?.lossPercent ?? plan.candidates.find(c => c.symbol === symbol)?.cases.bad
+    ?? casesOfSwings(s.stocks.get(symbol) ? signalFor(s.stocks.get(symbol)!) : null)?.lossPercent ?? worst;
   const prices: Record<string, number> = {};
   plan.candidates.forEach(c => {
     const price = s.stocks.get(c.symbol)?.quote?.price;
@@ -100,12 +114,13 @@ export function moveInputFor(s: MoveSources): MoveInput {
         cashToUse: Math.max(0, (p.cash ?? 0) - keep),
         ...(keep > 0 ? {keep} : {}),
         budgetPercent: p.budgetPercent ?? DEFAULT_BUDGET_PERCENT,
-        // Parts of a share everywhere: "Whole shares only" is not needed here (the owner, 2026-11-29).
+        // Parts of a share everywhere: "Whole shares only" is not a setting (the owner, 2026-11-29). The portfolio a
+        // broker keeps is the exception, and not by a setting: its orders are whole shares.
+        ...(p.wholeShares ? {wholeShares: true} : {}),
         limitPercent: p.sizing.limitPercent,
         held: Object.fromEntries(p.sizing.holdings.map(h => [h.symbol, h.value])),
         ...(p.boughtThisWeek?.length ? {bought: p.boughtThisWeek.map(b => {
-          const badPercent = badOf(p, b.symbol);
-          return {symbol: b.symbol, amount: b.dollars, ...(badPercent !== undefined ? {badPercent} : {})};
+          return {symbol: b.symbol, amount: b.dollars, badPercent: badOf(p, b.symbol)};
         })} : {}),
       };
     }),

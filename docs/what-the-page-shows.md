@@ -96,8 +96,23 @@ twice and one stock with two amounts. It is now:
    A buy that still waits is not bought: the sentence under the stocks to add says "Ordered this week, waiting at
    Alpaca: …" for it and "Bought this week: …" only for what has filled. And the strip counts the money set aside
    in "Worth" and names it after the cash ("In waiting orders $600"), so the account is not called worth less
-   while its orders wait; the shares, the limit and the plan stay of the stocks and the free cash until an order
-   fills (a holding then) or is taken back (cash again).
+   while its orders wait. That money is part of the worth everywhere: "Most I can lose on one stock", the loss
+   budget, "% of total", the group shares and the two bars are all taken of stocks + cash + what is set aside, and
+   the bars draw it as a part of its own, "In orders". The cash stays the free cash, so the buy spends only money
+   not promised. (An audit of the view's figures, 2026-12-01: at first only "Worth" counted it. A holding at its
+   limit was then told to SELL SOME only because a buy was waiting, the loss budget shrank with every order, and
+   the bar said "cash 100%" beside "In waiting orders". With every dollar in orders and nothing held, the page
+   said "Enter your cash".) This portfolio is sized in whole shares, since its orders are whole shares: its rows
+   show amounts that can be ordered. When the last try to copy the account failed, a line over the figures says
+   so and of when the copy is.
+   What the same audit corrected on every portfolio: a zero has no sign ("$0", where "+$0" stood); "Worth" says
+   "at least" when a stock held has no price; "Over your limit" says after the steps what a typed buy puts over
+   it, and its help says that the plan lets a tenth over pass, as the bad case's own sentence now does ("$160 over
+   your limit of $4,000: the plan asks for a sale only from a tenth over it"); the shares after the steps add to
+   100% when the buys cost more than the cash; the heading of the strip names whatever the tab's dot stands for
+   (a limit to set), where "Nothing to do today" stood over an amber dot; a tab says BUY only where there is cash
+   to use; the day is read from the clock, so a tab left open over midnight no longer counts from yesterday or
+   writes the new day's prices into yesterday's entry of the log.
 3. **One box for what there is to do.** It is named by the strip's "To do" line: "To do: SELL SOME 1 stock · BUY 4
    stocks", "To do: BUY 2 stocks in Savings" when the buy is in another portfolio it counts, or "Nothing to do
    today". In it, of the plan's steps about holdings, the two no row can say (NO PRICE, ORDER PRICE), then **one table**
@@ -108,7 +123,8 @@ twice and one stock with two amounts. It is now:
      budget), and "Not this week" (the stocks marked DIP BUY the buy leaves out, each with why; closed until asked
      for, open when the buy buys nothing).
    - **Its columns**, in four runs named over them. *Your position*: Stock, Group, Value, % of total, Gain $, Gain %,
-     The market (since you bought the stock), Against it (the gain less the market's). For a stock to add, Value is the
+     The market (since you bought the stock; for a purchase more than a year back, from the last weekly close before
+     that day, and the last monthly one beyond five years), Against it (the gain less the market's). For a stock to add, Value is the
      dollars the buy adds ("+$1,868") and % of total its share after the purchase, what is held of it counted;
      the row of sums adds each column as its rows say it. A stock not held (one to add, one
      left out, an order that waits) has a dash in the gain columns, the market's and "Against it": they are the

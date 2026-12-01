@@ -138,6 +138,13 @@ describe('BuyMoveComponent', () => {
     expect(all('section.account[data-account="p2"] p.budget-note')[0].textContent)
       .toBe(`${before[0]}: type dollars above 0, or leave it out with ×. It stays at $${Number(was).toLocaleString('en-US')}.`);
     expect(text()).not.toContain('Figures of your amounts.');
+    // Under 50 cents rounds to nothing: it is no amount either, and the row stays.
+    const again = all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement;
+    again.value = '0.4';
+    again.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(all('section.account[data-account="p2"] tbody tr:not(.angles-row) th').map(it => it.textContent!.trim())).toEqual(before);
+    expect((all('section.account[data-account="p2"] td.amount input')[0] as HTMLInputElement).value).toBe(was);
   });
 
   // A blind review, 2026-11-29: emptying the field (to type again) or typing 0 took the row away, with no "Put back".
@@ -294,6 +301,23 @@ describe('BuyMoveComponent', () => {
     expect(all('section.account[data-account="p2"] app-purchases-form').length).toBe(1);
     box.recorded([]);
     expect(got).toEqual([{id: 'p2', trades: []} as any]);
+  });
+
+  // An audit, 2026-12-01: amounts typed, then one of the stocks ordered or recorded. It stayed in the table with its
+  // amount beside the purchase that had taken its cash, flagged as "not among the stocks marked DIP BUY".
+  it('drops from the typed amounts a stock that was bought since they were typed', () => {
+    const rows = () => all('table.lines tbody tr:not(.angles-row) th').map(it => it.textContent!.trim());
+    const symbols = rows();
+    expect(symbols.length).toBeGreaterThan(1);
+    const input = all('td.amount input')[0] as HTMLInputElement;
+    input.value = '250';
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rows()).withContext('typed: every row is the owner\'s now').toEqual(symbols);
+    show([{...first, boughtThisWeek: [{symbol: symbols[0], dollars: 250}]}, second]);
+    expect(rows()).not.toContain(symbols[0]);
+    expect(rows().length).withContext('the other typed rows stay').toBe(symbols.filter(symbol => symbol !== symbols[0]).length);
+    expect(text()).not.toContain('is not among the stocks marked DIP BUY');
   });
 
   // A review, 2026-11-29: after "Record these purchases" the box proposed the same buy again, the notice stood in

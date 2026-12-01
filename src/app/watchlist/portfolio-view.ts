@@ -1,6 +1,6 @@
 import {ChartSeries, Stock} from "../api/microsoft-money.service";
 import {computeSignal, signalFor, SignalVerdict} from "./signal";
-import {closeOnOrBefore} from "./market-math";
+import {closeOnOrBeforeIn} from "./market-math";
 import {Portfolio, PositionView, viewOf} from "./positions";
 import {casesFor, DEFAULT_LIMIT_PERCENT, lossBudget, PortfolioSummary, PositionRisk, riskOf, summarize, TestedCases} from "./sizing";
 import {Figures} from "./evidence";
@@ -56,6 +56,8 @@ export type Reserve = { percent: number, dollars: number, cash: number, short: n
  */
 export function portfolioView(portfolio: Portfolio, stocks: Map<string, Stock>, o: {
   today: string, indexNow?: number, indexHistory?: ChartSeries, now?: Date, cases?: Figures['cases']
+  /** The index further back than the year of `indexHistory`, the finer series first: for a holding bought before it. */
+  indexHistoryLong?: ChartSeries[]
 }): PortfolioView {
   const priceOf = (symbol: string) => stocks.get(symbol)?.quote?.price;
   const portfolioValue = valueOf(portfolio, priceOf);
@@ -69,7 +71,7 @@ export function portfolioView(portfolio: Portfolio, stocks: Map<string, Stock>, 
     const signal = !stock ? null : o.now ? computeSignal(stock, o.now) : signalFor(stock);
     const view = viewOf(position, {
       price: priceOf(symbol), portfolioValue, today: o.today,
-      indexThen: position.day ? closeOnOrBefore(o.indexHistory, position.day) : undefined, indexNow: o.indexNow,
+      indexThen: position.day ? closeOnOrBeforeIn([o.indexHistory, ...(o.indexHistoryLong ?? [])], position.day) : undefined, indexNow: o.indexNow,
     });
     const cases = casesFor(signal, o.cases);
     const risk = riskOf(view, cases, budget, portfolioValue);
@@ -97,9 +99,14 @@ function reserveOf(portfolio: Portfolio, portfolioValue: number | undefined, unp
 /**
  * What the portfolio is worth: its positions at today's prices plus its cash. A holding without a price adds
  * nothing. Unknown when there is neither a priced position nor cash.
+ *
+ * On the portfolio a broker keeps, the cash is without the money set aside for buys that wait there (the buy spends
+ * only money not promised), and that money is still part of what the account is worth: it is counted here, so the
+ * limit, every share and the loss budget do not shrink while an order waits and come back when it fills. Left out at
+ * first, a holding at its limit was told to SELL SOME only because a buy was waiting (an audit, 2026-12-01).
  */
 function valueOf(portfolio: Portfolio, priceOf: (symbol: string) => number | undefined): number | undefined {
-  let total = portfolio.cash ?? 0;
+  let total = (portfolio.cash ?? 0) + (portfolio.broker?.setAside ?? 0);
   Object.values(portfolio.positions).forEach(position => {
     const price = priceOf(position.symbol);
     if (typeof price === 'number' && Number.isFinite(price) && price > 0) {

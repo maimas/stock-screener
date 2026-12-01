@@ -267,18 +267,39 @@ const NOT_MEASURED = 'Only stocks marked DIP BUY were measured in the tests; thi
 /** The plan's verbs in the order the plan itself lists its steps: what asks for something first. */
 const PLAN_ORDER = ['NO PRICE', 'SELL SOME', 'YOUR CALL', 'BUY', 'ORDERED', 'KEEP', 'NO OPINION', 'NOT THIS WEEK'];
 const WATCH_ORDER = ['BUY SOME', 'WAIT', 'AVOID'];
-/** Two amounts closer than this are the same suggestion: $25, or a fiftieth of the larger. */
-const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(25, Math.max(a, b) * 0.02);
+/**
+ * Two amounts closer than this are the same suggestion: a fiftieth of the larger, or $25 where that is still under a
+ * tenth of it. ($25 flat called $40 and $60 the same: the AI "agreed" with an amount half as large again as its own.)
+ */
+const sameAmount = (a: number, b: number): boolean => {
+  const larger = Math.max(a, b);
+  return Math.abs(a - b) <= Math.max(larger * 0.02, Math.min(25, larger * 0.1));
+};
+/** A dollar amount as its cell shows it: its size rounded, so −2.5 is −3 as "−$3" says (Math.round alone gives −2). */
+const wholeDollars = (value: number): number => Math.sign(value) * Math.round(Math.abs(value));
 
 const tone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.05 ? '' : value > 0 ? 'gain' : 'loss';
 /** Dollars shown whole: under half a dollar is no gain and no loss. */
 const dollarTone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.5 ? '' : value > 0 ? 'gain' : 'loss';
 /** "$3,500 ahead of it", "$200 behind it", "level with it": the stocks' dollars against the market's, whole. */
 const standsText = (gain: number, marketGain: number): string => {
-  const ahead = Math.round(gain) - Math.round(marketGain);
+  const ahead = wholeDollars(gain) - wholeDollars(marketGain);
   return ahead === 0 ? 'Level with it.' : `${money(Math.abs(ahead))} ${ahead > 0 ? 'ahead of' : 'behind'} it.`;
 };
 const percentOf = (value: number | undefined): string => value === undefined ? DASH : `${value.toFixed(1)}%`;
+/**
+ * A bad case against "Most I can lose on one stock", in words. The plan asks for a sale only from a tenth over the
+ * limit (sizing.ts, LIMIT_SLACK); the sentence called everything under that "within your limit", also a loss of
+ * $4,160 against a limit of $4,000.
+ */
+const limitSaid = (loss: number, over: boolean, budget: number | undefined): string => {
+  if (over) {
+    return `over your limit of ${money(budget)}`;
+  }
+  const above = budget === undefined ? 0 : Math.round(loss) - Math.round(budget);
+  return above > 0 ? `${money(above)} over your limit of ${money(budget)}: the plan asks for a sale only from a tenth over it`
+    : `within your limit of ${money(budget)}`;
+};
 const sentence = (text: string): string => /[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
 /** Who says a thing and that it is not tested, at the pointer; in a row's details that stands over the reason. */
 const HELD_AI = 'Portfolio AI, told what this portfolio holds; not tested. ';
@@ -424,7 +445,8 @@ export function tableOf(s: TableSources): TableView {
       percent: percentOf(v.weightPercent),
       gain: signedWholeMoney(v.gain), gainTone: dollarTone(v.gain),
       gainTip: v.gain === undefined || v.value === undefined ? 'No price today.' : `Paid ${money(v.cost)}, worth ${money(v.value)} now. ` + (v.indexPercent === undefined
-        ? 'No purchase date: what the market did since is not known.'
+        ? (position.day ? 'What the market did since that day is not known: its prices have not loaded, or do not reach back that far.'
+          : 'No purchase date: what the market did since is not known.')
         : `The same money in the market from the same day: ${signedWholeMoney(v.cost * v.indexPercent / 100)}. ${standsText(v.gain, v.cost * v.indexPercent / 100)}`),
       result: signedPercent(v.gainPercent), resultTone: tone(v.gainPercent),
       resultTip: v.gain === undefined ? 'No price today.' : `As a part of the ${money(v.cost)} you paid.`,
@@ -433,7 +455,7 @@ export function tableOf(s: TableSources): TableView {
       bad: row.risk && row.cases ? signedWholeMoney(-row.risk.loss) : DASH,
       badTip: row.risk && row.cases ? `In tests, 1 in 10 stocks like this lost ${row.cases.lossPercent}% or more after 6 months. Here that would be the amount shown` +
         (row.risk.ofPortfolioPercent === undefined ? '' : ` (${row.risk.ofPortfolioPercent.toFixed(1)}% of this portfolio)`) +
-        (row.risk.overBudget === undefined || !limitKnown ? '.' : `, which is ${row.risk.overBudget ? 'over' : 'within'} your limit of ${money(own?.budget)}.`)
+        (row.risk.overBudget === undefined || !limitKnown ? '.' : `, which is ${limitSaid(row.risk.loss, row.risk.overBudget, own?.budget)}.`)
         : NOT_MEASURED,
       over,
       good: row.risk && row.cases ? signedWholeMoney(row.risk.gain) : DASH,
@@ -669,7 +691,7 @@ export function tableOf(s: TableSources): TableView {
     const versus = everyCompared && sum.gainPercent !== undefined && marketPercent !== undefined ? sum.gainPercent - marketPercent : undefined;
     const marketGain = cost > 0 ? compared.reduce((total, row) => total + row.view.cost * row.view.indexPercent! / 100, 0) : undefined;
     // The gain adds the whole dollars each row shows, as the two case sums do.
-    const gainTogether = priceable.reduce((total, row) => total + Math.round(row.view.gain ?? 0), 0);
+    const gainTogether = priceable.reduce((total, row) => total + wholeDollars(row.view.gain ?? 0), 0);
     const paidTogether = priceable.reduce((total, row) => total + row.view.cost, 0);
     const marked = sum.togetherCount;
     // The two sums add the whole dollars each row shows: a sum of the unrounded cases could be a dollar off the column.
@@ -688,13 +710,13 @@ export function tableOf(s: TableSources): TableView {
           gain: signedWholeMoney(gainTogether), gainTone: dollarTone(gainTogether),
           gainTip: `Paid ${money(paidTogether)}, worth ${money(sum.value)} now. ` + (everyCompared && marketGain !== undefined
             ? `The same money in the market, each purchase from its own day: ${signedWholeMoney(marketGain)}. ${standsText(gainTogether, marketGain)}`
-            : 'The same money in the market needs a purchase date on each stock.'),
+            : 'The same money in the market needs, for each stock, a purchase date and the market\'s price on that day.'),
           result: signedPercent(sum.gainPercent), resultTone: tone(sum.gainPercent),
           market: everyCompared ? signedPercent(marketPercent) : DASH,
           versus: signedPercent(versus), versusTone: tone(versus),
           compareTip: everyCompared ? 'The same money in the market, each purchase from its own day.'
-            : compared.length === 0 ? 'The market since you bought needs a purchase date on each stock.'
-              : `${compared.length} of your ${priceable.length} priced stocks have a purchase date: those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`,
+            : compared.length === 0 ? 'The market since you bought needs, for each stock, a purchase date and the market\'s price on that day.'
+              : `${compared.length} of your ${priceable.length} priced stocks can be compared with the market (a purchase date, and the market\'s price on that day): those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`,
           bad: marked > 0 ? signedWholeMoney(-badTogether) : DASH,
           good: marked > 0 ? signedWholeMoney(goodTogether) : DASH,
           says: marked === 0 ? '' : marked === sum.count ? 'if every one had its bad, or its good, half-year at once'

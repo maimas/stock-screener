@@ -26,6 +26,7 @@ export type PlanContext = {
   /** The S&P 500 now and over the past year, to compare each holding with the market since it was bought. */
   indexNow?: number
   indexHistory?: ChartSeries
+  indexHistoryLong?: ChartSeries[]
   /** Market fear: the VIX now, and whether it is at the level the tests found better for buying. */
   fear?: { vix: number, high: boolean }
   /** Fixes "today" for the marks (tests); the cached live marks are used when omitted. */
@@ -62,7 +63,7 @@ export type PortfolioPlan = {
 export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPlan {
   const {stocks, figures, now} = context;
   const view = portfolioView(portfolio, stocks, {
-    today: context.today, indexNow: context.indexNow, indexHistory: context.indexHistory, now, cases: figures?.cases,
+    today: context.today, indexNow: context.indexNow, indexHistory: context.indexHistory, indexHistoryLong: context.indexHistoryLong, now, cases: figures?.cases,
   });
   // The stocks marked DIP BUY that this portfolio does not own, with what the tests found for their kind. One that
   // another portfolio owns is still offered to this one.

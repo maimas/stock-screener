@@ -102,7 +102,15 @@ export function volatilityGroup(volatility: number): VolatilityGroup {
  * @param lossRatio how much worse a loss-making DIP BUY's bad case is counted; the tested ratio unless a test fixes it
  */
 export function casesFor(signal: Signal, cases: Figures['cases'] = EVIDENCE.cases, lossRatio: number = LOSS_RISK_RATIO): TestedCases | undefined {
-  if (signal?.verdict !== 'DIP BUY' || signal.volatility === undefined) {
+  return signal?.verdict === 'DIP BUY' ? casesOfSwings(signal, cases, lossRatio) : undefined;
+}
+
+/**
+ * The tested cases of a stock's swings whatever its mark is today: for a purchase made while it was a DIP BUY, which
+ * goes on counting against the week's loss budget after the mark has gone. Unknown without its swings.
+ */
+export function casesOfSwings(signal: Signal | null | undefined, cases: Figures['cases'] = EVIDENCE.cases, lossRatio: number = LOSS_RISK_RATIO): TestedCases | undefined {
+  if (!signal || signal.volatility === undefined) {
     return undefined;
   }
   const group = volatilityGroup(signal.volatility);

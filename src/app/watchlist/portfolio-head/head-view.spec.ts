@@ -38,11 +38,57 @@ describe('headOf: what the drawing says of itself', () => {
     expect(worth.tip).toContain('$6,100 set aside for buys waiting at Alpaca');
     expect(cash.now).withContext('the cash is what is free').toBe('$10,000');
     expect([aside.label, aside.now, aside.after, aside.change, aside.tag]).toEqual(['In waiting orders', '$6,100', '$6,100', 'same', 'Context']);
-    // The shares and the limit are of the stocks and the free cash, as the plan counts them: nothing else moves.
-    const plain = headOf(sources())!;
-    expect(head.now).toEqual(plain.now);
-    expect(head.figures.filter(f => !['worth', 'aside'].includes(f.key))).toEqual(plain.figures.filter(f => f.key !== 'worth'));
-    expect(headOf(sources({aside: 0}))!.figures.map(f => f.key)).toEqual(plain.figures.map(f => f.key));
+    expect(headOf(sources({aside: 0}))!.figures.map(f => f.key)).toEqual(headOf(sources())!.figures.map(f => f.key));
+  });
+
+  // An audit, 2026-12-01: "Worth" counted the money set aside while the limit, the shares and the bars did not. A
+  // holding at its limit was told to SELL SOME only because a buy was waiting, and the bar said "cash 100%" beside
+  // "In waiting orders". Every share is of the one worth now.
+  it('takes the limit, the shares and the bars of what the account is worth, the money set aside counted', () => {
+    // An account of $100,000 at a 10% limit: XXX $24,000 (bad case 41% = $9,840, within $10,000), $12,000 in orders.
+    const x = {symbol: 'XXX', value: 24_000, cases: cases(41)};
+    const waits = headOf(sources({holdings: [x], cash: 64_000, aside: 12_000, limitPercent: 10, buys: []}))!;
+    expect(figure(sources({holdings: [x], cash: 64_000, aside: 12_000, limitPercent: 10, buys: []}), 'limit').now)
+      .withContext('of $88,000 its limit was $8,800 and the plan said SELL SOME').toBe('none');
+    expect(waits.steps.sell).toEqual([]);
+    expect(waits.now.segments.map(part => [part.symbol, Math.round(part.percent)])).toEqual([['XXX', 24], ['Cash', 64], ['In orders', 12]]);
+    expect(waits.now.segments.reduce((sum, part) => sum + part.percent, 0)).toBeCloseTo(100, 6);
+    const keys = shareKeys(waits);
+    expect(keys.map(key => key.key)).toEqual(['alone', 'cash', 'aside']);
+    expect(sharesOf(waits.now, keys).map(share => [share.name, Math.round(share.percent)])).toEqual([['no group', 24], ['cash', 64], ['in orders', 12]]);
+    // All of it in orders and nothing held: still a head, where the page said "Enter your cash".
+    const all = headOf(sources({holdings: [], cash: 0, aside: 100_000, buys: []}))!;
+    expect(all.figures.slice(0, 3).map(f => f.now)).toEqual(['$100,000', '$0', '$100,000']);
+    expect(all.now.segments.map(part => [part.symbol, part.percent])).toEqual([['In orders', 100]]);
+    // After the steps the money set aside is still there, unchanged and not new.
+    const buys = headOf(sources({holdings: [x], cash: 64_000, aside: 12_000, limitPercent: 10, buys: [{symbol: 'EEE', amount: 4000, badPercent: 23}]}))!;
+    const still = buys.after.segments.find(part => part.aside)!;
+    expect([still.value, still.change, still.fresh]).toEqual([12_000, undefined, undefined]);
+    expect(buys.after.segments.reduce((sum, part) => sum + part.percent, 0)).toBeCloseTo(100, 6);
+  });
+
+  it('says the least it is worth when a stock held has no price', () => {
+    const worth = figure(sources({unpriced: true}), 'worth');
+    expect([worth.now, worth.after]).toEqual(['at least $43,900', 'at least $43,900']);
+    expect(worth.tip).toContain('has no price today and is not counted');
+    expect(figure(sources(), 'worth').now).toBe('$43,900');
+  });
+
+  // "Over your limit … → none" was printed whatever the amounts: a buy typed over the limit is over it after the steps.
+  it('names after the steps the stock a typed buy puts over the limit', () => {
+    // Limit 8% of $43,900 = $3,512, a tenth over $3,863: EEE $10,000 at a bad case of 41% is $4,100.
+    const typed = figure(sources({buys: [{symbol: 'EEE', amount: 10_000, badPercent: 41}]}), 'limit');
+    expect([typed.now, typed.after, typed.change]).toEqual(['AAA', 'EEE', 'same']);
+    const plain = figure(sources(), 'limit');
+    expect([plain.now, plain.after, plain.change]).toEqual(['AAA', 'none', 'better']);
+    expect(plain.tip).toContain('by more than a tenth');
+  });
+
+  it('keeps the shares after the steps adding up to 100% when the buys cost more than the cash', () => {
+    const head = headOf(sources({limitPercent: 20, buys: [{symbol: 'EEE', amount: 11_500, badPercent: 23}]}))!;
+    expect(head.after.cash).toBeLessThan(0);
+    expect(head.after.segments.reduce((sum, part) => sum + part.percent, 0)).toBeCloseTo(100, 6);
+    expect(head.now.segments.reduce((sum, part) => sum + part.percent, 0)).toBeCloseTo(100, 6);
   });
 
   it('marks today the stock the plan says to sell down, and after the steps what they add or take and what is new', () => {
@@ -142,6 +188,12 @@ describe('headOf: the portfolio now and after the steps', () => {
     const onlyBuys = figure(sources({limitPercent: 20}), 'bad');
     expect(onlyBuys.after).toBe('−$11,196');
     expect(onlyBuys.change).toBe('worse');
+  });
+
+  // Seen on a portfolio of cash alone with a buy proposed: "All at their bad case +$0 → −$7,465". Nothing is no gain.
+  it('says nothing at stake today as $0, without a sign', () => {
+    const cashOnly = figure(sources({holdings: []}), 'bad');
+    expect([cashOnly.now, cashOnly.after]).toEqual(['$0', '−$552']);
   });
 
   it('sets the purchase against its loss budget, and says when it is over', () => {

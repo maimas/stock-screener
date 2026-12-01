@@ -44,8 +44,8 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
     const day = localDay(now());
     await storage.merge(LOG, {days: {[day]: [...(await today()), {at: now().toISOString(), ...entry}]}});
   };
-  /** What is left of an order still waiting: its shares not yet filled. */
-  const left = order => Math.max(0, order.qty - (order.filledQty ?? 0));
+  /** What is left of an order still waiting: its shares not yet filled; none for an order without a share count. */
+  const left = order => Number.isFinite(order.qty) ? Math.max(0, order.qty - (order.filledQty ?? 0)) : 0;
   const waiting = async (broker, side) => (await broker.orders()).filter(o => orderIsOpen(o) && o.side === side);
   /** The shares of a symbol that can still be sold: those held, less the sales of it still waiting. */
   const heldQty = async (broker, symbol) => {

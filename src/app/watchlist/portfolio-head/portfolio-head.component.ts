@@ -112,18 +112,20 @@ export class PortfolioHeadComponent implements OnDestroy {
   }
 
   shareTip(share: Share): string {
-    const what = share.key === 'cash' ? 'Cash' : share.key === 'alone' ? 'Stocks in no group' : `Group ${share.name}: stocks that moved closely together`;
-    const stocks = share.key === 'cash' || !share.symbols.length ? '' : `\n${share.symbols.join(', ')}`;
+    const what = share.key === 'cash' ? 'Cash' : share.key === 'aside' ? 'Set aside for the buys that wait at Alpaca: not cash, not a stock yet'
+      : share.key === 'alone' ? 'Stocks in no group' : `Group ${share.name}: stocks that moved closely together`;
+    const stocks = share.key === 'cash' || share.key === 'aside' || !share.symbols.length ? '' : `\n${share.symbols.join(', ')}`;
     return `${what}${stocks}\n${money(share.value)} · ${share.percent.toFixed(1)}% of the portfolio`;
   }
 
   segmentClass(s: Segment): string {
-    return (s.cash ? 'cash' : s.group ? `g${s.group.index}` : 'alone') + (s.fresh ? ' fresh' : '') + (s.over ? ' over' : '');
+    return (s.cash ? 'cash' : s.aside ? 'aside' : s.group ? `g${s.group.index}` : 'alone') + (s.fresh ? ' fresh' : '') + (s.over ? ' over' : '');
   }
 
   segmentTip(s: Segment): string {
-    const name = s.cash ? '' : this.names[s.symbol] ? `${this.names[s.symbol]}\n` : '';
-    const said = s.over ? '\nOver your limit: the plan says SELL SOME.'
+    const name = s.cash || s.aside ? '' : this.names[s.symbol] ? `${this.names[s.symbol]}\n` : '';
+    const said = s.aside ? '\nSet aside for the buys that wait at Alpaca: not cash, and not a stock yet.'
+      : s.over ? '\nOver your limit: the plan says SELL SOME.'
       : s.fresh ? '\nNot held today: the steps buy it.'
         : s.change !== undefined ? `\nThe steps: ${signedMoney(s.change)}.` : '';
     return `${name}${s.symbol} ${money(s.value)} · ${s.percent.toFixed(1)}% of the portfolio` + (s.group ? ` · group ${s.group.letter}` : '') + said;
@@ -136,8 +138,8 @@ export class PortfolioHeadComponent implements OnDestroy {
 
   /** What a part says inside the bar: its name; cash also in dollars; and what a step does to it, where that fits. */
   segmentText(s: Segment): string {
-    if (s.cash) {
-      return s.percent >= 6 ? `${s.symbol} ${money(s.value)}` : s.symbol;
+    if (s.cash || s.aside) {
+      return s.percent >= (s.aside ? 9 : 6) ? `${s.symbol} ${money(s.value)}` : s.symbol;
     }
     const note = s.over && s.percent >= 12 ? ' · over your limit' : s.change !== undefined && s.percent >= 9 ? ` · ${signedMoney(s.change)}` : '';
     return `${s.symbol}${note}`;

@@ -2061,6 +2061,11 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     page.brokerStale = true;
     fixture.detectChanges();
     expect(el.querySelector('.as-of')!.textContent!.trim()).toMatch(/^· as of \d\d:\d\d · Alpaca is not answering$/);
+    // In sight too, over the figures: "as of" stands inside "Settings", which is closed.
+    expect(el.querySelector('.kept-stale')!.textContent!.trim()).toMatch(/^Alpaca is not answering: what is shown is its copy as of \d\d:\d\d\.$/);
+    page.brokerStale = false;
+    fixture.detectChanges();
+    expect(el.querySelector('.kept-stale')).toBeNull();
     expect(placed().el.querySelector('.as-of')).toBeNull();
   });
 

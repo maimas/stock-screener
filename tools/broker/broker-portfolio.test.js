@@ -38,6 +38,33 @@ test('copyOf counts only what is left of a waiting buy, and never says less cash
   assert.equal(copyOf({account: account(1000.129), positions: [], orders: [], now}).cash, 1000.13);
 });
 
+// An audit, 2026-12-01.
+test('an open order without a share count does not turn the cash into no number', () => {
+  const byDollars = open('buy', 'BBB', undefined, 20, '2026-11-20');
+  const copy = copyOf({account: account(10000), positions: [], orders: [byDollars, open('buy', 'CCC', 2, 50, '2026-11-20')], now});
+  assert.equal(copy.cash, 9900);
+  assert.equal(copy.broker.setAside, 100);
+  assert.deepEqual(copy.weekBuys, [{symbol: 'CCC', dollars: 100, day: '2026-11-20'}]);
+});
+
+test('a stock bought and sold again within the week is not one of the week\'s buys', () => {
+  const orders = [
+    order('buy', 'CCC', 10, 100, '2026-11-17'), order('sell', 'CCC', 10, 105, '2026-11-19'),   // all of it sold again
+    order('buy', 'DDD', 10, 50, '2026-11-17'), order('sell', 'DDD', 4, 55, '2026-11-18'),      // 6 of 10 still held
+    order('buy', 'EEE', 3, 200, '2026-11-18'),
+  ];
+  const copy = copyOf({account: account(), positions: [{symbol: 'DDD', qty: 6, avgPrice: 50}, {symbol: 'EEE', qty: 3, avgPrice: 200}], orders, now});
+  assert.deepEqual(copy.weekBuys, [{symbol: 'DDD', dollars: 300, day: '2026-11-17'}, {symbol: 'EEE', dollars: 600, day: '2026-11-18'}]);
+});
+
+test('a buy partly filled counts what has filled at what it cost and what still waits at its limit', () => {
+  const part = open('buy', 'BBB', 10, 50, '2026-11-20', {filledQty: 4, filledPrice: 49.5});
+  const copy = copyOf({account: account(10000 - 198), positions: [{symbol: 'BBB', qty: 4, avgPrice: 49.5}], orders: [part], now});
+  assert.deepEqual(copy.weekBuys, [{symbol: 'BBB', dollars: 498, day: '2026-11-20'}]);
+  assert.equal(copy.broker.setAside, 300);
+  assert.equal(copy.cash, 9502);
+});
+
 test('copyOf says what the waiting buys set aside, so that the page can say what the account is worth', () => {
   const part = open('buy', 'BBB', 5, 100, '2026-11-20', {filledQty: 2, filledPrice: 100});
   const copy = copyOf({account: account(1000), positions: [], orders: [part, open('buy', 'CCC', 1, 50.5, '2026-11-20'), open('sell', 'AAA', 3, 10, '2026-11-20')], now});

@@ -1,5 +1,6 @@
 import {moveInputFor, MovePortfolio, MoveSources} from './move-input';
 import {buildMove} from './move';
+import {EVIDENCE} from '../evidence';
 import {NO_GROUPS} from '../tied-groups';
 import type {TestedCases} from '../sizing';
 
@@ -46,8 +47,14 @@ describe('moveInputFor', () => {
   it('passes on what each portfolio bought this week, with its tested bad case, and offers none of it again', () => {
     const bought: MovePortfolio = {...second, boughtThisWeek: [{symbol: 'AAA', dollars: 400}, {symbol: 'ZZZ', dollars: 100}]};
     const input = moveInputFor(sources({portfolios: [first, bought]}));
-    expect(input.accounts[1].bought).toEqual([{symbol: 'AAA', amount: 400, badPercent: 23}, {symbol: 'ZZZ', amount: 100}]);
+    // ZZZ is no longer marked DIP BUY and the page has no quote of it: it was one when it was bought, so it still
+    // takes a bad case from the week's loss budget, the worst of the tested ones for want of its own. (It took none,
+    // and the page said "At their tested bad case +$0".)
+    const worst = Math.max(...Object.values(EVIDENCE.cases).map(tested => tested.bad));
+    expect(input.accounts[1].bought).toEqual([{symbol: 'AAA', amount: 400, badPercent: 23}, {symbol: 'ZZZ', amount: 100, badPercent: worst}]);
     expect(input.accounts[0].bought).toBeUndefined();
+    // The portfolio a broker keeps is sized in whole shares: its orders are whole shares.
+    expect(moveInputFor(sources({portfolios: [first, {...second, wholeShares: true}]})).accounts.map(a => !!a.wholeShares)).toEqual([false, true]);
     expect(input.candidates.map(c => c.symbol)).not.toContain('AAA');
     expect(input.candidates.map(c => c.symbol).sort()).toEqual(['BBB', 'CCC']);
   });

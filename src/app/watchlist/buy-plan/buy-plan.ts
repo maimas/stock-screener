@@ -710,7 +710,12 @@ export function money(x: number): string {
   return '$' + Math.round(Math.abs(x)).toLocaleString('en-US');
 }
 
-/** "+$1,234" or "−$1,234". */
+/**
+ * "+$1,234" or "−$1,234", in whole dollars; "$0" with no sign for what rounds to nothing. (Zero had a plus, so the
+ * strip said "All at their bad case +$0" of a portfolio that holds nothing; and −$0.50 read "+$1": the sign was
+ * taken from the amount rounded toward zero, the figure from its size rounded up.)
+ */
 export function signedMoney(x: number): string {
-  return (Math.round(x) < 0 ? '−' : '+') + money(x);
+  const whole = Math.round(Math.abs(x));
+  return whole === 0 ? money(0) : (x < 0 ? '−' : '+') + money(whole);
 }

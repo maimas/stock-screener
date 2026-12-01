@@ -1400,6 +1400,15 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     return this.others.filter(other => other.id !== BROKER_ACCOUNT);
   }
 
+  /**
+   * In sight, over the figures, when the last try to copy the account failed: they are then an older copy. ("as of"
+   * stood only beside the cash, inside "Settings", which is closed.)
+   */
+  get staleSaid(): string {
+    const when = asOfText(this.portfolio.broker?.syncedAt ?? '', new Date());
+    return `Alpaca is not answering: what is shown is its copy${when ? ' ' + when : ''}.`;
+  }
+
   /** "as of 14:05": when the broker's portfolio was last copied, beside its cash. */
   get asOf(): string {
     return asOfText(this.portfolio.broker?.syncedAt ?? '', new Date(), this.brokerStale);

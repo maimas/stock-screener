@@ -1,9 +1,18 @@
-import {LIMIT_NAME, buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate, WatchWord} from './buy-plan';
+import {LIMIT_NAME, buildBuyPlan, BuyPlanInput, evaluateAmounts, PlanCandidate, signedMoney, WatchWord} from './buy-plan';
 import {LIMIT_LABEL} from '../sizing';
 
 // The Buy Plan engine: which candidates, how much of each, how much to keep, and a why for every number.
 // Made-up symbols and amounts. Scores worked out by hand (fit 50 for all: each moved with the owned fund at 0.5;
 // context 50 for all): AAA 60.85, BBB 54.41, CCC = DDD 51.96, EEE 43.21, GGG 45.66.
+// The Portfolio view's strip said "All at their bad case +$0" of a portfolio that holds nothing: this helper gave a
+// plus to zero, and to every amount that rounds to it.
+describe('signedMoney, in whole dollars', () => {
+  it('signs a gain and a loss, and gives no sign to what rounds to nothing', () => {
+    expect([signedMoney(1234.4), signedMoney(-1234.6), signedMoney(0.5), signedMoney(-0.5)]).toEqual(['+$1,234', '−$1,235', '+$1', '−$1']);
+    expect([signedMoney(0), signedMoney(-0), signedMoney(0.4), signedMoney(-0.4)]).toEqual(['$0', '$0', '$0', '$0']);
+  });
+});
+
 describe('buildBuyPlan', () => {
   const calm = {bad: 23, typical: 4.3, good: 41};
   const middle = {bad: 31, typical: -0.1, good: 56};

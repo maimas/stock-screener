@@ -260,9 +260,14 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     this.ordered.emit();
   }
 
-  /** "waiting: buy 2 at $300.00": an order of the row's stock that the broker has not filled yet. */
+  /**
+   * "waiting: buy 2 at $300.00": an order of the row's stock that the broker has not filled yet. Of an order partly
+   * filled, what is left of it, with how much has filled ("waiting: buy 6 at $50.00 · 4 of 10 filled"): it said the
+   * whole order was waiting beside the shares already held.
+   */
   waitingText(waiting: Waiting): string {
-    return `waiting: ${waiting.side} ${waiting.qty} at $${waiting.limitPrice.toFixed(2)}`;
+    const filled = waiting.filledQty > 0 ? Math.min(waiting.filledQty, waiting.qty) : 0;
+    return `waiting: ${waiting.side} ${waiting.qty - filled} at $${waiting.limitPrice.toFixed(2)}` + (filled > 0 ? ` · ${filled} of ${waiting.qty} filled` : '');
   }
 
   // ---- the rows: their order, what is pointed out, what is open ----

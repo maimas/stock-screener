@@ -16,6 +16,9 @@ describe('factsOf (what a row of "This week\'s buy" says about the stock itself)
   it('says how far the price dropped as a whole percent, and where from under the pointer', () => {
     expect(facts.dropped).toBe('−20%');
     expect(facts.droppedTip).toBe('20.0% below its highest price of the past year.');
+    // At its high it has not dropped: "0%", where "−0%" stood.
+    const top = makeStock({symbol: 'TOP', price: 100, high52: 100.2, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 100)});
+    expect(factsOf(top, computeSignal(top, NOW))!.dropped).toBe('0%');
   });
 
   it('says the growth figure the mark rests on, and both figures under the pointer', () => {

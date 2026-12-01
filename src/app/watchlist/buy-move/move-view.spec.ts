@@ -87,7 +87,7 @@ describe('moveViewOf', () => {
     const rows = moveViewOf(buildMove(input({accounts: [{...one, cashToUse: 600}]})), {flags: []}).accounts[0].rows;
     const part = rows.find(r => r.partShare)!;
     expect(part).withContext(rows.map(r => r.sharesText).join(', ')).toBeDefined();
-    expect(part.sharesTip).toMatch(/^0\.\d\d shares at today's \$[\d,]+\. Less than one share: it takes a broker that sells parts of a share\.$/);
+    expect(part.sharesTip).toMatch(/^0\.\d\d shares at today's \$[\d,]+\.\d\d\. Less than one share: it takes a broker that sells parts of a share\.$/);
   });
 
   // A review, 2026-11-29: once recorded, the box said nothing of it and proposed the same buy again.

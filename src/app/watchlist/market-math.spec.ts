@@ -1,4 +1,23 @@
-import {closeOnOrBefore, volatilityFor} from "./market-math";
+import {closeOnOrBefore, closeOnOrBeforeIn, firstDayOf, volatilityFor} from "./market-math";
+import type {ChartSeries} from "../api/microsoft-money.service";
+
+// A holding bought more than a year ago had no market figure: the year of daily prices does not reach back to it.
+describe('closeOnOrBeforeIn', () => {
+  const series = (days: string[], prices: number[]) => ({prices, timeStamps: days.map(day => `${day}T05:00:00Z`)}) as unknown as ChartSeries;
+  const year = series(['2025-12-01', '2025-12-02', '2026-11-20'], [600, 605, 730]);
+  const weeks = series(['2021-12-03', '2024-06-07', '2024-06-14', '2026-11-27'], [450, 530, 540, 725]);
+  const months = series(['1993-01-29', '2015-06-30', '2015-07-31'], [44, 205, 210]);
+
+  it('takes the close from the finest history that reaches back to the day', () => {
+    expect(firstDayOf(year)).toBe('2025-12-01');
+    expect(closeOnOrBeforeIn([year, weeks, months], '2025-12-02')).withContext('inside the year: that day').toBe(605);
+    expect(closeOnOrBeforeIn([year, weeks, months], '2024-06-12')).withContext('before it: the last weekly close').toBe(530);
+    expect(closeOnOrBeforeIn([year, weeks, months], '2015-07-15')).withContext('before the weeks: the last monthly close').toBe(205);
+    expect(closeOnOrBeforeIn([year, weeks, months], '1990-01-01')).withContext('before everything').toBeUndefined();
+    expect(closeOnOrBeforeIn([year], '2024-06-12')).withContext('only the year loaded').toBeUndefined();
+    expect(closeOnOrBeforeIn([undefined, weeks], '2024-06-12')).withContext('the year did not load').toBe(530);
+  });
+});
 import {chartOf, flatCloses, makeStock, weeklyPattern} from "./testing/fixtures";
 
 describe('closeOnOrBefore', () => {

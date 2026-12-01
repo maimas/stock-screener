@@ -60,7 +60,8 @@ export function factsOf(stock: Stock | undefined, signal: Signal = stock ? signa
   const ownersLine = signal.notes.find(it => it.includes(OWNERS_CONTEXT));
   const cost = ownersLine ? costDistributionFor(stock) : null;
   return {
-    dropped: signal.belowHigh === undefined ? '' : `−${signal.belowHigh.toFixed(0)}%`,
+    // At its high, or within half a percent of it, it has not dropped: "0%", not "−0%".
+    dropped: signal.belowHigh === undefined ? '' : Math.round(signal.belowHigh) === 0 ? '0%' : `−${signal.belowHigh.toFixed(0)}%`,
     droppedTip: signal.belowHigh === undefined ? '' : `${signal.belowHigh.toFixed(1)}% below its highest price of the past year.`,
     growing: growthChipText(growthOutlook(stock)),
     growingTip: signal.growthText ? `${signal.growthText.charAt(0).toUpperCase()}${signal.growthText.slice(1)}.` : '',

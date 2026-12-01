@@ -25,8 +25,11 @@ const OWNERS = ['lossBudgetPercent', 'reservePercent', 'takeProfitPercent', 'pla
 
 const DAY_MS = 86_400_000;
 const cents = n => Math.round(n * 100) / 100;
-/** What is left of an order still waiting: its shares not yet filled. */
-const left = order => Math.max(0, order.qty - (order.filledQty ?? 0));
+/**
+ * What is left of an order still waiting: its shares not yet filled. None for an order without a share count (one
+ * placed at Alpaca itself by its dollars): it must not turn the cash into no number.
+ */
+const left = order => Number.isFinite(order.qty) ? Math.max(0, order.qty - (order.filledQty ?? 0)) : 0;
 const isOpen = orderIsOpen;
 /** The dollars a waiting buy still has a claim on; nothing for an order without a price limit (placed elsewhere). */
 const promisedBy = order => order.limitPrice > 0 ? left(order) * order.limitPrice : 0;
@@ -66,17 +69,38 @@ function dayHeld(symbol, shares, orders) {
  * This week's buys, as "Bought more" records them on the owner's other portfolios, so that "This week's buy" does not
  * propose the same purchase again: a buy still waiting at its whole size, a filled one (or the filled part of one that
  * was canceled) at what it cost. A buy canceled, expired or refused with nothing filled is no purchase.
+ *
+ * What was sold again in the same week is taken off the week's buys of that stock, the oldest first: a stock bought
+ * and sold within the week went on counting as this week's buy, with its bad case taken from the loss budget, while
+ * nothing of it was held.
  */
 function weekBuysOf(orders, now) {
   const from = localDay(new Date(now.getTime() - 6 * DAY_MS));
-  return orders
-    .filter(o => o.side === 'buy' && o.createdAt && dayOf(o.createdAt) >= from)
-    .map(o => ({
-      symbol: o.symbol, day: dayOf(o.createdAt),
-      dollars: cents(isOpen(o) ? o.qty * o.limitPrice : (o.filledQty ?? 0) * (o.filledPrice ?? 0)),
-    }))
-    .filter(buy => buy.dollars > 0)
-    .map(({symbol, dollars, day}) => ({symbol, dollars, day}));
+  const inWeek = o => !!o.createdAt && dayOf(o.createdAt) >= from;
+  const sold = {};
+  for (const o of orders) {
+    if (o.side === 'sell' && inWeek(o) && o.filledQty > 0) {
+      sold[o.symbol] = (sold[o.symbol] ?? 0) + o.filledQty;
+    }
+  }
+  const buys = orders.filter(o => o.side === 'buy' && inWeek(o));
+  // What was sold is taken from the oldest buy first; the buys are then said in the order they were given.
+  const goneOf = new Map();
+  [...buys].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).forEach(o => {
+    const gone = Math.min(o.filledQty ?? 0, sold[o.symbol] ?? 0);
+    sold[o.symbol] = (sold[o.symbol] ?? 0) - gone;
+    goneOf.set(o, gone);
+  });
+  return buys
+    .map(o => {
+      const filled = o.filledQty ?? 0;
+      const gone = goneOf.get(o) ?? 0;
+      const waits = isOpen(o) && Number.isFinite(o.qty) && o.limitPrice > 0;
+      // An open order: what waits at its price limit, and what of it has filled and is still held at what it cost.
+      const dollars = waits ? left(o) * o.limitPrice + (filled - gone) * (o.filledPrice ?? o.limitPrice) : (filled - gone) * (o.filledPrice ?? 0);
+      return {symbol: o.symbol, dollars: cents(dollars), day: dayOf(o.createdAt)};
+    })
+    .filter(buy => buy.dollars > 0);
 }
 
 /**

@@ -189,7 +189,7 @@ export function moveViewOf(move: Move, o: MoveViewOptions): MoveView {
       amountText: money(l.amount),
       sharesText: sharesText(l.shares, a.wholeShares),
       sharesTip: l.price ? `${sharesText(l.shares, a.wholeShares)} ${l.shares === 1 ? 'share' : 'shares'} at today's ` +
-        `${money(l.price)}.` + (l.partShare ? ' Less than one share: it takes a broker that sells parts of a share.' : '')
+        `${priceOf(l.price)}.` + (l.partShare ? ' Less than one share: it takes a broker that sells parts of a share.' : '')
         : 'No price today.',
       partShare: !!l.partShare,
       // The bad and good case only: the owner found the typical one meaningless (2026-11-29, "worst and best case
@@ -244,7 +244,7 @@ function accountView(a: Move['accounts'][number], rows: LineRow[], o: MoveViewOp
     ...(besides.none ?? a.none ? {none: besides.none ?? a.none} : {}),
     notBought: a.notBought.map(n => n.why),
     ...(besides.also ? {otherBuys: besides.also} : {}),
-    ...(small.length ? {partShare: `Less than one share: ${small.map(l => `${l.symbol} ${money(l.amount)} (a share is ${money(l.price ?? 0)})`).join(', ')}. ` +
+    ...(small.length ? {partShare: `Less than one share: ${small.map(l => `${l.symbol} ${money(l.amount)} (a share is ${priceOf(l.price ?? 0)})`).join(', ')}. ` +
         'It takes a broker that sells parts of a share.'} : {}),
   };
 }
@@ -326,6 +326,11 @@ export function boughtSentence(bought: readonly { symbol: string, amount: number
     ordered.length ? `${done.length ? 'Ordered' : 'Ordered this week'}, waiting at Alpaca: ${said(ordered)}.` : '',
   ].filter(Boolean).join(' ');
   return `${lead} At their tested bad case ${joined(signedMoney(bad))}, taken from its loss budget for this week.`;
+}
+
+/** A share's price to the cent: in whole dollars a $4.37 share read "$4", and 114.41 shares of it $458 for $500. */
+function priceOf(price: number): string {
+  return '$' + price.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
 
 function listed(names: string[]): string {

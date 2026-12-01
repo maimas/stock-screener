@@ -673,6 +673,8 @@ describe('PortfolioTableComponent', () => {
       box.ordered.subscribe(() => ordered++);
       kept([{id: 'o1', symbol: 'HHH', side: 'sell', qty: 2, limitPrice: 300, filledQty: 0}]);
       expect(act('held', 'HHH')).toBe('waiting: sell 2 at $300.00 Cancel order');
+      // Of an order partly filled, what is left of it and how much has filled.
+      expect(box.waitingText({id: 'o2', symbol: 'HHH', side: 'buy', qty: 10, limitPrice: 50, filledQty: 4})).toBe('waiting: buy 6 at $50.00 · 4 of 10 filled');
       expect(rowOf('held', 'HHH').querySelector('button.order')).toBeNull();
       rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.cancel-order')!.click();
       const asked = http.expectOne('/broker/orders/cancel');

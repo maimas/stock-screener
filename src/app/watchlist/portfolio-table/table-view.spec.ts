@@ -182,7 +182,7 @@ describe('the one table of the Portfolio view', () => {
     expect(sum.result).toBe('+21.2%');
     // One stock has no purchase date: the market since is not said for "all" of them, and the tip says for which it is.
     expect([sum.market, sum.versus]).toEqual(['—', '—']);
-    expect(sum.compareTip).toContain('3 of your 4 priced stocks have a purchase date');
+    expect(sum.compareTip).toContain('3 of your 4 priced stocks can be compared with the market');
     // The two marked DIP BUY: −$8,000 and −$1,800; +$11,000 and +$2,400.
     expect([sum.bad, sum.good]).toEqual(['−$9,800', '+$13,400']);
     expect(sum.says).toBe('the 2 marked DIP BUY, if each had its bad, or its good, half-year at once');
@@ -365,6 +365,38 @@ describe('the one table of the Portfolio view', () => {
     // "Buy nothing this week" is said in every row.
     const nothing = tableOf(sources({moveView: view, engine, ai: {amounts: {}, whys: {}, nothing: true, idea: 'Results are days away.'}}));
     expect(rowOf(nothing, 'add:p1:EEE').ai).toEqual(jasmine.objectContaining({text: 'buy nothing this week', tone: 'differs'}));
+  });
+
+  // An audit of the view's figures and words, 2026-12-01.
+  it('says a bad case just over the limit as over it, a missing market figure for what it is, and sums losses as its rows show them', () => {
+    // The limit is $4,000 and the plan asks for a sale from a tenth over it, $4,400. $10,400 at a bad case of 40% is $4,160.
+    const near = position('HHH', 104, 100, 100, {cases: CASES, verdict: 'DIP BUY'});
+    // Bought more than a year before the prices of the market the page has: a date, and no market figure.
+    const old = position('GGG', 10, 100, 100, {day: '2024-01-15'});
+    // Losses of $2.50 and $1.50: their rows say −$3 and −$2.
+    const lossA = position('JJJ', 1, 100, 97.5), lossB = position('KKK', 1, 50, 48.5);
+    const table = tableOf(sources({own: ownOf([...ROWS, near, old, lossA, lossB]), stocks: stocks(['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH', 'JJJ', 'KKK'])}));
+    const h = rowOf(table, 'held:p1:HHH');
+    expect([h.bad, h.over]).toEqual(['−$4,160', false]);
+    expect(h.badTip).toContain('which is $160 over your limit of $4,000: the plan asks for a sale only from a tenth over it.');
+    expect(rowOf(table, 'held:p1:CCC').badTip).toContain('which is within your limit of $4,000.');
+    expect(rowOf(table, 'held:p1:AAA').badTip).toContain('which is over your limit of $4,000.');
+    expect(rowOf(table, 'held:p1:GGG').gainTip).toBe('Paid $1,000, worth $1,000 now. What the market did since that day is not known: its prices have not loaded, ' +
+      'or do not reach back that far.');
+    expect(rowOf(table, 'held:p1:DDD').gainTip).toContain('No purchase date: what the market did since is not known.');
+    expect([rowOf(table, 'held:p1:JJJ').gain, rowOf(table, 'held:p1:KKK').gain]).toEqual(['−$3', '−$2']);
+    const sum = table.sections[0].total!;
+    expect(sum.gain).withContext('+$7,000 less the $3 and the $2 the two rows show').toBe('+$6,995');
+    expect(table.sections[0].rows.reduce((total, row) => total + dollars(row.gain), 0)).toBe(dollars(sum.gain));
+  });
+
+  it('does not call two small amounts the same because they are $25 apart', () => {
+    const view = moveView([line('EEE', 40, -14, 22), line('FFF', 1000, -300, 500)]);
+    const engine = {'p1:EEE': 40, 'p1:FFF': 1000};
+    const ai = {amounts: {'p1:EEE': 60, 'p1:FFF': 1010}, whys: {}, nothing: false, idea: ''};
+    const table = tableOf(sources({moveView: view, engine, ai}));
+    expect(rowOf(table, 'add:p1:EEE').ai!.use).withContext('$60 against $40 is half as much again').toEqual({account: 'p1', symbol: 'EEE', amount: 60});
+    expect(rowOf(table, 'add:p1:FFF').ai!.use).withContext('$1,010 against $1,000 is the same suggestion').toBeUndefined();
   });
 
   it('lists the stocks the buy leaves out, each with why, and what the AI would buy of one', () => {

@@ -52,6 +52,25 @@ describe('portfolioView', () => {
     expect(row('NVDA').view.weightPercent).toBeCloseTo(2.4, 6);
   });
 
+  it('compares a holding bought before the year of index prices with the index from the weekly closes', () => {
+    const old = withPosition({...emptyPortfolio(), cash: 1000}, {symbol: 'VGT', shares: 10, price: 100, day: '2024-06-12'});
+    const weeks = {prices: [600, 621, 650], timeStamps: ['2024-06-07T05:00:00Z', '2024-06-14T05:00:00Z', '2026-11-06T05:00:00Z']} as unknown as typeof INDEX;
+    const without = portfolioView(old, market(), {today: TODAY, indexNow: 690, indexHistory: INDEX, now: NOW, cases: CASES});
+    expect(without.rows[0].view.indexPercent).withContext('the year alone does not reach back').toBeUndefined();
+    const withWeeks = portfolioView(old, market(), {today: TODAY, indexNow: 690, indexHistory: INDEX, indexHistoryLong: [weeks], now: NOW, cases: CASES});
+    expect(withWeeks.rows[0].view.indexPercent).withContext('690 against the 600 of the last weekly close before the purchase').toBeCloseTo(15, 6);
+  });
+
+  // On the portfolio a broker keeps, the cash is without the money set aside for buys that wait there. Leaving that
+  // money out of the worth too made the limit, the shares and the loss budget shrink while an order waited.
+  it('counts the money set aside for waiting buys in the portfolio value, so the limit does not move with an order', () => {
+    const kept: Portfolio = {...holdings(), cash: 76_500, broker: {name: 'alpaca-paper', syncedAt: '2026-11-21T15:00:00.000Z', setAside: 20_000}};
+    const waits = portfolioView(kept, market(), {today: TODAY, indexHistory: INDEX, indexNow: 690, cases: CASES, now: NOW});
+    expect(waits.portfolioValue).toBe(100_000);       // 3,500 in stocks + 76,500 free + 20,000 set aside
+    expect(waits.budget).toBe(view.budget);
+    expect(waits.rows.find(r => r.symbol === 'NVDA')!.view.weightPercent).toBeCloseTo(2.4, 6);
+  });
+
   it('measures weights against the positions alone when no cash is entered', () => {
     const invested = portfolioView({...holdings(), cash: undefined}, market(), {today: TODAY, now: NOW});
     expect(invested.portfolioValue).toBe(3500);

@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, OnInit, Output} from "@angular/core";
+import {Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges} from "@angular/core";
 import {NgForOf, NgIf} from "@angular/common";
 import {FormsModule} from "@angular/forms";
 import {MatButtonModule} from "@angular/material/button";
@@ -20,7 +20,7 @@ import {BrokerService, Preview} from "./broker.service";
   templateUrl: "./broker-order.component.html",
   styleUrls: ["./broker-order.component.scss"],
 })
-export class BrokerOrderComponent implements OnInit {
+export class BrokerOrderComponent implements OnInit, OnChanges {
   @Input() symbol = '';
   @Input() side: 'buy' | 'sell' = 'buy';
   /** The amount in force for the row: the dollars in use for a buy, what the plan frees for a sale. */
@@ -52,19 +52,42 @@ export class BrokerOrderComponent implements OnInit {
   /** The last order sent got no answer: nothing more is offered until the owner changes a number. */
   private unknown = false;
   private asked = 0;
+  /** The owner changed a number: the fields are theirs from then on. */
+  private touched = false;
 
   constructor(private readonly broker: BrokerService) {
   }
 
   ngOnInit(): void {
+    this.fill();
+  }
+
+  /**
+   * The row's amount or the price changed while the panel is open (another amount typed in the row, "use it", a reload
+   * of the prices): the two fields follow, unless the owner has changed one or an order is on its way. They kept what
+   * the panel opened with, under a line that worked the shares out from the new numbers (an audit, 2026-12-01).
+   */
+  ngOnChanges(changes: SimpleChanges): void {
+    const moved = ['dollars', 'price', 'held'].some(name => changes[name] && !changes[name].firstChange);
+    if (moved && !this.touched && !this.sending) {
+      this.said = '';
+      this.fill();
+    }
+  }
+
+  private fill(): void {
     this.sharesText = String(this.startShares);
     this.limitText = this.price > 0 ? this.price.toFixed(2) : '';
     this.ask();
   }
 
-  /** The whole shares the amount comes to at the latest price; for a sale, never more than are held. */
+  /**
+   * The whole shares the amount comes to at the latest price; for a sale, never more than are held. The row's amount
+   * is in whole dollars: a portfolio sized in whole shares shows 19 shares at $152.55 as "$2,898" ($2,898.45), and
+   * those are 19 shares, not the 18 that $2,898.00 buys. So an amount within half a dollar of a share is that share.
+   */
   private get wholeShares(): number {
-    return this.price > 0 ? Math.max(0, Math.floor(this.dollars / this.price + 1e-9)) : 0;
+    return this.price > 0 ? Math.max(0, Math.floor((this.dollars + 0.5) / this.price + 1e-9)) : 0;
   }
 
   private get mostHeld(): number | undefined {
@@ -136,6 +159,7 @@ export class BrokerOrderComponent implements OnInit {
   }
 
   typed(field: 'shares' | 'limit', value: string): void {
+    this.touched = true;
     if (field === 'shares') {
       this.sharesText = value.trim();
     } else {

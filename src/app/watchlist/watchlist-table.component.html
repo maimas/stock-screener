@@ -25,8 +25,8 @@
   <h2 strip-lead class="todo-lead" id="todo-lead">
     <ng-container *ngIf="working || planTrouble; else said">Your portfolio</ng-container>
     <ng-template #said>
-      <ng-container *ngIf="toDoParts.length > 0; else nothingToDo">To do: <span class="todo-part" *ngFor="let part of toDoParts; trackBy: byVerb; let last = last"><span
-        [class]="'todo-verb ' + part.kind">{{ part.verb }}</span> {{ part.count }}<span class="sep" *ngIf="!last" aria-hidden="true"> · </span></span></ng-container>
+      <ng-container *ngIf="leadParts.length > 0; else nothingToDo">To do: <span class="todo-part" *ngFor="let part of leadParts; trackBy: byVerb; let last = last"><span
+        [class]="'todo-verb ' + part.kind">{{ part.verb }}</span><ng-container *ngIf="part.count"> {{ part.count }}</ng-container><span class="sep" *ngIf="!last" aria-hidden="true"> · </span></span></ng-container>
       <ng-template #nothingToDo>Nothing to do today</ng-template>
     </ng-template>
   </h2>
@@ -38,7 +38,7 @@
        and the portfolio shown drawn as it is today and as it would be after the steps under it (what the plan says to
        sell down, what "This week's buy" buys). -->
   <app-portfolio-head strip-body [view]="working || planTrouble ? undefined : head" [ai]="headAi" [loading]="working && !noPrices"
-                      [names]="moveNames" (jump)="jumpToStock($event)"></app-portfolio-head>
+                      [names]="tableNames" (jump)="jumpToStock($event)"></app-portfolio-head>
 </app-positions-card>
 
 <!-- One box for what there is to do with the portfolio shown (the owner, 2026-11-29: "drive to action on the

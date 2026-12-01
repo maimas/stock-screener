@@ -271,8 +271,16 @@
   background-color: #d5dde2;
 }
 
-.bar > i.cash > span {
+.bar > i.cash > span,
+.bar > i.aside > span {
   color: var(--ink-2);
+}
+
+// Money set aside for buys that wait at the broker: cash's own grey, lined, since it is promised and not spent.
+.bar > i.aside,
+.share i.aside {
+  background-color: #d5dde2;
+  background-image: repeating-linear-gradient(90deg, rgba(60, 80, 92, 0.28) 0 2px, transparent 2px 6px);
 }
 
 // A stock the steps add, not held today: hatched.

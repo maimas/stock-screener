@@ -22,6 +22,16 @@ describe('MicrosoftMoneyService.getIndexHistory', () => {
     expect(prices).toEqual([750, 690]);
   });
 
+  it('asks for the fund further back in weeks and in months, the finer first, and leaves out one that does not come', () => {
+    spyOn(console, 'warn');
+    let series: {prices: number[]}[] | undefined;
+    service.getIndexHistoryLong().subscribe(result => series = result as {prices: number[]}[]);
+    http.expectOne(req => req.url.includes('/Finance/Charts') && req.url.includes('ids=a23hqh') && req.url.includes('type=5Y'))
+      .flush([{instrumentId: 'a23hqh', series: {prices: [450, 725], timeStamps: ['2021-12-03T05:00:00Z', '2026-11-27T05:00:00Z']}}]);
+    http.expectOne(req => req.url.includes('type=All')).flush('down', {status: 503, statusText: 'Service Unavailable'});
+    expect(series!.map(it => it.prices)).toEqual([[450, 725]]);
+  });
+
   it('gives nothing, rather than an error, when the source does not answer', () => {
     spyOn(console, 'warn');   // the service reports the failure there; keep the test output clean
     let done = false, series: unknown = 'unset';

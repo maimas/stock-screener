@@ -168,6 +168,8 @@
 
       <!-- A removal asked about in the table says so where the stock was (see the rows); every other notice here. -->
       <p class="note kept-note" *ngIf="kept">Alpaca keeps this account's record. Place orders with "Order…" in the table.</p>
+      <!-- The last try to copy the account failed: the figures under this are an older copy, and that is said in sight. -->
+      <p class="notice kept-stale" *ngIf="kept && brokerStale" role="status">{{ staleSaid }}</p>
       <p class="notice" *ngIf="notice && !removedNotice" role="status">
         {{ notice.text }}
         <button type="button" class="link-button" *ngIf="notice.undo" (click)="undo.emit()">Undo</button>

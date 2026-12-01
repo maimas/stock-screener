@@ -215,7 +215,7 @@ export function buildMove(input: MoveInput): Move {
         shares = Math.floor(amount / price);
         if (shares < 1) {
           notBought.push({symbol: p.symbol, why: `Not bought in ${a.name}: its ${money(amount)} is less than one share ` +
-            `(${money(price)}), and you set ${a.name} to whole shares only.`});
+            `(${money(price)}), and ${a.name} buys whole shares only.`});
           return;
         }
         amount = Math.round(shares * price * 100) / 100;
@@ -268,7 +268,10 @@ export function moveWith(input: MoveInput, base: Move, amounts: MoveAmount[]): M
       const shares = price > 0 ? (a.wholeShares ? Math.floor(it.amount / price) : Math.floor(it.amount / price * 100) / 100) : 0;
       return {
         symbol: it.symbol, amount: it.amount, shares, ...(price > 0 ? {price} : {}),
-        placeWhy: was?.placeWhy ?? '', amountWhy: was?.amountWhy ?? '',
+        // The engine's reason is for the engine's amount: beside another amount it said, of $3,000, that "$1,237" was
+        // sized to carry the same share of the risk as every pick.
+        placeWhy: was?.placeWhy ?? '',
+        amountWhy: !was ? '' : Math.abs(was.amount - it.amount) < 1 ? was.amountWhy : `Not the engine's amount: its split buys ${money(was.amount)} here.`,
         ...(!a.wholeShares && price > 0 && it.amount < price ? {partShare: true} : {}),
         bad: cases ? -it.amount * cases.bad / 100 : 0, typical: cases ? it.amount * cases.typical / 100 : 0,
         good: cases ? it.amount * cases.good / 100 : 0,

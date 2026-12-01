@@ -66,6 +66,34 @@ describe('BrokerOrderComponent: an order at Alpaca, prepared for the owner\'s co
     expect(confirm()!.disabled).toBeFalse();
   });
 
+  // Seen on the stand-in: a row sized as 19 whole shares at $152.55 says "$2,898" and its order was for 18.
+  it('takes an amount within half a dollar of a share as that share', () => {
+    panel({dollars: 2898, price: 152.55});
+    expect([field('shares').value, say('.shares-line')]).toEqual(['19', '$2,898 in use ÷ $152.55 = 19 whole shares']);
+    TestBed.resetTestingModule();
+    panel({dollars: 2897, price: 152.55});
+    expect(field('shares').value).toBe('18');
+  });
+
+  // An audit, 2026-12-01: the fields kept what the panel opened with under a line worked out from the new numbers.
+  it('follows the row when its amount or the price changes, until the owner has typed a number', () => {
+    panel();
+    answer(allowed);
+    fixture.componentRef.setInput('dollars', 1300);
+    fixture.detectChanges();
+    expect([field('shares').value, say('.shares-line')]).toEqual(['4', '$1,300 in use ÷ $300.00 = 4 whole shares; $100 left over']);
+    expect(previews[previews.length - 1].draft).toEqual({symbol: 'AAA', side: 'buy', qty: 4, limitPrice: 300});
+    expect(confirm()!.disabled).withContext('the earlier answer was for 2 shares').toBeTrue();
+    fixture.componentRef.setInput('price', 310);
+    fixture.detectChanges();
+    expect([field('shares').value, field('limit').value]).toEqual(['4', '310.00']);
+    // Once a number is typed the fields are the owner's: the row's changes leave them.
+    type('shares', '1');
+    fixture.componentRef.setInput('dollars', 2000);
+    fixture.detectChanges();
+    expect([field('shares').value, field('limit').value]).toEqual(['1', '310.00']);
+  });
+
   it('a sale is capped at the shares held', () => {
     panel({side: 'sell', dollars: 700, price: 100, held: 5});
     expect(say('.what')).toBe('Sell AAA at Alpaca (practice)');

@@ -81,6 +81,22 @@ export class MicrosoftMoneyService {
     );
   }
 
+  /**
+   * The same fund further back, for a holding bought more than a year ago: five years of weekly closes, then every
+   * month's close since 1993, the finer first. Asked only when a holding needs it. A series that does not come is
+   * left out; none at all is an empty list.
+   */
+  getIndexHistoryLong(): Observable<ChartSeries[]> {
+    const one = (type: '5Y' | 'All') => this.http.get<unknown>(chartsPath([SPY_ID], type), {headers: this.defaultHeaders}).pipe(
+      map(response => asList<ChartData>(response).find(it => it?.instrumentId === SPY_ID)?.series),
+      catchError(error => {
+        console.warn('S&P 500 history unavailable', error);
+        return of(undefined);
+      }),
+    );
+    return forkJoin([one('5Y'), one('All')]).pipe(map(all => all.filter((it): it is ChartSeries => !!it)));
+  }
+
   /** One year of daily closes of the S&P 500 ETF (SPY), to compare a position with the index since it was bought. */
   getIndexHistory(): Observable<ChartSeries | undefined> {
     return this.getCharts([SPY_ID]).pipe(
