@@ -204,8 +204,9 @@ export function parseBook(text: string): PortfolioBook | undefined {
     if (!content || typeof entry.id !== 'string' || !entry.id.trim() || idTaken || typeof entry.name !== 'string' || !entry.name.trim()) {
       return undefined;
     }
-    const {savedAt, ...rest} = content;
-    portfolios.push({...rest, id: entry.id, name: entry.name.trim()});
+    // Only the portfolio with the broker's own id can be the broker's: a file cannot make another one read-only.
+    const {savedAt, broker, ...rest} = content;
+    portfolios.push({...rest, ...(broker && entry.id === BROKER_ACCOUNT ? {broker} : {}), id: entry.id, name: entry.name.trim()});
   }
   const book: PortfolioBook = {
     v: 2,

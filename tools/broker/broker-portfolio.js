@@ -14,6 +14,7 @@
  * Pure: no storage, no network.
  */
 const {localDay} = require('../store/day');
+const {orderIsOpen} = require('./rails');
 
 const ACCOUNT_ID = 'alpaca-paper';
 const ACCOUNT_NAME = 'Alpaca (practice)';
@@ -26,7 +27,9 @@ const DAY_MS = 86_400_000;
 const cents = n => Math.round(n * 100) / 100;
 /** What is left of an order still waiting: its shares not yet filled. */
 const left = order => Math.max(0, order.qty - (order.filledQty ?? 0));
-const isOpen = order => order.status === 'open';
+const isOpen = orderIsOpen;
+/** The dollars a waiting buy still has a claim on; nothing for an order without a price limit (placed elsewhere). */
+const promisedBy = order => order.limitPrice > 0 ? left(order) * order.limitPrice : 0;
 const dayOf = time => localDay(new Date(time));
 
 /**
@@ -85,7 +88,7 @@ function weekBuysOf(orders, now) {
  * @param now        a Date: when the copy is made
  */
 function copyOf({account, positions, orders, now}) {
-  const promised = orders.filter(o => isOpen(o) && o.side === 'buy').reduce((sum, o) => sum + left(o) * o.limitPrice, 0);
+  const promised = orders.filter(o => isOpen(o) && o.side === 'buy').reduce((sum, o) => sum + promisedBy(o), 0);
   const held = {};
   for (const p of positions) {
     if (!(p.qty > 0) || !(p.avgPrice > 0)) continue;
@@ -110,8 +113,10 @@ function waitingOf(orders) {
  * The book as it may be saved: Alpaca's portfolio in it is the copy (with the owner's own settings kept), whatever was
  * sent for it; it is added when the book lacks it; and no other portfolio counts it. The book given is not changed.
  * Left alone without a copy (no sync yet), or when what was sent is not a book: the store says what is wrong with it.
+ * @param before  the portfolio as it is stored now: when the book sent lacks it (an older tab, an imported file), the
+ *                owner's own settings on it are taken from there, so that they are not lost with it
  */
-function guardBook(book, copy) {
+function guardBook(book, copy, before) {
   if (!copy || !book || typeof book !== 'object' || book.v !== 2 || !Array.isArray(book.portfolios)) return book;
   const kept = sent => {
     const guarded = {...copy};
@@ -128,7 +133,7 @@ function guardBook(book, copy) {
   };
   const has = book.portfolios.some(p => p?.id === ACCOUNT_ID);
   const portfolios = book.portfolios.map(p => p?.id === ACCOUNT_ID ? kept(p) : others(p));
-  return {...book, portfolios: has ? portfolios : [...portfolios, {...copy}]};
+  return {...book, portfolios: has ? portfolios : [...portfolios, before ? kept(before) : {...copy}]};
 }
 
 module.exports = {ACCOUNT_ID, ACCOUNT_NAME, COPY_KEY, copyOf, waitingOf, guardBook};

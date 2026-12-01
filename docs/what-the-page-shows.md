@@ -70,7 +70,8 @@ twice and one stock with two amounts. It is now:
    **The portfolio "Alpaca (practice)"** (since 2026-11-30, only with Alpaca's keys set: see the README). It is the
    owner's practice account at Alpaca, copied in by the app's server: when the page starts, when it comes back into
    view, when that tab is chosen, after every order and cancel, and before the daily recording. Alpaca keeps its
-   record, so on the page it cannot be renamed or deleted, its cash cannot be typed ("as of 14:05" beside it says
+   record, so on the page it cannot be renamed or deleted (once Alpaca's keys are taken away it can be deleted,
+   and then stays gone), its cash cannot be typed ("as of 14:05" beside it says
    when it was copied; "Alpaca is not answering" when the last try failed and the copy is an older one), its
    holdings have no "Bought more", "Sold some" or "Edit", and nothing in its table is recorded by hand. Whatever the
    page saves, the server puts Alpaca's cash, holdings and week's buys back; the limits the owner sets on it are
@@ -83,7 +84,9 @@ twice and one stock with two amounts. It is now:
    order under the row: "Shares" (the amount ÷ the latest price, rounded down; for a sale never above the shares
    held), "Price limit" (the order fills at this price or better, today only), the cost, and "within your limits"
    or the limits' reasons. Both numbers can be changed. Nothing is placed until "Confirm order": that is the one
-   place an order is sent from, once. An order still waiting at Alpaca stands in its row in place of the button
+   place an order is sent from, once; Enter in a field sends nothing. While the order is on its way the panel
+   cannot be closed. When no answer comes, the panel says that the app does not know whether Alpaca took the order,
+   offers nothing again by itself, and the page copies the account so that the order shows if it is there. An order still waiting at Alpaca stands in its row in place of the button
    ("waiting: buy 2 at $300.00") with "Cancel order"; one whose stock has no row any more (a buy placed is one of
    the week's buys, so it is proposed no more) is said in a line over the table, "Waiting at Alpaca: …", with
    the same link.

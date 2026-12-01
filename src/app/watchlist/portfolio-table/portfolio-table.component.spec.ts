@@ -625,6 +625,27 @@ describe('PortfolioTableComponent', () => {
       expect(host().querySelector('app-broker-order')).withContext('the panel closes').toBeNull();
     });
 
+    it('while an order is being sent its panel stays, and an outcome that is not known has the page look again', () => {
+      let ordered = 0;
+      box.ordered.subscribe(() => ordered++);
+      kept();
+      const button = () => rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.order')!;
+      button().click();
+      fixture.detectChanges();
+      http.expectOne('/broker/preview').flush({allowed: true, dollars: 7600, token: 't1'});
+      fixture.detectChanges();
+      one('app-broker-order button.confirm').click();
+      fixture.detectChanges();
+      button().click();                                                  // a second click on "Order…" while it is on its way
+      fixture.detectChanges();
+      expect(host().querySelector('app-broker-order')).withContext('the panel is the one place the answer arrives').not.toBeNull();
+      http.expectOne('/broker/orders').flush('down', {status: 500, statusText: 'Server Error'});
+      fixture.detectChanges();
+      expect(ordered).withContext('the page copies the account: the order may be there').toBe(1);
+      expect(say(one('app-broker-order .said'))).toContain('does not know whether Alpaca took the order');
+      expect(host().querySelector('app-broker-order button.confirm')).toBeNull();
+    });
+
     it('a waiting order of a stock without a row is said over the table, with its Cancel order', () => {
       let ordered = 0;
       box.ordered.subscribe(() => ordered++);

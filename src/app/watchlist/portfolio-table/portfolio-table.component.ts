@@ -222,8 +222,22 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
 
   // ---- the portfolio a broker keeps: an order from a row, an order still waiting ----
 
+  /** The rows whose order is on its way to the broker: their panel stays until the answer came. */
+  private readonly placing = new Set<string>();
+
+  setPlacing(row: TableRow, sending: boolean): void {
+    if (sending) {
+      this.placing.add(row.key);
+    } else {
+      this.placing.delete(row.key);
+    }
+  }
+
   /** Opens or closes the order panel under a row. The panel prepares the order; only its "Confirm order" places it. */
   toggleOrder(row: TableRow): void {
+    if (this.placing.has(row.key)) {
+      return;                                       // closing it now would leave the order's answer nowhere to arrive
+    }
     if (!this.ordering.delete(row.key)) {
       this.ordering.add(row.key);
     }

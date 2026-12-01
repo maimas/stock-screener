@@ -33,6 +33,10 @@ export class BrokerOrderComponent implements OnInit {
   /** The order was placed (true). */
   @Output() done = new EventEmitter<boolean>();
   @Output() cancel = new EventEmitter<void>();
+  /** No answer came for an order that was sent: it may be at Alpaca. The page should copy the account and look. */
+  @Output() unsure = new EventEmitter<void>();
+  /** The order is on its way (true) or its answer came (false): the panel must not be closed in between. */
+  @Output() sendingChange = new EventEmitter<boolean>();
 
   /** What stands in the two fields, as typed. */
   sharesText = '';
@@ -45,6 +49,8 @@ export class BrokerOrderComponent implements OnInit {
   sending = false;
   /** What became of the order. */
   said = '';
+  /** The last order sent got no answer: nothing more is offered until the owner changes a number. */
+  private unknown = false;
   private asked = 0;
 
   constructor(private readonly broker: BrokerService) {
@@ -122,7 +128,7 @@ export class BrokerOrderComponent implements OnInit {
 
   /** "Confirm order" is there while an order can be placed or its preview is on its way; never for a refused one. */
   get showConfirm(): boolean {
-    return !this.problem && (this.pending || this.sending || !!this.preview?.allowed);
+    return !this.problem && !this.unknown && (this.pending || this.sending || !!this.preview?.allowed);
   }
 
   get canConfirm(): boolean {
@@ -136,7 +142,15 @@ export class BrokerOrderComponent implements OnInit {
       this.limitText = value.trim();
     }
     this.said = '';
+    this.unknown = false;
     this.ask();
+  }
+
+  /** Escape closes the panel, but not while an order is on its way: its answer would have nowhere to arrive. */
+  escape(): void {
+    if (!this.sending) {
+      this.cancel.emit();
+    }
   }
 
   /** Asks whether the limits allow the order as it stands. Only the answer to the last question counts. */
@@ -163,13 +177,21 @@ export class BrokerOrderComponent implements OnInit {
       return;
     }
     this.sending = true;
+    this.sendingChange.emit(true);
     this.broker.place(token).subscribe(answer => {
       this.sending = false;
+      this.sendingChange.emit(false);
       if (answer.placed) {
         this.said = 'Sent to Alpaca.';
         this.done.emit(true);
+      } else if (answer.unknown) {
+        // Not a refusal: the order may be at Alpaca. Nothing is offered again by itself; the page looks at the account.
+        this.preview = undefined;
+        this.unknown = true;
+        this.said = 'The app does not know whether Alpaca took the order. Look at what is waiting before you order again.';
+        this.unsure.emit();
       } else {
-        this.ask();                                  // the token is used up, whatever the answer
+        this.ask();                                  // refused for certain, and the token is used up
         this.said = `Alpaca did not take the order: ${answer.reason ?? 'no reason given'}`;
       }
     });

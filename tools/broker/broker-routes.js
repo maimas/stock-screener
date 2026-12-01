@@ -19,7 +19,7 @@
 const {randomUUID} = require('node:crypto');
 const {send, receive} = require('../store/store-server');
 const {localDay} = require('../store/day');
-const {settingsFrom, settingsChangeFrom, orderFrom, checkOrder} = require('./rails');
+const {settingsFrom, settingsChangeFrom, orderFrom, checkOrder, orderIsOpen} = require('./rails');
 
 const SETTINGS = 'broker-settings';
 const LOG = 'broker-log';
@@ -46,7 +46,7 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
   };
   /** What is left of an order still waiting: its shares not yet filled. */
   const left = order => Math.max(0, order.qty - (order.filledQty ?? 0));
-  const waiting = async (broker, side) => (await broker.orders()).filter(o => o.status === 'open' && o.side === side);
+  const waiting = async (broker, side) => (await broker.orders()).filter(o => orderIsOpen(o) && o.side === side);
   /** The shares of a symbol that can still be sold: those held, less the sales of it still waiting. */
   const heldQty = async (broker, symbol) => {
     const held = (await broker.positions()).find(p => p.symbol === symbol)?.qty ?? 0;
@@ -54,7 +54,8 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
   };
   /** The account's cash that no waiting buy has a claim on: a buy above it is refused. */
   const cashFree = async broker => {
-    const promised = (await waiting(broker, 'buy')).reduce((sum, o) => sum + left(o) * o.limitPrice, 0);
+    // An order without a price limit (placed elsewhere) has no known claim: it must not turn the sum into no number.
+    const promised = (await waiting(broker, 'buy')).reduce((sum, o) => sum + (o.limitPrice > 0 ? left(o) * o.limitPrice : 0), 0);
     return (await broker.account()).cash - promised;
   };
   /** What the limits are held against for one order: the day's buys and free cash for a buy, the shares free for a sale. */
@@ -105,7 +106,13 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
     const check = checkOrder(order, s, await against(broker, order));
     if (!check.ok) return [409, {error: check.reasons.join(' '), reasons: check.reasons}];
     const result = await broker.place(order);
-    await note({mode: s.mode, order, dollars: check.dollars, placed: result.ok, ...(result.ok ? {id: result.order.id, status: result.order.status} : {reason: result.reason})});
+    // The order is at the broker (or refused) by now. A log that cannot be written must not turn that into "the
+    // broker is not answering": the page would offer the same order again.
+    try {
+      await note({mode: s.mode, order, dollars: check.dollars, placed: result.ok, ...(result.ok ? {id: result.order.id, status: result.order.status} : {reason: result.reason})});
+    } catch (error) {
+      log.warn(`[broker] the order was ${result.ok ? 'placed' : 'refused'} and could not be written to the log: ${error?.message}`);
+    }
     log.log(`[broker] ${s.mode}: ${order.side} ${order.qty} ${order.symbol} at ${order.limitPrice} ${result.ok ? 'placed' : 'refused'}`);
     return result.ok ? [201, {placed: true, order: result.order}] : [422, {placed: false, reason: result.reason}];
   };

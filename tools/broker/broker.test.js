@@ -4,7 +4,7 @@ const {test, beforeEach, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
 const {createStoreServer} = require('../store/store-server');
 const {createMemoryStorage} = require('../store/storage-memory');
-const {settingsFrom, orderFrom, checkOrder} = require('./rails');
+const {settingsFrom, orderFrom, checkOrder, orderIsOpen} = require('./rails');
 const {simBroker} = require('./sim-broker');
 const {alpacaBroker, PAPER} = require('./alpaca-broker');
 const {brokerRoutes} = require('./broker-routes');
@@ -168,6 +168,26 @@ test('a buy is refused above the cash less the buys still waiting, at the previe
   const more = await call('POST', '/broker/preview', {symbol: 'BBB', side: 'buy', qty: 3, limitPrice: 100});
   assert.equal(more.body.allowed, false);
   assert.match(more.body.reasons.join(), /\$200\.00 of cash not already set aside/);
+});
+
+test('an order that was placed is answered as placed even when the log cannot be written', async () => {
+  await call('PATCH', '/broker/settings', {enabled: true});
+  const preview = await call('POST', '/broker/preview', {symbol: 'AAA', side: 'buy', qty: 1, limitPrice: 10});
+  const merge = storage.merge;
+  storage.merge = async (key, ...rest) => { if (key === 'broker-log') throw new Error('down'); return merge.call(storage, key, ...rest); };
+  try {
+    const placed = await call('POST', '/broker/orders', {token: preview.body.token, confirm: true});
+    assert.deepEqual([placed.status, placed.body.placed], [201, true], 'saying "refused" here would invite a second order');
+  } finally {
+    storage.merge = merge;
+  }
+});
+
+test('the limits know which orders are still waiting', () => {
+  assert.equal(orderIsOpen({status: 'open'}), true);
+  assert.equal(orderIsOpen({status: 'pending_new'}), true);
+  assert.equal(orderIsOpen({status: 'held'}), true);
+  for (const done of ['filled', 'canceled', 'expired', 'rejected', 'replaced', 'done_for_day']) assert.equal(orderIsOpen({status: done}), false, done);
 });
 
 test('turning trading off makes a preview already given no good', async () => {

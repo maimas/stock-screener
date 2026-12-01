@@ -14,7 +14,7 @@
  */
 const {send, receive} = require('../store/store-server');
 const {settingsFrom} = require('./rails');
-const {COPY_KEY, copyOf, waitingOf, guardBook} = require('./broker-portfolio');
+const {ACCOUNT_ID, COPY_KEY, copyOf, waitingOf, guardBook} = require('./broker-portfolio');
 
 const BOOK = 'portfolios';
 const SETTINGS = 'broker-settings';
@@ -39,12 +39,13 @@ async function syncBroker({storage, broker, now = () => new Date()}) {
   } catch (error) {
     return without(error?.reason === 'not-configured' ? 'not-configured' : 'not-answering');
   }
-  const at = now();
-  const copy = copyOf({account, positions, orders, now: at});
+  const copy = copyOf({account, positions, orders, now: now()});
   await storage.write(COPY_KEY, copy);
   const stored = (await storage.read(BOOK)).value;
   if (isBook(stored)) {
-    await storage.write(BOOK, {...guardBook(stored, copy), savedAt: at.toISOString()});
+    // The book's own save time is left as it is: it says when the OWNER last changed something, and decides between
+    // the stored book and a browser's copy. Stamped here, a copy from Alpaca would beat a change kept only in a browser.
+    await storage.write(BOOK, guardBook(stored, copy));
   }
   return {synced: true, portfolio: copy, waiting: waitingOf(orders), settings};
 }
@@ -64,7 +65,17 @@ function brokerSyncRoutes({storage, broker, now = () => new Date(), log = consol
     if (route === `/store/${BOOK}` && req.method === 'PUT') {
       receive(req, res, async value => {
         try {
-          await storage.write(BOOK, guardBook(value, (await storage.read(COPY_KEY)).value));
+          const copy = (await storage.read(COPY_KEY)).value;
+          const lacksIt = !!copy && isBook(value) && !value.portfolios.some(p => p?.id === ACCOUNT_ID);
+          if (lacksIt && !(await broker.available())) {
+            // Without keys the portfolio can be let go: the book is stored as sent, and the copy is forgotten.
+            await storage.write(COPY_KEY, null);
+            await storage.write(BOOK, value);
+            return [200, {saved: true}];
+          }
+          const stored = lacksIt ? (await storage.read(BOOK)).value : undefined;
+          const before = isBook(stored) ? stored.portfolios.find(p => p?.id === ACCOUNT_ID) : undefined;
+          await storage.write(BOOK, guardBook(value, copy, before));
           return [200, {saved: true}];
         } catch (error) {
           log.error('[store] the database did not answer (write)', error?.message);

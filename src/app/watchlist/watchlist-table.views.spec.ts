@@ -79,20 +79,33 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect([view.brokerWaiting, view.brokerSettings, view.brokerStale] as unknown[]).toEqual([waiting, settings, false]);
     expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tabrow .name')).some(it => it.textContent!.trim().startsWith('Alpaca (practice)')))
       .withContext('a tab like the others').toBeTrue();
-    // Alpaca not answering: the last copy stays, and the page knows it is an older one.
+    // Alpaca not answering: the last copy stays, the page knows it is an older one, and what was waiting is still
+    // taken as waiting (the review of 2026-11-30: "none waiting" brought "Order…" back on a row with an order).
     sync.and.returnValue(of({synced: false, reason: 'not-answering', portfolio: copy, waiting: [], settings}));
     view.syncBroker();
-    expect([view.brokerStale, view.brokerWaiting] as unknown[]).toEqual([true, []]);
-    // No keys and no copy: nothing changes.
-    sync.and.returnValue(of({synced: false, reason: 'not-configured', waiting: []}));
-    const before = view.book;
-    view.syncBroker();
-    expect(view.book).toBe(before);
-    // The Alpaca portfolio shown: it cannot be renamed or removed from the page.
+    expect([view.brokerStale, view.brokerWaiting] as unknown[]).toEqual([true, waiting]);
+    // The Alpaca portfolio shown: it cannot be renamed or removed from the page while Alpaca's keys are set.
     view.selectPortfolio('alpaca-paper');
     view.renamePortfolio('Mine');
     view.removePortfolio();
     expect(view.book.portfolios.map(it => it.name)).toContain('Alpaca (practice)');
+    // An import of a file from before the account was there, and an Undo: the copy is put back into the page's book.
+    view.selectPortfolio(first[0]);
+    view.importBook(JSON.stringify({v: 2, active: 'p1', portfolios: [{v: 1, id: 'p1', name: 'From a file', positions: {}}]}));
+    expect(view.book.portfolios.map(it => it.id)).toEqual(['p1', 'alpaca-paper']);
+    expect(view.book.portfolios[1].cash).toBe(4400);
+    view.undoChange();
+    expect(view.book.portfolios.map(it => it.id)).toContain('alpaca-paper');
+    // The keys are gone (the server says so): now the owner can let the portfolio go, and it stays gone.
+    sync.and.returnValue(of({synced: false, reason: 'not-configured', portfolio: copy, waiting: []}));
+    view.syncBroker();
+    view.selectPortfolio('alpaca-paper');
+    view.renamePortfolio('Mine');
+    expect(view.book.portfolios.map(it => it.name)).withContext('still not renamed').toContain('Alpaca (practice)');
+    view.removePortfolio();
+    expect(view.book.portfolios.map(it => it.id)).not.toContain('alpaca-paper');
+    view.addPortfolio('Another');
+    expect(view.book.portfolios.map(it => it.id)).withContext('a later change does not bring it back').not.toContain('alpaca-paper');
     expect(sync).withContext('the page does not copy by itself in a test').toHaveBeenCalledTimes(3);
   });
 

@@ -78,6 +78,26 @@ test('copyOf lists this week\'s buys, a canceled unfilled buy left out, an older
   assert.equal('weekBuys' in copyOf({account: account(), positions: [], orders: [], now}), false);
 });
 
+// The review of 2026-11-30: Alpaca also reports pending_new, accepted_for_bidding, held, pending_cancel... An order
+// in such a state was invisible, so the stock was offered again right after "Confirm order".
+test('an order Alpaca has not finished with counts as waiting, whatever Alpaca calls its state', () => {
+  const pending = open('buy', 'BBB', 5, 100, '2026-11-20', {status: 'pending_new'});
+  const copy = copyOf({account: account(10000), positions: [], orders: [pending], now});
+  assert.equal(copy.cash, 9500);
+  assert.deepEqual(copy.weekBuys, [{symbol: 'BBB', dollars: 500, day: '2026-11-20'}]);
+  assert.equal(waitingOf([pending]).length, 1);
+  for (const done of ['filled', 'canceled', 'expired', 'rejected', 'replaced', 'done_for_day']) {
+    assert.equal(waitingOf([{...pending, status: done}]).length, 0, done);
+  }
+});
+
+test('an open order without a price limit takes nothing from the cash and does not break it', () => {
+  const market = open('buy', 'BBB', 5, undefined, '2026-11-20');
+  const copy = copyOf({account: account(1000), positions: [], orders: [market], now});
+  assert.equal(copy.cash, 1000);
+  assert.equal('weekBuys' in copy, false);
+});
+
 test('waitingOf gives the open orders, the newest first', () => {
   const orders = [open('buy', 'AAA', 2, 300, '2026-11-19'), order('buy', 'BBB', 3, 100, '2026-11-18'), open('sell', 'CCC', 1, 40, '2026-11-20')];
   assert.deepEqual(waitingOf(orders).map(o => [o.symbol, o.side, o.qty, o.limitPrice, o.filledQty]), [['CCC', 'sell', 1, 40, 0], ['AAA', 'buy', 2, 300, 0]]);
@@ -112,6 +132,12 @@ test('guardBook adds the copy to a book that lacks it, and takes it out of other
   assert.equal('countWith' in guarded.portfolios[1], false);
   assert.deepEqual(guarded.portfolios[2], copy());
   assert.deepEqual(sent.portfolios[0].countWith, ['alpaca-paper', 'p3'], 'the book given is not changed');
+});
+
+test('guardBook keeps the settings the stored book has for the portfolio when the page\'s book lacks it', () => {
+  const sent = book([{v: 1, id: 'p1', name: 'Brokerage', positions: {}}]);
+  const before = {...copy(), cash: 1, lossBudgetPercent: 6, reservePercent: 10};
+  assert.deepEqual(guardBook(sent, copy(), before).portfolios[1], {...copy(), lossBudgetPercent: 6, reservePercent: 10});
 });
 
 test('guardBook leaves a book alone without a copy, or when it is not a book', () => {

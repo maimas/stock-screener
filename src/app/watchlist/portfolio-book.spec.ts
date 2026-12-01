@@ -26,6 +26,9 @@ describe('a portfolio kept by the broker', () => {
     expect(parseBook(text({name: 'another', syncedAt: kept.syncedAt}))!.portfolios[1].broker).toBeUndefined();
     expect(parseBook(text({name: 'alpaca-paper', syncedAt: 'yesterday'}))!.portfolios[1].broker).toBeUndefined();
     expect(parseBook(text('alpaca-paper'))!.portfolios[1].broker).toBeUndefined();
+    // Only the portfolio with Alpaca's id can be the broker's: a file cannot make another one read-only.
+    const other = JSON.stringify({v: 2, active: 'p1', portfolios: [{...others()[0], broker: kept}]});
+    expect(parseBook(other)!.portfolios[0].broker).toBeUndefined();
     expect(BROKER_ACCOUNT).toBe('alpaca-paper');
   });
 

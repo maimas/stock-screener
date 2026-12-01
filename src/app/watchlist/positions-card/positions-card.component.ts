@@ -452,6 +452,8 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   @Input() brokerSettings?: BrokerSettings;
   /** The broker did not answer the last time it was asked: what is shown is its last copy. */
   @Input() brokerStale = false;
+  /** The broker's keys are not set any more: its portfolio is only its last copy, and can be deleted. */
+  @Input() brokerOff = false;
   @Output() brokerChange = new EventEmitter<Partial<BrokerSettings>>();
   @Output() countWithChange = new EventEmitter<string[]>();
   @Output() moveBudget = new EventEmitter<number>();

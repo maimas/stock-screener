@@ -86,7 +86,18 @@ describe('BrokerService', () => {
     expect(answer).toEqual({placed: false, reason: 'The preview is no longer good: preview the order again.'});
     service.place('t4').subscribe(it => answer = it);
     http.expectOne('/broker/orders').flush('down', {status: 500, statusText: 'Server Error'});
-    expect(answer).toEqual({placed: false, reason: 'The app could not reach Alpaca.'});
+    expect(answer).withContext('no answer: whether Alpaca took the order is not known').toEqual({placed: false, reason: 'The app could not reach Alpaca.', unknown: true});
+  });
+
+  // The review of 2026-11-30: with the broker still set to the in-app simulator, the page would have said "Sent to Alpaca".
+  it('preview refuses an order the server would send to the simulator, not to Alpaca', () => {
+    let answer: Preview | undefined;
+    const draft = {symbol: 'AAA', side: 'buy' as const, qty: 2, limitPrice: 300};
+    service.preview(draft).subscribe(it => answer = it);
+    http.expectOne('/broker/preview').flush({order: draft, dollars: 600, allowed: true, token: 't1', mode: 'sim'});
+    expect(answer!.allowed).toBeFalse();
+    expect(answer!.token).toBeUndefined();
+    expect(answer!.reasons[0]).toContain('simulator');
   });
 
   it('cancel and a change of the settings answer without failing', () => {

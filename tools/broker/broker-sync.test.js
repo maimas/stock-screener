@@ -35,7 +35,9 @@ test('sync writes the copy into the stored book and keeps the other portfolios a
   assert.deepEqual(book.portfolios.map(p => p.id), ['p1', 'p3', 'alpaca-paper']);
   assert.deepEqual(book.portfolios[1], others()[1]);
   assert.equal('countWith' in book.portfolios[0], false, 'no other portfolio counts the practice account');
-  assert.deepEqual([book.active, book.savedAt], ['p1', now().toISOString()]);
+  // The save time stays the page's: a copy from Alpaca must not make the stored book "newer" than a change the
+  // owner made while the store was not answering, which is kept in the browser only (the review of 2026-11-30).
+  assert.deepEqual([book.active, book.savedAt], ['p1', '2026-11-19T00:00:00.000Z']);
   assert.deepEqual((await storage.read('broker-portfolio')).value, answer.portfolio);
 });
 
@@ -105,6 +107,41 @@ test('a PUT of the book that changes Alpaca\'s cash, drops its holdings or remov
     assert.deepEqual([alpaca.cash, alpaca.positions.AAA.shares], [4400, 4]);
     assert.equal('countWith' in (await stored(storage)).portfolios[0], false);
     assert.equal((await stored(storage)).portfolios[0].cash, 100, 'the other portfolios are stored as sent');
+  } finally {
+    await close();
+  }
+});
+
+test('a PUT without the portfolio keeps the settings the owner made on it', async () => {
+  const storage = createMemoryStorage();
+  await storage.write('portfolios', bookOf(others()));
+  const {call, close} = await served(storage);
+  try {
+    await call('POST', '/broker/sync');
+    const withLimit = (await stored(storage)).portfolios.map(p => p.id === 'alpaca-paper' ? {...p, lossBudgetPercent: 6} : p);
+    await call('PUT', '/store/portfolios', bookOf(withLimit));
+    await call('PUT', '/store/portfolios', bookOf(others()));          // an older tab, or an imported file
+    assert.deepEqual([alpacaIn(await stored(storage)).lossBudgetPercent, alpacaIn(await stored(storage)).cash], [6, 4400]);
+  } finally {
+    await close();
+  }
+});
+
+// The spec: it cannot be removed from the page "while the keys are set". Without keys the owner can let it go.
+test('without keys, a PUT without the portfolio removes it and forgets the copy', async () => {
+  const storage = createMemoryStorage();
+  await storage.write('portfolios', bookOf(others()));
+  let keys = true;
+  const {call, close} = await served(storage, fake({available: async () => keys}));
+  try {
+    await call('POST', '/broker/sync');
+    keys = false;
+    const kept = bookOf((await stored(storage)).portfolios);
+    await call('PUT', '/store/portfolios', kept);                      // a save that still has it: it stays, as copied
+    assert.equal(alpacaIn(await stored(storage)).cash, 4400);
+    await call('PUT', '/store/portfolios', bookOf(others().map(({countWith, ...p}) => p)));
+    assert.equal(alpacaIn(await stored(storage)), undefined);
+    assert.equal((await storage.read('broker-portfolio')).value ?? null, null);
   } finally {
     await close();
   }

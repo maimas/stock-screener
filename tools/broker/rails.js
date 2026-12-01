@@ -27,6 +27,14 @@ const DEFAULT_SETTINGS = Object.freeze({
 
 const isMoney = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
 
+/**
+ * The states in which a broker is done with an order. In every other one the order can still fill, so it is waiting:
+ * Alpaca also reports pending_new, accepted_for_bidding, held, pending_cancel, pending_replace and more, and an order
+ * read as "not waiting" in one of them would be offered again and its cash counted as free.
+ */
+const DONE = new Set(['filled', 'canceled', 'expired', 'rejected', 'replaced', 'done_for_day']);
+const orderIsOpen = order => !!order && !DONE.has(order.status);
+
 /** The settings kept, with what is missing or not acceptable replaced by the defaults. */
 function settingsFrom(kept) {
   const s = kept && typeof kept === 'object' ? kept : {};
@@ -110,4 +118,4 @@ function checkOrder(order, settings, {spentToday = 0, heldQty = 0, cashFree} = {
   return reasons.length ? {ok: false, reasons, dollars} : {ok: true, dollars};
 }
 
-module.exports = {DEFAULT_SETTINGS, settingsFrom, settingsChangeFrom, orderFrom, checkOrder};
+module.exports = {DEFAULT_SETTINGS, settingsFrom, settingsChangeFrom, orderFrom, checkOrder, orderIsOpen};

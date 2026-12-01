@@ -23,9 +23,10 @@
   <div class="manage">
     <ng-container *ngIf="naming === 'none'">
       <button type="button" class="link-button" data-opens="new" (click)="startNaming('new')">New portfolio</button>
-      <!-- Not for the portfolio a broker keeps: the server puts it back under its own name, whatever the page does. -->
-      <ng-container *ngIf="!kept">
-        <button type="button" class="link-button" data-opens="rename" (click)="startNaming('rename')">Rename</button>
+      <!-- Not for the portfolio a broker keeps: the server puts it back under its own name, whatever the page does.
+           Once the broker's keys are gone it can be deleted (never renamed): the owner can let it go. -->
+      <ng-container *ngIf="!kept || brokerOff">
+        <button type="button" class="link-button" data-opens="rename" *ngIf="!kept" (click)="startNaming('rename')">Rename</button>
         <button type="button" class="link-button danger" data-opens="delete" [attr.aria-label]="'Delete the portfolio ' + activeName"
                 (click)="naming = 'delete'">Delete</button>
       </ng-container>

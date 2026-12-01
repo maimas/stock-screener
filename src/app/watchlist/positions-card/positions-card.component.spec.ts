@@ -1803,7 +1803,7 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
     <app-positions-card [part]="part" [asksAi]="asksAi" [stocks]="stocks" [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="plan" [toDo]="{}"
                         [savedIn]="savedIn" [notice]="notice" [others]="others" [countWith]="countWith"
                         [moveBudgetPercent]="budget" [ask]="ask" [todoOf]="todoOf" (countWithChange)="counted.push($event)"
-                        [brokerSettings]="brokerSettings" [brokerStale]="brokerStale" (brokerChange)="brokerChanges.push($event)"
+                        [brokerSettings]="brokerSettings" [brokerStale]="brokerStale" [brokerOff]="brokerOff" (brokerChange)="brokerChanges.push($event)"
                         (moveBudget)="budgets.push($event)" (askAi)="asks = asks + 1"><h2 strip-lead class="lead">To do</h2><p class="line">A line of the plan.</p><div
                         strip-body class="body">The head</div></app-positions-card>`,
 })
@@ -1812,6 +1812,7 @@ class PageWithAPart {
   todoOf: Record<string, { kinds: string[], says: string }> = {};
   brokerSettings?: BrokerSettings;
   brokerStale = false;
+  brokerOff = false;
   brokerChanges: Partial<BrokerSettings>[] = [];
   asksAi = false;
   stocks = new Map<string, Stock>();
@@ -2037,6 +2038,14 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     expect((el.querySelector('input[name="cash"]') as HTMLInputElement).disabled).toBeTrue();
     expect((el.querySelector('input[name="limit"]') as HTMLInputElement).disabled).withContext('its own limit stays the owner\'s').toBeFalse();
     expect(el.querySelector('.kept-note')!.textContent!.trim()).toBe('Alpaca keeps this account\'s record. Place orders with "Order…" in the table.');
+  });
+
+  it('without Alpaca\'s keys the Alpaca portfolio can be deleted, still not renamed', () => {
+    const {el} = placed(page => {
+      alpaca(page);
+      page.brokerOff = true;
+    });
+    expect(Array.from(el.querySelectorAll('.manage .link-button')).map(it => it.textContent?.trim())).toEqual(['New portfolio', 'Delete', 'Export', 'Import']);
   });
 
   it('another portfolio\'s Also count does not list the Alpaca portfolio', () => {

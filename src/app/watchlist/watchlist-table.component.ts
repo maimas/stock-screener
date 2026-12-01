@@ -529,6 +529,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   brokerSettings?: BrokerSettings;
   /** Alpaca did not answer the last time: the portfolio shown is its last copy. */
   brokerStale = false;
+  /** Alpaca's keys are not set (the server said so): its portfolio is a last copy the owner may delete. */
+  brokerOff = false;
+  /** The last copy the server gave: put back into every book the page makes (an Undo, an import, any change). */
+  private brokerCopy?: NamedPortfolio;
   private readonly askedItself = new Set<string>();
   private readonly busyLooks = new Map<string, number>();
   private askTimer?: ReturnType<typeof setTimeout>;
@@ -1574,12 +1578,18 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    */
   syncBroker(): void {
     this.broker.sync().subscribe(answer => {
-      this.brokerWaiting = answer.waiting;
+      // What is waiting is known only when Alpaca answered: "none" from a try that failed would bring "Order…" back
+      // on a row whose order is still there.
+      if (answer.synced) {
+        this.brokerWaiting = answer.waiting;
+      }
+      this.brokerOff = !answer.synced && answer.reason === 'not-configured';
       if (answer.settings) {
         this.brokerSettings = answer.settings;
       }
       if (answer.portfolio) {
         this.brokerStale = !answer.synced;
+        this.brokerCopy = answer.portfolio;
         this.book = withBrokerCopy(this.book, answer.portfolio);
         saveBook(this.book);
         this.showBook();
@@ -1626,7 +1636,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** Removes the portfolio being shown, with a way back: it may hold positions typed in by hand. */
   removePortfolio(): void {
     if (isKeptByBroker(activeOf(this.book))) {
-      return;                                       // nor can it be removed from the page: the server would put it back
+      if (!this.brokerOff) {
+        return;                                     // not while its keys are set: the server would put it back
+      }
+      this.brokerCopy = undefined;                  // the keys are gone: the owner lets it go, and it stays gone
     }
     const name = activeOf(this.book).name;
     this.updateBook(removePortfolio(this.book, this.book.active), {text: `Removed the portfolio "${name}".`, undo: this.book});
@@ -1662,7 +1675,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   /** Applies a change to the book and saves it: to this browser at once, and to the database. */
   private updateBook(book: PortfolioBook, notice?: BookNotice): void {
-    this.book = stamped(book, new Date());
+    // Whatever book this is (an Undo's, an imported file's, one made before the last copy), the broker's portfolio in
+    // it is the last copy: the server stores it so, and the page must not show an older one meanwhile.
+    this.book = stamped(this.brokerCopy ? withBrokerCopy(book, this.brokerCopy) : book, new Date());
     saveBook(this.book);
     this.notice = notice;
     this.showBook();

@@ -14,7 +14,11 @@ export type BrokerSettings = { enabled: boolean, mode: string, maxOrderDollars: 
 export type SyncAnswer = { synced: boolean, reason?: string, portfolio?: NamedPortfolio, waiting: Waiting[], settings?: BrokerSettings };
 /** Whether the limits allow an order, with the token that places it when they do. */
 export type Preview = { allowed: boolean, dollars: number, reasons: string[], token?: string };
-export type Placed = { placed: boolean, reason?: string };
+/**
+ * `unknown`: no answer came (the server or Alpaca did not answer in time), so whether Alpaca took the order is NOT
+ * known. That is not a refusal: the order may be there, and offering it again would place a second one.
+ */
+export type Placed = { placed: boolean, reason?: string, unknown?: boolean };
 
 /**
  * Whether the page asks for a copy of the account by itself (when it starts, when it comes back into view, when the
@@ -24,6 +28,9 @@ export const AUTO_SYNC = new InjectionToken<boolean>('copy the account from Alpa
 
 export const NOT_REACHED = 'The app could not reach Alpaca.';
 export const NO_KEYS = 'Alpaca\'s keys are not set for this app.';
+export const TO_SIMULATOR = 'Orders are set to go to the in-app simulator, not to Alpaca: turn "Trading" off and on again in "Settings".';
+/** The answers of the server that say for certain that no order was placed. */
+const REFUSED = [400, 409, 422];
 
 /**
  * The owner's practice account at Alpaca, through the app's own server (tools/broker): the copy of the account, and an
@@ -52,11 +59,18 @@ export class BrokerService {
   /** What the order would cost and whether the owner's limits allow it. Places nothing. */
   preview(draft: OrderDraft): Observable<Preview> {
     return this.http.post<any>('/broker/preview', draft).pipe(
-      map((body): Preview => ({
-        allowed: body?.allowed === true, dollars: typeof body?.dollars === 'number' ? body.dollars : 0,
-        reasons: Array.isArray(body?.reasons) ? body.reasons.filter((it: unknown): it is string => typeof it === 'string') : [],
-        ...(body?.allowed === true && typeof body?.token === 'string' ? {token: body.token} : {}),
-      })),
+      map((body): Preview => {
+        const dollars = typeof body?.dollars === 'number' ? body.dollars : 0;
+        // The page says "at Alpaca": an order the server would send to the simulator is not offered.
+        if (body?.allowed === true && typeof body?.mode === 'string' && body.mode !== BROKER_ACCOUNT) {
+          return {allowed: false, dollars, reasons: [TO_SIMULATOR]};
+        }
+        return {
+          allowed: body?.allowed === true, dollars,
+          reasons: Array.isArray(body?.reasons) ? body.reasons.filter((it: unknown): it is string => typeof it === 'string') : [],
+          ...(body?.allowed === true && typeof body?.token === 'string' ? {token: body.token} : {}),
+        };
+      }),
       catchError((error: HttpErrorResponse) => of<Preview>({
         allowed: false, dollars: 0, reasons: [error?.error?.reason === 'not-configured' ? NO_KEYS : NOT_REACHED],
       })),
@@ -67,7 +81,9 @@ export class BrokerService {
   place(token: string): Observable<Placed> {
     return this.http.post<any>('/broker/orders', {token, confirm: true}).pipe(
       map((body): Placed => body?.placed === true ? {placed: true} : {placed: false, reason: reasonOf(body)}),
-      catchError((error: HttpErrorResponse) => of<Placed>({placed: false, reason: reasonOf(error?.error)})),
+      catchError((error: HttpErrorResponse) => of<Placed>({
+        placed: false, reason: reasonOf(error?.error), ...(REFUSED.includes(error?.status) ? {} : {unknown: true}),
+      })),
     );
   }
 

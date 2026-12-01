@@ -149,6 +149,54 @@ describe('BrokerOrderComponent: an order at Alpaca, prepared for the owner\'s co
     expect(say('.limits')).toBe('Enter a whole number of shares above 0.');
   });
 
+  // The review of 2026-11-30. Nothing is placed without the click on "Confirm order": not by Enter in a field (the
+  // browser sends a form on Enter), not by a key held down when "Order…" was pressed with the keyboard.
+  it('Enter in a field, or the form being sent, places nothing', () => {
+    panel();
+    answer(allowed);
+    for (const name of ['shares', 'limit']) {
+      const enter = new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true});
+      field(name).dispatchEvent(enter);
+      expect(enter.defaultPrevented).withContext(name).toBeTrue();
+    }
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', {cancelable: true}));
+    expect(placed).toEqual([]);
+    expect(confirm()!.getAttribute('type')).toBe('button');
+  });
+
+  it('an order whose outcome is not known is not called refused: no Confirm, no new preview, and the page is asked to look', () => {
+    panel();
+    let unsure = 0;
+    fixture.componentInstance.unsure.subscribe(() => unsure++);
+    answer(allowed);
+    confirm()!.click();
+    placed[0].answer.next({placed: false, reason: 'The app could not reach Alpaca.', unknown: true});
+    fixture.detectChanges();
+    expect(say('.said')).toBe('The app does not know whether Alpaca took the order. Look at what is waiting before you order again.');
+    expect(previews.length).withContext('Confirm is not armed again by itself').toBe(1);
+    expect(confirm()).toBeNull();
+    expect([unsure, done]).toEqual([1, []]);
+    type('shares', '1');
+    expect(previews.length).withContext('a change by the owner asks again').toBe(2);
+  });
+
+  it('while the order is being sent the panel cannot be closed', () => {
+    panel();
+    const sending: boolean[] = [];
+    let canceled = 0;
+    fixture.componentInstance.sendingChange.subscribe(it => sending.push(it));
+    fixture.componentInstance.cancel.subscribe(() => canceled++);
+    answer(allowed);
+    confirm()!.click();
+    fixture.detectChanges();
+    const cancel = Array.from(el.querySelectorAll('button')).find(it => it.textContent?.trim() === 'Cancel') as HTMLButtonElement;
+    expect(cancel.disabled).toBeTrue();
+    el.querySelector('form')!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    expect(canceled).toBe(0);
+    placed[0].answer.next({placed: true});
+    expect(sending).toEqual([true, false]);
+  });
+
   it('Cancel and Escape close the panel without an order', () => {
     panel();
     let canceled = 0;
