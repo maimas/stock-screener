@@ -36,6 +36,21 @@ test('the limits for one order, for a day, the allowed symbols and selling what 
   assert.equal(checkOrder(sell, on, {heldQty: 3}).ok, true);
 });
 
+// The owner, 2026-11-30: the two limits are on what is spent, so on buys only.
+test('a sale is not held to the per-order or per-day limits and does not count toward the day', () => {
+  const s = settingsFrom({enabled: true, maxOrderDollars: 1000, maxDayDollars: 1500});
+  assert.equal(checkOrder({symbol: 'ABC', side: 'sell', qty: 30, limitPrice: 100}, s, {spentToday: 1500, heldQty: 30}).ok, true);
+});
+
+test('a buy above the cash not promised to waiting orders is refused', () => {
+  const s = settingsFrom({enabled: true, maxOrderDollars: 5000, maxDayDollars: 5000});
+  const r = checkOrder({symbol: 'ABC', side: 'buy', qty: 3, limitPrice: 100}, s, {cashFree: 250});
+  assert.equal(r.ok, false);
+  assert.match(r.reasons.join(), /cash/);
+  assert.equal(checkOrder({symbol: 'ABC', side: 'buy', qty: 2, limitPrice: 100}, s, {cashFree: 250}).ok, true);
+  assert.equal(checkOrder({symbol: 'ABC', side: 'buy', qty: 3, limitPrice: 100}, s).ok, true, 'not checked when the cash is not given');
+});
+
 test('the simulator fills a limit order only when the price reaches it', async () => {
   const sim = simBroker({storage: createMemoryStorage(), id: () => 'o1'});
   await sim.prices({AAA: 105});
@@ -117,6 +132,42 @@ test('an order is placed only after a preview and a confirmation, and only once'
   assert.equal(state.body.spentToday, 100);
   const kept = (await storage.read('broker-log')).value.days;
   assert.equal(Object.values(kept)[0][0].placed, true);
+});
+
+const placeIt = async order => {
+  const preview = await call('POST', '/broker/preview', order);
+  return preview.body.allowed ? call('POST', '/broker/orders', {token: preview.body.token, confirm: true}) : preview;
+};
+
+test('the day total counts placed buys only', async () => {
+  await call('PATCH', '/broker/settings', {enabled: true, maxOrderDollars: 1000, maxDayDollars: 1000});
+  assert.equal((await placeIt({symbol: 'AAA', side: 'buy', qty: 1, limitPrice: 100})).status, 201);
+  await call('POST', '/broker/prices', {prices: {AAA: 100}});       // the buy fills: one share is held
+  assert.equal((await placeIt({symbol: 'AAA', side: 'sell', qty: 1, limitPrice: 100})).status, 201);
+  assert.equal((await call('GET', '/broker')).body.spentToday, 100);
+  const next = await call('POST', '/broker/preview', {symbol: 'BBB', side: 'buy', qty: 9, limitPrice: 100});
+  assert.equal(next.body.allowed, true, 'the sale of $100 is not part of the day: $100 + $900 is within $1,000');
+});
+
+test('a sale counts the sells still waiting', async () => {
+  await call('PATCH', '/broker/settings', {enabled: true});
+  await placeIt({symbol: 'AAA', side: 'buy', qty: 10, limitPrice: 10});
+  await call('POST', '/broker/prices', {prices: {AAA: 10}});        // ten shares held
+  assert.equal((await placeIt({symbol: 'AAA', side: 'sell', qty: 8, limitPrice: 20})).status, 201);   // waits: the price is under 20
+  const more = await call('POST', '/broker/preview', {symbol: 'AAA', side: 'sell', qty: 5, limitPrice: 20});
+  assert.equal(more.body.allowed, false);
+  assert.match(more.body.reasons.join(), /can't sell/);
+  assert.equal((await call('POST', '/broker/preview', {symbol: 'AAA', side: 'sell', qty: 2, limitPrice: 20})).body.allowed, true);
+});
+
+test('a buy is refused above the cash less the buys still waiting, at the preview', async () => {
+  await call('PATCH', '/broker/settings', {enabled: true, maxOrderDollars: 100000, maxDayDollars: 1000000});
+  await call('POST', '/broker/sim/reset', {cash: 1000});
+  await call('POST', '/broker/prices', {prices: {AAA: 120}});
+  assert.equal((await placeIt({symbol: 'AAA', side: 'buy', qty: 8, limitPrice: 100})).status, 201);    // waits: $800 set aside
+  const more = await call('POST', '/broker/preview', {symbol: 'BBB', side: 'buy', qty: 3, limitPrice: 100});
+  assert.equal(more.body.allowed, false);
+  assert.match(more.body.reasons.join(), /\$200\.00 of cash not already set aside/);
 });
 
 test('turning trading off makes a preview already given no good', async () => {

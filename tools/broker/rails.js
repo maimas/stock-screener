@@ -5,9 +5,11 @@
  *
  *  - trading is off until the owner turns it on, and the switch turns it off again at once;
  *  - limit orders only, whole shares, good for the day;
- *  - no single order above `maxOrderDollars`, no more than `maxDayDollars` of orders in one day;
+ *  - no single buy above `maxOrderDollars`, no more than `maxDayDollars` of buys in one day (the owner, 2026-11-30:
+ *    the limits are on what is spent; a sale spends nothing and does not count toward the day);
+ *  - no buy above the account's cash that is not already set aside for buys still waiting;
  *  - when `allowedSymbols` is not empty, only those symbols;
- *  - never sell more shares than are held (no short selling).
+ *  - never sell more shares than are held, less the sales still waiting (no short selling).
  *
  * An order is only ever placed by the owner pressing Confirm in the page: nothing here places one on its own.
  */
@@ -80,21 +82,27 @@ function orderFrom(body) {
 
 /**
  * Whether the owner's limits allow the order: {ok: true} or {ok: false, reasons: [...]}.
- * @param spentToday  dollars of orders already placed today
- * @param heldQty     shares of the symbol held now
+ * @param spentToday  dollars of buys already placed today
+ * @param heldQty     shares of the symbol held now, less the sales of it still waiting
+ * @param cashFree    the account's cash less the buys still waiting; not checked when not given
  */
-function checkOrder(order, settings, {spentToday = 0, heldQty = 0} = {}) {
+function checkOrder(order, settings, {spentToday = 0, heldQty = 0, cashFree} = {}) {
   const reasons = [];
   const dollars = order.qty * order.limitPrice;
   if (!settings.enabled) reasons.push('Trading is turned off.');
   if (settings.allowedSymbols.length && !settings.allowedSymbols.includes(order.symbol)) {
     reasons.push(`${order.symbol} is not on your list of allowed symbols.`);
   }
-  if (dollars > settings.maxOrderDollars) {
-    reasons.push(`The order is $${dollars.toFixed(2)}, above your limit of $${settings.maxOrderDollars} for one order.`);
-  }
-  if (spentToday + dollars > settings.maxDayDollars) {
-    reasons.push(`With $${spentToday.toFixed(2)} already today it would pass your limit of $${settings.maxDayDollars} a day.`);
+  if (order.side === 'buy') {
+    if (dollars > settings.maxOrderDollars) {
+      reasons.push(`The order is $${dollars.toFixed(2)}, above your limit of $${settings.maxOrderDollars} for one order.`);
+    }
+    if (spentToday + dollars > settings.maxDayDollars) {
+      reasons.push(`With $${spentToday.toFixed(2)} already today it would pass your limit of $${settings.maxDayDollars} a day.`);
+    }
+    if (typeof cashFree === 'number' && dollars > cashFree + 1e-9) {
+      reasons.push(`The order is $${dollars.toFixed(2)}, more than the $${Math.max(0, cashFree).toFixed(2)} of cash not already set aside for waiting orders.`);
+    }
   }
   if (order.side === 'sell' && order.qty > heldQty) {
     reasons.push(`You hold ${heldQty} shares of ${order.symbol}: you can't sell ${order.qty}.`);

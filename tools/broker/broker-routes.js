@@ -38,12 +38,29 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
     const day = (await storage.read(LOG)).value?.days?.[localDay(now())];
     return Array.isArray(day) ? day : [];
   };
-  const spentToday = async () => (await today()).filter(e => e.placed).reduce((sum, e) => sum + e.dollars, 0);
+  // The day's total is what was spent: placed buys. A sale spends nothing (the owner, 2026-11-30).
+  const spentToday = async () => (await today()).filter(e => e.placed && e.order?.side === 'buy').reduce((sum, e) => sum + e.dollars, 0);
   const note = async entry => {
     const day = localDay(now());
     await storage.merge(LOG, {days: {[day]: [...(await today()), {at: now().toISOString(), ...entry}]}});
   };
-  const heldQty = async (broker, symbol) => (await broker.positions()).find(p => p.symbol === symbol)?.qty ?? 0;
+  /** What is left of an order still waiting: its shares not yet filled. */
+  const left = order => Math.max(0, order.qty - (order.filledQty ?? 0));
+  const waiting = async (broker, side) => (await broker.orders()).filter(o => o.status === 'open' && o.side === side);
+  /** The shares of a symbol that can still be sold: those held, less the sales of it still waiting. */
+  const heldQty = async (broker, symbol) => {
+    const held = (await broker.positions()).find(p => p.symbol === symbol)?.qty ?? 0;
+    return held - (await waiting(broker, 'sell')).filter(o => o.symbol === symbol).reduce((sum, o) => sum + left(o), 0);
+  };
+  /** The account's cash that no waiting buy has a claim on: a buy above it is refused. */
+  const cashFree = async broker => {
+    const promised = (await waiting(broker, 'buy')).reduce((sum, o) => sum + left(o) * o.limitPrice, 0);
+    return (await broker.account()).cash - promised;
+  };
+  /** What the limits are held against for one order: the day's buys and free cash for a buy, the shares free for a sale. */
+  const against = async (broker, order) => order.side === 'buy'
+    ? {spentToday: await spentToday(), cashFree: await cashFree(broker)}
+    : {spentToday: await spentToday(), heldQty: await heldQty(broker, order.symbol)};
 
   const status = async () => {
     const s = await settings();
@@ -67,7 +84,7 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
     const broker = brokers[s.mode];
     if (!(await broker.available())) return [503, {reason: 'not-configured'}];
     const {order} = shaped;
-    const check = checkOrder(order, s, {spentToday: await spentToday(), heldQty: order.side === 'sell' ? await heldQty(broker, order.symbol) : 0});
+    const check = checkOrder(order, s, await against(broker, order));
     if (!check.ok) return [200, {order, dollars: check.dollars, allowed: false, reasons: check.reasons, mode: s.mode}];
     const t = token();
     for (const [key, p] of previews) if (p.until < now().getTime()) previews.delete(key);
@@ -84,8 +101,8 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
     if (s.mode !== found.mode) return [409, {error: 'The broker changed since the preview: preview the order again.'}];
     const broker = brokers[s.mode];
     const {order} = found;
-    // Checked again: the switch or the day's total may have changed since the preview.
-    const check = checkOrder(order, s, {spentToday: await spentToday(), heldQty: order.side === 'sell' ? await heldQty(broker, order.symbol) : 0});
+    // Checked again: the switch, the day's total, the free cash or the shares free may have changed since the preview.
+    const check = checkOrder(order, s, await against(broker, order));
     if (!check.ok) return [409, {error: check.reasons.join(' '), reasons: check.reasons}];
     const result = await broker.place(order);
     await note({mode: s.mode, order, dollars: check.dollars, placed: result.ok, ...(result.ok ? {id: result.order.id, status: result.order.status} : {reason: result.reason})});
