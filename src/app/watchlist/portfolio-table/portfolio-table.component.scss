@@ -661,6 +661,13 @@ tr.srow:hover .amount-field,
 }
 
 // The ring of the keyboard's place hugs the field: drawn outside it, it lay over the dollar sign before the figure.
+// A row of the portfolio a broker keeps: an order of its stock still waiting there, in place of the button.
+.act .waiting {
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
 .amount-field:focus-visible {
   outline-offset: -1px;
 }

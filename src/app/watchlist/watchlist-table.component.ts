@@ -1587,6 +1587,22 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
+  /**
+   * For the table: the broker's portfolio and the orders waiting there, while that portfolio is among the saved ones.
+   * The same object until a copy brings other orders, so the table is not worked out again on every look.
+   */
+  get brokerOfTable(): { account: string, waiting: Waiting[] } | undefined {
+    if (!this.book.portfolios.some(it => it.id === BROKER_ACCOUNT && isKeptByBroker(it))) {
+      return undefined;
+    }
+    if (this.tableBroker?.waiting !== this.brokerWaiting) {
+      this.tableBroker = {account: BROKER_ACCOUNT, waiting: this.brokerWaiting};
+    }
+    return this.tableBroker;
+  }
+
+  private tableBroker?: { account: string, waiting: Waiting[] };
+
   /** The switch or a limit for orders at Alpaca was changed in the bar: the server keeps it and answers what is in force. */
   changeBrokerSettings(change: Partial<BrokerSettings>): void {
     this.broker.changeSettings(change).subscribe(kept => {

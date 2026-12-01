@@ -15,6 +15,7 @@ import type {Tag} from '../buy-plan/mix-model';
 import type {LineRow, MoveView} from '../buy-move/move-view';
 import type {MoveNote} from '../buy-move/plan-meets-move';
 import {caseOf, StockCase} from '../case-against';
+import type {Waiting} from '../broker/broker.service';
 import {cellOf, pickIn, ViewsState} from '../claude-view';
 import {money, signedPercent, signedWholeMoney} from '../format';
 import {asks, HoldingPlan} from '../plan';
@@ -120,6 +121,15 @@ export type TableRow = {
   plan: PlanSaid
   /** The dollars in use for a stock to add. */
   amount?: number
+  /** The row is in the portfolio a broker keeps: nothing in it is recorded by hand. */
+  kept?: boolean
+  /**
+   * What the row asks for at the broker: a buy of the amount in use for a stock to add, a sale of what the plan frees
+   * for a stock it says to sell down (with the shares held, which a sale can never pass). No other row has one.
+   */
+  order?: { side: 'buy' | 'sell', dollars: number, held?: number }
+  /** The newest order for the row's stock that is still waiting at the broker: shown in the button's place. */
+  waiting?: Waiting
   ai?: AiSaid
   weighed: string
   weighedTip: string
@@ -221,6 +231,8 @@ export type TableSources = {
   today: string
   /** The S&P 500 now, for the market since a stock was marked. */
   indexNow?: number
+  /** The portfolio a broker keeps (the practice account at Alpaca), by its id, with the orders still waiting there. */
+  broker?: { account: string, waiting: Waiting[] }
 };
 
 export const DASH = '—';
@@ -393,6 +405,7 @@ export function tableOf(s: TableSources): TableView {
 
     return {
       key: `held:${s.shown.id}:${row.symbol}`, part: 'held', account: s.shown.id, symbol: row.symbol, name: nameOf(row.symbol), fresh: false,
+      ...atBroker(s.shown.id, row.symbol, plan?.kind === 'trim' && sell && sell.free > 0 ? {side: 'sell', dollars: sell.free, held: position.shares} : undefined),
       ...(group ? {group} : {}), groupTip: groupTip(row.symbol, s.tied),
       value: money(v.value), valueTip: paid,
       percent: percentOf(v.weightPercent),
@@ -450,6 +463,15 @@ export function tableOf(s: TableSources): TableView {
     };
   };
 
+  /** What a row of the broker's portfolio is at the broker: kept there, what it can order, what of it is waiting. */
+  const atBroker = (account: string, symbol: string, order?: TableRow['order']): Pick<TableRow, 'kept' | 'order' | 'waiting'> => {
+    if (s.broker?.account !== account) {
+      return {};
+    }
+    const waiting = s.broker.waiting.find(it => it.symbol === symbol);
+    return {kept: true, ...(order ? {order} : {}), ...(waiting ? {waiting} : {})};
+  };
+
   const stockCells = (symbol: string, account: string, part: 'add' | 'later') => {
     const stock = s.stocks.get(symbol);
     const group = groupOf(symbol);
@@ -461,7 +483,7 @@ export function tableOf(s: TableSources): TableView {
     return {
       soon, versus, group, watch, mark, holders,
       cells: {
-        key: `${part}:${account}:${symbol}`, part, account, symbol, name: nameOf(symbol), fresh: s.fresh.has(symbol),
+        key: `${part}:${account}:${symbol}`, part, account, symbol, name: nameOf(symbol), fresh: s.fresh.has(symbol), ...atBroker(account, symbol),
         ...(group ? {group} : {}), groupTip: groupTip(symbol, s.tied),
         result: signedPercent(since.result), resultTone: tone(since.result), resultTip: since.tip,
         market: signedPercent(since.market), versus: signedPercent(versus), versusTone: tone(versus),
@@ -519,6 +541,7 @@ export function tableOf(s: TableSources): TableView {
     const mine = !sameAmount(line.amount, engine) && !(aiAmount !== undefined && sameAmount(line.amount, aiAmount));
     return {
       ...base.cells,
+      ...atBroker(accountId, line.symbol, line.amount > 0 ? {side: 'buy', dollars: line.amount} : undefined),
       value: `+${money(line.amount)}`,
       valueTip: 'What this week\'s buy adds. ' + (heldThere > 0 ? `The portfolio that buys it holds ${money(heldThere)} of it today.` : 'The portfolio that buys it holds none of it today.'),
       percent: accountWorth > 0 ? `${((heldThere + line.amount) / accountWorth * 100).toFixed(1)}% after` : DASH,

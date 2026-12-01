@@ -87,7 +87,7 @@
                     <label class="budget" *ngIf="a.id !== shownId">Loss budget
                       <input type="number" [id]="'move-budget-' + a.id" min="0.5" max="50" step="0.5" [value]="a.budgetPercent" (change)="setBudget(a, $event)"
                              [attr.aria-label]="'Loss budget for this purchase, in % of ' + a.name"><span class="unit">%</span></label>&ngsp;
-                    <button type="button" class="add-these" *ngIf="a.rows.length && recording?.id !== a.id" (click)="record(a)">I bought these: record them</button>
+                    <button type="button" class="add-these" *ngIf="a.rows.length && recording?.id !== a.id && a.id !== broker?.account" (click)="record(a)">I bought these: record them</button>
                   </ng-container>
                 </span>
               </th>
@@ -159,11 +159,23 @@
               <td class="wm" [class.warns]="row.weighedWarns"><span [attr.tabindex]="row.weighedTip ? 0 : null" [matTooltip]="row.weighedTip"
                 matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.weighed }}</span></td>
               <td class="act">
-                <button type="button" class="act-main" *ngIf="row.part === 'held' && row.plan.asks && row.plan.kind !== 'missing'" (click)="openRow(row)"
+                <!-- A row of the portfolio a broker keeps: nothing is recorded by hand. An order still waiting there
+                     stands with its "Cancel order"; else, where the row asks for a buy or a sale and has a price,
+                     "Order…" opens the panel that prepares it. -->
+                <ng-container *ngIf="row.kept">
+                  <span class="waiting" *ngIf="row.waiting as w; else orderIt">{{ waitingText(w) }}&ngsp;<button type="button" class="link cancel-order"
+                    (click)="cancelOrder(row)" [attr.aria-label]="'Cancel the order for ' + row.symbol + ' that is waiting at Alpaca'">Cancel order</button></span>
+                  <ng-template #orderIt>
+                    <button type="button" class="act-main order" *ngIf="row.order && priceOf(row.symbol)" (click)="toggleOrder(row)" [attr.aria-expanded]="ordering.has(row.key)"
+                            matTooltip="Prepares the order at Alpaca: you see the shares, the price and the cost, and it is placed only when you confirm it."
+                            [attr.aria-label]="(row.order.side === 'buy' ? 'Order a purchase of ' : 'Order a sale of ') + row.symbol + ' at Alpaca'">Order…</button>&ngsp;
+                  </ng-template>
+                </ng-container>
+                <button type="button" class="act-main" *ngIf="row.part === 'held' && row.plan.asks && row.plan.kind !== 'missing' && !row.kept" (click)="openRow(row)"
                         matTooltip="Opens its details: record the sale under &quot;What you own of it&quot;. Nothing is sold here."
                         [attr.aria-label]="'Record a sale of ' + row.symbol">Sold…</button>
                 <ng-container *ngIf="row.part !== 'held'">
-                  <button type="button" class="add act-main" *ngIf="priceOf(row.symbol)" (click)="startBuying(row.account, row.symbol)" [attr.data-add]="row.account + ':' + row.symbol"
+                  <button type="button" class="add act-main" *ngIf="priceOf(row.symbol) && !row.kept" (click)="startBuying(row.account, row.symbol)" [attr.data-add]="row.account + ':' + row.symbol"
                           [attr.aria-expanded]="isBuying(row.account, row.symbol)" [matTooltip]="addTip"
                           [attr.aria-label]="'Bought ' + row.symbol + ': record a purchase you made'">Bought…</button>&ngsp;
                   <button type="button" class="leave" *ngIf="row.part === 'add'" (click)="leave(row.symbol)" [attr.data-symbol]="row.symbol"

@@ -575,4 +575,42 @@ describe('PortfolioTableComponent', () => {
       expect(one('ul.buy-lines').getAttribute('aria-live')).toBeNull();
     });
   });
+
+  // The owner's practice account at Alpaca as the portfolio shown (2026-11-30): Alpaca keeps its record, so nothing is
+  // recorded by hand; the rows that ask for a buy or a sale can be ordered there instead.
+  describe('the portfolio a broker keeps', () => {
+    const act = (part: string, symbol: string) => say(rowOf(part, symbol).querySelector('td.act'));
+    const kept = (waiting: unknown[] = []) => show([first], {broker: {account: 'p1', waiting}} as Partial<PortfolioTableComponent>);
+
+    it('a kept row shows Order… and no Bought… or Sold…', () => {
+      expect(act('held', 'HHH')).withContext('recorded by hand').toContain('Sold…');
+      kept();
+      expect(act('held', 'HHH')).toBe('Order…');
+      expect(act('held', 'FND')).withContext('the plan asks nothing of it').toBe('');
+      const added = symbolsIn('add')[0]!;
+      expect(act('add', added)).toContain('Order…');
+      expect(all('td.act').map(say).join(' ')).not.toMatch(/Bought…|Sold…/);
+      expect(say(one('tbody[data-part="add:p1"] tr.sep'))).withContext('nothing is recorded by hand').not.toContain('I bought these');
+    });
+
+    it('no Order… without a price', () => {
+      spyOn(box, 'priceOf').and.returnValue(0);
+      kept();
+      expect(all('td.act button.order')).toEqual([]);
+    });
+
+    it('a waiting row shows the order and Cancel order, which cancels and emits ordered', () => {
+      let ordered = 0;
+      box.ordered.subscribe(() => ordered++);
+      kept([{id: 'o1', symbol: 'HHH', side: 'sell', qty: 2, limitPrice: 300, filledQty: 0}]);
+      expect(act('held', 'HHH')).toBe('waiting: sell 2 at $300.00 Cancel order');
+      expect(rowOf('held', 'HHH').querySelector('button.order')).toBeNull();
+      rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.cancel-order')!.click();
+      const asked = http.expectOne('/broker/orders/cancel');
+      expect(asked.request.body).toEqual({id: 'o1'});
+      expect(ordered).withContext('not before Alpaca answered').toBe(0);
+      asked.flush({canceled: true});
+      expect(ordered).toBe(1);
+    });
+  });
 });

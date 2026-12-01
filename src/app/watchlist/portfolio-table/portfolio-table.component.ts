@@ -1,4 +1,4 @@
-import {Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, TemplateRef} from "@angular/core";
+import {Component, ElementRef, EventEmitter, inject, Input, OnDestroy, OnInit, Output, TemplateRef} from "@angular/core";
 import {Subscription} from "rxjs";
 import {NgForOf, NgIf, NgTemplateOutlet} from "@angular/common";
 import {MatCardModule} from "@angular/material/card";
@@ -20,6 +20,7 @@ import {GROUP_HELP} from "../tied-groups";
 import {FACT_HELP} from "../stock-facts";
 import {AI_COLUMN, askedOn, newestReading, NO_AI_STATE, oldReadingNote, PortfolioAiState, Reading} from "../portfolio-ai";
 import {PortfolioAiService} from "../portfolio-ai.service";
+import {BrokerService, Waiting} from "../broker/broker.service";
 import {BuyMoveComponent, NOT_SIZED} from "../buy-move/buy-move.component";
 import {money} from "../format";
 import {MoveAiService} from "../buy-move/move-ai.service";
@@ -75,6 +76,16 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   @Input() checking = false;
   /** A row was opened: the page loads what its details need (the news of its fall). */
   @Output() rowOpened = new EventEmitter<string>();
+  /**
+   * The portfolio a broker keeps (the owner's practice account at Alpaca), by its id, with the orders still waiting
+   * there. Its rows are not recorded by hand: where one asks for a buy or a sale it can be ordered at the broker.
+   */
+  @Input() broker?: { account: string, waiting: Waiting[] };
+  /** An order was placed or cancelled: the page asks for a fresh copy of the account. */
+  @Output() ordered = new EventEmitter<void>();
+  /** The rows whose order panel is open, by their keys. */
+  readonly ordering = new Set<string>();
+  private readonly brokerService = inject(BrokerService);
 
   override readonly about: string = TABLE_ABOUT;
   readonly casesLimit = CASES_LIMIT;
@@ -198,6 +209,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
       notes: holdingNotesOf(this.move, plans, {id: shown.id, name: shown.name}),
       fresh: this.fresh, ...(this.log ? {log: this.log} : {}), today: this.today,
       ...(this.indexNow !== undefined ? {indexNow: this.indexNow} : {}),
+      ...(this.broker ? {broker: this.broker} : {}),
     });
     // A row that is gone takes its open details with it.
     const keys = new Set(this.table.sections.flatMap(section => section.rows.map(row => row.key)));
@@ -215,6 +227,27 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     const split = Object.entries(engine).filter(([key]) => key.endsWith(`:${symbol}`)).reduce((sum, [, amount]) => sum + amount, 0);
     return why === NOT_SIZED && split > 0 && this.view?.accounts.some(a => a.rows.length > 0)
       ? `The amounts in use buy none of it; the engine's split buys ${money(split)}.` : why;
+  }
+
+  // ---- the portfolio a broker keeps: an order from a row, an order still waiting ----
+
+  /** Opens or closes the order panel under a row. The panel prepares the order; only its "Confirm order" places it. */
+  toggleOrder(row: TableRow): void {
+    if (!this.ordering.delete(row.key)) {
+      this.ordering.add(row.key);
+    }
+  }
+
+  /** Cancels the order of a row that is still waiting at the broker, then has the page copy the account again. */
+  cancelOrder(row: TableRow): void {
+    if (row.waiting) {
+      this.brokerService.cancel(row.waiting.id).subscribe(() => this.ordered.emit());
+    }
+  }
+
+  /** "waiting: buy 2 at $300.00": an order of the row's stock that the broker has not filled yet. */
+  waitingText(waiting: Waiting): string {
+    return `waiting: ${waiting.side} ${waiting.qty} at $${waiting.limitPrice.toFixed(2)}`;
   }
 
   // ---- the rows: their order, what is pointed out, what is open ----

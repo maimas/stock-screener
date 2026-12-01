@@ -56,7 +56,7 @@
                        [stocks]="stocksBySymbol" [cases]="moveCases" [tied]="tied" [names]="tableNames" [loading]="working && !noPrices" [today]="today"
                        [positions]="movePositions" [planSteps]="working || planTrouble ? noSteps : plan"
                        [ownView]="positions" [cashAfter]="head?.after?.cash" [log]="log" [indexNow]="indexNow" [detail]="ownDetailTemplate"
-                       [unvalued]="noPrices" [checking]="savedIn === 'checking'"
+                       [unvalued]="noPrices" [checking]="savedIn === 'checking'" [broker]="brokerOfTable"
                        (shown)="onMoveShown($event)" (settings)="saveMoveSettings($event)"
                        (open)="showStock($event)" (trades)="recordMoveTrades($event)"></app-portfolio-table>
   <!-- Under the buy: the plan's notes on buying (cash held back, a fearful market, how many stocks), then what the plan

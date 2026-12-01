@@ -427,3 +427,47 @@ describe('the one table of the Portfolio view', () => {
     expect(tableOf(sources({tied: NO_GROUPS})).hasGroups).toBeFalse();
   });
 });
+
+// The owner's practice account at Alpaca as the portfolio shown (2026-11-30): where the amount in force asks for a buy
+// or a sale, the row can be ordered there; an order still waiting stands in the button's place.
+describe('the table of the portfolio a broker keeps', () => {
+  const view = (more: Partial<TableSources> = {}) => tableOf(sources({
+    moveView: moveView([line('EEE', 700, -100, 200)]), engine: {'p1:EEE': 700}, broker: {account: 'p1', waiting: []}, ...more,
+  }));
+
+  it('a stock to add in the broker\'s portfolio can be bought for the amount in use', () => {
+    const row = rowOf(view(), 'add:p1:EEE');
+    expect(row.kept).toBeTrue();
+    expect(row.order).toEqual({side: 'buy', dollars: 700});
+  });
+
+  it('a SELL SOME in the broker\'s portfolio can be sold for what the plan frees, held shares given', () => {
+    const row = rowOf(view(), 'held:p1:AAA');
+    expect(row.order!.side).toBe('sell');
+    expect(row.order!.held).toBe(100);
+    expect(Math.round(row.order!.dollars)).withContext('the amount the row itself says').toBe(dollars(row.plan.amount!));
+    expect(row.order!.dollars).toBeGreaterThan(0);
+  });
+
+  it('ORDER PRICE, KEEP and the other portfolios\' rows get no order', () => {
+    const kept = view();
+    expect(['BBB', 'CCC', 'DDD'].map(symbol => rowOf(kept, `held:p1:${symbol}`).order)).toEqual([undefined, undefined, undefined]);
+    expect(rowOf(kept, 'held:p1:BBB').kept).withContext('still a row of the broker\'s portfolio').toBeTrue();
+    const level = new Map(PLANS).set('CCC', {kind: 'order', verb: 'ORDER PRICE', text: 'Place a sell order at the level.'} as HoldingPlan);
+    expect(rowOf(view({plans: level}), 'held:p1:CCC').order).toBeUndefined();
+    const byHand = view({broker: {account: 'p9', waiting: []}});
+    expect([rowOf(byHand, 'held:p1:AAA').kept, rowOf(byHand, 'held:p1:AAA').order, rowOf(byHand, 'add:p1:EEE').order]).toEqual([undefined, undefined, undefined]);
+    const none = tableOf(sources({moveView: moveView([line('EEE', 700, -100, 200)]), engine: {'p1:EEE': 700}}));
+    expect([rowOf(none, 'held:p1:AAA').kept, rowOf(none, 'add:p1:EEE').order]).toEqual([undefined, undefined]);
+  });
+
+  it('a waiting order is put on its symbol\'s row', () => {
+    const waiting = [
+      {id: 'o2', symbol: 'EEE', side: 'buy' as const, qty: 2, limitPrice: 300, filledQty: 0},
+      {id: 'o1', symbol: 'EEE', side: 'buy' as const, qty: 1, limitPrice: 290, filledQty: 0},
+    ];
+    const table = view({broker: {account: 'p1', waiting}});
+    expect(rowOf(table, 'add:p1:EEE').waiting).withContext('the newest of its orders').toEqual(waiting[0]);
+    expect(rowOf(table, 'held:p1:AAA').waiting).toBeUndefined();
+  });
+});
