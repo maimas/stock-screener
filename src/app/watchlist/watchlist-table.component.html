@@ -6,36 +6,22 @@
 
 <!-- The portfolio's view: what you own and what to do about it, what could be added, and how the plan was tested. -->
 <div class="view-portfolio" [hidden]="shows !== 'portfolio'">
-<!-- The bar: which portfolio, and every setting the boxes under it work from, once (the owner, 2026-11-29: "a clean
-     view of the portfolio - no noise"): its cash and limits, the loss budget of "This week's buy" and the portfolios it
-     counts, and the view's one "Ask the AI". The same component as "What you own" below, its other part. -->
+<!-- The bar (the owner, 2026-11-30, of the header prototype's layout 1: "I like this one"): the portfolios as tabs, a
+     dot on each for what its plan asks today; and one strip joined to the tab shown: what there is to do, named once;
+     every setting behind one "Settings" button (its cash and limits, the loss budget of "This week's buy" and the
+     portfolios it counts) and the view's one "Ask the AI"; what the plan says of the settings; then the head. -->
 <app-positions-card #bar part="bar" [asksAi]="true" [book]="book" [portfolio]="portfolio" [view]="positions"
                     [plan]="working || planTrouble ? noSteps : plan" [toDo]="working || planTrouble ? nothingYet : toDo"
                     [loading]="working && !noPrices" [unvalued]="noPrices" [savedIn]="savedIn" [notice]="notice"
                     [names]="companyNames" [stocks]="stocksBySymbol" [tied]="tied"
-                    [others]="moveOthers" [countWith]="portfolio.countWith ?? []" [moveBudgetPercent]="shownBudgetPercent" [ask]="ask"
+                    [others]="moveOthers" [countWith]="portfolio.countWith ?? []" [moveBudgetPercent]="shownBudgetPercent" [ask]="ask" [todoOf]="tabsToDo"
                     (settings)="saveSettings($event)" (undo)="undoChange()" (selectPortfolio)="selectPortfolio($event)" (addPortfolio)="addPortfolio($event)"
                     (renamePortfolio)="renamePortfolio($event)" (removePortfolio)="removePortfolio()"
                     (countWithChange)="saveCountWith($event)" (moveBudget)="saveMoveSettings({id: shownId, planBudgetPercent: $event})" (askAi)="askTheAi()"
                     (exportBook)="exportBook()" (importBook)="importBook($event)">
-  <!-- In the bar, of the plan: what changed since yesterday (on a day something did), and what its settings lack.
-       When the plan cannot be worked out at all, that is said here, with "Try again". -->
-  <app-plan-card [steps]="plan" [only]="barSteps" [record]="false" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
-                 (open)="showStock($event)"></app-plan-card>
-</app-positions-card>
-
-<!-- The head of the view: what the AI concluded, the risks as chips, and the portfolio shown drawn as it is today
-     and as it would be after the steps under it (what the plan says to sell down, what "This week's buy" buys). -->
-<app-portfolio-head [view]="working || planTrouble ? undefined : head" [ai]="headAi" [loading]="working && !noPrices"
-                    [names]="moveNames" (jump)="jumpToStock($event)"></app-portfolio-head>
-
-<!-- One box for what there is to do with the portfolio shown (the owner, 2026-11-29: "drive to action on the
-     portfolio rather than only surfacing info"): named once at its top, then one table (prototype 4, layout U: "the
-     portfolio needs to clearly show positions plus sugestion and new additions if any"): what it holds, a stock a row
-     with what the plan says of it and what the AI suggests beside that; what this week's buy adds; what it leaves out.
-     The plan's notes on buying and what it did in its test stand under it. -->
-<section class="todo-box" aria-labelledby="todo-lead">
-  <h2 class="todo-lead" id="todo-lead">
+  <!-- What there is to do with the portfolio shown, named once: the line the strip is read for. The box under the
+       strip is named by it (`aria-labelledby`). -->
+  <h2 strip-lead class="todo-lead" id="todo-lead">
     <ng-container *ngIf="working || planTrouble; else said">Your portfolio</ng-container>
     <ng-template #said>
       <ng-container *ngIf="toDoParts.length > 0; else nothingToDo">To do: <span class="todo-part" *ngFor="let part of toDoParts; trackBy: byVerb; let last = last"><span
@@ -43,6 +29,23 @@
       <ng-template #nothingToDo>Nothing to do today</ng-template>
     </ng-template>
   </h2>
+  <!-- In the bar, of the plan: what changed since yesterday (on a day something did), and what its settings lack.
+       When the plan cannot be worked out at all, that is said here, with "Try again". -->
+  <app-plan-card [steps]="plan" [only]="barSteps" [record]="false" [loading]="working || !!planTrouble" [instead]="planTrouble" (retry)="retry()"
+                 (open)="showStock($event)"></app-plan-card>
+  <!-- The head, in the strip: what the steps change as figures, what the AI concluded on one row, the risks as chips,
+       and the portfolio shown drawn as it is today and as it would be after the steps under it (what the plan says to
+       sell down, what "This week's buy" buys). -->
+  <app-portfolio-head strip-body [view]="working || planTrouble ? undefined : head" [ai]="headAi" [loading]="working && !noPrices"
+                      [names]="moveNames" (jump)="jumpToStock($event)"></app-portfolio-head>
+</app-positions-card>
+
+<!-- One box for what there is to do with the portfolio shown (the owner, 2026-11-29: "drive to action on the
+     portfolio rather than only surfacing info"): named once, in the strip over it, then one table (prototype 4, layout U: "the
+     portfolio needs to clearly show positions plus sugestion and new additions if any"): what it holds, a stock a row
+     with what the plan says of it and what the AI suggests beside that; what this week's buy adds; what it leaves out.
+     The plan's notes on buying and what it did in its test stand under it. -->
+<section class="todo-box" aria-labelledby="todo-lead">
   <!-- Of the plan's steps about holdings, the two no row can say: a stock without a price, and the price of a sell
        order at the level set. What the plan says of each stock (sell some, your call, keep) is in its row. -->
   <app-plan-card class="own-lines" [steps]="plan" [only]="ownSteps" [record]="false" [loading]="working || !!planTrouble"

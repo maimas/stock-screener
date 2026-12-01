@@ -1801,11 +1801,13 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
   template: `
     <app-positions-card [part]="part" [asksAi]="asksAi" [stocks]="stocks" [book]="book" [portfolio]="card.portfolio" [view]="card.view" [plan]="plan" [toDo]="{}"
                         [savedIn]="savedIn" [notice]="notice" [others]="others" [countWith]="countWith"
-                        [moveBudgetPercent]="budget" [ask]="ask" (countWithChange)="counted.push($event)"
-                        (moveBudget)="budgets.push($event)" (askAi)="asks = asks + 1"></app-positions-card>`,
+                        [moveBudgetPercent]="budget" [ask]="ask" [todoOf]="todoOf" (countWithChange)="counted.push($event)"
+                        (moveBudget)="budgets.push($event)" (askAi)="asks = asks + 1"><h2 strip-lead class="lead">To do</h2><p class="line">A line of the plan.</p><div
+                        strip-body class="body">The head</div></app-positions-card>`,
 })
 class PageWithAPart {
   part: 'bar' | 'own' = 'bar';
+  todoOf: Record<string, { kinds: string[], says: string }> = {};
   asksAi = false;
   stocks = new Map<string, Stock>();
   plan: PlanStep[] = [];
@@ -1837,7 +1839,7 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     expect(Array.from(el.querySelectorAll('.names .name')).map(it => it.textContent?.trim())).toEqual(['Brokerage', 'Retirement']);
     expect(labels(el)).toEqual(['Cash', 'Most I can lose on one stock', 'Keep outside stocks', 'Take a profit at', 'Loss budget', 'Also count']);
     expect(el.querySelector('table')).toBeNull();
-    expect(el.querySelector('h2')).withContext('the bar has no title').toBeNull();
+    expect(el.querySelector('h2.title')).withContext('the bar has no title of its own: what the page hands in leads it').toBeNull();
     expect(el.textContent).not.toContain('What you own');
   });
 
@@ -1945,6 +1947,74 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     page.ask = undefined;
     fixture.detectChanges();
     expect(button()).toBeNull();
+  });
+
+  // The owner, 2026-11-30: "the portfolios would be nice to be represented as tabs with green/red/neutral dot to
+  // signify action"; asked which dot a decision gets: amber.
+  const dotsOn = (el: HTMLElement) => Array.from(el.querySelectorAll('.tabrow .name'))
+    .map(tab => Array.from(tab.querySelectorAll('.dot')).map(dot => ['sell', 'decide', 'buy', 'none'].find(kind => dot.classList.contains(kind))));
+
+  it('the bar: the portfolios are tabs, a dot on each for what its plan asks, the words for the pointer and a screen reader', () => {
+    const {el} = placed(page => page.todoOf = {
+      p1: {kinds: ['setup', 'trim', 'buy'], says: 'to do: YOUR LIMIT, SELL SOME, BUY'}, p2: {kinds: [], says: 'nothing to do today'},
+    });
+    expect(dotsOn(el)).toEqual([['sell', 'decide', 'buy'], ['none']]);
+    const tabs = Array.from(el.querySelectorAll('.tabrow .name'));
+    expect(tabs.map(tab => tab.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Brokerage (to do: YOUR LIMIT, SELL SOME, BUY)', 'Retirement (nothing to do today)']);
+    expect(tabs.map(tab => tab.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(tabs[1].classList).toContain('shown');
+    expect(el.querySelector('.tabrow .todo')).withContext('the words no longer stand after the name').toBeNull();
+    expect(el.querySelector('.tabrow')!.nextElementSibling!.tagName.toLowerCase()).withContext('the strip is joined to the tabs').toBe('mat-card');
+  });
+
+  it('the bar: a decision alone is an amber dot, and a plan not worked out yet has none', () => {
+    expect(dotsOn(placed(page => page.todoOf = {p2: {kinds: ['review'], says: 'to do: YOUR CALL'}}).el)).toEqual([[], ['decide']]);
+    expect(dotsOn(placed(page => page.todoOf = {p1: {kinds: ['buy'], says: 'to do: BUY'}, p2: {kinds: ['trim'], says: 'to do: SELL SOME'}}).el)).toEqual([['buy'], ['sell']]);
+  });
+
+  it('the bar: "Settings" says what is set and opens the fields; Escape and a click elsewhere close them', () => {
+    const {el, fixture} = placed();
+    const button = el.querySelector('.settings-button') as HTMLButtonElement, panel = el.querySelector('.settings-panel') as HTMLElement;
+    expect(button.querySelector('.settings-word')!.textContent).toBe('Settings');
+    expect(button.querySelector('.settings-said')!.textContent).toContain("5% this week's buy");
+    expect(panel.hidden).withContext('closed until asked for').toBeTrue();
+    expect(panel.querySelectorAll('.settings input[name]').length).withContext('every field is in the panel').toBeGreaterThanOrEqual(4);
+    button.click();
+    fixture.detectChanges();
+    expect(panel.hidden).toBeFalse();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    panel.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    fixture.detectChanges();
+    expect(panel.hidden).withContext('Escape').toBeTrue();
+    expect(document.activeElement).withContext('the keyboard is back on the button').toBe(button);
+    button.click();
+    fixture.detectChanges();
+    panel.querySelector('input')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    fixture.detectChanges();
+    expect(panel.hidden).withContext('a click inside keeps them open').toBeFalse();
+    document.body.click();
+    fixture.detectChanges();
+    expect(panel.hidden).withContext('a click elsewhere').toBeTrue();
+  });
+
+  it('the bar: "Settings" names the limit as not set until one is entered, and what is kept and the profit level once they are', () => {
+    const {fixture} = placed();
+    const card = fixture.debugElement.query(it => it.componentInstance instanceof PositionsCardComponent).componentInstance as PositionsCardComponent;
+    card.portfolio = {...card.portfolio, lossBudgetPercent: undefined, reservePercent: undefined};
+    expect(card.settingsSaid).toBe("limit not set · 5% this week's buy");
+    card.portfolio = {...card.portfolio, lossBudgetPercent: 7.5, reservePercent: 10};
+    expect(card.settingsSaid).toBe("7.5% a stock · 5% this week's buy · keep 10%");
+  });
+
+  it('the bar: what the page hands in stands in the strip: what to do first, the plan\'s lines, then the head', () => {
+    const {el} = placed();
+    const strip = el.querySelector('mat-card.part-bar mat-card-content') as HTMLElement;
+    expect(el.querySelector('.strip-top')!.firstElementChild!.textContent).toBe('To do');
+    expect(el.querySelector('.strip-top .tools .ask-ai')).withContext('"Ask the AI" beside "Settings"').not.toBeNull();
+    expect(strip.querySelector('.plan-lines .line')!.textContent).toBe('A line of the plan.');
+    const order = Array.from(strip.children).map(it => it.className.split(' ')[0]);
+    expect(order.indexOf('plan-lines')).toBeLessThan(order.indexOf('body'));
+    expect(order.indexOf('strip-top')).toBe(0);
   });
 
   it('the bar says a notice with its Undo; "What you own" does not repeat it', () => {

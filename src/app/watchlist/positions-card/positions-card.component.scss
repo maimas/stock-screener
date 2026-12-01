@@ -1447,67 +1447,213 @@ td.ai-cell.old .ai-word {
   padding: 0;
 }
 
-// The bar: a quiet strip, close to the head under it.
+// ---- The bar of the Portfolio view: the portfolios as tabs, and one strip joined to the tab shown ----
+:host {
+  display: block;
+}
+
+.tabrow {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-right: 4px;
+  font-size: var(--text-data);
+}
+
+.tabrow .names {
+  align-items: flex-end;
+  gap: 2px;
+}
+
+// A tab: the name, then its dots. The one shown is of the strip's own surface, so the two read as one piece.
+.tabrow .name {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.tabrow .name:hover {
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  color: var(--ink);
+}
+
+.tabrow .name.shown {
+  z-index: 1;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tabrow .name:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+// What a portfolio's plan asks for today, a dot a kind: to sell, to decide, to buy; grey for nothing.
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.sell {
+  background: var(--loss);
+}
+
+.dot.decide {
+  background: var(--warn);
+}
+
+.dot.buy {
+  background: var(--gain);
+}
+
+.dot.none {
+  background: var(--line-strong);
+}
+
+.tabrow .manage {
+  min-height: 36px;
+}
+
+// The strip: joined to the tab shown (so not rounded where the first tab stands on it), close to the box under it.
 .positions.part-bar {
   margin-bottom: 12px;
+  border-top-left-radius: 0;
 }
 
 .positions.part-bar > mat-card-content {
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding: 10px 16px;
 }
 
-.part-bar .today {
-  margin-top: 8px;
+// Its first row: what to do at the left (handed in by the page), "Settings" and "Ask the AI" at the right.
+.strip-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.settings-menu {
+  position: relative;
+}
+
+// "Settings" says what is set; the fields open under it.
+.settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-data);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-button:hover,
+.settings-button[aria-expanded="true"] {
+  border-color: var(--ink-3);
+  background: var(--surface-2);
+}
+
+.settings-button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+
+.settings-said {
+  color: var(--ink-2);
+}
+
+.settings-button.warns .settings-said {
+  color: var(--warn);
+}
+
+.caret {
+  color: var(--ink-3);
+  font-size: 10px;
+}
+
+.settings-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 12px;
+  width: min(460px, calc(100vw - 48px));
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(31, 42, 48, 0.16);
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+// In the panel a field is a row: its name at the left, the field at the right.
+.settings-panel .settings {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-panel .settings > label {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: var(--text-data);
+  color: var(--ink);
+}
+
+.settings-panel .settings-facts,
+.settings-panel .limit-warning,
+.settings-panel .problem {
+  max-width: none;
+  margin: 0;
+}
+
+.part-bar .notice,
+.part-bar .note.saved {
+  max-width: none;
+  margin: 8px 0 0;
+}
+
+.part-bar .note.saved {
+  font-size: var(--text-data);
 }
 
 .part-bar .plan-lines {
   margin-top: 0;
-}
-
-.part-bar .plan-lines:empty {
-  display: none;
-}
-
-// The bar in one row where the window has the room: which portfolio, then the fields, each wrapping as a whole; what
-// the plan says of the settings, a notice and a refused entry take a line of their own under them.
-.part-bar > mat-card-content {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 28px;
-}
-
-.part-bar .header {
-  flex: 0 1 auto;
-  align-self: center;
-}
-
-.part-bar .today {
-  display: contents;
-}
-
-.part-bar .today > .figures {
-  flex: 1 1 auto;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 6px 20px;
-  margin-top: 0;
-  padding: 0;
-  border: 0;
-}
-
-.part-bar .today > .plan-lines,
-.part-bar .notice {
-  flex: 1 1 100%;
-  order: 3;
-  margin-top: 0;
-}
-
-.part-bar .settings-facts {
-  align-self: center;
-  margin: 0;
 }
 
 // The AI's reading under "What you own" reads as one paragraph: its tag, its sentence, then its figures.

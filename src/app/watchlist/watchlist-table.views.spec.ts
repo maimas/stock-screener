@@ -42,11 +42,15 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   // The owner, 2026-11-29: "a clean view of the portfolio - no noise ... and a clean what to buy". The bar (which
   // portfolio, every setting once), the head (the AI's conclusion, the risks, now and after), one box for what there
   // is to do ("What you own" and "This week's buy", with "Could add" folded into the buy), then how the plan was tested.
-  it('opens on the portfolio\'s view: the bar, the head, one box for what to do, and how the plan was tested', () => {
+  // Since 2026-11-30 the head stands in the bar's own strip (the owner, of the header prototype's layout 1: "I like
+  // this one"): the portfolios as tabs, then one strip with what to do, the settings, the AI and the head.
+  it('opens on the portfolio\'s view: the bar with the head in its strip, one box for what to do, and how the plan was tested', () => {
     const fixture = create();
     expect(part(fixture, '.view-portfolio').hidden).toBeFalse();
     expect(part(fixture, '.view-watchlist').hidden).toBeTrue();
-    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'app-portfolio-head', 'section', 'app-plan-evidence']);
+    expect(tags(part(fixture, '.view-portfolio'))).toEqual(['app-positions-card', 'section', 'app-plan-evidence']);
+    expect(part(fixture, '.view-portfolio app-positions-card mat-card app-portfolio-head')).withContext('the head, in the strip').not.toBeNull();
+    expect(part(fixture, '.view-portfolio app-positions-card .strip-top .todo-lead')).withContext('what to do, first in the strip').not.toBeNull();
   });
 
   // Found by a review of the page: the box stood in the first screen while the prices loaded and then dropped by
@@ -988,7 +992,9 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
     expect(view.querySelector('app-buy-move')).withContext('the buy is a part of the table').toBeNull();
     // One box for what there is to do: the two steps of the plan no row can say, the table, the notes on buying.
     expect(Array.from(view.querySelector('section.todo-box')!.children).map(it => it.tagName.toLowerCase()))
-      .toEqual(['h2', 'app-plan-card', 'app-portfolio-table', 'app-plan-card']);
+      .toEqual(['app-plan-card', 'app-portfolio-table', 'app-plan-card']);
+    expect(view.querySelector('section.todo-box')!.getAttribute('aria-labelledby')).withContext('named by the line in the strip').toBe('todo-lead');
+    expect(view.querySelectorAll('#todo-lead').length).toBe(1);
   });
 
   // What there is to do is named once, at the top of the box: the plan's steps about holdings that ask for something,
@@ -1005,13 +1011,18 @@ describe('WatchlistTableComponent: the one "Ask the AI" of the Portfolio view', 
     });
     fixture.detectChanges();
     expect(lead()).toBe('To do: SELL SOME 1 stock · BUY 2 stocks');
+    // The tab of the portfolio shown says the same as that line (its dots, and the words at the pointer).
+    expect(view.tabsToDo[view.shownId]).toEqual({kinds: ['trim', 'buy'], says: 'to do: SELL SOME 1 stock, BUY 2 stocks'});
+    expect(view.tabsToDo).withContext('the same object while nothing changed').toBe(view.tabsToDo);
     Object.assign(view, {plan: [step('hold', 'KEEP', ['CCC'])], moveShown: {buys: [], ask: {can: false, busy: false, why: ''}}});
     fixture.detectChanges();
     expect(lead()).toBe('Nothing to do today');
+    expect(view.tabsToDo[view.shownId]).toEqual({kinds: [], says: 'nothing to do today'});
     // What the buy buys in another portfolio counted is in the table under it, so it is named here too.
     Object.assign(view, {moveShown: {buys: [], ask: {can: false, busy: false, why: ''}, elsewhere: [{name: 'Savings', count: 2}]}});
     fixture.detectChanges();
     expect(lead()).toBe('To do: BUY 2 stocks in Savings');
+    expect(view.tabsToDo[view.shownId].kinds).withContext('a purchase in another portfolio is not this tab\'s').toEqual([]);
     Object.assign(view, {moveShown: {buys: [{symbol: 'DDD', amount: 500}], ask: {can: false, busy: false, why: ''}, elsewhere: [{name: 'Savings', count: 1}]}});
     fixture.detectChanges();
     expect(lead()).toBe('To do: BUY 1 stock · BUY 1 stock in Savings');

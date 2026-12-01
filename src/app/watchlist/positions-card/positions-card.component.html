@@ -1,54 +1,192 @@
-<!-- One component, placed twice on the Portfolio view (`part`): as the bar at its top (which portfolio, and every
-     setting once), and as "What you own" (the holdings). `part` "all" is the box as it was, both in one. -->
-<mat-card class="positions" [class.part-bar]="part === 'bar'" [class.part-own]="part === 'own'">
+<!-- One component. On the Portfolio view it is the bar at its top (`part` "bar"): the portfolios as tabs, and the strip
+     under them that says what to do, holds the settings behind one button, and frames the head the page hands in.
+     `part` "all" is the box as it was, the bar and "What you own" in one; "own" is the holdings alone. -->
+
+<!-- Which portfolio: the one being shown is filled in. In the bar the names are tabs, and a dot after each says what its
+     plan asks for today (the owner, 2026-11-30: "tabs with green/red/neutral dot to signify action"): red to sell,
+     green to buy, amber for something to decide, grey for nothing. The words are at the pointer and for a screen reader.
+     In the box as it was, the words stand after the name, on the others' buttons only. -->
+<ng-template #names>
+  <div class="names" role="group" aria-label="Portfolios">
+    <button type="button" class="name" *ngFor="let p of book.portfolios; trackBy: trackById"
+            [class.shown]="p.id === book.active" [attr.aria-pressed]="p.id === book.active"
+            [matTooltip]="part === 'bar' ? tabSays(p.id) : ''" matTooltipClass="multiline-tooltip"
+            (click)="selectPortfolio.emit(p.id)">{{ p.name }}<ng-container *ngIf="part === 'bar'; else words"><span class="dots" *ngIf="dotsOf(p.id) as dots" aria-hidden="true"><i
+              *ngFor="let dot of dots" [class]="'dot ' + dot"></i></span><span class="visually-hidden" *ngIf="tabSays(p.id) as said"> ({{ said }})</span></ng-container><ng-template
+              #words><span class="todo" *ngIf="p.id !== book.active && toDoText(p.id) as todo"> · {{ todo }}</span></ng-template></button>
+  </div>
+</ng-template>
+
+<!-- What is done to the list of portfolios itself (a new one, another name, taking one away) is rare, so it stands
+     apart at the end of the line. -->
+<ng-template #manage>
+  <div class="manage">
+    <ng-container *ngIf="naming === 'none'">
+      <button type="button" class="link-button" data-opens="new" (click)="startNaming('new')">New portfolio</button>
+      <button type="button" class="link-button" data-opens="rename" (click)="startNaming('rename')">Rename</button>
+      <button type="button" class="link-button danger" data-opens="delete" [attr.aria-label]="'Delete the portfolio ' + activeName"
+              (click)="naming = 'delete'">Delete</button>
+      <!-- The bar: every portfolio as one file, out and in (the two stood under "What you own", which is a part
+           of the view's table now). -->
+      <ng-container *ngIf="part === 'bar'">
+        <button type="button" class="link-button" (click)="exportBook.emit()"
+                [matTooltip]="savedText + ' Export saves all your portfolios as one file: a backup, or the way to move them to another computer.'"
+                matTooltipClass="multiline-tooltip">Export</button>
+        <button type="button" class="link-button" (click)="barFile.click()"
+                matTooltip="Replaces all portfolios with the ones in an exported file. You can undo it.">Import</button>
+        <input #barFile type="file" accept="application/json,.json" hidden (change)="readImport(barFile)">
+      </ng-container>
+    </ng-container>
+    <!-- Deleting a portfolio takes every holding of an account with it, and the way back (Undo in the notice)
+         is gone at the next change. So this one act is asked about once, in place, naming what goes; the
+         keyboard starts on the answer that keeps it. -->
+    <div class="ask" role="group" aria-label="Delete this portfolio?" *ngIf="naming === 'delete'" (keydown.escape)="closeNaming()">
+      <span class="question">{{ deleteQuestion }}</span>
+      <button type="button" class="link-button" appFocusWhenShown (click)="closeNaming()">Keep it</button>
+      <button type="button" class="link-button danger" (click)="confirmDelete()">Delete it</button>
+    </div>
+    <ng-container *ngIf="naming === 'new' || naming === 'rename'">
+      <form class="name-form" (ngSubmit)="submitName()" (keydown.escape)="closeNaming()">
+        <label class="visually-hidden" for="portfolio-name">{{ naming === 'new' ? 'Name of the new portfolio' : 'New name for ' + activeName }}</label>
+        <input #nameInput id="portfolio-name" type="text" name="name" maxlength="40" autocomplete="off"
+               [placeholder]="naming === 'new' ? 'Name, e.g. the account' : ''" [(ngModel)]="nameDraft">
+        <button mat-stroked-button type="submit" [disabled]="!nameDraft.trim()">{{ naming === 'new' ? 'Add' : 'Save' }}</button>
+        <button mat-button type="button" (click)="closeNaming()">Cancel</button>
+      </form>
+    </ng-container>
+  </div>
+</ng-template>
+
+<!-- The fields, with what each comes to under them. -->
+<ng-template #fields>
+  <div class="settings">
+    <!-- What each field is shows at the pointer and also while the field has the keyboard: above the field,
+         since under it stand the sentences that say what the number just typed comes to. -->
+    <label appTipOnFocus [matTooltip]="cashTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+      <span>{{ cashLabel }}</span>
+      <span class="field"><span class="unit">$</span>
+        <input #cash type="number" name="cash" min="0" step="any" inputmode="decimal" autocomplete="off"
+               [value]="cashValue" (change)="setCash(cash)" [disabled]="savedIn === 'checking'"
+               [attr.aria-describedby]="problem ? 'settings-problem' : null"></span>
+    </label>
+    <label appTipOnFocus [matTooltip]="limitTooltip" matTooltipPosition="above"
+           matTooltipClass="multiline-tooltip">
+      <span>{{ limitLabel }}</span>
+      <span class="field">
+        <input #budget type="number" name="limit" min="0" max="100" step="any" inputmode="decimal" autocomplete="off" [placeholder]="limitPlaceholder"
+               [value]="portfolio.lossBudgetPercent ?? ''" (change)="setBudget(budget)" [disabled]="savedIn === 'checking'"
+               [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
+    </label>
+    <!-- A second limit of the user's own: the share of the portfolio to keep in cash. Empty until they enter one. -->
+    <label appTipOnFocus [matTooltip]="keepTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+      <span>{{ keepLabel }}</span>
+      <span class="field">
+        <input #keep type="number" name="keep" min="0" max="100" step="any" inputmode="decimal" autocomplete="off"
+               [value]="portfolio.reservePercent ?? ''" (change)="setKeep(keep)" [disabled]="savedIn === 'checking'"
+               [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
+    </label>
+    <!-- A level of the user's own for taking a profit: there only while the take-profit test offers one. -->
+    <label *ngIf="profitLevels.length > 0" appTipOnFocus [matTooltip]="profitTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+      <span>{{ profitLabel }}</span>
+      <span class="field">
+        <select #profit name="profit" (change)="setProfit(profit)" [disabled]="savedIn === 'checking'">
+          <option value="" [selected]="profitLevel === undefined">no level</option>
+          <option *ngFor="let level of profitLevels" [value]="level" [selected]="profitLevel === level">+{{ level }}%</option>
+        </select></span>
+    </label>
+    <!-- The bar only: the two settings of "This week's buy" for this portfolio, beside the others (they stood in
+         that box): its loss budget for the purchase, and which other portfolios the buy counts and spends from. -->
+    <label *ngIf="part === 'bar' && moveBudgetPercent !== undefined" appTipOnFocus [matTooltip]="moveBudgetTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
+      <span>{{ moveBudgetLabel }}</span>
+      <span class="field">
+        <input #moveBudget type="number" name="move-budget" min="0.5" max="50" step="0.5" inputmode="decimal" autocomplete="off"
+               [value]="moveBudgetPercent" (change)="setMoveBudget(moveBudget)" [disabled]="savedIn === 'checking'"
+               [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
+    </label>
+    <fieldset class="count-with" *ngIf="part === 'bar' && others.length">
+      <legend [matTooltip]="countWithTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">{{ countWithLabel }}</legend>
+      <label *ngFor="let o of others; trackBy: trackByOther"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
+    </fieldset>
+  </div>
+  <!-- An entry that was not taken: what was there stays, and this line says why. -->
+  <p class="problem" id="settings-problem" *ngIf="problem" role="alert">{{ problem }}</p>
+  <!-- A limit of a quarter or more: taken, and said in dollars beside the fields, with what to enter for dollars. -->
+  <p class="limit-warning" *ngIf="!problem && limitWarning" role="status">{{ limitWarning }}</p>
+  <!-- What the entries come to, as figures with their names, in the order of the fields over them: what the
+       portfolio is worth with its cash, the limit in dollars, the share kept in dollars, and both sides of the
+       level picked for taking a profit in its test. Each has its sentence where the pointer rests; the
+       sentences stand with the explanations of the box. (The owner: "too much text and not much signal".) -->
+  <dl class="facts settings-facts" *ngIf="settingFacts.length > 0">
+    <div *ngFor="let fact of settingFacts; trackBy: trackByLabel" [matTooltip]="fact.tip || ''" matTooltipClass="multiline-tooltip">
+      <dt>{{ fact.label }}</dt>
+      <dd>{{ fact.value }}</dd>
+    </div>
+  </dl>
+</ng-template>
+
+<!-- Today's plan for this portfolio, as lines: handed in by the page. One place for both shapes of the box. -->
+<ng-template #lines><ng-content></ng-content></ng-template>
+
+<!-- ---- The bar of the Portfolio view (the owner, 2026-11-30, of the header prototype's layout 1: "I like this one") ----
+     The portfolios as tabs, with what is done to their list at the end of that row; and, joined to the tab shown, one
+     strip: what to do (handed in), "Settings" (every field behind one button that says what is set) and the view's
+     one "Ask the AI"; then the plan's lines about the settings; then the head (handed in): figures, the AI, the risks,
+     the portfolio drawn. -->
+<ng-container *ngIf="part === 'bar'; else box">
+  <div class="tabrow">
+    <ng-container *ngTemplateOutlet="names"></ng-container>
+    <ng-container *ngTemplateOutlet="manage"></ng-container>
+  </div>
+  <mat-card class="positions part-bar">
+    <mat-card-content>
+      <div class="strip-top">
+        <ng-content select="[strip-lead]"></ng-content>
+        <div class="tools">
+          <!-- The settings are entered once and seldom changed: the button says what is set, the fields open under it.
+               A limit that reads like dollars typed as a share turns what the button says to the warning's colour. -->
+          <div class="settings-menu" (keydown.escape)="closeSettings($event)">
+            <button #settingsButton type="button" class="settings-button" [class.warns]="!!limitWarning || !!problem" aria-controls="portfolio-settings"
+                    [attr.aria-expanded]="settingsOpen" (click)="settingsOpen = !settingsOpen"
+                    [matTooltip]="settingsOpen ? '' : settingsTip" matTooltipClass="multiline-tooltip"><span class="settings-word">Settings</span><span
+              class="settings-said">{{ settingsSaid }}</span><span class="caret" aria-hidden="true">▾</span></button>
+            <div class="settings-panel figures" id="portfolio-settings" role="group" aria-label="Settings of this portfolio" [hidden]="!settingsOpen">
+              <ng-container *ngTemplateOutlet="fields"></ng-container>
+            </div>
+          </div>
+          <!-- One button for the view's AIs: what to buy, and a word on what is held. -->
+          <button mat-stroked-button type="button" class="ask-ai" *ngIf="ask" [disabled]="!ask.can || ask.busy"
+                  (click)="askAi.emit()" [matTooltip]="ask.tip" matTooltipClass="multiline-tooltip">{{ ask.busy ? 'The AI is answering…' : ask.label }}</button>
+        </div>
+      </div>
+
+      <!-- A removal asked about in the table says so where the stock was (see the rows); every other notice here. -->
+      <p class="notice" *ngIf="notice && !removedNotice" role="status">
+        {{ notice.text }}
+        <button type="button" class="link-button" *ngIf="notice.undo" (click)="undo.emit()">Undo</button>
+      </p>
+
+      <div class="plan-lines"><ng-container *ngTemplateOutlet="lines"></ng-container></div>
+
+      <ng-content select="[strip-body]"></ng-content>
+
+      <!-- Said in sight only when the portfolios are NOT kept in the database (the development server, or a
+           database that is not answering). Where they are kept when all is well is at the pointer on "Export". -->
+      <p class="note saved bar-saved warn" *ngIf="savedIn === 'browser' || savedIn === 'memory'" role="status">{{ savedText }}</p>
+    </mat-card-content>
+  </mat-card>
+</ng-container>
+
+<!-- ---- The box as it was (`part` "all"), and "What you own" alone (`part` "own") ---- -->
+<ng-template #box>
+<mat-card class="positions" [class.part-own]="part === 'own'">
   <mat-card-content>
     <!-- The title, then which portfolio: the one being shown is filled in. What is done to the list of portfolios
          itself (a new one, another name, taking one away) is rare, so it stands apart at the end of the line. -->
     <div class="header" *ngIf="part !== 'own'">
       <h2 class="title" *ngIf="part === 'all'">{{ title }}</h2>
       <div class="books">
-        <!-- What a portfolio's plan expects, on the others' buttons only: the plan's "To do today" says it for the one
-             shown, just above (a review of the page's words, 2026-11-28). -->
-        <div class="names" role="group" aria-label="Portfolios">
-          <button type="button" class="name" *ngFor="let p of book.portfolios; trackBy: trackById"
-                  [class.shown]="p.id === book.active" [attr.aria-pressed]="p.id === book.active"
-                  (click)="selectPortfolio.emit(p.id)">{{ p.name }}<span class="todo" *ngIf="p.id !== book.active && toDoText(p.id) as todo"> · {{ todo }}</span></button>
-        </div>
-        <div class="manage">
-          <ng-container *ngIf="naming === 'none'">
-            <button type="button" class="link-button" data-opens="new" (click)="startNaming('new')">New portfolio</button>
-            <button type="button" class="link-button" data-opens="rename" (click)="startNaming('rename')">Rename</button>
-            <button type="button" class="link-button danger" data-opens="delete" [attr.aria-label]="'Delete the portfolio ' + activeName"
-                    (click)="naming = 'delete'">Delete</button>
-            <!-- The bar: every portfolio as one file, out and in (the two stood under "What you own", which is a part
-                 of the view's table now). -->
-            <ng-container *ngIf="part === 'bar'">
-              <button type="button" class="link-button" (click)="exportBook.emit()"
-                      [matTooltip]="savedText + ' Export saves all your portfolios as one file: a backup, or the way to move them to another computer.'"
-                      matTooltipClass="multiline-tooltip">Export</button>
-              <button type="button" class="link-button" (click)="barFile.click()"
-                      matTooltip="Replaces all portfolios with the ones in an exported file. You can undo it.">Import</button>
-              <input #barFile type="file" accept="application/json,.json" hidden (change)="readImport(barFile)">
-            </ng-container>
-          </ng-container>
-          <!-- Deleting a portfolio takes every holding of an account with it, and the way back (Undo in the notice)
-               is gone at the next change. So this one act is asked about once, in place, naming what goes; the
-               keyboard starts on the answer that keeps it. -->
-          <div class="ask" role="group" aria-label="Delete this portfolio?" *ngIf="naming === 'delete'" (keydown.escape)="closeNaming()">
-            <span class="question">{{ deleteQuestion }}</span>
-            <button type="button" class="link-button" appFocusWhenShown (click)="closeNaming()">Keep it</button>
-            <button type="button" class="link-button danger" (click)="confirmDelete()">Delete it</button>
-          </div>
-          <ng-container *ngIf="naming === 'new' || naming === 'rename'">
-            <form class="name-form" (ngSubmit)="submitName()" (keydown.escape)="closeNaming()">
-              <label class="visually-hidden" for="portfolio-name">{{ naming === 'new' ? 'Name of the new portfolio' : 'New name for ' + activeName }}</label>
-              <input #nameInput id="portfolio-name" type="text" name="name" maxlength="40" autocomplete="off"
-                     [placeholder]="naming === 'new' ? 'Name, e.g. the account' : ''" [(ngModel)]="nameDraft">
-              <button mat-stroked-button type="submit" [disabled]="!nameDraft.trim()">{{ naming === 'new' ? 'Add' : 'Save' }}</button>
-              <button mat-button type="button" (click)="closeNaming()">Cancel</button>
-            </form>
-          </ng-container>
-        </div>
+        <ng-container *ngTemplateOutlet="names"></ng-container>
+        <ng-container *ngTemplateOutlet="manage"></ng-container>
       </div>
     </div>
 
@@ -64,7 +202,7 @@
          very wide one, the numbers in a third column); in a narrow one, one under the other. -->
     <div class="today" *ngIf="part !== 'own'">
       <!-- Today's plan for this portfolio, as lines: handed in by the page. -->
-      <div class="plan-lines"><ng-content></ng-content></div>
+      <div class="plan-lines"><ng-container *ngTemplateOutlet="lines"></ng-container></div>
 
       <!-- The Portfolio view's own AI on this portfolio as it stands, beside the plan (the owner, 2026-11-29: the
            section "needs to be AI native"): its sentence first, what the portfolio leans on and lacks, and its words on
@@ -101,72 +239,7 @@
 
       <!-- The fields, with what each comes to under them. -->
       <div class="figures">
-        <div class="settings">
-          <!-- What each field is shows at the pointer and also while the field has the keyboard: above the field,
-               since under it stand the sentences that say what the number just typed comes to. -->
-          <label appTipOnFocus [matTooltip]="cashTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
-            <span>{{ cashLabel }}</span>
-            <span class="field"><span class="unit">$</span>
-              <input #cash type="number" name="cash" min="0" step="any" inputmode="decimal" autocomplete="off"
-                     [value]="cashValue" (change)="setCash(cash)" [disabled]="savedIn === 'checking'"
-                     [attr.aria-describedby]="problem ? 'settings-problem' : null"></span>
-          </label>
-          <label appTipOnFocus [matTooltip]="limitTooltip" matTooltipPosition="above"
-                 matTooltipClass="multiline-tooltip">
-            <span>{{ limitLabel }}</span>
-            <span class="field">
-              <input #budget type="number" name="limit" min="0" max="100" step="any" inputmode="decimal" autocomplete="off" [placeholder]="limitPlaceholder"
-                     [value]="portfolio.lossBudgetPercent ?? ''" (change)="setBudget(budget)" [disabled]="savedIn === 'checking'"
-                     [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
-          </label>
-          <!-- A second limit of the user's own: the share of the portfolio to keep in cash. Empty until they enter one. -->
-          <label appTipOnFocus [matTooltip]="keepTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
-            <span>{{ keepLabel }}</span>
-            <span class="field">
-              <input #keep type="number" name="keep" min="0" max="100" step="any" inputmode="decimal" autocomplete="off"
-                     [value]="portfolio.reservePercent ?? ''" (change)="setKeep(keep)" [disabled]="savedIn === 'checking'"
-                     [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
-          </label>
-          <!-- A level of the user's own for taking a profit: there only while the take-profit test offers one. -->
-          <label *ngIf="profitLevels.length > 0" appTipOnFocus [matTooltip]="profitTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
-            <span>{{ profitLabel }}</span>
-            <span class="field">
-              <select #profit name="profit" (change)="setProfit(profit)" [disabled]="savedIn === 'checking'">
-                <option value="" [selected]="profitLevel === undefined">no level</option>
-                <option *ngFor="let level of profitLevels" [value]="level" [selected]="profitLevel === level">+{{ level }}%</option>
-              </select></span>
-          </label>
-          <!-- The bar only: the two settings of "This week's buy" for this portfolio, beside the others (they stood in
-               that box): its loss budget for the purchase, and which other portfolios the buy counts and spends from. -->
-          <label *ngIf="part === 'bar' && moveBudgetPercent !== undefined" appTipOnFocus [matTooltip]="moveBudgetTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">
-            <span>{{ moveBudgetLabel }}</span>
-            <span class="field">
-              <input #moveBudget type="number" name="move-budget" min="0.5" max="50" step="0.5" inputmode="decimal" autocomplete="off"
-                     [value]="moveBudgetPercent" (change)="setMoveBudget(moveBudget)" [disabled]="savedIn === 'checking'"
-                     [attr.aria-describedby]="problem ? 'settings-problem' : null"><span class="unit">%</span></span>
-          </label>
-          <fieldset class="count-with" *ngIf="part === 'bar' && others.length">
-            <legend [matTooltip]="countWithTooltip" matTooltipPosition="above" matTooltipClass="multiline-tooltip">{{ countWithLabel }}</legend>
-            <label *ngFor="let o of others; trackBy: trackByOther"><input type="checkbox" [checked]="isCounted(o.id)" (change)="toggleCount(o.id, $event)">{{ o.name }}</label>
-          </fieldset>
-          <!-- One button for the view's AIs: what to buy, and a word on what is held. -->
-          <button mat-stroked-button type="button" class="ask-ai" *ngIf="part === 'bar' && ask" [disabled]="!ask.can || ask.busy"
-                  (click)="askAi.emit()" [matTooltip]="ask.tip" matTooltipClass="multiline-tooltip">{{ ask.busy ? 'The AI is answering…' : ask.label }}</button>
-        </div>
-        <!-- An entry that was not taken: what was there stays, and this line says why. -->
-        <p class="problem" id="settings-problem" *ngIf="problem" role="alert">{{ problem }}</p>
-        <!-- A limit of a quarter or more: taken, and said in dollars beside the fields, with what to enter for dollars. -->
-        <p class="limit-warning" *ngIf="!problem && limitWarning" role="status">{{ limitWarning }}</p>
-        <!-- What the entries come to, as figures with their names, in the order of the fields over them: what the
-             portfolio is worth with its cash, the limit in dollars, the share kept in dollars, and both sides of the
-             level picked for taking a profit in its test. Each has its sentence where the pointer rests; the
-             sentences stand with the explanations of the box. (The owner: "too much text and not much signal".) -->
-        <dl class="facts settings-facts" *ngIf="settingFacts.length > 0">
-          <div *ngFor="let fact of settingFacts; trackBy: trackByLabel" [matTooltip]="fact.tip || ''" matTooltipClass="multiline-tooltip">
-            <dt>{{ fact.label }}</dt>
-            <dd>{{ fact.value }}</dd>
-          </div>
-        </dl>
+        <ng-container *ngTemplateOutlet="fields"></ng-container>
       </div>
 
     </div>
@@ -440,8 +513,6 @@
       <input #file type="file" accept="application/json,.json" hidden (change)="readImport(file)">
     </p>
     </ng-container>
-    <!-- The bar: said in sight only when the portfolios are NOT kept in the database (the development server, or a
-         database that is not answering). Where they are kept when all is well is at the pointer on "Export". -->
-    <p class="note saved bar-saved warn" *ngIf="part === 'bar' && (savedIn === 'browser' || savedIn === 'memory')" role="status">{{ savedText }}</p>
   </mat-card-content>
 </mat-card>
+</ng-template>

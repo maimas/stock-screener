@@ -1,11 +1,15 @@
-// The head of the Portfolio view: the AI's conclusion and the risks at the left, the portfolio drawn at the right.
+// The body of the strip at the top of the Portfolio view: a row of figures, the AI's conclusion on one row, the risks
+// as chips, and the portfolio drawn today and after the steps with each group's share beside it.
 :host {
   display: block;
+  min-width: 0;
 }
 
 .head {
-  margin-bottom: 16px;
-  border-left: 4px solid var(--ai-ink, var(--ink));
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 8px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -14,189 +18,38 @@
 .calm {
   margin: 0;
   color: var(--ink-2);
-  font-size: var(--text-body);
-}
-
-.parts {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-  gap: 8px 32px;
-  align-items: start;
-}
-
-.ai {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  margin: 0 0 8px;
-  font-size: var(--text-heading);
-  line-height: 1.45;
-}
-
-.ai .idea {
-  flex: 1 1 30ch;
-  min-width: 0;
-}
-
-.ai .idea.quiet,
-.ai .asked {
-  color: var(--ink-2);
   font-size: var(--text-data);
 }
 
-.tag {
-  padding: 0 5px;
-  border-radius: 3px;
-  font-size: var(--text-micro);
-  line-height: 18px;
-  white-space: nowrap;
-  color: var(--ai-ink, var(--ink));
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.chip {
-  padding: 2px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-data);
-  font-weight: 600;
-  line-height: 20px;
-  cursor: pointer;
-}
-
-.chip.hot {
-  border-color: color-mix(in srgb, var(--loss) 35%, white);
-  background: color-mix(in srgb, var(--loss) 8%, white);
-  color: var(--loss);
-}
-
-.chip.amber {
-  border-color: color-mix(in srgb, var(--warn) 35%, white);
-  background: color-mix(in srgb, var(--warn) 8%, white);
-  color: var(--warn);
-}
-
-.chip:hover {
-  filter: brightness(0.97);
-}
-
-.bars {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 8px;
-  align-items: center;
-}
-
-.side-name {
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-}
-
-.bar {
-  display: flex;
-  height: 20px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--line);
-}
-
-.bar > i {
-  display: block;
-  flex: 0 0 auto;
-  min-width: 2px;
-  overflow: hidden;
-  border-right: 1px solid var(--surface);
-  background: #8fa1ab;
-  font-style: normal;
-}
-
-.bar > i > span {
-  padding-left: 4px;
-  color: #fff;
-  font-size: 11px;
-  line-height: 20px;
-  white-space: nowrap;
-}
-
-// The groups wear the colours of their dots in the tables (styles.scss, .tied-tag).
-.bar > i.g0,
-.key i.g0 {
-  background: #6a4ce2;
-}
-
-.bar > i.g1,
-.key i.g1 {
-  background: #a89700;
-}
-
-.bar > i.g2,
-.key i.g2 {
-  background: #d9588c;
-}
-
-.bar > i.cash,
-.key i.cash {
-  background: #d5dde2;
-}
-
-.bar > i.cash > span {
-  color: var(--ink-2);
-}
-
-.key i.alone {
-  background: #8fa1ab;
-}
-
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin: 4px 0 0;
-  color: var(--ink-2);
-  font-size: var(--text-meta);
-}
-
-.key i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 4px;
-  border-radius: 50%;
-}
-
+// ---- the figures: one row, a hairline between two, each wrapping as a whole ----
 .figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 24px;
-  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 0;
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   font-size: var(--text-data);
 }
 
 .figures > div {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
-  min-width: 0;
+  padding: 0 18px;
+  box-shadow: inset 1px 0 0 var(--line);
+  white-space: nowrap;
+}
+
+.figures > div:first-child {
+  padding-left: 0;
+  box-shadow: none;
 }
 
 .figures dt {
   color: var(--ink-2);
-  white-space: nowrap;
+  font-size: var(--text-meta);
 }
 
 .figures dd {
@@ -204,7 +57,6 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  white-space: nowrap;
 }
 
 .was,
@@ -226,8 +78,8 @@
 
 .meter {
   position: relative;
-  width: 64px;
-  height: 6px;
+  width: 52px;
+  height: 5px;
   overflow: hidden;
   border-radius: 3px;
   background: var(--line);
@@ -244,15 +96,262 @@
   background: var(--loss);
 }
 
+// ---- the AI's conclusion: one row; a longer sentence is cut, and "more" opens it ----
+.ai {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+// The mark of an AI's word, as in the table under the strip: a solid cap, so that it is never read as a tested figure.
+.ai-cap {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ai-ink, var(--ink));
+  color: #fff;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 16px;
+  cursor: default;
+}
+
+.ai .idea {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ai .idea.open {
+  white-space: normal;
+}
+
+.ai .idea.quiet,
+.ai .asked {
+  color: var(--ink-2);
+  font-size: var(--text-data);
+}
+
+.ai .asked {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.more {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--text-data);
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration: underline;
+}
+
+.source {
+  color: var(--link);
+}
+
+// ---- the risks, in a row of their own ----
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip.hot {
+  border-color: color-mix(in srgb, var(--loss) 35%, white);
+  background: color-mix(in srgb, var(--loss) 8%, white);
+  color: var(--loss);
+}
+
+.chip.amber {
+  border-color: color-mix(in srgb, var(--warn) 35%, white);
+  background: color-mix(in srgb, var(--warn) 8%, white);
+  color: var(--warn);
+}
+
+.chip:hover {
+  filter: brightness(0.97);
+}
+
+// ---- the portfolio drawn: a row a side; its name, its bar, then what each group comes to ----
+.draw {
+  display: grid;
+  gap: 3px 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.side-name {
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+}
+
+.bar {
+  display: flex;
+  height: 20px;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+// A part is as wide as its money: its name never widens it.
+.bar > i {
+  position: relative;
+  display: block;
+  flex: 1 1 0;
+  min-width: 2px;
+  overflow: hidden;
+  box-shadow: inset -1px 0 0 var(--surface);
+  background-color: #8fa1ab;
+  // The part's own line is the bar's height, so the name stands in its middle (a taller line pushed it under the edge).
+  font-size: 11px;
+  font-style: normal;
+  line-height: 20px;
+}
+
+.bar > i > span {
+  display: block;
+  padding-left: 5px;
+  color: #fff;
+  font-family: var(--font-figures);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+// The groups wear the colours of their dots in the tables (styles.scss, .tied-tag).
+.bar > i.g0,
+.share i.g0 {
+  background-color: #6a4ce2;
+}
+
+.bar > i.g1,
+.share i.g1 {
+  background-color: #a89700;
+}
+
+.bar > i.g2,
+.share i.g2 {
+  background-color: #d9588c;
+}
+
+.bar > i.cash,
+.share i.cash {
+  background-color: #d5dde2;
+}
+
+.bar > i.cash > span {
+  color: var(--ink-2);
+}
+
+// A stock the steps add, not held today: hatched.
+.bar > i.fresh {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0 4px, transparent 4px 8px);
+}
+
+// A stock whose bad case is over the limit: outlined in the colour of a loss.
+.bar > i.over::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px var(--loss);
+}
+
+// What each group comes to on a side: the cells of a side stand in the drawing's own columns, one under the other.
+.shares {
+  display: contents;
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
+.share i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #8fa1ab;
+}
+
+.share b {
+  min-width: 3.4ch;
+  color: var(--ink);
+  font-family: var(--font-figures);
+  font-weight: 600;
+  text-align: right;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// A narrow window: each side's shares under its bar, wrapping, in place of columns beside it.
 @media (max-width: 1100px) {
-  .parts {
-    grid-template-columns: minmax(0, 1fr);
+  .draw {
+    grid-template-columns: auto minmax(0, 1fr) !important;
+  }
+
+  .shares {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 2px 14px;
+    margin-bottom: 4px;
   }
 }
 
-// A phone: the figures one under the other. Two columns of "−$10,326 → −$13,471" pushed the page sideways there.
+// A phone: the figures one under the other, without the hairlines between them.
 @media (max-width: 600px) {
-  .figures {
-    grid-template-columns: minmax(0, 1fr);
+  .figures > div {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .ai {
+    flex-wrap: wrap;
   }
 }

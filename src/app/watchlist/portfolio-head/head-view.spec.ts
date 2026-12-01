@@ -1,7 +1,7 @@
 import type {TestedCases} from '../sizing';
 import type {TiedGroups} from '../tied-groups';
 import type {PlanStep} from '../plan';
-import {headOf, HeadSources, notesOf} from './head-view';
+import {headOf, HeadSources, notesOf, shareKeys, sharesOf} from './head-view';
 
 const cases = (lossPercent: number, gainPercent = lossPercent * 2): TestedCases => ({group: 'volatile', lossPercent, typicalPercent: 4, gainPercent});
 const tied: TiedGroups = {
@@ -19,6 +19,48 @@ const sources = (over: Partial<HeadSources> = {}): HeadSources => ({
   cash: 10000, limitPercent: 8, buys: [{symbol: 'EEE', amount: 2400, badPercent: 23}], budget: 2195, tied, ...over,
 });
 const figure = (s: HeadSources, key: string) => headOf(s)!.figures.find(f => f.key === key)!;
+
+// The owner, 2026-11-30, of the header prototype: "now and after to be more informative".
+describe('headOf: what the drawing says of itself', () => {
+  it('leads the figures with what it is all worth, then its cash, how it is spread, and what can go wrong', () => {
+    const head = headOf(sources())!;
+    expect(head.figures.map(f => f.key)).toEqual(['worth', 'cash', 'group', 'limit', 'bad', 'budget']);
+    const worth = head.figures[0];
+    expect([worth.label, worth.now, worth.after, worth.change]).toEqual(['Worth', '$43,900', '$43,900', 'same']);
+  });
+
+  it('marks today the stock the plan says to sell down, and after the steps what they add or take and what is new', () => {
+    const head = headOf(sources())!;
+    const now = (symbol: string) => head.now.segments.find(part => part.symbol === symbol)!;
+    const after = (symbol: string) => head.after.segments.find(part => part.symbol === symbol)!;
+    expect(now('AAA').over).toBeTrue();
+    expect(now('BBB').over).toBeUndefined();
+    expect(Math.round(after('AAA').change!)).withContext('sold down to the limit').toBe(-5433);
+    expect(after('BBB').change).withContext('untouched').toBeUndefined();
+    expect(after('EEE').fresh).withContext('not held today').toBeTrue();
+    expect(after('EEE').change).toBeUndefined();
+    expect(Math.round(after('Cash').change!)).withContext('what the sale frees, less what the buy costs').toBe(3033);
+  });
+
+  it('says what each group comes to on each side, with one list for both, in the order of the bars', () => {
+    const head = headOf(sources())!;
+    const keys = shareKeys(head);
+    expect(keys).toEqual([{key: 'A', name: 'A', cls: 'g0'}, {key: 'alone', name: 'no group', cls: 'alone'}, {key: 'cash', name: 'cash', cls: 'cash'}]);
+    const said = (side: typeof head.now) => sharesOf(side, keys).map(share => `${share.name} ${Math.round(share.percent)}% ${Math.round(share.value)}`);
+    expect(said(head.now)).toEqual(['A 45% 19800', 'no group 32% 14100', 'cash 23% 10000']);
+    expect(said(head.after)).toEqual(['A 33% 14367', 'no group 38% 16500', 'cash 30% 13033']);
+    expect(sharesOf(head.now, keys)[0].symbols).toEqual(['AAA', 'BBB']);
+  });
+
+  it('gives a side a zero for a group only the other side has, and no cash where there is none', () => {
+    const groups: TiedGroups = {...tied, groups: [...tied.groups, {letter: 'B', index: 1, symbols: ['EEE', 'GGG'], level: 0.8, sector: ''}], alone: ['CCC', 'DDD']};
+    const head = headOf(sources({tied: groups, cash: 2400, limitPercent: 50}))!;
+    const keys = shareKeys(head);
+    expect(keys.map(key => key.key)).toEqual(['A', 'B', 'alone', 'cash']);
+    expect(Math.round(sharesOf(head.now, keys)[1].percent)).withContext('group B is bought, not held').toBe(0);
+    expect(Math.round(sharesOf(head.after, keys)[3].value)).withContext('the cash is spent').toBe(0);
+  });
+});
 
 describe('headOf: the portfolio now and after the steps', () => {
   it('says nothing for a portfolio worth nothing', () => {

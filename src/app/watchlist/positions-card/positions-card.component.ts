@@ -1,4 +1,4 @@
-import {Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Optional, Output, ViewChild} from "@angular/core";
+import {Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Optional, Output, ViewChild} from "@angular/core";
 import {map, Observable, Subscription} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {NgForOf, NgIf, NgTemplateOutlet} from "@angular/common";
@@ -440,6 +440,11 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   @Input() moveBudgetPercent?: number;
   /** The bar: the view's one "Ask the AI"; no button while not given. */
   @Input() ask?: OneAsk;
+  /**
+   * The bar: what each portfolio's plan asks for today, by its id: the kinds of its steps that ask (the dots on its
+   * tab) and the same in words (at the pointer). No entry while a plan is not worked out yet: no dot then.
+   */
+  @Input() todoOf: Record<string, { kinds: string[], says: string }> = {};
   @Output() countWithChange = new EventEmitter<string[]>();
   @Output() moveBudget = new EventEmitter<number>();
   @Output() askAi = new EventEmitter<void>();
@@ -458,6 +463,9 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   @Output() importBook = new EventEmitter<string>();
 
   @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('settingsButton') settingsButton?: ElementRef<HTMLButtonElement>;
+  /** The bar: its fields are open under "Settings". Closed at first: they are entered once and seldom changed. */
+  settingsOpen = false;
 
   /** Which small form is open beside the portfolio names: none, a new portfolio, or a new name for the shown one. */
   /** What is open in place of the three links: a name being typed, or the question asked before a portfolio is deleted. */
@@ -1350,6 +1358,68 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   toDoText(portfolioId: string): string {
     const verbs = this.toDo[portfolioId] ?? [];
     return verbs.length > 0 ? `to do: ${verbs.join(', ')}` : '';
+  }
+
+  /**
+   * The bar: the dots on a portfolio's tab (the owner, 2026-11-30: "tabs with green/red/neutral dot to signify
+   * action", and amber for what asks for a decision). Red: its plan says to sell some of a stock. Amber: it asks for
+   * something that is neither a sale nor a purchase (your call on a stock, a setting, a price). Green: there is
+   * something to buy. Grey: nothing is asked. No dot while the plan is not worked out.
+   */
+  dotsOf(portfolioId: string): string[] | undefined {
+    const kinds = this.todoOf[portfolioId]?.kinds;
+    if (!kinds) {
+      return undefined;
+    }
+    const dots = [
+      kinds.includes('trim') ? 'sell' : '', kinds.some(kind => kind !== 'trim' && kind !== 'buy') ? 'decide' : '', kinds.includes('buy') ? 'buy' : '',
+    ].filter(Boolean);
+    return dots.length ? dots : ['none'];
+  }
+
+  /** The same in words: at the pointer on the tab, and after its name for a screen reader. */
+  tabSays(portfolioId: string): string {
+    return this.todoOf[portfolioId]?.says ?? '';
+  }
+
+  /** The bar: what "Settings" says while its fields are closed: the limits that are set, in the order of their fields. */
+  get settingsSaid(): string {
+    const percent = (share: number) => `${+share.toFixed(2)}%`;
+    const p = this.portfolio;
+    return [
+      p.lossBudgetPercent == null ? 'limit not set' : `${percent(p.lossBudgetPercent)} a stock`,
+      this.moveBudgetPercent !== undefined ? `${percent(this.moveBudgetPercent)} this week's buy` : '',
+      p.reservePercent ? `keep ${percent(p.reservePercent)}` : '',
+      this.profitLevel !== undefined ? `profit at +${this.profitLevel}%` : '',
+    ].filter(Boolean).join(' · ');
+  }
+
+  /** At the pointer on "Settings": which fields it opens; and, while one of them warns, the warning itself. */
+  get settingsTip(): string {
+    const fields = [
+      this.cashLabel, this.limitLabel, this.keepLabel, ...(this.profitLevels.length > 0 ? [this.profitLabel] : []),
+      ...(this.moveBudgetPercent !== undefined ? [this.moveBudgetLabel] : []), ...(this.others.length > 0 ? [this.countWithLabel] : []),
+    ];
+    const warning = this.problem || this.limitWarning;
+    return `What the plan works from, to read and to change: ${fields.join(', ')}.` + (warning ? `\n${warning}` : '');
+  }
+
+  /** Escape in the open settings: they close, and the keyboard is back on their button. */
+  closeSettings(event?: Event): void {
+    if (this.settingsOpen) {
+      event?.stopPropagation();
+      this.settingsOpen = false;
+      this.settingsButton?.nativeElement.focus();
+    }
+  }
+
+  /** A click anywhere outside the open settings closes them. */
+  @HostListener('document:click', ['$event'])
+  clickedElsewhere(event: Event): void {
+    const menu = this.host?.nativeElement.querySelector('.settings-menu');
+    if (this.settingsOpen && !(event.target instanceof Node && menu?.contains(event.target))) {
+      this.settingsOpen = false;
+    }
   }
 
   weight(row: PositionRow): string {

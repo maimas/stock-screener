@@ -28,10 +28,18 @@ portfolio visualization, risk highlights, buy and rebalance opportunities - AI n
 four boxes ("This week's buy", "Your plan today", "Could add", "How the plan was tested") that said some things
 twice and one stock with two amounts. It is now:
 
-1. **The bar.** Which portfolio (a button each; another portfolio's button says what its plan expects there), and
-   every setting once: Cash, "Most I can lose on one stock", "Keep outside stocks", "Take a profit at", the "Loss
-   budget" of this week's buy for this portfolio, and "Also count" (the other portfolios the buy counts and spends
-   from). The page asks the view's AI by itself (the owner, 2026-11-29: "AI needs to trigger automatically so that
+1. **The bar** (its shape since 2026-11-30; the owner, of five prototypes of the header: "I like #1", then "the
+   portfolios would be nice to be represented as tabs with green/red/neutral dot to signify action"). The
+   portfolios are tabs, and a dot after each name says what its plan asks for today: red, something to sell; green,
+   something to buy; amber, something to decide (your call on a stock, a setting, a price); grey, nothing. A plan
+   that asks for several has a dot for each; the words ("to do: SELL SOME 1 stock, BUY 3 stocks") are at the
+   pointer. The tab shown is joined to one strip, read downwards: "To do" (what there is to do, named once), with
+   "Settings" and "Ask the AI" at its right; a row of figures; the AI's conclusion; the risks; the portfolio drawn
+   (the last four are the head, below). "Settings" says what is set ("8% a stock · 5% this week's buy · keep 10%")
+   and opens every setting once: Cash, "Most I can lose on one stock", "Keep outside stocks", "Take a profit at",
+   the "Loss budget" of this week's buy for this portfolio, and "Also count" (the other portfolios the buy counts
+   and spends from); Escape or a click elsewhere closes it, and a limit that reads like dollars typed as a share
+   turns what the button says amber. The page asks the view's AI by itself (the owner, 2026-11-29: "AI needs to trigger automatically so that
    I don't have to click the button"): the AI on the holdings, then the buy's AI (one after the other: the reader
    on this computer answers one question at a time), a few seconds after the view is in sight with today's prices
    and what the AI last answered is out of date (no reading of today, another stock held, a step of the plan that
@@ -39,23 +47,29 @@ twice and one stock with two amounts. It is now:
    and portfolio; a question the AI was too busy for is asked again after a moment, and a buy changed by hand ("×",
    "Put back") is asked about by the button only. "Ask the
    AI" in the bar asks at once; its label and tip say what a click asks and what it costs, and it is grey with the
-   reason when nothing can be asked. "Export" and "Import" stand with the portfolio's links; where the portfolios
-   are kept is said only when that is not the database. Under the fields: what the plan says the
-   settings lack (START HERE, YOUR LIMIT), what changed since yesterday (nothing on a day nothing did), a notice
-   with its Undo, and, when the plan cannot be worked out, that with "Try again".
-2. **The head.** What the AI concluded, tagged "AI · not tested": of what is held, then of this week's buy, with
-   when it was asked and its sources.
-   The risks as chips, each a jump to its stock's row: a stock over your limit (red, tested), a group of stocks
+   reason when nothing can be asked. "Export" and "Import" stand with the portfolio's links, at the end of the row
+   of tabs; where the portfolios are kept is said only when that is not the database. Under "To do": what the plan
+   says the settings lack (START HERE, YOUR LIMIT), what changed since yesterday (nothing on a day nothing did), a
+   notice with its Undo, and, when the plan cannot be worked out, that with "Try again".
+2. **The head**, in the strip, a row a thing. First what acting changes, as figures: what the portfolio is worth,
+   its cash, the biggest group, what is over your limit, all at their bad case (buying with cash makes it larger:
+   cash cannot fall), the purchase against its loss budget; each as "today → after the steps" where a step
+   changes it. Then what the AI concluded, on one row behind the mark "AI" (not tested: said at the pointer): of
+   what is held, then of this week's buy, with when it was asked and its sources; a sentence longer than the row
+   is cut, "more" opens it, and the page remembers that.
+   Then the risks as chips, in a row of their own, each a jump to its stock's row: a stock over your limit (red, tested), a group of stocks
    that moved together from two fifths of the portfolio (amber; red from half; a fact about the past year, not a
    tested reason to sell), results within 3 weeks, holdings that swing beyond what the tests saw, a holding at
-   your level for taking a profit, a holding without a price. Beside them the portfolio drawn as a bar, a part a
+   your level for taking a profit, a holding without a price. Last the portfolio drawn as a bar, a part a
    stock, the groups in their colours and cash last: today, and after the steps under it (what the plan says to
-   sell down, and what this week's buy buys here). Under the bars, what acting changes: the biggest group, what
-   is over your limit, all at their bad case (buying with cash makes it larger: cash cannot fall), the purchase
-   against its loss budget, the cash. Nothing in the head is a new reason to buy or sell.
-3. **One box for what there is to do.** Its first line names it once: "To do: SELL SOME 1 stock · BUY 4 stocks",
-   "To do: BUY 2 stocks in Savings" when the buy is in another portfolio it counts, or "Nothing to do today". Under
-   it, of the plan's steps about holdings, the two no row can say (NO PRICE, ORDER PRICE), then **one table**
+   sell down, and what this week's buy buys here). A part says its name where it has the room; the stock the plan
+   says to sell down is outlined in red today; after the steps a part says what they take from it or add to it
+   ("AMD · −$1,984"), and a stock not held today is hatched. Beside each bar, what every group, the stocks in no
+   group and the cash come to on that side, one under the other: these are also the key of the colours. Nothing
+   in the head is a new reason to buy or sell.
+3. **One box for what there is to do.** It is named by the strip's "To do" line: "To do: SELL SOME 1 stock · BUY 4
+   stocks", "To do: BUY 2 stocks in Savings" when the buy is in another portfolio it counts, or "Nothing to do
+   today". In it, of the plan's steps about holdings, the two no row can say (NO PRICE, ORDER PRICE), then **one table**
    (since 2026-11-29; the owner: "more of a table format with AI sugestions and considerations of the protfolio
    plus watchlist info - the portfolio needs to clearly show positions plus sugestion and new additions if any"):
    - **Its parts**: "Your positions" (a stock a row, then a row that sums them and a row for the cash), "New

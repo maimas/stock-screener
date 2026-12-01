@@ -48,7 +48,7 @@ import {StoreService} from "./store.service";
 import {ListEditorComponent} from "./list-editor/list-editor.component";
 import {PlanCardComponent} from "./plan-card/plan-card.component";
 import {PlanEvidenceComponent} from "./plan-evidence/plan-evidence.component";
-import {asks, PlanStep, StepKind, toDoVerbs} from "./plan";
+import {asks, PlanStep, StepKind, toDoKinds, toDoVerbs} from "./plan";
 import {planFor, PortfolioPlan} from "./portfolio-plan";
 import {losingMoney, losingMoneyFact} from "./loss-risk";
 import {
@@ -475,6 +475,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   plan: PlanStep[] = [];
   /** What the plan expects in each portfolio, by its id: the verbs of its steps that ask for something, named on that portfolio's button. */
   toDo: Record<string, string[]> = {};
+  /** The same by kind of step, once each: the dots on that portfolio's tab. */
+  planKinds: Record<string, string[]> = {};
   /** What the portfolio's box is given while prices are still arriving: no plan for its rows and nothing on the buttons, as its plan lines show none. */
   readonly noSteps: PlanStep[] = [];
   readonly nothingYet: Record<string, string[]> = {};
@@ -1710,6 +1712,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.plansById = new Map(plans.map(it => [it.portfolio.id, it.plan]));
     this.stakes.clear();
     this.toDo = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoVerbs(it.plan.steps)]));
+    this.planKinds = Object.fromEntries(plans.map(it => [it.portfolio.id, toDoKinds(it.plan.steps)]));
     // The marked stocks as recommendations: sized for the portfolio being shown ("Could add"), and for every
     // portfolio where a stock's details say where it fits.
     this.recommendations = shown.recommendations;
@@ -1970,7 +1973,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * ask for something, each with how many stocks, then how many stocks "This week's buy" buys here. The steps
    * themselves are the lines and rows under it. "Nothing to do today" when there is none.
    */
-  get toDoParts(): { verb: string, kind: string, count: string }[] {
+  get toDoParts(): { verb: string, kind: string, count: string, elsewhere?: boolean }[] {
     if (this.working || this.planTrouble) {
       return [];
     }
@@ -1980,11 +1983,41 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const buys = this.moveShown.buys.length;
     // What the buy buys in the other portfolios counted is in the table too, so it is named here: "Nothing to do
     // today" stood over five stocks to buy in another portfolio.
-    const elsewhere = (this.moveShown.elsewhere ?? []).map(it => ({verb: 'BUY', kind: 'buy', count: `${stocks(it.count)} in ${it.name}`}));
+    const elsewhere = (this.moveShown.elsewhere ?? []).map(it => ({verb: 'BUY', kind: 'buy', count: `${stocks(it.count)} in ${it.name}`, elsewhere: true}));
     return [...parts, ...(buys > 0 ? [{verb: 'BUY', kind: 'buy', count: stocks(buys)}] : []), ...elsewhere];
   }
 
   readonly byVerb = (_: number, part: { verb: string, count: string }) => `${part.verb} ${part.count}`;
+
+  /**
+   * What each portfolio's tab says: the kinds of what its plan asks for (its dots) and the same in words (at the
+   * pointer). For the portfolio shown it is the line "To do" itself, with whatever else its plan asks (a setting,
+   * say), so the tab and that line never disagree: the line counts what "This week's buy" buys here, not the plan's
+   * own BUY step. Nothing while the plans are being worked out. The same object while nothing changed.
+   */
+  get tabsToDo(): Record<string, { kinds: string[], says: string }> {
+    if (this.working || this.planTrouble) {
+      return this.noTabs;
+    }
+    const says = (words: string[]) => words.length > 0 ? `to do: ${words.join(', ')}` : 'nothing to do today';
+    const tabs = Object.fromEntries(Object.keys(this.toDo).map(id => [id, {kinds: this.planKinds[id] ?? [], says: says(this.toDo[id])}]));
+    const lead = this.toDoParts.filter(part => !part.elsewhere);
+    const also = this.plan.filter(step => asks(step) && step.kind !== 'buy' && !lead.some(part => part.kind === step.kind));
+    tabs[this.shownId] = {
+      kinds: [...new Set([...also.map(step => step.kind as string), ...lead.map(part => part.kind)])],
+      says: says([...also.map(step => step.verb), ...lead.map(part => `${part.verb} ${part.count}`)]),
+    };
+    const written = JSON.stringify(tabs);
+    if (written !== this.tabsWritten) {
+      this.tabsWritten = written;
+      this.tabsKept = tabs;
+    }
+    return this.tabsKept;
+  }
+
+  private readonly noTabs: Record<string, { kinds: string[], says: string }> = {};
+  private tabsWritten = '';
+  private tabsKept: Record<string, { kinds: string[], says: string }> = {};
 
   /** The loss budget for this purchase of the portfolio shown, as the bar's field shows it. */
   get shownBudgetPercent(): number | undefined {

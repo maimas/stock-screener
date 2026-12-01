@@ -444,6 +444,11 @@ export function toDoVerbs(steps: PlanStep[]): string[] {
   return steps.filter(asks).map(step => step.verb);
 }
 
+/** The kinds of those steps, once each: what a portfolio's tab says with a dot (red to sell, green to buy, amber to decide). */
+export function toDoKinds(steps: PlanStep[]): StepKind[] {
+  return [...new Set(steps.filter(asks).map(step => step.kind))];
+}
+
 /** The steps that only say where a stock you own stands. Neither asks for anything, and each names holdings alone. */
 const IN_ROWS = new Set<StepKind>(['hold', 'outside']);
 

@@ -1,4 +1,4 @@
-import {asks, Candidate, coverageOf, Holding, holdingPlans, Limit, planSteps, PlanInput, PlanStep, saidInRows, toDoVerbs} from "./plan";
+import {asks, Candidate, coverageOf, Holding, holdingPlans, Limit, planSteps, PlanInput, PlanStep, saidInRows, StepKind, toDoKinds, toDoVerbs} from "./plan";
 import {PositionRow} from "./portfolio-view";
 import {viewOf} from "./positions";
 import {riskOf, TestedCases} from "./sizing";
@@ -589,6 +589,17 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       expect(big.text.length).toBeLessThanOrEqual(80);
       expect(big.verb.length).toBeLessThanOrEqual(10);
     });
+  });
+});
+
+// The owner, 2026-11-30: "tabs with green/red/neutral dot to signify action".
+describe('toDoKinds (what a portfolio\'s tab says with its dots)', () => {
+  const step = (kind: StepKind, verb: string) => ({kind, verb, text: '', why: '', items: []}) as unknown as PlanStep;
+
+  it('names each kind of step that asks once, in the plan\'s order, and none for a plan that asks nothing', () => {
+    expect(toDoKinds([step('setup', 'YOUR LIMIT'), step('trim', 'SELL SOME'), step('trim', 'SELL SOME'), step('hold', 'KEEP'), step('buy', 'BUY')]))
+      .toEqual(['setup', 'trim', 'buy']);
+    expect(toDoKinds([step('hold', 'KEEP'), step('outside', 'NO OPINION')])).toEqual([]);
   });
 });
 

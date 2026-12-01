@@ -54,11 +54,19 @@ export type HeadSources = {
   notes?: Chip[]
 };
 
-export type Segment = { symbol: string, value: number, percent: number, group?: { letter: string, index: number }, cash?: true };
+export type Segment = {
+  symbol: string, value: number, percent: number, group?: { letter: string, index: number }, cash?: true
+  /** After the steps: the dollars a step adds to this part or takes from it. */
+  change?: number
+  /** After the steps: a stock that is not held today. */
+  fresh?: true
+  /** Today: a stock the plan says to sell down, its tested bad case being over the limit. */
+  over?: true
+};
 export type Side = { worth: number, cash: number, segments: Segment[] };
 
 export type Figure = {
-  key: 'group' | 'limit' | 'bad' | 'budget' | 'cash'
+  key: 'worth' | 'cash' | 'group' | 'limit' | 'bad' | 'budget'
   label: string
   now: string
   after: string
@@ -126,7 +134,12 @@ export function headOf(s: HeadSources): HeadView | undefined {
   const bought = buys.reduce((sum, b) => sum + Math.round(Math.abs(b.amount * (b.badPercent ?? 0) / 100)), 0);
   const changes = sell.length > 0 || buys.length > 0;
 
-  const figures: Figure[] = [];
+  // What it is all worth leads: every share in the head is a share of it. Selling and buying move money inside it.
+  const figures: Figure[] = [{
+    key: 'worth', label: 'Worth', now: money(worth), after: money(worth), change: 'same', tag: 'Context',
+    tip: 'What the portfolio is worth today: its stocks at today\'s prices plus its cash. The shares here are shares of it. ' +
+      'Selling and buying move money inside it; they do not change it.',
+  }];
   if (topNow || topAfter) {
     figures.push({
       key: 'group', label: 'Biggest group', now: groupSaid(topNow), after: groupSaid(topAfter),
@@ -189,7 +202,61 @@ export function headOf(s: HeadSources): HeadView | undefined {
   }
   chips.push(...(s.notes ?? []));
 
-  return {now: side(held, cash), after: side(after, cashAfter), figures, chips, steps: {sell, buys}, changes};
+  // The figures in the order they are read: what there is, its cash, how it is spread, then what can go wrong.
+  figures.sort((a, b) => FIGURE_ORDER.indexOf(a.key) - FIGURE_ORDER.indexOf(b.key));
+
+  // What a part of the drawing can say of itself: today, that the plan says to sell it down; after the steps, what
+  // they add to it or take from it, and that it is a stock not held today.
+  const now = side(held, cash), then2 = side(after, cashAfter);
+  const worthNow = new Map(held.map(p => [p.symbol, p.value] as const));
+  const over = new Set(sell.map(it => it.symbol));
+  now.segments.forEach(part => {
+    if (over.has(part.symbol)) {
+      part.over = true;
+    }
+  });
+  then2.segments.forEach(part => {
+    const was = part.cash ? cash : worthNow.get(part.symbol);
+    if (was === undefined) {
+      part.fresh = true;
+    } else if (Math.abs(part.value - was) >= 0.5) {
+      part.change = part.value - was;
+    }
+  });
+
+  return {now, after: then2, figures, chips, steps: {sell, buys}, changes};
+}
+
+const FIGURE_ORDER: Figure['key'][] = ['worth', 'cash', 'group', 'limit', 'bad', 'budget'];
+
+/** A side's money by group: a letter's stocks together, the stocks in no group, the cash. */
+export type ShareKey = { key: string, name: string, cls: string };
+export type Share = ShareKey & { value: number, percent: number, symbols: string[] };
+
+/**
+ * The groups the two sides have between them, in the order the bars draw them: the letters, then the stocks in no
+ * group, then cash. Both sides are said with the same list, so their figures stand one under the other.
+ */
+export function shareKeys(view: Pick<HeadView, 'now' | 'after'>): ShareKey[] {
+  const parts = [...view.now.segments, ...view.after.segments];
+  const letters = new Map<string, number>();
+  parts.forEach(part => part.group && !letters.has(part.group.letter) && letters.set(part.group.letter, part.group.index));
+  return [
+    ...[...letters].map(([letter, index]) => ({key: letter, name: letter, cls: `g${index}`})),
+    ...(parts.some(part => !part.group && !part.cash) ? [{key: 'alone', name: 'no group', cls: 'alone'}] : []),
+    ...(parts.some(part => part.cash) ? [{key: 'cash', name: 'cash', cls: 'cash'}] : []),
+  ];
+}
+
+/** What each of those comes to on one side: its dollars, its share of the portfolio, its stocks. */
+export function sharesOf(side: Side, keys: ShareKey[]): Share[] {
+  return keys.map(key => {
+    const parts = side.segments.filter(part => key.key === 'cash' ? !!part.cash : key.key === 'alone' ? !part.group && !part.cash : part.group?.letter === key.key);
+    return {
+      ...key, value: parts.reduce((sum, part) => sum + part.value, 0), percent: parts.reduce((sum, part) => sum + part.percent, 0),
+      symbols: parts.map(part => part.symbol),
+    };
+  });
 }
 
 /** The parts of a bar: the groups first, the largest first, each group's stocks by size; then the others; cash last. */

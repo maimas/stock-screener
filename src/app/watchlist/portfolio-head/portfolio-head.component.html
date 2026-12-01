@@ -1,50 +1,58 @@
-<mat-card class="head" *ngIf="view || loading" aria-label="Your portfolio: the AI's conclusion, its risks, and what the steps change">
-  <mat-card-content>
-    <p class="waiting" *ngIf="loading" aria-busy="true">Working it out from today's prices.</p>
-    <div class="parts" *ngIf="!loading && view as v">
-      <!-- What the AI concluded, first; then the risks, each a chip that goes to its stock's row. -->
-      <div class="says">
-        <p class="ai" *ngIf="ai || canAsk">
-          <span class="tag" data-tag="AI" tabindex="0" [matTooltip]="aiTip" matTooltipClass="multiline-tooltip" appTipOnFocus>AI · not tested</span>
-          <span class="idea" *ngIf="ai as said; else ask"><app-more key="head-ai" [text]="said.text"></app-more><span class="asked" *ngIf="said.asked"> {{ said.asked }}<ng-container *ngFor="let src of said.sources ?? []; let i = index"> · <a
-            class="source" [href]="src.url" target="_blank" rel="noopener noreferrer" [matTooltip]="src.title">source {{ i + 1 }}<span class="visually-hidden">: {{ src.title }}</span></a></ng-container></span></span>
-          <ng-template #ask><span class="idea quiet">{{ notAsked }}</span></ng-template>
-        </p>
-        <ul class="chips" *ngIf="v.chips.length" aria-label="Risks">
-          <li *ngFor="let chip of v.chips; trackBy: byKey">
-            <button type="button" [class]="'chip ' + chip.level" (click)="choose(chip)" [matTooltip]="chip.tag + ': ' + chip.tip"
-                    matTooltipClass="multiline-tooltip" appTipOnFocus>{{ chip.text }}</button>
-          </li>
-        </ul>
-        <p class="calm" *ngIf="!v.chips.length">Nothing to flag: no stock over your limit, no group near half the portfolio.</p>
+<!-- The body of the strip at the top of the Portfolio view, under "To do" and the settings: read downwards, a row a
+     thing. No card of its own: the strip is the bar's (positions-card, `part` "bar"). -->
+<div class="head" role="group" *ngIf="view || loading" aria-label="Your portfolio: what the steps change, the AI's conclusion, its risks">
+  <p class="waiting" *ngIf="loading" aria-busy="true">Working it out from today's prices.</p>
+  <ng-container *ngIf="!loading && view as v">
+    <!-- What acting changes, as figures in one row: what it is all worth first, then its cash, how it is spread, and
+         what can go wrong. Each says what it rests on where the pointer rests on its name. -->
+    <dl class="figures">
+      <div *ngFor="let f of v.figures; trackBy: byKey" [attr.data-key]="f.key" [attr.aria-label]="figureLabel(f)">
+        <dt><span tabindex="0" [matTooltip]="f.tag + ': ' + f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.label }}</span></dt>
+        <dd>
+          <span class="meter" *ngIf="f.meter !== undefined" aria-hidden="true"><i [class.over]="f.over" [style.width.%]="f.meter"></i></span>
+          <ng-container *ngIf="moved(f); else one"><span class="was">{{ f.now }}</span><span class="to" aria-hidden="true"> → </span><span [class]="'now ' + f.change">{{ f.after }}</span></ng-container>
+          <ng-template #one><span class="now" [class.worse]="f.over || (f.key === 'limit' && f.now !== 'none' && f.now !== notKnown)">{{ f.now || f.after }}</span></ng-template>
+        </dd>
       </div>
+    </dl>
 
-      <!-- The portfolio drawn: a part a stock, the groups in their colours, cash last; today, and after the steps. -->
-      <div class="picture">
-        <div class="bars">
-          <ng-container *ngFor="let it of sides">
-            <span class="side-name">{{ it.name }}</span>
-            <div class="bar" role="img" [attr.aria-label]="barLabel(it.name, it.side)">
-              <i *ngFor="let s of it.side.segments; trackBy: bySymbol" [class]="segmentClass(s)" [style.flex-grow]="s.value"
-                 [matTooltip]="segmentTip(s)" matTooltipClass="multiline-tooltip"><span *ngIf="named(s)">{{ s.symbol }}</span></i>
-            </div>
-          </ng-container>
+    <!-- What the AI concluded, on one row (the owner, 2026-11-30: "refine the AI to be one row"): a sentence longer
+         than the row is cut, and "more" opens it; the page remembers that. Its mark says whose word it is. -->
+    <p class="ai" *ngIf="ai || canAsk">
+      <span class="ai-cap" tabindex="0" [matTooltip]="aiTip" matTooltipClass="multiline-tooltip" appTipOnFocus>AI<span class="visually-hidden"> · not tested</span></span>
+      <ng-container *ngIf="ai as said; else ask">
+        <span class="idea" #idea [class.open]="aiOpen">{{ said.text }}</span>
+        <button type="button" class="more" *ngIf="aiClipped || aiOpen" [attr.aria-expanded]="aiOpen" (click)="toggleAi()">{{ aiOpen ? 'less' : 'more' }}</button>
+        <span class="asked" *ngIf="said.asked || said.sources?.length">{{ said.asked }}<ng-container *ngFor="let src of said.sources ?? []; let i = index"><ng-container *ngIf="i > 0 || said.asked"> · </ng-container><a
+          class="source" [href]="src.url" target="_blank" rel="noopener noreferrer" [matTooltip]="src.title">source {{ i + 1 }}<span class="visually-hidden">: {{ src.title }}</span></a></ng-container></span>
+      </ng-container>
+      <ng-template #ask><span class="idea quiet">{{ notAsked }}</span></ng-template>
+    </p>
+
+    <!-- The risks, each a chip that goes to its stock's row: in a row of their own (the owner's pick of three places). -->
+    <ul class="chips" *ngIf="v.chips.length" aria-label="Risks">
+      <li *ngFor="let chip of v.chips; trackBy: byKey">
+        <button type="button" [class]="'chip ' + chip.level" (click)="choose(chip)" [matTooltip]="chip.tag + ': ' + chip.tip"
+                matTooltipClass="multiline-tooltip" appTipOnFocus>{{ chip.text }}</button>
+      </li>
+    </ul>
+    <p class="calm" *ngIf="!v.chips.length">Nothing to flag: no stock over your limit, no group near half the portfolio.</p>
+
+    <!-- The portfolio drawn: a part a stock, the groups in their colours, cash last; today, and after the steps. A part
+         says its name, and after the steps what they add to it or take from it; a stock not held yet is hatched, one
+         over the limit is outlined. Beside each bar, what every group comes to on that side: also the key of the colours. -->
+    <div class="draw" [style.grid-template-columns]="drawColumns">
+      <ng-container *ngFor="let it of sides">
+        <span class="side-name">{{ it.name }}</span>
+        <div class="bar" role="img" [attr.aria-label]="barLabel(it.name, it.side)">
+          <i *ngFor="let s of it.side.segments; trackBy: bySymbol" [class]="segmentClass(s)" [style.flex-grow]="s.value"
+             [matTooltip]="segmentTip(s)" matTooltipClass="multiline-tooltip"><span *ngIf="named(s)">{{ segmentText(s) }}</span></i>
         </div>
-        <p class="key" *ngIf="groups.length" aria-hidden="true">
-          <span *ngFor="let g of groups"><i [class]="'g' + g.index"></i>group {{ g.letter }}</span>
-          <span><i class="alone"></i>no group</span><span><i class="cash"></i>cash</span>
-        </p>
-        <dl class="figures">
-          <div *ngFor="let f of v.figures; trackBy: byKey" [attr.data-key]="f.key" [attr.aria-label]="figureLabel(f)">
-            <dt><span tabindex="0" [matTooltip]="f.tag + ': ' + f.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ f.label }}</span></dt>
-            <dd>
-              <span class="meter" *ngIf="f.meter !== undefined" aria-hidden="true"><i [class.over]="f.over" [style.width.%]="f.meter"></i></span>
-              <ng-container *ngIf="moved(f); else one"><span class="was">{{ f.now }}</span><span class="to" aria-hidden="true"> → </span><span [class]="'now ' + f.change">{{ f.after }}</span></ng-container>
-              <ng-template #one><span class="now" [class.worse]="f.over || (f.key === 'limit' && f.now !== 'none' && f.now !== notKnown)">{{ f.now || f.after }}</span></ng-template>
-            </dd>
-          </div>
-        </dl>
-      </div>
+        <span class="shares">
+          <span class="share" *ngFor="let share of sharesOf(it.side); trackBy: byKey" [attr.data-key]="share.key" tabindex="0"
+                [matTooltip]="shareTip(share)" matTooltipClass="multiline-tooltip" appTipOnFocus><i [class]="share.cls" aria-hidden="true"></i>{{ share.name }}<b>{{ shareSaid(share) }}</b></span>
+        </span>
+      </ng-container>
     </div>
-  </mat-card-content>
-</mat-card>
+  </ng-container>
+</div>

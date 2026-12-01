@@ -542,12 +542,13 @@ app-plan-evidence.arriving {
   color: var(--ink);
 }
 
-// What there is to do, named once: the line the box is opened for.
+// What there is to do, named once: the line the strip over the box is read for. It stands in that strip, beside
+// "Settings" and "Ask the AI", so it is a size under a box's own title.
 .todo-lead {
-  margin: 0 0 6px;
-  font-size: var(--text-lead);
+  margin: 0;
+  font-size: 18px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   letter-spacing: -0.01em;
 }
 
