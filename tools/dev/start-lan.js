@@ -3,7 +3,7 @@
  * `npm run start:lan`: the development server, reachable from a phone on the same Wi-Fi.
  *
  * Finds this computer's address on the local network, then starts `ng serve` listening there and lets the dev
- * store (proxy.conf.js) answer that address too. Like `npm start`, it keeps nothing. Never use it on a network
+ * store (proxy.conf.js) answer that address too. Like `npm run start:sandbox`, it keeps nothing. Never use it on a network
  * you do not trust: anyone on it can open the page.
  */
 const os = require('node:os');

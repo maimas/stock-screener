@@ -1,20 +1,20 @@
 'use strict';
 /**
- * The dev server's proxy table (used by `npm start`).
+ * The dev server's proxy table, in its two ways.
  *
- * The routes to the data providers stay in proxy.conf.json. This file adds one more, /store, which answers what you
- * record in the app (your portfolios, lists and log) from memory: the development server keeps nothing, and the
- * store says so with every answer, so the page tells you. It starts the small server behind it inside the dev
- * server's own process, so there is nothing else to run. The app you use every day runs in Docker and saves to its
- * database; this one is for changing the code.
+ * `npm start` (port 4201, REAL_RECORDS=1, set by tools/dev/start-real.js): the page from the code here, on the
+ * records of the app in Docker. What the page saves, asks of the AI or orders goes to that app; no store is started
+ * here. What is done on that page is real.
+ *
+ * `npm run start:sandbox` (port 4202), and this file when REAL_RECORDS is not set: the routes to the data providers
+ * stay in proxy.conf.json, and this file adds one more, /store, which answers what you record in the app (your
+ * portfolios, lists and log) from memory: this server keeps nothing, and the store says so with every answer, so the
+ * page tells you. It starts the small server behind it inside the dev server's own process, so there is nothing else
+ * to run. It is for trying things out.
  *
  * The same small server answers /claude: what the page may ask of Claude Code (tools/claude/reader-routes.js).
- * Without it the page simply does not offer it. On the development server "Read it for me" runs the Claude Code
- * installed on this computer, if there is one, and the page's messages about it name `docker compose`, which is the
- * app's way.
- *
- * `npm run start:real` (port 4202) is the other way round: the page from the code here, on the records of the app in
- * Docker. See tools/dev/start-real.js.
+ * Without it the page simply does not offer it. In the sandbox "Read it for me" runs the Claude Code installed on
+ * this computer, if there is one, and the page's messages about it name `docker compose`, which is the app's way.
  *
  * STORE_PORT can move the store. DEV_LAN_HOST (this computer's address on the Wi-Fi, e.g. 192.168.4.35) lets a phone
  * on the same network use the store too; start with `npm run start:lan`, which sets it.
@@ -39,7 +39,7 @@ const {simBroker} = require('./tools/broker/sim-broker');
 const {alpacaBroker} = require('./tools/broker/alpaca-broker');
 const {brokerSyncRoutes} = require('./tools/broker/broker-sync-routes');
 
-// `npm run start:real` (REAL_RECORDS=1): no store of its own. What the page saves, asks of the AI or orders goes to
+// `npm start` (REAL_RECORDS=1): no store of its own. What the page saves, asks of the AI or orders goes to
 // the app that runs in Docker, so this page, built from the code here, shows the owner's own records. Nothing below
 // this block runs then: no store in memory is started.
 if (process.env.REAL_RECORDS === '1') {

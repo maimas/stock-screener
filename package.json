@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve --port 4201 --proxy-config proxy.conf.js",
+    "start": "node tools/dev/start-real.js",
+    "start:sandbox": "ng serve --port 4202 --proxy-config proxy.conf.js",
     "start:lan": "node tools/dev/start-lan.js",
-    "start:real": "node tools/dev/start-real.js",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",

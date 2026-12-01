@@ -34,8 +34,10 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
 ## Operating Context
 
 - A local web app that runs in Docker on the reader's own computer (started with `docker compose up -d`, opened
-  at port 4200) and is used in a desktop browser window that fills the monitor. `npm start` is only the
-  development server (port 4201): it shows made-up lists and keeps nothing that is entered. The owner:
+  at port 4200) and is used in a desktop browser window that fills the monitor. `npm start` is the
+  development server (port 4201): the page from the code in the folder, on the same saved records as the app
+  (the owner, 2026-11-30: "I want the local server to point to the docker db"). `npm run start:sandbox` (port
+  4202) shows made-up lists and keeps nothing that is entered. The owner:
   "it's a web app - full screen". A laptop-sized window is the second size; a phone only has to keep working.
   (inferred: the order of those three)
 - Two views of one page. Portfolio (since 2026-11-29, the owner: "a clean view of the portfolio - no noise ... and a
