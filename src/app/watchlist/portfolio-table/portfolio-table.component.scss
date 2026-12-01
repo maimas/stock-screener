@@ -373,10 +373,6 @@ th:not([aria-sort]) .sort-head.up:hover::after {
   border-bottom-color: var(--line-strong);
 }
 
-.wm-head span {
-  cursor: help;
-}
-
 // A part's own line.
 tr.sep th {
   padding: 12px 0 5px;
@@ -708,16 +704,41 @@ td.ai-cell {
   background: var(--ai-wash);
 }
 
+// The Portfolio AI's word: a pill tinted by what it means, as the Watchlist AI's beside it (the owner, 2026-11-30:
+// "pills or colors to know what to do"). Green to keep or buy, amber to watch or wait, red to rethink or sell, grey
+// for none here. Without the AI's cap: the column's heading has it.
 .ai-said {
-  cursor: help;
-}
-
-.ai-said.differs {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 9px;
+  font-size: var(--text-micro);
   font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 18px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: help;
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
-.ai-said.agrees {
-  color: var(--ink-2);
+.ai-said.go {
+  color: var(--dip);
+  background: var(--dip-wash);
+  box-shadow: inset 0 0 0 1px var(--dip-line);
+}
+
+.ai-said.wait {
+  color: var(--warn);
+  background: var(--amber-wash);
+  box-shadow: inset 0 0 0 1px var(--amber-line);
+}
+
+.ai-said.stop {
+  color: var(--loss);
+  background: var(--loss-wash);
+  box-shadow: inset 0 0 0 1px var(--loss-line);
 }
 
 // The AI's few words, cut where they are long (whole at the pointer): a cell does not wrap, so a long answer would
@@ -739,6 +760,12 @@ td.ai-cell {
   text-decoration: line-through;
 }
 
+// A word for other holdings: no colour to act on.
+.ai-cell.old .ai-said {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
 .in-use {
   margin-left: 6px;
   font-size: var(--text-meta);
@@ -749,23 +776,6 @@ td.ai-cell {
   min-height: 24px;
   margin-left: 6px;
   font-size: var(--text-meta);
-}
-
-// The fact that weighs most: one line, cut with its end at the pointer where it is long. Wider only where a window
-// has the room: at 1920 less a scroll bar the table must still fit its box.
-td.wm {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--ink-2);
-}
-
-td.wm.warns {
-  color: var(--loss);
-}
-
-td.wm span[tabindex] {
-  cursor: help;
 }
 
 td.act {
@@ -883,7 +893,7 @@ tr.form-row > td {
   cursor: auto;
 }
 
-// Why each voice says what it says: the plan, the two AIs, the fact that weighs most. Side by side where there is room.
+// Why each voice says what it says: the plan and the two AIs. Side by side where there is room.
 .voices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -1128,13 +1138,7 @@ tr.srow.opened > td.act {
   display: none;
 }
 
-@media (min-width: 2200px) {
-  td.wm {
-    max-width: 340px;
-  }
-}
-
-// Under a window of 1920: the same columns, closer together, and the fact that weighs most cut sooner. The widths
+// Under a window of 1920: the same columns, closer together. The widths
 // are those of the window, a scroll bar of 15 counted: the table was measured to fit at each from 1536 up.
 @media (max-width: 1919px) {
   th,
@@ -1144,10 +1148,6 @@ tr.srow.opened > td.act {
 
   .band {
     padding-left: 8px;
-  }
-
-  td.wm {
-    max-width: 150px;
   }
 
   .ai-short {
@@ -1169,9 +1169,5 @@ tr.srow.opened > td.act {
   .holders i,
   .plan-note.plain {
     display: none;
-  }
-
-  td.wm {
-    max-width: 122px;
   }
 }

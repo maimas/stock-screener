@@ -14,7 +14,7 @@
     <tbody>
     <tr *ngFor="let row of rows; let i = index; trackBy: trackBySymbol">
       <th scope="row">{{ row.symbol }}</th>
-      <td><input #sharesField type="number" [name]="'shares-' + i" min="0" step="any" inputmode="decimal" autocomplete="off"
+      <td><input #sharesField type="number" data-money [name]="'shares-' + i" min="0" step="any" inputmode="decimal" autocomplete="off"
                  [attr.aria-label]="'Shares bought of ' + row.symbol" [(ngModel)]="row.shares"
                  [attr.aria-invalid]="wrong(row, 'shares')" [attr.aria-describedby]="shownProblem ? 'purchases-problem' : null"></td>
       <td><input type="number" [name]="'paid-' + i" min="0" step="any" inputmode="decimal" autocomplete="off" appPrice

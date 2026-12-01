@@ -1,4 +1,5 @@
 import {Component} from '@angular/core';
+import {MoneyMaskService} from '../../shared/money-mask';
 import {PriceStatusService} from '../../watchlist/price-status.service';
 
 /**
@@ -15,7 +16,7 @@ export class FullComponent {
   /** The time last shown, with the text made from it, so the text is not made again on every look at the bar. */
   private shown?: { time: number, text: string };
 
-  constructor(public status: PriceStatusService) {
+  constructor(public status: PriceStatusService, public mask: MoneyMaskService) {
   }
 
   /** "Skip to the page": the keyboard goes into the page, past the bar, without the address changing. */

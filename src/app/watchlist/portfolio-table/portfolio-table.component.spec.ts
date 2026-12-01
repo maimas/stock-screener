@@ -130,12 +130,12 @@ describe('PortfolioTableComponent', () => {
   it('is one table: the runs of columns named over them, what is held, what the buy adds, each part summed up', () => {
     expect(all('table.rows').length).toBe(1);
     expect(all('thead tr.bands th').map(say).filter(Boolean)).toEqual(['Your position', 'Risk', 'From the Watchlist', 'What to do']);
-    expect(all('thead tr.cols th').map(say).slice(0, -1)).toEqual(['Stock', 'Value', '% of total', 'Result', 'The market', 'Against it', 'Bad case', 'Good case',
-      'Mark · dropped', 'Watchlist AI', 'Holders in profitIn profit', 'The plan', 'Weighed most']);
+    expect(all('thead tr.cols th').map(say).slice(0, -1)).toEqual(['Stock', 'Value', '% of total', 'Gain $', 'Gain %', 'The marketMarket', 'Against it', 'Bad case', 'Good case',
+      'Mark · dropped', 'Watchlist AI', 'Holders in profitIn profit', 'The plan']);
     expect(all('table.rows > tbody').map(body => body.dataset['part'])).toEqual(['held', 'add:p1', 'later']);
     expect(say(one('tbody[data-part="held"] tr.sep'))).toBe('Your positions 2 stocks · $51,000');
     expect(symbolsIn('held')).toEqual(['FND', 'HHH']);
-    expect(say(one('tbody[data-part="add:p1"] tr.sep'))).toMatch(/^New additions \d stocks · buy \$[\d,]+ of \$9,000 cash to use · keep \$[\d,]+ Estimate · result since the Watchlist marked each/);
+    expect(say(one('tbody[data-part="add:p1"] tr.sep'))).toMatch(/^New additions \d stocks · buy \$[\d,]+ of \$9,000 cash to use · keep \$[\d,]+ Estimate · gain % since the Watchlist marked each/);
     // Every row of the table spans the same columns.
     const span = (row: HTMLTableRowElement) => Array.from(row.cells).reduce((sum, cell) => sum + cell.colSpan, 0);
     const spans = new Set(Array.from(one('table.rows').querySelectorAll<HTMLTableRowElement>(':scope > thead > tr, :scope > tbody > tr')).map(span));
@@ -148,7 +148,6 @@ describe('PortfolioTableComponent', () => {
     expect(row.querySelector('.plan-verb')!.classList).toContain('asks');
     expect(say(row.querySelector('td.loss'))).toBe('−$6,150');
     expect(row.querySelector('td.loss')!.classList).toContain('over');
-    expect(say(row.querySelector('td.wm'))).toBe('over your limit of $3,000');
     expect(say(row.querySelector('td.act'))).toBe('Sold…');
     expect(row.querySelector('button.toggle')!.getAttribute('aria-label')).toBe('Open details for HHH');
     // A stock that is not marked DIP BUY has no case, said as a quiet dash, never as a figure.
@@ -158,7 +157,7 @@ describe('PortfolioTableComponent', () => {
     expect(fund.querySelector('td.act button')).toBeNull();
     expect(lastShown!.elsewhere).withContext('one portfolio counted: nothing bought elsewhere').toBeUndefined();
     // Summed up: what the stocks are worth and their share; the cash under them.
-    expect(all('tbody[data-part="held"] tr.total > *').map(say).slice(0, 4)).toEqual(['Both', '$51,000', '85.0%', '+25.0%']);
+    expect(all('tbody[data-part="held"] tr.total > *').map(say).slice(0, 5)).toEqual(['Both', '$51,000', '85.0%', '+$10,200', '+25.0%']);
     expect(all('tbody[data-part="held"] tr.cash > *').map(say).slice(0, 3)).toEqual(['Cash', '$9,000', '15.0%']);
   });
 
@@ -182,7 +181,8 @@ describe('PortfolioTableComponent', () => {
     const opened: string[] = [];
     box.rowOpened.subscribe(symbol => opened.push(symbol));
     const row = rowOf('held', 'HHH');
-    row.querySelector<HTMLElement>('td.wm')!.click();
+    // A click on a cell with no control of its own: the bad case.
+    row.querySelector<HTMLElement>('td.loss')!.click();
     fixture.detectChanges();
     const details = row.nextElementSibling as HTMLElement;
     expect(details.classList).toContain('details-row');
@@ -190,7 +190,7 @@ describe('PortfolioTableComponent', () => {
     expect(row.querySelector('button.toggle')!.getAttribute('aria-label')).toBe('Close the details of HHH');
     expect(opened).toEqual(['HHH']);
     // Why each voice says what it says, then the stock's details as the page hands them in.
-    expect(all('tr.details-row .voice dt').map(say)).toEqual(['The plan Tested', 'Weighed most']);
+    expect(all('tr.details-row .voice dt').map(say)).toEqual(['The plan Tested']);
     expect(say(details.querySelector('.voice dd'))).toContain('SELL SOME: This stock could lose more than your $3,000 limit.');
     expect(say(details.querySelector('.its-details'))).toBe('Details of HHH');
     row.querySelector<HTMLElement>('button.toggle')!.click();
@@ -269,12 +269,14 @@ describe('PortfolioTableComponent', () => {
       const cell = rowOf('held', 'HHH').querySelector('td.ai-cell')!;
       expect(say(cell)).toBe('wait until Dec 20 A passing fall');
       expect(cell.querySelector('.ai-said')!.classList).toContain('differs');
+      expect(cell.querySelector('.ai-said')!.classList).withContext('a wait is an amber pill').toContain('wait');
       // The plan's own cell is as it was, and the stock is still over the limit.
       expect(say(rowOf('held', 'HHH').querySelector('td.plan-cell'))).toBe('SELL SOME $7,683 keep $7,317');
       expect(rowOf('held', 'HHH').querySelector('td.loss')!.classList).toContain('over');
       expect(say(rowOf('held', 'FND').querySelector('td.ai-cell'))).toBe('fine Does its part');
       expect(say(one('button.fchip[data-filter="differs"]'))).toBe('AI differs from the plan 1');
-      expect(say(one('.ai-status'))).toBe('AI The AI answered: your holdings Nov 29.');
+      // Once it answered, the line over the table is gone: the head of the view says when it was asked.
+      expect(all('.ai-status').length).toBe(0);
       // Its reason, without who says it once more, in the opened row.
       rowOf('held', 'HHH').querySelector<HTMLElement>('button.toggle')!.click();
       fixture.detectChanges();

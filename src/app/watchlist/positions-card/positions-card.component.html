@@ -69,7 +69,7 @@
       <!-- A portfolio a broker keeps: its cash is the broker's, said with when it was copied; it cannot be typed. -->
       <span>{{ cashLabel }}<span class="as-of" *ngIf="kept" role="status"> · {{ asOf }}</span></span>
       <span class="field"><span class="unit">$</span>
-        <input #cash type="number" name="cash" min="0" step="any" inputmode="decimal" autocomplete="off"
+        <input #cash type="number" name="cash" data-money min="0" step="any" inputmode="decimal" autocomplete="off"
                [value]="cashValue" (change)="setCash(cash)" [disabled]="savedIn === 'checking' || kept"
                [attr.aria-describedby]="problem ? 'settings-problem' : null"></span>
     </label>

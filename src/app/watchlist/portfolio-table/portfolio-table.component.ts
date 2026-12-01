@@ -18,7 +18,7 @@ import {SnapshotLog} from "../snapshot-log";
 import {CASES_LIMIT} from "../evidence";
 import {GROUP_HELP} from "../tied-groups";
 import {FACT_HELP} from "../stock-facts";
-import {AI_COLUMN, askedOn, newestReading, NO_AI_STATE, oldReadingNote, PortfolioAiState, Reading} from "../portfolio-ai";
+import {AI_COLUMN, newestReading, NO_AI_STATE, oldReadingNote, PortfolioAiState, Reading} from "../portfolio-ai";
 import {PortfolioAiService} from "../portfolio-ai.service";
 import {BrokerService, Waiting} from "../broker/broker.service";
 import {BrokerOrderComponent} from "../broker/broker-order.component";
@@ -150,8 +150,10 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   }
 
   /**
-   * Where the view's AI stands, in one line over the table: what it is doing now, or when it last answered. Nothing
-   * while it never answered and is not asked (the bar's button then says why).
+   * What the view's AI is doing now, in one line over the table, while it is being asked. Nothing once it is done:
+   * when it last answered, and that a question got no answer, are said in the head of the view (the owner,
+   * 2026-11-30, of "The AI answered: your holdings Nov 30. Its last question about the buy got no answer": "the AI
+   * sentence seems to be unnecessary there").
    */
   get aiStatus(): AiStatus | undefined {
     if (this.standsAsking) {
@@ -160,19 +162,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     if (this.moveAsking) {
       return {text: 'The AI is deciding this week\'s buy: it can take seven minutes.' + (this.reading ? ' Its word on what you hold is in.' : ''), busy: true};
     }
-    const reading = this.reading, move = this.answered;
-    const parts = [
-      reading ? `your holdings ${askedOn(reading.asked)}` : '',
-      move ? `this week's buy ${askedOn(move.asked)}` : '',
-    ].filter(Boolean);
-    // A question that got no answer is said, with what a reader can do about it: the bar's button asks again.
-    const noHoldings = this.aiState.failed[this.shownId]?.kind === 'stands';
-    const failed = this.aiStep === 'not-installed' ? 'Claude Code is not set up on this computer, so the AI cannot be asked.'
-      : this.aiStep === 'failed' || noHoldings
-        ? `Its last question about ${[noHoldings ? 'your holdings' : '', this.aiStep === 'failed' ? 'the buy' : ''].filter(Boolean).join(' and about ')} got no answer: "Ask the AI" asks again.`
-        : '';
-    const text = [parts.length ? `The AI answered: ${parts.join(' · ')}.` : '', failed].filter(Boolean).join(' ');
-    return text ? {text, busy: false} : undefined;
+    return undefined;
   }
 
   /** The AI's whole move in one sentence and the engine's, for the choice between them over the additions. */
@@ -319,7 +309,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     return [
       row.name,
       row.group ? row.groupTip : '',
-      said('Value', row.value, row.valueTip), said('Result', row.result, row.resultTip),
+      said('Value', row.value, row.valueTip), said('Gain $', row.gain, row.gainTip), said('Gain %', row.result, row.resultTip),
       said('Bad case', row.bad, row.badTip), said('Good case', row.good, row.goodTip),
       row.mark ? `${row.mark.verdict}: ${row.mark.tip}` : '', row.holders ? `Holders in profit ${row.holders.text}: ${row.holders.tip}` : '',
       `The plan: ${row.plan.tip}`,

@@ -87,9 +87,10 @@ twice and one stock with two amounts. It is now:
      use, which can be typed over), "Portfolio AI" (its suggestion beside the plan's: "wait until Dec 20", "sell
      now", "fine", "watch", "rethink"; for a stock to add "agrees", "buy more: $2,800" or "buy less" with "use it",
      "not this one", or "in Savings: $700" where it would buy the stock in another portfolio counted; what it said
-     of a step is shown only while the plan still says that step, and a wait only before its day), and "Weighed
-     most" (the one fact of the page's own figures that weighs most on the row: over
-     your limit, held past the tested 26 weeks, results in 10 days, its group's share of the portfolio).
+     of a step is shown only while the plan still says that step, and a wait only before its day). A column
+     "Weighed most" (the one fact that weighs most on the row) was removed on 2026-11-30 at the owner's word: it
+     repeated what the head, "Point out" and the other columns say, and why a stock is bought or left out this week
+     is at the pointer on its BUY or NOT THIS WEEK.
    - **A row opens** on a click to the stock's details as the Watchlist shows them, under what each voice says and
      why (the plan, the Portfolio AI, the Watchlist AI). A stock held has "What you own of it" there, with the
      forms that record a purchase or a sale ("Sold…" in its row goes there); a stock not held has "Bought…".

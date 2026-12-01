@@ -40,7 +40,7 @@
   <div class="fields">
     <label>
       <span>Shares bought</span>
-      <input type="number" name="boughtShares" min="0" step="any" inputmode="decimal" autocomplete="off" appFocusWhenShown [(ngModel)]="boughtShares">
+      <input type="number" name="boughtShares" data-money min="0" step="any" inputmode="decimal" autocomplete="off" appFocusWhenShown [(ngModel)]="boughtShares">
     </label>
     <label>
       <span>Price paid</span>
@@ -71,7 +71,7 @@
   <div class="fields">
     <label>
       <span>Shares sold</span>
-      <input type="number" name="soldShares" min="0" step="any" inputmode="decimal" autocomplete="off" appFocusWhenShown [(ngModel)]="soldShares">
+      <input type="number" name="soldShares" data-money min="0" step="any" inputmode="decimal" autocomplete="off" appFocusWhenShown [(ngModel)]="soldShares">
     </label>
     <!-- The price matters only for the cash: without a record of cash there is nothing to add it to. -->
     <label *ngIf="cash !== undefined">
@@ -97,7 +97,7 @@
   <div class="fields">
     <label>
       <span>Shares</span>
-      <input type="number" name="shares" min="0" step="any" inputmode="decimal" autocomplete="off" [(ngModel)]="shares">
+      <input type="number" name="shares" data-money min="0" step="any" inputmode="decimal" autocomplete="off" [(ngModel)]="shares">
     </label>
     <label>
       <span>Price paid</span>

@@ -14,12 +14,11 @@ import type {Stock} from '../../api/microsoft-money.service';
 import type {Tag} from '../buy-plan/mix-model';
 import type {LineRow, MoveView} from '../buy-move/move-view';
 import type {MoveNote} from '../buy-move/plan-meets-move';
-import {caseOf, StockCase} from '../case-against';
 import type {Waiting} from '../broker/broker.service';
 import {cellOf, pickIn, ViewsState} from '../claude-view';
 import {money, signedPercent, signedWholeMoney} from '../format';
 import {asks, HoldingPlan} from '../plan';
-import {heldSuggestion, heldToday, planSent, Reading} from '../portfolio-ai';
+import {HeldAi, heldSuggestion, heldToday, planSent, Reading} from '../portfolio-ai';
 import type {PortfolioView, PositionRow} from '../portfolio-view';
 import {cashText, GROUP_SAID, topGroup} from '../portfolio-head/head-view';
 import {sizingFor, toSell} from '../recommendations';
@@ -30,7 +29,7 @@ import {factsOf, StockFacts} from '../stock-facts';
 import {groupBySymbol, groupTip, TiedGroups} from '../tied-groups';
 
 /** The columns a row can be ordered by. */
-export type TableColumn = 'symbol' | 'group' | 'value' | 'percent' | 'result' | 'market' | 'versus' | 'bad' | 'good' | 'mark' | 'watch'
+export type TableColumn = 'symbol' | 'group' | 'value' | 'percent' | 'gain' | 'result' | 'market' | 'versus' | 'bad' | 'good' | 'mark' | 'watch'
   | 'holders' | 'plan' | 'ai';
 /** The columns a first click orders from the top (A first, the plan's order, "buy some" first). */
 export const FROM_THE_TOP: ReadonlySet<TableColumn> = new Set<TableColumn>(['symbol', 'group', 'plan', 'watch', 'mark']);
@@ -73,6 +72,11 @@ export type AiSaid = {
   short: string
   /** `differs`: it would do something else than the plan says. */
   tone: 'agrees' | 'differs' | 'plain'
+  /**
+   * The colour of its pill, from what the word means (the owner, 2026-11-30: "pills or colors to know what to do"):
+   * `go` keep, fine or buy; `wait` watch or wait; `stop` rethink or sell; `none` nothing to do here.
+   */
+  cls: AiClass
   /** At the pointer: who says it and that it is not tested, then `why`. */
   tip: string
   /** Its reason alone, for the row's details, where who says it stands over it. */
@@ -84,6 +88,23 @@ export type AiSaid = {
   /** Asked when the portfolio held other stocks. */
   old?: boolean
 };
+
+export type AiClass = 'go' | 'wait' | 'stop' | 'none';
+
+/** The colour of the AI's word on a stock held: what it said of the plan's step first, else its word. */
+function heldClass(said: HeldAi): AiClass {
+  switch (said.act) {
+    case 'SELL NOW':
+    case 'SELL':
+      return 'stop';
+    case 'WAIT':
+      return 'wait';
+    case 'KEEP':
+      return 'go';
+    default:
+      return said.word === 'RETHINK' ? 'stop' : said.word === 'WATCH' ? 'wait' : 'go';
+  }
+}
 
 export type WatchSaid = { word: string, cls: 'buy' | 'wait' | 'avoid' | 'none', place: string, from: string, stale: boolean, tip: string, why: string };
 export type MarkSaid = { verdict: string, cls: 'dip' | 'watch' | 'pass' | 'none', dropped: string, tip: string };
@@ -103,6 +124,11 @@ export type TableRow = {
   value: string
   valueTip: string
   percent: string
+  /** What a stock held has gained in dollars; a dash for a stock not held. */
+  gain: string
+  gainTone: Tone
+  /** What was paid, what it is worth, and what the same money in the market would have gained. */
+  gainTip: string
   result: string
   resultTone: Tone
   resultTip: string
@@ -131,9 +157,6 @@ export type TableRow = {
   /** The newest order for the row's stock that is still waiting at the broker: shown in the button's place. */
   waiting?: Waiting
   ai?: AiSaid
-  weighed: string
-  weighedTip: string
-  weighedWarns: boolean
   /** A stock left out that can be put back among the picks. */
   putBack?: boolean
   is: Record<FilterKey, boolean>
@@ -144,6 +167,9 @@ export type TotalRow = {
   label: string
   value: string
   percent: string
+  gain: string
+  gainTone: Tone
+  gainTip: string
   result: string
   resultTone: Tone
   market: string
@@ -250,6 +276,13 @@ const WATCH_ORDER = ['BUY SOME', 'WAIT', 'AVOID'];
 const sameAmount = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(25, Math.max(a, b) * 0.02);
 
 const tone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.05 ? '' : value > 0 ? 'gain' : 'loss';
+/** Dollars shown whole: under half a dollar is no gain and no loss. */
+const dollarTone = (value: number | undefined): Tone => value === undefined || Math.abs(value) < 0.5 ? '' : value > 0 ? 'gain' : 'loss';
+/** "$3,500 ahead of it", "$200 behind it", "level with it": the stocks' dollars against the market's, whole. */
+const standsText = (gain: number, marketGain: number): string => {
+  const ahead = Math.round(gain) - Math.round(marketGain);
+  return ahead === 0 ? 'Level with it.' : `${money(Math.abs(ahead))} ${ahead > 0 ? 'ahead of' : 'behind'} it.`;
+};
 const percentOf = (value: number | undefined): string => value === undefined ? DASH : `${value.toFixed(1)}%`;
 const sentence = (text: string): string => /[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
 /** Who says a thing and that it is not tested, at the pointer; in a row's details that stands over the reason. */
@@ -268,7 +301,6 @@ export function tableOf(s: TableSources): TableView {
   const priced = (own?.rows ?? []).flatMap(row => row.view.value !== undefined && row.view.value > 0 ? [{symbol: row.symbol, value: row.view.value}] : []);
   const top = worth ? topGroup(priced, worth, groups) : undefined;
   const bigGroup = top && top.percent >= GROUP_SAID ? top : undefined;
-  const context = {log: s.log, today: s.today};
 
   const watchOf = (symbol: string): WatchSaid | undefined => {
     const cell = cellOf(s.views.views[symbol], s.today, false, s.views.failed[symbol], pickIn(symbol, s.views, s.today, s.tied));
@@ -337,7 +369,6 @@ export function tableOf(s: TableSources): TableView {
     const sell = selling.get(row.symbol);
     const v = row.view;
     const over = !!row.risk?.overBudget && limitKnown;
-    const stockCase = caseOf(stock, context);
     const resultsIn = stock ? daysUntilEarnings(stock) : undefined;
     const soon = resultsIn !== undefined && resultsIn >= 0 && resultsIn <= SOON_DAYS;
     const group = groupOf(row.symbol);
@@ -378,31 +409,12 @@ export function tableOf(s: TableSources): TableView {
       const differs = suggestion.differs || (said.word === 'RETHINK' && plan?.kind === 'hold');
       const agrees = !differs && (said.act === 'SELL NOW' || (said.word === 'FINE' && plan?.kind === 'hold'));
       ai = {
-        text: suggestion.text, short: said.short, tone: differs ? 'differs' : agrees ? 'agrees' : 'plain',
+        text: suggestion.text, short: said.short, tone: differs ? 'differs' : agrees ? 'agrees' : 'plain', cls: heldClass(said),
         ...voiced((s.readingOld ? `${s.readingOld}: this word was for those. ` : '') + HELD_AI, `${sentence(said.short)} ${sentence(said.why)}` +
           (said.act === 'WAIT' ? ' The plan\'s step stays as it is: the stock is over your limit for as long as you wait.' : '')),
         ...(s.readingOld ? {old: true} : {}),
       };
     }
-
-    // The one fact that weighs most on the row, from the page's own figures: what asks for something first.
-    const weeks = v.daysHeld === undefined ? undefined : Math.floor(v.daysHeld / 7);
-    const against = stockCase?.against[0];
-    const [weighed, weighedTip, weighedWarns]: [string, string, boolean] =
-      plan?.kind === 'missing' ? ['no price today', plan.text, true]
-        : over ? [`over your limit of ${money(own?.budget)}`, `Its tested bad half-year would cost ${signedWholeMoney(-(row.risk?.loss ?? 0)).replace('−', '')}; ` +
-          `"${LIMIT_LABEL}" is ${money(own?.budget)}.`, true]
-          : plan?.kind === 'review' ? [`held ${weeks} weeks: past the tested 26`, plan.text, true]
-            : plan?.level ? [plan.level.label.replace('your level: ', '') + ': at your level', plan.level.text, false]
-              : soon ? [resultsIn === 0 ? 'results today' : `results in ${resultsIn} day${resultsIn === 1 ? '' : 's'}`,
-                'Results within 3 weeks: the price often jumps on the day, either way. An event risk, not a tested signal.', false]
-                : stockCase?.beyondTests ? ['beyond what the tests saw', 'It dropped further or swings more than 19 in 20 of the tested stocks: the tested cases fit it less well.', false]
-                  : bigGroup && group?.letter === bigGroup.letter ? [`group ${bigGroup.letter} is ${Math.round(bigGroup.percent)}% of the portfolio`,
-                    `It moved closely with ${bigGroup.symbols.filter(it => it !== row.symbol).join(', ') || 'no other holding'} over the past year. A fact about the past year, not a tested reason to sell.`, false]
-                    : against ? [against.tag, against.text, false]
-                      : plan?.kind === 'hold' && v.week !== undefined && !v.beyondTested ? [`week ${v.week} of the tested 26`, plan.text, false]
-                        : plan?.kind === 'outside' ? ['the tests do not cover it', plan.text, false]
-                          : [DASH, '', false];
 
     const paid = [
       `${shares(position.shares)} ${position.shares === 1 ? 'share' : 'shares'}`, `paid ${position.price.toFixed(2)} a share`,
@@ -415,8 +427,12 @@ export function tableOf(s: TableSources): TableView {
       ...(group ? {group} : {}), groupTip: groupTip(row.symbol, s.tied),
       value: money(v.value), valueTip: paid,
       percent: percentOf(v.weightPercent),
+      gain: signedWholeMoney(v.gain), gainTone: dollarTone(v.gain),
+      gainTip: v.gain === undefined || v.value === undefined ? 'No price today.' : `Paid ${money(v.cost)}, worth ${money(v.value)} now. ` + (v.indexPercent === undefined
+        ? 'No purchase date: what the market did since is not known.'
+        : `The same money in the market from the same day: ${signedWholeMoney(v.cost * v.indexPercent / 100)}. ${standsText(v.gain, v.cost * v.indexPercent / 100)}`),
       result: signedPercent(v.gainPercent), resultTone: tone(v.gainPercent),
-      resultTip: v.gain === undefined ? 'No price today.' : `${signedWholeMoney(v.gain)} since you bought it.`,
+      resultTip: v.gain === undefined ? 'No price today.' : `As a part of the ${money(v.cost)} you paid.`,
       market: signedPercent(v.indexPercent),
       versus: signedPercent(versus), versusTone: tone(versus),
       bad: row.risk && row.cases ? signedWholeMoney(-row.risk.loss) : DASH,
@@ -430,7 +446,6 @@ export function tableOf(s: TableSources): TableView {
       ...(mark ? {mark} : {}), ...(watch ? {watch} : {}), ...(holders ? {holders} : {}),
       plan: planSaid,
       ...(ai ? {ai} : {}),
-      weighed, weighedTip, weighedWarns,
       is: {
         decide: planSaid.asks, differs: ai?.tone === 'differs', over, behind: versus !== undefined && versus < -0.05, soon,
         big: !!bigGroup && group?.letter === bigGroup.letter,
@@ -438,6 +453,7 @@ export function tableOf(s: TableSources): TableView {
       n: {
         symbol: row.symbol, ...(group ? {group: group.index} : {}),
         ...(v.value !== undefined ? {value: v.value} : {}), ...(v.weightPercent !== undefined ? {percent: v.weightPercent} : {}),
+        ...(v.gain !== undefined ? {gain: v.gain} : {}),
         ...(v.gainPercent !== undefined ? {result: v.gainPercent} : {}), ...(v.indexPercent !== undefined ? {market: v.indexPercent} : {}),
         ...(versus !== undefined ? {versus} : {}),
         ...(row.risk && row.cases ? {bad: row.risk.loss, good: row.risk.gain} : {}),
@@ -491,6 +507,7 @@ export function tableOf(s: TableSources): TableView {
       cells: {
         key: `${part}:${account}:${symbol}`, part, account, symbol, name: nameOf(symbol), fresh: s.fresh.has(symbol), ...atBroker(account, symbol),
         ...(group ? {group} : {}), groupTip: groupTip(symbol, s.tied),
+        gain: DASH, gainTone: '' as Tone, gainTip: 'Not held here, so no gain of yours.',
         result: signedPercent(since.result), resultTone: tone(since.result), resultTip: since.tip,
         market: signedPercent(since.market), versus: signedPercent(versus), versusTone: tone(versus),
         over: false,
@@ -530,17 +547,17 @@ export function tableOf(s: TableSources): TableView {
       const thereSum = there.reduce((sum, it) => sum + it.amount, 0);
       const thereName = there.length === 1 ? there[0].name : `${there.length} other portfolios`;
       ai = amount <= 0 && there.length
-        ? {text: `in ${thereName}: ${money(thereSum)}`, short: '', tone: 'differs',
+        ? {text: `in ${thereName}: ${money(thereSum)}`, short: '', tone: 'differs', cls: 'none',
           ...voiced(BUY_AI, `It would buy ${money(thereSum)} of it in ${thereName}, none here.` +
             (s.ai.whys[`${there[0].account}:${line.symbol}`] ? ` ${sentence(s.ai.whys[`${there[0].account}:${line.symbol}`])}` : ''))}
         : amount <= 0
-        ? {text: s.ai.nothing ? 'buy nothing this week' : 'not this one', short: '', tone: 'differs', ...voiced(BUY_AI, `It would buy none of it.${why}`)}
+        ? {text: s.ai.nothing ? 'buy nothing this week' : 'not this one', short: '', tone: 'differs', cls: 'none', ...voiced(BUY_AI, `It would buy none of it.${why}`)}
         : engine <= 0
-          ? {text: `its own pick: ${money(amount)}`, short: '', tone: 'differs', ...voiced(BUY_AI, `It would buy ${money(amount)}; the engine's split buys none.${why}`), ...use, ...(inUse ? {inUse} : {})}
+          ? {text: `its own pick: ${money(amount)}`, short: '', tone: 'differs', cls: 'go', ...voiced(BUY_AI, `It would buy ${money(amount)}; the engine's split buys none.${why}`), ...use, ...(inUse ? {inUse} : {})}
           : sameAmount(amount, engine)
-            ? {text: 'agrees', short: '', tone: 'agrees', ...voiced(BUY_AI, `It would buy ${money(amount)}, as the engine's split does.${why}`)}
+            ? {text: 'agrees', short: '', tone: 'agrees', cls: 'go', ...voiced(BUY_AI, `It would buy ${money(amount)}, as the engine's split does.${why}`)}
             : {
-              text: `buy ${amount > engine ? 'more' : 'less'}: ${money(amount)}`, short: '', tone: 'differs',
+              text: `buy ${amount > engine ? 'more' : 'less'}: ${money(amount)}`, short: '', tone: 'differs', cls: 'go',
               ...voiced(BUY_AI, `It would buy ${money(amount)}; the engine's split buys ${money(engine)}.${why}`), ...use, ...(inUse ? {inUse} : {}),
             };
     }
@@ -564,7 +581,6 @@ export function tableOf(s: TableSources): TableView {
       },
       amount: line.amount,
       ...(ai ? {ai} : {}),
-      weighed: line.brief, weighedTip: line.against.count ? `Against it: ${line.against.tip}` : line.more, weighedWarns: false,
       is: {decide: true, differs: ai?.tone === 'differs', over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
         big: !!bigGroup && base.group?.letter === bigGroup.letter},
       n: {
@@ -579,7 +595,7 @@ export function tableOf(s: TableSources): TableView {
     const base = stockCells(left.symbol, s.shown.id, 'later');
     const aiAmount = Object.entries(s.ai?.amounts ?? {}).filter(([key]) => key.endsWith(`:${left.symbol}`)).reduce((sum, [, amount]) => sum + amount, 0);
     const ai: AiSaid | undefined = s.ai && aiAmount > 0 ? {
-      text: `would buy ${money(aiAmount)}`, short: '', tone: 'differs',
+      text: `would buy ${money(aiAmount)}`, short: '', tone: 'differs', cls: 'go',
       ...voiced(BUY_AI, `It would buy ${money(aiAmount)} of it; the buy in use leaves it out. ` +
         (Object.entries(s.ai.whys).find(([key]) => key.endsWith(`:${left.symbol}`))?.[1] ?? '')),
     } : undefined;
@@ -597,7 +613,6 @@ export function tableOf(s: TableSources): TableView {
       // "Not this week" is said of a stock a buy leaves out; while there is no buy at all (no cash yet), nothing is.
       plan: s.moveView ? {verb: 'NOT THIS WEEK', kind: 'later', asks: false, notes: [], tip: left.why} : {verb: DASH, kind: 'none', asks: false, notes: [], tip: left.why},
       ...(ai ? {ai} : {}),
-      weighed: left.why, weighedTip: left.why, weighedWarns: false,
       ...(left.putBack ? {putBack: true} : {}),
       is: {decide: false, differs: !!ai, over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
         big: !!bigGroup && base.group?.letter === bigGroup.letter},
@@ -622,6 +637,10 @@ export function tableOf(s: TableSources): TableView {
     const marketPercent = cost > 0 ? compared.reduce((total, row) => total + row.view.cost * row.view.indexPercent! / 100, 0) / cost * 100 : undefined;
     const comparedGain = cost > 0 ? compared.reduce((total, row) => total + row.view.gain!, 0) / cost * 100 : undefined;
     const versus = everyCompared && sum.gainPercent !== undefined && marketPercent !== undefined ? sum.gainPercent - marketPercent : undefined;
+    const marketGain = cost > 0 ? compared.reduce((total, row) => total + row.view.cost * row.view.indexPercent! / 100, 0) : undefined;
+    // The gain adds the whole dollars each row shows, as the two case sums do.
+    const gainTogether = priceable.reduce((total, row) => total + Math.round(row.view.gain ?? 0), 0);
+    const paidTogether = priceable.reduce((total, row) => total + row.view.cost, 0);
     const marked = sum.togetherCount;
     // The two sums add the whole dollars each row shows: a sum of the unrounded cases could be a dollar off the column.
     const cased = own.rows.filter(row => row.risk && row.cases);
@@ -636,6 +655,10 @@ export function tableOf(s: TableSources): TableView {
         total: {
           label: sum.count === 2 ? 'Both' : `All ${sum.count}`,
           value: money(sum.value), percent: worth ? percentOf(sum.value / worth * 100) : DASH,
+          gain: signedWholeMoney(gainTogether), gainTone: dollarTone(gainTogether),
+          gainTip: `Paid ${money(paidTogether)}, worth ${money(sum.value)} now. ` + (everyCompared && marketGain !== undefined
+            ? `The same money in the market, each purchase from its own day: ${signedWholeMoney(marketGain)}. ${standsText(gainTogether, marketGain)}`
+            : 'The same money in the market needs a purchase date on each stock.'),
           result: signedPercent(sum.gainPercent), resultTone: tone(sum.gainPercent),
           market: everyCompared ? signedPercent(marketPercent) : DASH,
           versus: signedPercent(versus), versusTone: tone(versus),
@@ -690,7 +713,7 @@ export function tableOf(s: TableSources): TableView {
           value: `+${money(invested)}`,
           // The sum of the column: each stock's share after its purchase, what is held of it counted, as its row says.
           percent: worthThere > 0 ? `${rows.reduce((sum, row) => sum + Math.round(Number(row.n.percent ?? 0) * 10) / 10, 0).toFixed(1)}% after` : DASH,
-          result: '', resultTone: '', market: '', versus: '', versusTone: '', compareTip: '',
+          gain: '', gainTone: '', gainTip: '', result: '', resultTone: '', market: '', versus: '', versusTone: '', compareTip: '',
           bad: signedWholeMoney(badSum), good: signedWholeMoney(goodSum),
           says: `together about ${account.badText} of your ${account.budgetText} loss budget`,
           saysTip: `${account.riskTip} The column adds every stock at its own tested bad case at once: ${signedWholeMoney(badSum)}.`,

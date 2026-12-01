@@ -163,6 +163,13 @@
   animation: turn 900ms linear infinite;
 }
 
+// "Hide amounts" while it is pressed: filled, so that whoever shares the screen sees at a glance that it is on.
+.reload.mask[aria-pressed="true"] {
+  border-color: #fff;
+  background: #fff;
+  color: var(--brand);
+}
+
 @keyframes turn {
   to {
     transform: rotate(360deg);
@@ -203,6 +210,19 @@
 // Below 1100px the four views, the time and the button did not fit beside the name: from 700 to about 1060px the
 // page scrolled sideways (measured 2026-11-29). The mark stays; its words are for a screen reader only.
 @media (max-width: 1099px) {
+  .mask {
+    padding: 0 6px;
+  }
+
+  .mask span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
   .brand-name {
     position: absolute;
     width: 1px;

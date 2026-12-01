@@ -98,6 +98,42 @@ describe('the one table of the Portfolio view', () => {
     expect(table.hasGroups).toBeTrue();
   });
 
+  it('says in dollars what a stock held has gained, and what the same money in the market would have', () => {
+    const table = tableOf(sources());
+    // AAA: paid $15,000, worth $20,000; the market +10% of $15,000 is +$1,500.
+    const a = rowOf(table, 'held:p1:AAA');
+    expect([a.gain, a.gainTone, a.n.gain]).toEqual(['+$5,000', 'gain', 5000]);
+    expect(a.gainTip).toBe('Paid $15,000, worth $20,000 now. The same money in the market from the same day: +$1,500. $3,500 ahead of it.');
+    // BBB: paid $10,000, worth $11,000; the market +12% is +$1,200.
+    const b = rowOf(table, 'held:p1:BBB');
+    expect([b.gain, b.gainTone]).toEqual(['+$1,000', 'gain']);
+    expect(b.gainTip).toBe('Paid $10,000, worth $11,000 now. The same money in the market from the same day: +$1,200. $200 behind it.');
+    // DDD: no purchase date, so no market to put beside it.
+    const d = rowOf(table, 'held:p1:DDD');
+    expect([d.gain, d.gainTone]).toEqual(['$0', '']);
+    expect(d.gainTip).toBe('Paid $3,000, worth $3,000 now. No purchase date: what the market did since is not known.');
+    // The sum adds the whole dollars the rows show: paid $33,000 for $40,000.
+    const sum = table.sections[0].total!;
+    expect([sum.gain, sum.gainTone]).toEqual(['+$7,000', 'gain']);
+    expect(table.sections[0].rows.reduce((total, row) => total + dollars(row.gain), 0)).toBe(dollars(sum.gain));
+  });
+
+  it('says the same money in the market for all of them once every stock has a purchase date', () => {
+    const sum = tableOf(sources({own: ownOf(ROWS.slice(0, 3))})).sections[0].total!;
+    // +$7,000 gained; the market: $1,500 + $1,200 + $250.
+    expect(sum.gain).toBe('+$7,000');
+    expect(sum.gainTip).toBe('Paid $30,000, worth $37,000 now. The same money in the market, each purchase from its own day: +$2,950. $4,050 ahead of it.');
+  });
+
+  it('says no gain for a stock not held', () => {
+    const table = tableOf(sources({moveView: moveView([line('EEE', 2000, -800, 1100)]), left: [{symbol: 'FFF', why: 'Moves with AAA.', putBack: true}]}));
+    for (const key of ['add:p1:EEE', 'later:p1:FFF']) {
+      const row = rowOf(table, key);
+      expect([row.gain, row.gainTone, row.n.gain]).withContext(key).toEqual(['—', '', undefined]);
+    }
+    expect(table.sections.find(section => section.part === 'add')!.total!.gain).toBe('');
+  });
+
   it('says a bad and a good case only for a stock marked DIP BUY, and never an estimate for another', () => {
     const table = tableOf(sources());
     const a = rowOf(table, 'held:p1:AAA'), b = rowOf(table, 'held:p1:BBB');
@@ -188,6 +224,8 @@ describe('the one table of the Portfolio view', () => {
     expect(rowOf(table, 'held:p1:CCC').ai).toEqual(jasmine.objectContaining({text: 'rethink', tone: 'differs'}));
     expect(rowOf(table, 'held:p1:DDD').ai).toEqual(jasmine.objectContaining({text: 'fine', tone: 'plain'}));
     expect(table.filters.find(f => f.key === 'differs')!.count).toBe(2);
+    // Its word is drawn as a pill of the colour of what it means: green to keep, amber to wait, red to rethink.
+    expect(['AAA', 'BBB', 'CCC', 'DDD'].map(symbol => rowOf(table, `held:p1:${symbol}`).ai!.cls)).toEqual(['wait', 'go', 'stop', 'go']);
 
     // Asked when it held other stocks: its words are said as old.
     const old = tableOf(sources({reading, readingOld: 'asked without DDD'}));
@@ -197,20 +235,6 @@ describe('the one table of the Portfolio view', () => {
     const none = tableOf(sources());
     expect(none.hasAi).toBeFalse();
     expect(none.filters.map(f => f.key)).not.toContain('differs');
-  });
-
-  it('says the one fact that weighs most on a row, what asks for something first', () => {
-    const table = tableOf(sources());
-    const weighed = (symbol: string) => [rowOf(table, `held:p1:${symbol}`).weighed, rowOf(table, `held:p1:${symbol}`).weighedWarns];
-    expect(weighed('AAA')).toEqual(['over your limit of $4,000', true]);
-    expect(weighed('BBB')).toEqual(['held 39 weeks: past the tested 26', true]);
-    expect(weighed('CCC')).toEqual(['week 9 of the tested 26', false]);
-    expect(weighed('DDD')).toEqual(['the tests do not cover it', false]);
-    // The biggest group, once it is 40% of the portfolio or more and nothing asks for more: A is AAA and BBB, 62%.
-    const calm = new Map(PLANS);
-    calm.set('BBB', {kind: 'hold', verb: 'KEEP', text: 'Keep this one for 6 months.'});
-    const rows = [ROWS[0], position('BBB', 100, 100, 110), ROWS[2], ROWS[3]];
-    expect(rowOf(tableOf(sources({plans: calm, own: ownOf(rows)})), 'held:p1:BBB').weighed).toBe('group A is 62% of the portfolio');
   });
 
   it('counts what "Point out" would keep in sight, each from the same figures as the rows', () => {
@@ -238,7 +262,8 @@ describe('the one table of the Portfolio view', () => {
     expect([e.plan.verb, e.plan.asks, e.plan.notes]).toEqual(['BUY', true, []]);
     expect(e.name).toBe('Echo Power Corp');
     expect(e.group).toEqual({letter: 'A', index: 0});
-    expect(e.weighed).toBe('Moves apart from what you hold');
+    // Why it was picked is said at the pointer on its BUY.
+    expect(e.plan.tip).toContain('Moves apart from what you hold.');
     expect(rowOf(table, 'add:p1:FFF').fresh).toBeTrue();
     expect(e.ai).withContext('the AI was not asked').toBeUndefined();
     // The part summed up: the dollars, the cases added, and the figure the buy holds against its loss budget.
@@ -286,6 +311,7 @@ describe('the one table of the Portfolio view', () => {
     expect(said(crossed, 'BBB').tip).not.toContain('for as long as you wait');
     const fits = tableOf(sources({reading: reading({AAA: held('SELL NOW'), BBB: held('SELL')})}));
     expect([said(fits, 'AAA').text, said(fits, 'AAA').tone, said(fits, 'BBB').text]).toEqual(['sell now', 'agrees', 'sell']);
+    expect([said(fits, 'AAA').cls, said(fits, 'BBB').cls, said(crossed, 'AAA').cls]).toEqual(['stop', 'stop', 'wait']);
     // A wait until a day that has come is over: its word stays.
     const waits = (until: string) => said(tableOf(sources({reading: reading({AAA: held('WAIT', until)})})), 'AAA').text;
     expect([waits('2026-11-30'), waits('2026-11-29'), waits('2026-11-20')]).toEqual(['wait until Nov 30', 'watch', 'watch']);
@@ -301,6 +327,7 @@ describe('the one table of the Portfolio view', () => {
     expect([e.text, e.tone, e.use]).toEqual(['in Savings: $700', 'differs', undefined]);
     expect(e.tip).toContain('It would buy $700 of it in Savings, none here. Savings has room for it.');
     expect(rowOf(table, 'add:p1:FFF').ai!.text).toBe('not this one');
+    expect([e.cls, rowOf(table, 'add:p1:FFF').ai!.cls]).toEqual(['none', 'none']);
   });
 
   it('adds up the dollars the rows show, also where a case ends on half a dollar', () => {
@@ -322,6 +349,8 @@ describe('the one table of the Portfolio view', () => {
     expect([said('GGG').text, said('GGG').use]).toEqual(['buy less: $400', {account: 'p1', symbol: 'GGG', amount: 400}]);
     expect([said('HHH').text, said('HHH').tone, said('HHH').use]).toEqual(['not this one', 'differs', undefined]);
     expect(table.filters.find(f => f.key === 'differs')!.count).toBe(3);
+    // To buy, in any amount, is green; none of it is grey.
+    expect(['EEE', 'FFF', 'GGG', 'HHH'].map(symbol => said(symbol).cls)).toEqual(['go', 'go', 'go', 'none']);
 
     // Once the AI's amount is the one in use, the row says so and offers nothing to use.
     const taken = moveView([line('EEE', 2500, -875, 1375), line('FFF', 1000, -300, 500)]);
@@ -345,7 +374,7 @@ describe('the one table of the Portfolio view', () => {
     const later = table.sections.find(section => section.part === 'later')!;
     expect([later.title, later.facts]).toEqual(['Not this week', '2 more marked DIP BUY on your Watchlist']);
     const f = rowOf(table, 'later:p1:FFF'), e = rowOf(table, 'later:p1:EEE');
-    expect([f.plan.verb, f.plan.asks, f.weighed, f.putBack, f.value, f.bad]).toEqual(['NOT THIS WEEK', false, 'The Watchlist AI says wait: results in 8 days.', true, 'not held', '—']);
+    expect([f.plan.verb, f.plan.asks, f.plan.tip, f.putBack, f.value, f.bad]).toEqual(['NOT THIS WEEK', false, 'The Watchlist AI says wait: results in 8 days.', true, 'not held', '—']);
     expect(f.ai).toBeUndefined();
     expect([e.putBack, e.ai!.text, e.ai!.tone]).toEqual([undefined, 'would buy $700', 'differs']);
     expect(e.is.decide).toBeFalse();
@@ -417,7 +446,7 @@ describe('the one table of the Portfolio view', () => {
     expect(elsewhere.sections.find(section => section.part === 'add')!.notes).toEqual(['The picks went to Savings.']);
     // Before there is a buy at all (no cash yet): no word of the plan in the row, the reason beside it.
     const before = rowOf(tableOf(sources({left})), 'later:p1:EEE');
-    expect([before.plan.verb, before.plan.asks, before.weighed]).toEqual(['—', false, 'Marked DIP BUY. Nothing is bought this week.']);
+    expect([before.plan.verb, before.plan.asks, before.plan.tip]).toEqual(['—', false, 'Marked DIP BUY. Nothing is bought this week.']);
   });
 
   it('has nothing to show for a portfolio that holds nothing and has nothing to buy', () => {

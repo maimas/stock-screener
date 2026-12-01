@@ -24,6 +24,12 @@
       <mat-icon aria-hidden="true">refresh</mat-icon>
       <span>{{ loading ? 'Loading prices' : failed ? 'Try again' : 'Reload prices' }}</span>
     </button>
+    <!-- For sharing the screen: every dollar amount and count of shares on the page reads "***" while it is pressed. -->
+    <button type="button" class="reload mask" [attr.aria-pressed]="mask.hidden" (click)="mask.toggle()"
+            matTooltip="For sharing your screen: hides every dollar amount and number of shares on the page. Percentages stay.">
+      <mat-icon aria-hidden="true">{{ mask.hidden ? 'visibility' : 'visibility_off' }}</mat-icon>
+      <span>{{ mask.hidden ? 'Show amounts' : 'Hide amounts' }}</span>
+    </button>
   </div>
 </header>
 

@@ -2,6 +2,7 @@ import {NO_ERRORS_SCHEMA} from "@angular/core";
 import {TestBed} from "@angular/core/testing";
 import {FullComponent} from "./full.component";
 import {PriceStatusService} from "../../watchlist/price-status.service";
+import {MoneyMaskService} from "../../shared/money-mask";
 
 describe('FullComponent: the frame around the page', () => {
   function shown() {
@@ -139,5 +140,33 @@ describe('FullComponent: the frame around the page', () => {
     expect(text).toContain('Prices as of');
     expect(text).withContext('the day').toContain('20');
     expect(text).withContext('the minute').toContain(':07');
+  });
+
+  it('hides every dollar amount on the page for sharing the screen, and shows them again', () => {
+    const {fixture, el} = shown();
+    const mask = TestBed.inject(MoneyMaskService);
+    const toggle = () => el.querySelector('header button.mask') as HTMLButtonElement;
+    const figure = document.createElement('p');
+    figure.textContent = 'Value $6,400 · +12.5%';
+    el.querySelector('main')!.appendChild(figure);
+    try {
+      expect(toggle().textContent).toContain('Hide amounts');
+      expect(toggle().getAttribute('aria-pressed')).toBe('false');
+      toggle().click();
+      fixture.detectChanges();
+      expect(figure.textContent).toBe('Value $*** · +12.5%');
+      expect(toggle().textContent).toContain('Show amounts');
+      expect(toggle().getAttribute('aria-pressed')).toBe('true');
+      toggle().click();
+      fixture.detectChanges();
+      expect(figure.textContent).toBe('Value $6,400 · +12.5%');
+    } finally {
+      mask.set(false);
+      try {
+        localStorage.removeItem('privacy.hide-amounts');
+      } catch {
+        // Nothing was stored.
+      }
+    }
   });
 });
