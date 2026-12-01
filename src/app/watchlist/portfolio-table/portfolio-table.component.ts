@@ -242,9 +242,20 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   /** Cancels the order of a row that is still waiting at the broker, then has the page copy the account again. */
   cancelOrder(row: TableRow): void {
     if (row.waiting) {
-      this.brokerService.cancel(row.waiting.id).subscribe(() => this.ordered.emit());
+      this.cancelWaiting(row.waiting);
     }
   }
+
+  cancelWaiting(order: Waiting): void {
+    this.brokerService.cancel(order.id).subscribe(() => this.ordered.emit());
+  }
+
+  /** "buy 2 ZZZ at $300.00": a waiting order said over the table, where no row is about its stock. */
+  waitingApartText(order: Waiting): string {
+    return `${order.side} ${order.qty} ${order.symbol} at $${order.limitPrice.toFixed(2)}`;
+  }
+
+  readonly byOrder = (_: number, order: Waiting) => order.id;
 
   /** The order of a row was placed: its panel closes, and the page asks for a fresh copy of the account. */
   orderDone(row: TableRow): void {

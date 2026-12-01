@@ -107,7 +107,8 @@ export class BrokerOrderComponent implements OnInit {
   }
 
   get costText(): string {
-    return this.problem ? '' : `${this.side === 'buy' ? 'Cost' : 'Sale'} $${(this.shares * this.limit).toFixed(2)}`;
+    const dollars = (this.shares * this.limit).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    return this.problem ? '' : `${this.side === 'buy' ? 'Cost' : 'Sale'} $${dollars}`;
   }
 
   /** Beside the cost: what is wrong, or that the limits allow the order. The limits' own reasons stand under it. */

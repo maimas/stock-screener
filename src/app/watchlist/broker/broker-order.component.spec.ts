@@ -134,13 +134,16 @@ describe('BrokerOrderComponent: an order at Alpaca, prepared for the owner\'s co
     expect(previews[1].draft).toEqual({symbol: 'AAA', side: 'buy', qty: 2, limitPrice: 310.5});
     expect(confirm()!.disabled).withContext('the earlier token is for the earlier price').toBeTrue();
     expect(say('.cost')).toBe('Cost $621.00');
+    type('shares', '20');
+    expect(say('.cost')).withContext('thousands are set apart').toBe('Cost $6,210.00');
+    type('shares', '2');
     type('shares', '1');
-    expect(previews[2].draft.qty).toBe(1);
+    expect(previews[4].draft.qty).toBe(1);
     previews[1].answer.next(allowed);                                  // the answer to the earlier question arrives late
     fixture.detectChanges();
     expect(confirm()!.disabled).withContext('only the answer to the last question counts').toBeTrue();
     type('limit', '0');
-    expect(previews.length).toBe(3);
+    expect(previews.length).toBe(5);
     expect(say('.limits')).toBe('Enter a price above 0.');
     type('shares', '1.5');
     expect(say('.limits')).toBe('Enter a whole number of shares above 0.');

@@ -37,6 +37,11 @@
             <button type="button" class="link" (click)="putBack(s)" [attr.data-symbol]="s" [attr.aria-label]="'Put ' + s + ' back into this week\'s buy'">Put back</button></li>
         </ul>
         <p class="needs-cash" *ngIf="!view && left.length > 0">{{ needsCashLead }}</p>
+        <!-- The portfolio a broker keeps: its orders still waiting that no row shows (a buy that was placed is proposed
+             no more, so its row is gone). Each can be cancelled here. -->
+        <p class="waiting-apart" *ngIf="t.waitingApart.length" role="status">Waiting at Alpaca:
+          <span class="waiting" *ngFor="let w of t.waitingApart; trackBy: byOrder">{{ waitingApartText(w) }}&ngsp;<button type="button" class="link cancel-order"
+            (click)="cancelWaiting(w)" [attr.aria-label]="'Cancel the order for ' + w.symbol + ' that is waiting at Alpaca'">Cancel order</button></span></p>
 
         <div class="table-scroll">
           <a class="skip-over" href="" (click)="skipRows($event)">Skip the table</a>

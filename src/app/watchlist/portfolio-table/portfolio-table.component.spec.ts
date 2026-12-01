@@ -623,6 +623,20 @@ describe('PortfolioTableComponent', () => {
       expect(host().querySelector('app-broker-order')).withContext('the panel closes').toBeNull();
     });
 
+    it('a waiting order of a stock without a row is said over the table, with its Cancel order', () => {
+      let ordered = 0;
+      box.ordered.subscribe(() => ordered++);
+      kept();
+      expect(host().querySelector('.waiting-apart')).toBeNull();
+      kept([{id: 'o9', symbol: 'ZZZ', side: 'buy', qty: 2, limitPrice: 300, filledQty: 0}]);
+      expect(say(one('.waiting-apart'))).toBe('Waiting at Alpaca: buy 2 ZZZ at $300.00 Cancel order');
+      one('.waiting-apart button.cancel-order').click();
+      const asked = http.expectOne('/broker/orders/cancel');
+      expect(asked.request.body).toEqual({id: 'o9'});
+      asked.flush({canceled: true});
+      expect(ordered).toBe(1);
+    });
+
     it('a waiting row shows the order and Cancel order, which cancels and emits ordered', () => {
       let ordered = 0;
       box.ordered.subscribe(() => ordered++);

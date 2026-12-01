@@ -189,6 +189,12 @@ export type TableView = {
   hasMarket: boolean
   /** A stock of the table is in a group. */
   hasGroups: boolean
+  /**
+   * The portfolio a broker keeps, shown: its orders still waiting that no row shows. A buy that was placed is one of
+   * the week's buys, so "This week's buy" proposes its stock no more and its row is gone; a row shows only the newest
+   * order of its stock. Each must still be seen, with a way to cancel it.
+   */
+  waitingApart: Waiting[]
 };
 
 /** A stock the buy leaves out, as the buy says it. */
@@ -705,12 +711,15 @@ export function tableOf(s: TableSources): TableView {
 
   const all = sections.flatMap(section => section.rows);
   const hasAi = all.some(row => !!row.ai);
+  // "Not this week" is folded at first, so an order on one of its rows counts as not shown.
+  const onRows = new Set(all.flatMap(row => row.waiting && row.part !== 'later' ? [row.waiting.id] : []));
   return {
     sections,
     filters: FILTERS.filter(f => !f.ai || hasAi).map(f => ({key: f.key, label: f.label, tip: f.tip, count: all.filter(row => row.is[f.key]).length})),
     hasAi,
     hasMarket: all.some(row => row.n.market !== undefined),
     hasGroups: all.some(row => !!row.group),
+    waitingApart: s.broker?.account === s.shown.id ? s.broker.waiting.filter(order => !onRows.has(order.id)) : [],
   };
 }
 

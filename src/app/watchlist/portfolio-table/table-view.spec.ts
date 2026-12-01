@@ -470,4 +470,18 @@ describe('the table of the portfolio a broker keeps', () => {
     expect(rowOf(table, 'add:p1:EEE').waiting).withContext('the newest of its orders').toEqual(waiting[0]);
     expect(rowOf(table, 'held:p1:AAA').waiting).toBeUndefined();
   });
+
+  // Found on the stand-in server: a buy that was placed is proposed no more (it is one of the week's buys), so its
+  // row is gone, and the order could neither be seen nor cancelled.
+  it('a waiting order that no row shows is listed apart, for the broker\'s own table only', () => {
+    const waiting = [
+      {id: 'o3', symbol: 'ZZZ', side: 'buy' as const, qty: 3, limitPrice: 50, filledQty: 0},      // no row of the table is about ZZZ
+      {id: 'o2', symbol: 'EEE', side: 'buy' as const, qty: 2, limitPrice: 300, filledQty: 0},     // on the row of EEE
+      {id: 'o1', symbol: 'EEE', side: 'buy' as const, qty: 1, limitPrice: 290, filledQty: 0},     // an older one of EEE: the row shows the newest
+    ];
+    expect(view({broker: {account: 'p1', waiting}}).waitingApart.map(order => order.id)).toEqual(['o3', 'o1']);
+    expect(view().waitingApart).toEqual([]);
+    expect(view({broker: {account: 'p9', waiting}}).waitingApart).withContext('another portfolio is shown').toEqual([]);
+    expect(tableOf(sources({own: undefined, broker: {account: 'p1', waiting}})).waitingApart.length).withContext('nothing held yet: still listed').toBe(3);
+  });
 });
