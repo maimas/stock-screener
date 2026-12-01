@@ -683,6 +683,16 @@ describe('PortfolioTableComponent', () => {
       box.ordered.subscribe(() => ordered++);
       kept([{id: 'o1', symbol: 'HHH', side: 'sell', qty: 2, limitPrice: 300, filledQty: 0}]);
       expect(act('held', 'HHH')).toBe('waiting: sell 2 at $300.00 Cancel order');
+      // A cancel that does not go through says so beside the order, and the page looks again.
+      let looked = 0;
+      const watching = box.ordered.subscribe(() => looked++);
+      rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.cancel-order')!.click();
+      http.expectOne('/broker/orders/cancel').flush({canceled: false, reason: 'The order is already filled.'}, {status: 409, statusText: 'Conflict'});
+      fixture.detectChanges();
+      expect(say(rowOf('held', 'HHH').querySelector('.cancel-said'))).toBe('Not cancelled: The order is already filled. It may have filled: the page is looking again.');
+      expect(looked).toBe(1);
+      watching.unsubscribe();
+      ordered = 0;
       // Of an order partly filled, what is left of it and how much has filled.
       expect(box.waitingText({id: 'o2', symbol: 'HHH', side: 'buy', qty: 10, limitPrice: 50, filledQty: 4})).toBe('waiting: buy 6 at $50.00 · 4 of 10 filled');
       expect(rowOf('held', 'HHH').querySelector('button.order')).toBeNull();

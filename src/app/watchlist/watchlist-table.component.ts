@@ -1600,6 +1600,11 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   selectPortfolio(id: string): void {
+    // What "This week's buy" buys is the shown portfolio's: the strip of another portfolio starts without it, until
+    // the table says what it buys there.
+    if (id !== activeOf(this.book).id) {
+      this.moveShown = {buys: [], ask: NOT_ASKABLE};
+    }
     this.updateBook(selectPortfolio(this.book, id));
     if (id === BROKER_ACCOUNT && this.syncsItself) {
       this.syncBroker();

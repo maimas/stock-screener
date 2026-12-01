@@ -69,6 +69,10 @@ describe('BrokerService', () => {
     service.preview(draft).subscribe(it => answer = it);
     http.expectOne('/broker/preview').flush({reason: 'not-configured'}, {status: 503, statusText: 'Service Unavailable'});
     expect(answer!.reasons).toEqual(['Alpaca\'s keys are not set for this app.']);
+    // An answer that says no is said in the server's words: "could not reach Alpaca" is for no answer at all.
+    service.preview(draft).subscribe(it => answer = it);
+    http.expectOne('/broker/preview').flush({error: 'An order needs a whole number of shares.'}, {status: 400, statusText: 'Bad Request'});
+    expect(answer!.reasons).toEqual(['An order needs a whole number of shares.']);
   });
 
   it('place sends the token with the confirmation, once, and says whether Alpaca took the order', () => {
@@ -83,7 +87,8 @@ describe('BrokerService', () => {
     expect(answer).toEqual({placed: false, reason: 'insufficient buying power'});
     service.place('t3').subscribe(it => answer = it);
     http.expectOne('/broker/orders').flush({error: 'The preview is no longer good: preview the order again.'}, {status: 409, statusText: 'Conflict'});
-    expect(answer).toEqual({placed: false, reason: 'The preview is no longer good: preview the order again.'});
+    expect(answer).withContext('the app refused before anything was sent: not Alpaca\'s refusal')
+      .toEqual({placed: false, reason: 'The preview is no longer good: preview the order again.', byApp: true});
     service.place('t4').subscribe(it => answer = it);
     http.expectOne('/broker/orders').flush('down', {status: 500, statusText: 'Server Error'});
     expect(answer).withContext('no answer: whether Alpaca took the order is not known').toEqual({placed: false, reason: 'The app could not reach Alpaca.', unknown: true});

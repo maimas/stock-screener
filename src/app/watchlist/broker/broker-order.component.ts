@@ -217,7 +217,8 @@ export class BrokerOrderComponent implements OnInit, OnChanges {
         this.unsure.emit();
       } else {
         this.ask();                                  // refused for certain, and the token is used up
-        this.said = `Alpaca did not take the order: ${answer.reason ?? 'no reason given'}`;
+        this.said = answer.byApp ? `The order was not sent: ${answer.reason ?? 'no reason given'}`
+          : `Alpaca did not take the order: ${answer.reason ?? 'no reason given'}`;
       }
     });
   }

@@ -18,7 +18,11 @@ export type Preview = { allowed: boolean, dollars: number, reasons: string[], to
  * `unknown`: no answer came (the server or Alpaca did not answer in time), so whether Alpaca took the order is NOT
  * known. That is not a refusal: the order may be there, and offering it again would place a second one.
  */
-export type Placed = { placed: boolean, reason?: string, unknown?: boolean };
+/**
+ * `byApp`: the app itself refused and Alpaca was never asked (the preview was no longer good, the limits changed):
+ * that is not Alpaca's refusal, and the page must not say it is.
+ */
+export type Placed = { placed: boolean, reason?: string, unknown?: boolean, byApp?: boolean };
 
 /**
  * Whether the page asks for a copy of the account by itself (when it starts, when it comes back into view, when the
@@ -71,8 +75,11 @@ export class BrokerService {
           ...(body?.allowed === true && typeof body?.token === 'string' ? {token: body.token} : {}),
         };
       }),
+      // An answer that says no (the order as typed is not one the server takes) is said in the server's words; only
+      // no answer at all is "could not reach".
       catchError((error: HttpErrorResponse) => of<Preview>({
-        allowed: false, dollars: 0, reasons: [error?.error?.reason === 'not-configured' ? NO_KEYS : NOT_REACHED],
+        allowed: false, dollars: 0,
+        reasons: [error?.error?.reason === 'not-configured' ? NO_KEYS : REFUSED.includes(error?.status) ? reasonOf(error?.error) : NOT_REACHED],
       })),
     );
   }
@@ -83,6 +90,8 @@ export class BrokerService {
       map((body): Placed => body?.placed === true ? {placed: true} : {placed: false, reason: reasonOf(body)}),
       catchError((error: HttpErrorResponse) => of<Placed>({
         placed: false, reason: reasonOf(error?.error), ...(REFUSED.includes(error?.status) ? {} : {unknown: true}),
+        // 422 is the broker's own refusal; 400 and 409 are the app's, before anything was sent.
+        ...(error?.status === 400 || error?.status === 409 ? {byApp: true} : {}),
       })),
     );
   }

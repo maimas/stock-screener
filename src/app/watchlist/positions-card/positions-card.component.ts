@@ -1408,7 +1408,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
    */
   get staleSaid(): string {
     const when = asOfText(this.portfolio.broker?.syncedAt ?? '', new Date());
-    return `Alpaca is not answering: what is shown is its copy${when ? ' ' + when : ''}.`;
+    return `Alpaca is not answering: what is shown is its copy${when ? ' ' + when : ''}. Orders that wait there may be missing from the table until it answers.`;
   }
 
   /** "as of 14:05": when the broker's portfolio was last copied, beside its cash. */

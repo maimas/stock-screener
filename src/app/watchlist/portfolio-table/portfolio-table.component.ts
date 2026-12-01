@@ -251,8 +251,17 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   }
 
   cancelWaiting(order: Waiting): void {
-    this.brokerService.cancel(order.id).subscribe(() => this.ordered.emit());
+    this.brokerService.cancel(order.id).subscribe(answer => {
+      // A cancel that did not go through is said beside the order: the row stayed as it was without a word, and the
+      // order may have filled meanwhile. The page looks at the account again either way.
+      this.cancelSaid = answer.canceled ? undefined
+        : {id: order.id, text: `Not cancelled${answer.reason ? ': ' + answer.reason.replace(/\.$/, '') : ''}. It may have filled: the page is looking again.`};
+      this.ordered.emit();
+    });
   }
+
+  /** What became of the last "Cancel order" that did not go through, and for which order. */
+  cancelSaid?: { id: string, text: string };
 
   /** The order of a row was placed: its panel closes, and the page asks for a fresh copy of the account. */
   orderDone(row: TableRow): void {

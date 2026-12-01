@@ -154,6 +154,14 @@ describe('BrokerOrderComponent: an order at Alpaca, prepared for the owner\'s co
     fixture.detectChanges();
     expect(say('.said')).toBe('Alpaca did not take the order: insufficient buying power');
     expect(done).toEqual([]);
+    // Refused by the app itself, before anything reached Alpaca: not said as Alpaca's refusal.
+    answer({...allowed, token: 't1b'});
+    confirm()!.click();
+    placed[1].answer.next({placed: false, reason: 'The preview is no longer good: preview the order again.', byApp: true});
+    fixture.detectChanges();
+    expect(say('.said')).toBe('The order was not sent: The preview is no longer good: preview the order again.');
+    placed.splice(1, 1);
+    previews.splice(1, 1);
     expect(previews.length).withContext('the token is used up: a new preview is asked for').toBe(2);
     expect(confirm()!.disabled).toBeTrue();
     answer({...allowed, token: 't2'});

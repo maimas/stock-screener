@@ -149,6 +149,17 @@ test('the day total counts placed buys only', async () => {
   assert.equal(next.body.allowed, true, 'the sale of $100 is not part of the day: $100 + $900 is within $1,000');
 });
 
+test('an order is cancelled where it is, whatever the switch says now', async () => {
+  await call('PATCH', '/broker/settings', {enabled: true, maxOrderDollars: 1000, maxDayDollars: 1000});
+  const placed = await placeIt({symbol: 'AAA', side: 'buy', qty: 1, limitPrice: 100});
+  assert.equal(placed.status, 201);
+  // The mode now names the other broker, which has no such order.
+  await call('PATCH', '/broker/settings', {mode: 'alpaca-paper'});
+  const cancelled = await call('POST', '/broker/orders/cancel', {id: placed.body.order.id});
+  assert.deepEqual([cancelled.status, cancelled.body.canceled], [200, true]);
+  assert.equal((await call('POST', '/broker/orders/cancel', {id: 'no-such-order'})).status, 409);
+});
+
 // An audit, 2026-12-01: an order placed and taken back still used up "Most per day".
 test('a buy that was cancelled spends nothing of the day', async () => {
   await call('PATCH', '/broker/settings', {enabled: true, maxOrderDollars: 1000, maxDayDollars: 1000});

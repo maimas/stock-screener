@@ -484,11 +484,15 @@ function sizePicks(picks: Scored[], input: BuyPlanInput): Sized {
     }
   }
   // Moving money to the picks not at their limit can raise the risk: bring the plan back within the budget.
+  // A pick brought back under its limit by the budget is no longer held down by the limit: its reason said "held
+  // down by your limit … more would put its bad case over" for an amount the budget had since made smaller.
+  const stillCapped = () => capped.forEach((was, i) => capped[i] = was && amounts[i] >= caps[i] - 0.5);
   if (fixed.length) {
     if (lossWith(amounts) > input.lossBudget + 1e-6) {
       const factor = roomFor(amounts, 1);
       amounts.forEach((_, i) => amounts[i] *= factor);
       limitedBy = 'budget';
+      stillCapped();
     }
     return {picks, amounts, capped, limitedBy};
   }
@@ -497,6 +501,7 @@ function sizePicks(picks: Scored[], input: BuyPlanInput): Sized {
     const factor = input.lossBudget / -mix.bad;
     amounts.forEach((_, i) => amounts[i] *= factor);
     limitedBy = 'budget';
+    stillCapped();
   }
   return {picks, amounts, capped, limitedBy};
 }

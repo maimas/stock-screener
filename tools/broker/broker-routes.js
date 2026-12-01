@@ -125,8 +125,21 @@ function brokerRoutes({storage, brokers, now = () => new Date(), log = console, 
 
   const cancel = async body => {
     const s = await settings();
-    const result = await brokers[s.mode].cancel(String(body?.id ?? ''));
-    await note({mode: s.mode, canceled: String(body?.id ?? ''), ok: result.ok, ...(result.ok ? {} : {reason: result.reason})});
+    const id = String(body?.id ?? '');
+    // An order is cancelled where it is. One placed at Alpaca stays Alpaca's when "Trading" is switched off again or
+    // was never on in this store (the mode then names the simulator, which has no such order): the cancel went to the
+    // simulator and failed without a word.
+    let mode = s.mode, result = await brokers[mode].cancel(id);
+    for (const other of Object.keys(brokers)) {
+      if (!result.ok && other !== s.mode) {
+        const tried = await brokers[other].cancel(id);
+        if (tried.ok) {
+          mode = other;
+          result = tried;
+        }
+      }
+    }
+    await note({mode, canceled: id, ok: result.ok, ...(result.ok ? {} : {reason: result.reason})});
     return result.ok ? [200, {canceled: true}] : [409, {canceled: false, reason: result.reason}];
   };
 
