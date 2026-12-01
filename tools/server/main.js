@@ -16,6 +16,7 @@
 const path = require('node:path');
 const {createMongoStorage} = require('../store/storage-mongo');
 const {startDaily} = require('../recorder/daily');
+const {recordDay} = require('../recorder/record-day');
 const {readerRoutes} = require('../claude/reader-routes');
 const {readerClient, askAtMostEvery} = require('../claude/reader-client');
 const {viewRoutes} = require('../claude/view-routes');
@@ -25,6 +26,7 @@ const {buyMoveRoutes} = require('../claude/buy-move-routes');
 const {brokerRoutes} = require('../broker/broker-routes');
 const {simBroker} = require('../broker/sim-broker');
 const {alpacaBroker} = require('../broker/alpaca-broker');
+const {brokerSyncRoutes, syncBroker} = require('../broker/broker-sync-routes');
 const {createAppServer, connectWithRetry, putBackThenListen} = require('./server');
 
 async function main() {
@@ -75,9 +77,13 @@ async function main() {
     }
     : {storage, available: () => false, ask: async () => ({ok: false, reason: 'not-installed'})});
   // Trading: the simulator inside the app, and Alpaca's paper account when its keys are set.
-  const broker = brokerRoutes({storage, brokers: {sim: simBroker({storage}), 'alpaca-paper': alpacaBroker()}});
+  const alpaca = alpacaBroker();
+  const broker = brokerRoutes({storage, brokers: {sim: simBroker({storage}), 'alpaca-paper': alpaca}});
+  // The practice account at Alpaca as one of the saved portfolios: copied on request, and put back over every save of
+  // the book. First of the routes: it answers one address under /broker and one save ahead of the store.
+  const brokerSync = brokerSyncRoutes({storage, broker: alpaca});
   const server = createAppServer({
-    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [broker, views, portfolio, buyPlan, buyMove, reader],
+    storage, distDir, providerRoutes: require('../../proxy.conf.json'), routes: [brokerSync, broker, views, portfolio, buyPlan, buyMove, reader],
   });
   try {
     await putBackThenListen({storage, backupDir: BACKUP_DIR || undefined, server, port: Number(PORT), host: HOST, log: console.log});
@@ -87,7 +93,11 @@ async function main() {
     process.exit(1);
   }
   console.log(`Listening on ${HOST}:${PORT}`);
-  const daily = startDaily({storage, backupDir: BACKUP_DIR || undefined, log: console.log});
+  // The day's record sees the practice account as Alpaca has it: copied first; a copy that fails does not stop the record.
+  const daily = startDaily({
+    storage, backupDir: BACKUP_DIR || undefined, log: console.log,
+    record: args => syncBroker({storage, broker: alpaca}).catch(() => {}).then(() => recordDay(args)),
+  });
 
   const stop = () => {
     daily.stop();

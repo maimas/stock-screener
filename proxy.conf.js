@@ -34,15 +34,22 @@ const {buyMoveRecipe} = require('./tools/claude/buy-move');
 const {brokerRoutes} = require('./tools/broker/broker-routes');
 const {simBroker} = require('./tools/broker/sim-broker');
 const {alpacaBroker} = require('./tools/broker/alpaca-broker');
+const {brokerSyncRoutes} = require('./tools/broker/broker-sync-routes');
 
 const port = Number(process.env.STORE_PORT) || 4301;
 const storage = createMemoryStorage();
 const alsoAllow = process.env.DEV_LAN_HOST ? [process.env.DEV_LAN_HOST] : [];
 // Claude Code runs one thing at a time here too: a view of a stock waits while a fall is being read, and the other way round.
 const inTurn = oneAtATime();
+// The practice account at Alpaca. BROKER_STAND_IN=1 puts the simulator in its place, under its name: the page can
+// then be tried with an "Alpaca (practice)" portfolio, orders and fills, and nothing asks Alpaca.
+const alpaca = process.env.BROKER_STAND_IN === '1' ? {...simBroker({storage}), name: 'alpaca-paper'} : alpacaBroker();
 const routesOfClaude = [
+  // That account as one of the saved portfolios: copied on request, and put back over every save of the book. First:
+  // it answers one address under /broker and one save ahead of the store.
+  brokerSyncRoutes({storage, broker: alpaca}),
   // Trading (tools/broker): the simulator, in memory here like the rest, and Alpaca's paper account when its keys are set.
-  brokerRoutes({storage, brokers: {sim: simBroker({storage}), 'alpaca-paper': alpacaBroker()}}),
+  brokerRoutes({storage, brokers: {sim: simBroker({storage}), 'alpaca-paper': alpaca}}),
   viewRoutes({
     storage, run: inTurn(question => runRecipe(viewRecipe, question)), compare: inTurn(question => runRecipe(compareRecipe, question)),
   }),
