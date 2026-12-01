@@ -1,0 +1,123 @@
+'use strict';
+// Run with: npm run test:tools
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {ACCOUNT_ID, ACCOUNT_NAME, COPY_KEY, copyOf, waitingOf, guardBook} = require('./broker-portfolio');
+
+// Made-up symbols and round amounts only: this repository is public.
+const at = (day, hour = 15) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).toISOString();
+const now = new Date('2026-11-20T12:00:00');
+let n = 0;
+const order = (side, symbol, qty, price, day, more = {}) => ({
+  id: `o${++n}`, symbol, side, qty, limitPrice: price, status: 'filled', filledQty: qty, filledPrice: price,
+  createdAt: at(day, 10), filledAt: at(day, 11), ...more,
+});
+const open = (side, symbol, qty, price, day, more = {}) => order(side, symbol, qty, price, day, {status: 'open', filledQty: 0, filledPrice: undefined, filledAt: undefined, ...more});
+const account = (cash = 10000) => ({cash, buyingPower: cash, equity: cash});
+
+test('the account has one id, one name and one key for its last copy', () => {
+  assert.deepEqual([ACCOUNT_ID, ACCOUNT_NAME, COPY_KEY], ['alpaca-paper', 'Alpaca (practice)', 'broker-portfolio']);
+});
+
+test('copyOf takes Alpaca\'s shares and average price, and cash less the waiting buys', () => {
+  const copy = copyOf({
+    account: account(10000), positions: [{symbol: 'AAA', qty: 4, avgPrice: 50.25}],
+    orders: [open('buy', 'BBB', 5, 100, '2026-11-20')], now,
+  });
+  assert.equal(copy.cash, 9500);
+  assert.deepEqual([copy.v, copy.id, copy.name], [1, 'alpaca-paper', 'Alpaca (practice)']);
+  assert.deepEqual(copy.broker, {name: 'alpaca-paper', syncedAt: now.toISOString()});
+  assert.deepEqual(copy.positions, {AAA: {symbol: 'AAA', shares: 4, price: 50.25}});
+  assert.equal('countWith' in copy, false);
+});
+
+test('copyOf counts only what is left of a waiting buy, and never says less cash than none', () => {
+  const part = open('buy', 'BBB', 5, 100, '2026-11-20', {filledQty: 2, filledPrice: 100});
+  assert.equal(copyOf({account: account(1000), positions: [], orders: [part], now}).cash, 700);
+  assert.equal(copyOf({account: account(100), positions: [], orders: [open('buy', 'BBB', 5, 100, '2026-11-20')], now}).cash, 0);
+  assert.equal(copyOf({account: account(1000.129), positions: [], orders: [], now}).cash, 1000.13);
+});
+
+test('copyOf dates a holding from its fills, cost-weighted', () => {
+  const copy = copyOf({
+    account: account(), positions: [{symbol: 'AAA', qty: 20, avgPrice: 200}],
+    orders: [order('buy', 'AAA', 10, 300, '2026-11-10'), order('buy', 'AAA', 10, 100, '2026-11-02')], now,
+  });
+  assert.equal(copy.positions.AAA.day, '2026-11-08');                // weights 1000 and 3000
+});
+
+test('copyOf leaves the day out when the fills do not account for every share', () => {
+  const copy = copyOf({account: account(), positions: [{symbol: 'AAA', qty: 15, avgPrice: 100}], orders: [order('buy', 'AAA', 10, 100, '2026-11-02')], now});
+  assert.equal('day' in copy.positions.AAA, false);
+});
+
+test('copyOf takes a sale from the oldest lot first', () => {
+  const copy = copyOf({
+    account: account(), positions: [{symbol: 'AAA', qty: 10, avgPrice: 100}],
+    orders: [order('sell', 'AAA', 10, 120, '2026-11-12'), order('buy', 'AAA', 10, 100, '2026-11-10'), order('buy', 'AAA', 10, 100, '2026-11-03')], now,
+  });
+  assert.equal(copy.positions.AAA.day, '2026-11-10');
+});
+
+test('copyOf lists this week\'s buys, a canceled unfilled buy left out, an older one left out', () => {
+  const copy = copyOf({
+    account: account(), positions: [],
+    orders: [
+      open('buy', 'AAA', 2, 300, '2026-11-20'),                                              // waiting: its whole size
+      order('buy', 'BBB', 3, 100, '2026-11-18'),                                             // filled
+      order('buy', 'CCC', 4, 50, '2026-11-17', {status: 'canceled', filledQty: 1}),          // one share filled before it was canceled
+      order('buy', 'DDD', 4, 50, '2026-11-17', {status: 'canceled', filledQty: 0, filledPrice: undefined}),
+      order('buy', 'EEE', 4, 50, '2026-11-17', {status: 'rejected', filledQty: 0, filledPrice: undefined}),
+      order('buy', 'FFF', 1, 100, '2026-11-13'),                                             // a week and a day ago
+      order('sell', 'GGG', 1, 100, '2026-11-19'),                                            // a sale is no buy
+    ], now,
+  });
+  assert.deepEqual(copy.weekBuys, [
+    {symbol: 'AAA', dollars: 600, day: '2026-11-20'}, {symbol: 'BBB', dollars: 300, day: '2026-11-18'}, {symbol: 'CCC', dollars: 50, day: '2026-11-17'},
+  ]);
+  assert.equal('weekBuys' in copyOf({account: account(), positions: [], orders: [], now}), false);
+});
+
+test('waitingOf gives the open orders, the newest first', () => {
+  const orders = [open('buy', 'AAA', 2, 300, '2026-11-19'), order('buy', 'BBB', 3, 100, '2026-11-18'), open('sell', 'CCC', 1, 40, '2026-11-20')];
+  assert.deepEqual(waitingOf(orders).map(o => [o.symbol, o.side, o.qty, o.limitPrice, o.filledQty]), [['CCC', 'sell', 1, 40, 0], ['AAA', 'buy', 2, 300, 0]]);
+  assert.deepEqual(Object.keys(waitingOf(orders)[0]).sort(), ['filledQty', 'id', 'limitPrice', 'qty', 'side', 'symbol']);
+});
+
+const copy = () => copyOf({account: account(5000), positions: [{symbol: 'AAA', qty: 4, avgPrice: 50}], orders: [order('buy', 'AAA', 4, 50, '2026-11-18')], now});
+const book = portfolios => ({v: 2, active: 'p1', savedAt: '2026-11-19T00:00:00.000Z', portfolios});
+
+test('guardBook puts Alpaca\'s cash, holdings and week\'s buys back over the page\'s, and keeps the owner\'s settings', () => {
+  const sent = book([
+    {v: 1, id: 'p1', name: 'Brokerage', cash: 100, positions: {}},
+    {v: 1, id: 'alpaca-paper', name: 'Renamed', cash: 1, positions: {ZZZ: {symbol: 'ZZZ', shares: 1, price: 1}}, weekBuys: [], countWith: ['p1'],
+      lossBudgetPercent: 6, reservePercent: 10, takeProfitPercent: 50, planBudgetPercent: 4},
+    {v: 1, id: 'p3', name: 'Savings', positions: {}},
+  ]);
+  const guarded = guardBook(sent, copy());
+  assert.deepEqual(guarded.portfolios.map(p => p.id), ['p1', 'alpaca-paper', 'p3']);
+  assert.deepEqual(guarded.portfolios[1], {...copy(), lossBudgetPercent: 6, reservePercent: 10, takeProfitPercent: 50, planBudgetPercent: 4});
+  assert.deepEqual([guarded.active, guarded.savedAt], ['p1', '2026-11-19T00:00:00.000Z']);
+  assert.deepEqual(guarded.portfolios[0], sent.portfolios[0]);
+});
+
+test('guardBook adds the copy to a book that lacks it, and takes it out of other portfolios\' countWith', () => {
+  const sent = book([
+    {v: 1, id: 'p1', name: 'Brokerage', positions: {}, countWith: ['alpaca-paper', 'p3']},
+    {v: 1, id: 'p3', name: 'Savings', positions: {}, countWith: ['alpaca-paper']},
+  ]);
+  const guarded = guardBook(sent, copy());
+  assert.deepEqual(guarded.portfolios.map(p => p.id), ['p1', 'p3', 'alpaca-paper']);
+  assert.deepEqual(guarded.portfolios[0].countWith, ['p3']);
+  assert.equal('countWith' in guarded.portfolios[1], false);
+  assert.deepEqual(guarded.portfolios[2], copy());
+  assert.deepEqual(sent.portfolios[0].countWith, ['alpaca-paper', 'p3'], 'the book given is not changed');
+});
+
+test('guardBook leaves a book alone without a copy, or when it is not a book', () => {
+  const sent = book([{v: 1, id: 'p1', name: 'Brokerage', positions: {}}]);
+  assert.equal(guardBook(sent, undefined), sent);
+  for (const odd of [undefined, null, 'text', [], {v: 1, positions: {}}, {v: 2, portfolios: 'none'}]) {
+    assert.equal(guardBook(odd, copy()), odd);
+  }
+});
