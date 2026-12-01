@@ -462,22 +462,25 @@ export function tableOf(s: TableSources): TableView {
 
   // ---- what this week's buy adds, and what it leaves out ----
 
-  /** Since the Watchlist marked a stock DIP BUY: its result and the market's, from the daily log. */
-  const sinceMarked = (symbol: string): { result?: number, market?: number, tip: string } => {
+  /**
+   * Since the Watchlist marked a stock DIP BUY: its price's move and the market's, from the daily log, as a sentence
+   * at the pointer on the dash under "Gain %". Not a gain: the stock is not held, so the "Gain" columns say nothing of it (they
+   * did until 2026-11-30, and the owner read them as gains: "the gain column shows gains where we actualy have not
+   * gains").
+   */
+  const sinceMarked = (symbol: string): string => {
     const price = s.stocks.get(symbol)?.quote?.price;
     const since = s.log ? dipBuySince(s.log, symbol, s.today) : undefined;
     // Only when the log knew the stock before that day: its first day in the log can be the day it was bought.
     const known = !!since && !!s.log && Object.keys(s.log.days).some(day => day < since.day && !!s.log!.days[day].s[symbol]);
     if (!since || !known || typeof price !== 'number' || !(since.price > 0)) {
-      return {tip: 'Not held, so no result of yours. When it was marked DIP BUY is not in the daily log yet.'};
+      return '';
     }
     const indexNow = s.log?.days[s.today]?.spy ?? s.indexNow;
     const days = Math.round((Date.parse(`${s.today}T12:00:00Z`) - Date.parse(`${since.day}T12:00:00Z`)) / 86_400_000);
-    return {
-      result: (price / since.price - 1) * 100,
-      ...(since.spy && indexNow ? {market: (indexNow / since.spy - 1) * 100} : {}),
-      tip: `Not held: its price since the Watchlist marked it DIP BUY on ${dayText(since.day)}` + (days === 0 ? ', today.' : `, ${days} day${days === 1 ? '' : 's'} ago.`),
-    };
+    const when = dayText(since.day) + (days === 0 ? ', today' : `, ${days} day${days === 1 ? '' : 's'} ago`);
+    const market = since.spy && indexNow ? `; the market ${signedPercent((indexNow / since.spy - 1) * 100)} over the same days` : '';
+    return `Since the Watchlist marked it DIP BUY on ${when}: ${signedPercent((price / since.price - 1) * 100)}${market}.`;
   };
 
   /** What a row of the broker's portfolio is at the broker: kept there, what it can order, what of it is waiting. */
@@ -493,25 +496,25 @@ export function tableOf(s: TableSources): TableView {
     const stock = s.stocks.get(symbol);
     const group = groupOf(symbol);
     const since = sinceMarked(symbol);
-    const versus = since.result !== undefined && since.market !== undefined ? since.result - since.market : undefined;
     const resultsIn = stock ? daysUntilEarnings(stock) : undefined;
     const soon = resultsIn !== undefined && resultsIn >= 0 && resultsIn <= SOON_DAYS;
     const mark = markOf(stock), watch = watchOf(symbol), holders = holdersOf(stock);
+    const NOT_HELD = 'Not held here, so no gain of yours.';
     return {
-      soon, versus, group, watch, mark, holders,
+      soon, group, watch, mark, holders,
       cells: {
         key: `${part}:${account}:${symbol}`, part, account, symbol, name: nameOf(symbol), fresh: s.fresh.has(symbol), ...atBroker(account, symbol),
         ...(group ? {group} : {}), groupTip: groupTip(symbol, s.tied),
-        gain: DASH, gainTone: '' as Tone, gainTip: 'Not held here, so no gain of yours.',
-        result: signedPercent(since.result), resultTone: tone(since.result), resultTip: since.tip,
-        market: signedPercent(since.market), versus: signedPercent(versus), versusTone: tone(versus),
+        // The three after "Gain $" are the position's gain, the market since it was bought and one against the other:
+        // a stock not held has none of them.
+        gain: DASH, gainTone: '' as Tone, gainTip: NOT_HELD,
+        result: DASH, resultTone: '' as Tone, resultTip: [NOT_HELD, since].filter(Boolean).join(' '),
+        market: DASH, versus: DASH, versusTone: '' as Tone,
         over: false,
         ...(mark ? {mark} : {}), ...(watch ? {watch} : {}), ...(holders ? {holders} : {}),
       },
       n: {
         symbol, ...(group ? {group: group.index} : {}),
-        ...(since.result !== undefined ? {result: since.result} : {}), ...(since.market !== undefined ? {market: since.market} : {}),
-        ...(versus !== undefined ? {versus} : {}),
         ...(stock && signalFor(stock)?.belowHigh !== undefined ? {mark: signalFor(stock)!.belowHigh} : {}),
         watch: watchKey(watch), ...(holders ? {holders: holders.percent} : {}),
       } as TableRow['n'],
@@ -576,7 +579,7 @@ export function tableOf(s: TableSources): TableView {
       },
       amount: line.amount,
       ...(ai ? {ai} : {}),
-      is: {decide: true, differs: ai?.tone === 'differs', over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
+      is: {decide: true, differs: ai?.tone === 'differs', over: false, behind: false, soon: base.soon,
         big: !!bigGroup && base.group?.letter === bigGroup.letter},
       n: {
         ...base.n, value: line.amount, ...(accountWorth > 0 ? {percent: (heldThere + line.amount) / accountWorth * 100} : {}),
@@ -609,7 +612,7 @@ export function tableOf(s: TableSources): TableView {
       plan: s.moveView ? {verb: 'NOT THIS WEEK', kind: 'later', asks: false, notes: [], tip: left.why} : {verb: DASH, kind: 'none', asks: false, notes: [], tip: left.why},
       ...(ai ? {ai} : {}),
       ...(left.putBack ? {putBack: true} : {}),
-      is: {decide: false, differs: !!ai, over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
+      is: {decide: false, differs: !!ai, over: false, behind: false, soon: base.soon,
         big: !!bigGroup && base.group?.letter === bigGroup.letter},
       n: {
         ...base.n, ...(heldValue > 0 ? {value: heldValue} : {}),
@@ -645,7 +648,7 @@ export function tableOf(s: TableSources): TableView {
         tip: `Alpaca has this order and has not filled it yet: ${what}. It fills at that price or better while the market is open, ` +
           'and lapses at the close of the trading day if it has not. "Cancel order" takes it back.',
       },
-      is: {decide: false, differs: false, over: false, behind: base.versus !== undefined && base.versus < -0.05, soon: base.soon,
+      is: {decide: false, differs: false, over: false, behind: false, soon: base.soon,
         big: !!bigGroup && base.group?.letter === bigGroup.letter},
       n: {...base.n, ...(dollars > 0 ? {value: dollars} : {}), plan: orderOf(PLAN_ORDER, 'ORDERED')},
     };

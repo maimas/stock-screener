@@ -135,7 +135,7 @@ describe('PortfolioTableComponent', () => {
     expect(all('table.rows > tbody').map(body => body.dataset['part'])).toEqual(['held', 'add:p1', 'later']);
     expect(say(one('tbody[data-part="held"] tr.sep'))).toBe('Your positions 2 stocks · $51,000');
     expect(symbolsIn('held')).toEqual(['FND', 'HHH']);
-    expect(say(one('tbody[data-part="add:p1"] tr.sep'))).toMatch(/^New additions \d stocks · buy \$[\d,]+ of \$9,000 cash to use · keep \$[\d,]+ Estimate · gain % since the Watchlist marked each/);
+    expect(say(one('tbody[data-part="add:p1"] tr.sep'))).toMatch(/^New additions \d stocks · buy \$[\d,]+ of \$9,000 cash to use · keep \$[\d,]+ Estimate I bought these: record them$/);
     // Every row of the table spans the same columns.
     const span = (row: HTMLTableRowElement) => Array.from(row.cells).reduce((sum, cell) => sum + cell.colSpan, 0);
     const spans = new Set(Array.from(one('table.rows').querySelectorAll<HTMLTableRowElement>(':scope > thead > tr, :scope > tbody > tr')).map(span));

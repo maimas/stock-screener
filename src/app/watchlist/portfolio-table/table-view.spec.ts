@@ -385,7 +385,10 @@ describe('the one table of the Portfolio view', () => {
     expect(tableOf(sources({left})).sections.find(section => section.part === 'later')!.title).toBe('Marked DIP BUY');
   });
 
-  it('says a stock\'s result since the Watchlist marked it, beside the market over the same days, from the daily log', () => {
+  // The three columns said, for a stock not held, its price since the Watchlist marked it. Under "Gain %" that read
+  // as a gain. The owner, with orders waiting and nothing held (2026-11-30): "the gain column shows gains where we
+  // actualy have not gains": the columns are the position's gain against the market since it was bought, nothing else.
+  it('a stock not held has no gain, no market and nothing against it; since it was marked is said at the pointer', () => {
     const snap = (p: number, v: 'D' | 'W') => ({p, v});
     const log = {v: 1 as const, days: {
       '2026-11-10': {spy: 500, s: {EEE: snap(120, 'W'), FFF: snap(50, 'D')}},
@@ -394,13 +397,25 @@ describe('the one table of the Portfolio view', () => {
     }};
     const table = tableOf(sources({moveView: moveView([line('EEE', 2000, -700, 1100), line('FFF', 1000, -300, 500)]), log}));
     const e = rowOf(table, 'add:p1:EEE');
-    // Marked on Nov 14 at 110, 100 today; the market 510 then, 535.5 today.
-    expect([e.result, e.market, e.versus, e.versusTone]).toEqual(['−9.1%', '+5.0%', '−14.1%', 'loss']);
-    expect(e.resultTip).toContain('since the Watchlist marked it DIP BUY on Nov 14, 2026, 15 days ago');
-    expect(e.is.behind).toBeTrue();
+    expect([e.result, e.resultTone, e.market, e.versus, e.versusTone]).toEqual(['—', '', '—', '—', '']);
+    // Marked on Nov 14 at 110, 100 today; the market 510 then, 535.5 today: a sentence at the pointer, not a figure.
+    expect(e.resultTip).toBe('Not held here, so no gain of yours. Since the Watchlist marked it DIP BUY on Nov 14, 2026, 15 days ago: ' +
+      '−9.1%; the market +5.0% over the same days.');
+    expect([e.n.result, e.n.market, e.n.versus]).withContext('not ordered by a figure it has not').toEqual([undefined, undefined, undefined]);
+    expect(e.is.behind).withContext('"Behind the market" is about what is held').toBeFalse();
     // FFF was marked on the first day the log knows it: that may be the day it was bought, so nothing is said.
     const f = rowOf(table, 'add:p1:FFF');
     expect([f.result, f.market, f.versus]).toEqual(['—', '—', '—']);
+    expect(f.resultTip).toBe('Not held here, so no gain of yours.');
+    // The same for a stock left out of the buy and for an order that waits at the broker.
+    const others = tableOf(sources({
+      moveView: moveView([line('FFF', 1000, -300, 500)]), log, left: [{symbol: 'EEE', why: 'Left out.', putBack: true}],
+      broker: {account: 'p1', waiting: [{id: 'o1', symbol: 'EEE', side: 'buy' as const, qty: 2, limitPrice: 100, filledQty: 0}]},
+    }));
+    for (const key of ['later:p1:EEE', 'ordered:p1:o1']) {
+      const row = rowOf(others, key);
+      expect([row.result, row.market, row.versus, row.is.behind]).withContext(key).toEqual(['—', '—', '—', false]);
+    }
   });
 
   it('shows the Watchlist AI\'s word as its own column keeps it, old views quieter with their day', () => {

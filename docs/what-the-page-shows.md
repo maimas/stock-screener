@@ -107,11 +107,14 @@ twice and one stock with two amounts. It is now:
      additions" (what this week's buy buys, a part for each portfolio it buys in, each summed up against its loss
      budget), and "Not this week" (the stocks marked DIP BUY the buy leaves out, each with why; closed until asked
      for, open when the buy buys nothing).
-   - **Its columns**, in four runs named over them. *Your position*: Stock, Group, Value, % of total, Result, The
-     market (over the same time), Against it (the result less the market's). For a stock to add, Value is the
+   - **Its columns**, in four runs named over them. *Your position*: Stock, Group, Value, % of total, Gain $, Gain %,
+     The market (since you bought the stock), Against it (the gain less the market's). For a stock to add, Value is the
      dollars the buy adds ("+$1,868") and % of total its share after the purchase, what is held of it counted;
-     the row of sums adds each column as its rows say it. For a stock not held, the result runs
-     from the day the Watchlist marked it DIP BUY. *Risk*: Bad case and Good case, in dollars; only a stock marked
+     the row of sums adds each column as its rows say it. A stock not held (one to add, one
+     left out, an order that waits) has a dash in the gain columns, the market's and "Against it": they are the
+     position's gain against the market since it was bought, and it has no position. (They said its price since
+     the Watchlist marked it DIP BUY; the owner, 2026-11-30: "the gain column shows gains where we actualy have
+     not gains". That sentence is now at the pointer on the dash under "Gain %".) *Risk*: Bad case and Good case, in dollars; only a stock marked
      DIP BUY has them. *From the Watchlist*: its mark with how far it dropped, the Watchlist AI's word as a tag, how
      many of its holders are in profit. *What to do*: "The plan" (the tested plan's step for a stock held: SELL SOME
      with what to sell and what to keep, YOUR CALL, KEEP, NO OPINION; for a stock to add, BUY with the dollars in
