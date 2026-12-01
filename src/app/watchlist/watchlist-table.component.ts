@@ -1661,7 +1661,15 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.broker.changeSettings(change).subscribe(kept => {
       if (kept) {
         this.brokerSettings = kept;
+        return;
       }
+      // The change was not taken (the app's server did not answer, or said no). The field kept what was typed and
+      // the switch its new position, as if they were in force: they go back to what is, and that is said. The fields
+      // are taken away and drawn again, since a field keeps what was typed into it while its value has not changed.
+      const inForce = this.brokerSettings;
+      this.brokerSettings = undefined;
+      this.notice = {text: 'That change to "Orders at Alpaca" was not saved: the app did not take it. The settings are as they were.'};
+      setTimeout(() => this.brokerSettings = inForce);
     });
   }
 

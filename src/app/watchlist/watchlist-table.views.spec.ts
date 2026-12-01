@@ -84,6 +84,19 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     sync.and.returnValue(of({synced: false, reason: 'not-answering', portfolio: copy, waiting: [], settings}));
     view.syncBroker();
     expect([view.brokerStale, view.brokerWaiting] as unknown[]).toEqual([true, waiting]);
+    // A change of the trading settings that the app does not take: said, and the settings in force are shown again.
+    const change = spyOn(TestBed.inject(BrokerService), 'changeSettings').and.returnValue(of(undefined));
+    jasmine.clock().install();
+    view.changeBrokerSettings({maxOrderDollars: 5000});
+    expect(view.notice!.text).toBe('That change to "Orders at Alpaca" was not saved: the app did not take it. The settings are as they were.');
+    expect(view.brokerSettings).withContext('taken away, so that the fields are drawn again').toBeUndefined();
+    jasmine.clock().tick(1);
+    jasmine.clock().uninstall();
+    expect(view.brokerSettings as unknown).toEqual(settings);
+    change.and.returnValue(of({...settings, maxOrderDollars: 5000}));
+    view.changeBrokerSettings({maxOrderDollars: 5000});
+    expect(view.brokerSettings!.maxOrderDollars).toBe(5000);
+    view.brokerSettings = settings;
     // The Alpaca portfolio shown: it cannot be renamed or removed from the page while Alpaca's keys are set.
     view.selectPortfolio('alpaca-paper');
     view.renamePortfolio('Mine');
