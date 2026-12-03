@@ -1,6 +1,8 @@
 import {Component, ViewChild} from "@angular/core";
 import {ComponentFixture, fakeAsync, TestBed, tick} from "@angular/core/testing";
+import {By} from "@angular/platform-browser";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
+import {MatTooltip} from "@angular/material/tooltip";
 import {provideHttpClient} from "@angular/common/http";
 import {HttpTestingController, provideHttpClientTesting} from "@angular/common/http/testing";
 import {Stock} from "../../api/microsoft-money.service";
@@ -276,6 +278,11 @@ describe('PortfolioTableComponent', () => {
       expect(say(rowOf('held', 'HHH').querySelector('td.plan-cell'))).toBe('SELL SOME $7,683 keep $7,317');
       expect(rowOf('held', 'HHH').querySelector('td.loss')!.classList).toContain('over');
       expect(say(rowOf('held', 'FND').querySelector('td.ai-cell'))).toBe('fine Does its part');
+      // Its few words are cut where they are long: at the pointer they say all of it, as the pill does (the owner, 2026-12-02).
+      const tipOf = (selector: string) => fixture.debugElement.query(By.css(selector)).injector.get(MatTooltip).message;
+      const hhh = 'tbody[data-part="held"] tr[data-symbol="HHH"] td.ai-cell';
+      expect(tipOf(`${hhh} .ai-short`)).withContext('the words beside the pill').toBe(tipOf(`${hhh} .ai-said`));
+      expect(tipOf(`${hhh} .ai-short`)).toContain('A passing fall. I would wait for its results.');
       expect(say(one('button.fchip[data-filter="differs"]'))).toBe('AI differs from the plan 1');
       // Once it answered, the line over the table is gone: the head of the view says when it was asked.
       expect(all('.ai-status').length).toBe(0);

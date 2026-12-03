@@ -148,7 +148,7 @@
               <td class="ai-cell" *ngIf="showAi" [class.old]="row.ai?.old">
                 <ng-container *ngIf="row.ai as said; else noAi">
                   <span [class]="'ai-said ' + said.tone + ' ' + said.cls" tabindex="0" [matTooltip]="said.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ said.text }}</span>&ngsp;
-                  <span class="ai-short" *ngIf="said.short">{{ said.short }}</span>&ngsp;
+                  <span class="ai-short" *ngIf="said.short" [matTooltip]="said.tip" matTooltipClass="multiline-tooltip">{{ said.short }}</span>&ngsp;
                   <span class="in-use" *ngIf="said.inUse">in use</span>&ngsp;
                   <button type="button" class="link use-it" *ngIf="said.use" (click)="useAiAmount(row)"
                           [attr.aria-label]="'Use the AI\'s amount for ' + row.symbol">use it</button>
