@@ -46,7 +46,7 @@
             <thead>
             <!-- What each run of columns is about. -->
             <tr class="bands" aria-hidden="true">
-              <th [attr.colspan]="7 + (t.hasGroups ? 1 : 0)">Your position</th>
+              <th [attr.colspan]="6 + (t.hasGroups ? 1 : 0)">Your position</th>
               <th colspan="2" class="band">Risk</th>
               <th colspan="3" class="band">From the Watchlist</th>
               <th [attr.colspan]="1 + (showAi ? 1 : 0)" class="band">What to do</th>
@@ -59,8 +59,7 @@
               <th scope="col" class="num" [attr.aria-sort]="ariaOf('percent')" [attr.data-order]="wayIn('percent')"><button type="button" class="sort-head" (click)="orderBy('percent', $event)" matTooltip="How much of this portfolio is in the stock; for a stock to add, after the purchase.">% of total<app-order-place [orders]="tableOrders" column="percent"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="ariaOf('gain')" [attr.data-order]="wayIn('gain')"><button type="button" class="sort-head" (click)="orderBy('gain', $event)" matTooltip="What a stock you hold has gained or lost in dollars since you bought it. Point at a figure for what the same money in the market would have." matTooltipClass="multiline-tooltip">Gain $<app-order-place [orders]="tableOrders" column="gain"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="ariaOf('result')" [attr.data-order]="wayIn('result')"><button type="button" class="sort-head" (click)="orderBy('result', $event)" matTooltip="What a stock you hold has gained or lost since you bought it, as a part of what you paid. A stock you do not hold has none." matTooltipClass="multiline-tooltip">Gain %<app-order-place [orders]="tableOrders" column="result"></app-order-place></button></th>
-              <th scope="col" class="num" [attr.aria-sort]="ariaOf('market')" [attr.data-order]="wayIn('market')"><button type="button" class="sort-head" (click)="orderBy('market', $event)" matTooltip="What the market (the S&P 500, an index of 500 large US companies) did since you bought the stock. For a purchase more than a year ago it runs from the last weekly close before that day (the last monthly one beyond five years)." matTooltipClass="multiline-tooltip"><span class="roomy">The market</span><span class="tight" aria-hidden="true">Market</span><app-order-place [orders]="tableOrders" column="market"></app-order-place></button></th>
-              <th scope="col" class="num" [attr.aria-sort]="ariaOf('versus')" [attr.data-order]="wayIn('versus')"><button type="button" class="sort-head" (click)="orderBy('versus', $event)" matTooltip="Against the market: its result less the market's over the same time. +31% against +12% is +19%." matTooltipClass="multiline-tooltip">Against it<app-order-place [orders]="tableOrders" column="versus"></app-order-place></button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaOf('versus')" [attr.data-order]="wayIn('versus')"><button type="button" class="sort-head" (click)="orderBy('versus', $event)" matTooltip="How far the stock is ahead of the market (the S&P 500, an index of 500 large US companies) or behind it: its Gain % less what the market did since the same day, which is shown beside it. −1.4% against the market's −4.2% is +2.8: it lost less than the market. For a purchase more than a year ago the market runs from the last weekly close before that day (the last monthly one beyond five years)." matTooltipClass="multiline-tooltip"><span class="roomy">Vs the market</span><span class="tight" aria-hidden="true">Vs market</span><app-order-place [orders]="tableOrders" column="versus"></app-order-place></button></th>
               <th scope="col" class="num band" [attr.aria-sort]="ariaOf('bad')" [attr.data-order]="wayIn('bad')"><button type="button" class="sort-head" (click)="orderBy('bad', $event)" matTooltip="What a bad half-year could cost: in tests, 1 in 10 stocks like it lost this much or more. Only a stock marked DIP BUY has one." matTooltipClass="multiline-tooltip">Bad case<app-order-place [orders]="tableOrders" column="bad"></app-order-place></button></th>
               <th scope="col" class="num" [attr.aria-sort]="ariaOf('good')" [attr.data-order]="wayIn('good')"><button type="button" class="sort-head" (click)="orderBy('good', $event)" matTooltip="What a good half-year could add: in tests, 1 in 10 stocks like it gained this much or more." matTooltipClass="multiline-tooltip">Good case<app-order-place [orders]="tableOrders" column="good"></app-order-place></button></th>
               <th scope="col" class="band" [attr.aria-sort]="ariaOf('mark')" [attr.data-order]="wayIn('mark')"><button type="button" class="sort-head" (click)="orderBy('mark', $event)" matTooltip="The page's tested mark, and how far the price is below its highest of the past year. A click orders by the drop." matTooltipClass="multiline-tooltip">Mark · dropped<app-order-place [orders]="tableOrders" column="mark"></app-order-place></button></th>
@@ -121,8 +120,8 @@
               <td class="num" [class.quiet]="row.part !== 'held'">{{ row.percent }}</td>
               <td [class]="'num ' + row.gainTone" [class.quiet]="row.part !== 'held'" [matTooltip]="row.gainTip" matTooltipClass="multiline-tooltip">{{ row.gain }}</td>
               <td [class]="'num ' + row.resultTone" [matTooltip]="row.resultTip" matTooltipClass="multiline-tooltip">{{ row.result }}</td>
-              <td class="num quiet">{{ row.market }}</td>
-              <td [class]="'num versus ' + row.versusTone">{{ row.versus }}</td>
+              <td [class]="'num versus ' + row.versusTone" [matTooltip]="row.versusTip" matTooltipClass="multiline-tooltip">{{ row.versus }}<span
+                class="of-market" *ngIf="row.market !== '—'">&ngsp;market {{ row.market }}</span></td>
               <td class="num band" [class.loss]="row.bad !== '—'" [class.quiet]="row.bad === '—'" [class.over]="row.over" [matTooltip]="row.badTip" matTooltipClass="multiline-tooltip">{{ row.bad }}</td>
               <td class="num" [class.gain]="row.good !== '—'" [class.quiet]="row.good === '—'" [matTooltip]="row.goodTip" matTooltipClass="multiline-tooltip">{{ row.good }}</td>
               <td class="band mark-cell">
@@ -254,12 +253,11 @@
               <td [class]="'num ' + sum.gainTone"><span [attr.tabindex]="sum.gainTip ? 0 : null" [matTooltip]="sum.gainTip"
                 matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.gain }}</span></td>
               <td [class]="'num ' + sum.resultTone">{{ sum.result }}</td>
-              <td class="num quiet" [matTooltip]="sum.compareTip" matTooltipClass="multiline-tooltip">{{ sum.market }}</td>
               <td [class]="'num versus ' + sum.versusTone"><span [attr.tabindex]="sum.compareTip ? 0 : null" [matTooltip]="sum.compareTip"
-                matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.versus }}</span></td>
+                matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.versus }}<span class="of-market" *ngIf="sum.market && sum.market !== '—'">&ngsp;market {{ sum.market }}</span></span></td>
               <td class="num band loss">{{ sum.bad }}</td>
               <td class="num gain">{{ sum.good }}</td>
-              <td class="says band" [attr.colspan]="columns - 9 - (t.hasGroups ? 1 : 0)" [class.over]="sum.over">
+              <td class="says band" [attr.colspan]="columns - 8 - (t.hasGroups ? 1 : 0)" [class.over]="sum.over">
                 <span [attr.tabindex]="sum.saysTip ? 0 : null" [matTooltip]="sum.saysTip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ sum.says }}</span>&ngsp;
                 <span class="tag" *ngIf="sum.says && sum.tag as tag" [attr.data-tag]="tag" [matTooltip]="tagHelp[tag]">{{ tag }}</span>
               </td>

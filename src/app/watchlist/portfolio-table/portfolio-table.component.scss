@@ -512,6 +512,12 @@ td.versus {
   font-weight: 600;
 }
 
+// "Vs the market": the market's own figure beside the difference, quiet, so that the two figures of the row add up.
+.of-market {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
 // A bad case over the limit: the cell is tinted, as the page's tags are. (A red bar down its left edge lay on the
 // line between two runs of columns and read as that line in another colour.)
 td.loss.over {

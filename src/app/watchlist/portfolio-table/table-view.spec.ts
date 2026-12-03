@@ -98,6 +98,18 @@ describe('the one table of the Portfolio view', () => {
     expect(table.hasGroups).toBeTrue();
   });
 
+  // The owner, 2026-12-02, could not see how a stock with a loss was ahead of the market: the two columns became one.
+  it('says how far a stock is from the market as the two figures shown give it, and both in a sentence', () => {
+    // Paid 100, 98.64 now: −1.36%, shown −1.4%. The market −4.24%, shown −4.2%. Unrounded +2.88; shown, +2.8.
+    const eex = position('EEX', 10, 100, 98.64, {day: '2026-09-01', index: -4.24});
+    const table = tableOf(sources({own: ownOf([...ROWS, eex]), stocks: stocks(['AAA', 'BBB', 'CCC', 'DDD', 'EEX'])}));
+    const a = rowOf(table, 'held:p1:EEX');
+    expect([a.result, a.market, a.versus, a.versusTone]).toEqual(['−1.4%', '−4.2%', '+2.8%', 'gain']);
+    expect(a.versusTip).toBe('−1.4% since you bought it, against the market\'s −4.2% over the same time: 2.8 points ahead of it.');
+    expect(rowOf(table, 'held:p1:BBB').versusTip).toBe('+10.0% since you bought it, against the market\'s +12.0% over the same time: 2.0 points behind it.');
+    expect(rowOf(table, 'held:p1:DDD').versusTip).toBe('No purchase date: what the market did since is not known.');
+  });
+
   it('says in dollars what a stock held has gained, and what the same money in the market would have', () => {
     const table = tableOf(sources());
     // AAA: paid $15,000, worth $20,000; the market +10% of $15,000 is +$1,500.
@@ -199,6 +211,7 @@ describe('the one table of the Portfolio view', () => {
     const sum = table.sections[0].total!;
     // Paid $30,000 for $37,000; the same money in the market: $15,000 at +10%, $10,000 at +12%, $5,000 at +5%.
     expect([sum.result, sum.market, sum.versus, sum.versusTone]).toEqual(['+23.3%', '+9.8%', '+13.5%', 'gain']);
+    expect(sum.compareTip).toMatch(/^\+23\.3% together, against the market's \+9\.8% over the same time: 13\.5 points ahead of it\. The same money/);
     expect(sum.says).toBe('the 2 marked DIP BUY, if each had its bad, or its good, half-year at once');
   });
 

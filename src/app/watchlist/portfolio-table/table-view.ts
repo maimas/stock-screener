@@ -136,6 +136,8 @@ export type TableRow = {
   market: string
   versus: string
   versusTone: Tone
+  /** The two figures one is made of, in a sentence; or why there is none. */
+  versusTip: string
   bad: string
   badTip: string
   /** Over "Most I can lose on one stock". */
@@ -295,6 +297,19 @@ const dollarTone = (value: number | undefined): Tone => value === undefined || M
 const standsText = (gain: number, marketGain: number): string => {
   const ahead = wholeDollars(gain) - wholeDollars(marketGain);
   return ahead === 0 ? 'Level with it.' : `${money(Math.abs(ahead))} ${ahead > 0 ? 'ahead of' : 'behind'} it.`;
+};
+/**
+ * A result less the market's, from the two as their cells show them: −1.4% against −4.2% is +2.8, also where the
+ * unrounded figures give +2.9. The owner (2026-12-02) could not make the one out of the other.
+ */
+const shownApart = (result: number | undefined, market: number | undefined): number | undefined =>
+  result === undefined || market === undefined ? undefined : Number(result.toFixed(1)) - Number(market.toFixed(1));
+/** "−1.4% since you bought it, against the market's −4.2% over the same time: 2.8 points ahead of it." */
+const apartText = (result: number, market: number, since: string): string => {
+  const apart = shownApart(result, market)!;
+  const points = Math.abs(apart).toFixed(1);
+  return `${signedPercent(result)} ${since}, against the market's ${signedPercent(market)} over the same time: ` +
+    (Number(points) === 0 ? 'level with it.' : `${points} points ${apart > 0 ? 'ahead of' : 'behind'} it.`);
 };
 const percentOf = (value: number | undefined): string => value === undefined ? DASH : `${value.toFixed(1)}%`;
 /**
@@ -472,7 +487,12 @@ export function tableOf(s: TableSources): TableView {
       result: signedPercent(v.gainPercent), resultTone: tone(v.gainPercent),
       resultTip: v.gain === undefined ? 'No price today.' : `As a part of the ${money(v.cost)} you paid.`,
       market: signedPercent(v.indexPercent),
-      versus: signedPercent(versus), versusTone: tone(versus),
+      versus: signedPercent(shownApart(v.gainPercent, v.indexPercent)), versusTone: tone(shownApart(v.gainPercent, v.indexPercent)),
+      versusTip: v.gainPercent === undefined ? 'No price today.' : v.indexPercent === undefined
+        ? (v.daysHeld === 0 ? 'Bought today: what the market did since is said from tomorrow, against today\'s close.'
+          : position.day ? 'What the market did since that day is not known: its prices have not loaded, or do not reach back that far.'
+          : 'No purchase date: what the market did since is not known.')
+        : apartText(v.gainPercent, v.indexPercent, 'since you bought it'),
       bad: row.risk && row.cases ? signedWholeMoney(-row.risk.loss) : DASH,
       badTip: row.risk && row.cases ? `In tests, 1 in 10 stocks like this lost ${row.cases.lossPercent}% or more after 6 months. Here that would be the amount shown` +
         (row.risk.ofPortfolioPercent === undefined ? '' : ` (${row.risk.ofPortfolioPercent.toFixed(1)}% of this portfolio)`) +
@@ -553,7 +573,7 @@ export function tableOf(s: TableSources): TableView {
         // a stock not held has none of them.
         gain: DASH, gainTone: '' as Tone, gainTip: NOT_HELD,
         result: DASH, resultTone: '' as Tone, resultTip: [NOT_HELD, since].filter(Boolean).join(' '),
-        market: DASH, versus: DASH, versusTone: '' as Tone,
+        market: DASH, versus: DASH, versusTone: '' as Tone, versusTip: NOT_HELD,
         over: false,
         ...(mark ? {mark} : {}), ...(watch ? {watch} : {}), ...(holders ? {holders} : {}),
       },
@@ -744,8 +764,10 @@ export function tableOf(s: TableSources): TableView {
             : 'The same money in the market needs, for each stock, a purchase date and the market\'s price on that day.'),
           result: signedPercent(sum.gainPercent), resultTone: tone(sum.gainPercent),
           market: everyCompared ? signedPercent(marketPercent) : DASH,
-          versus: signedPercent(versus), versusTone: tone(versus),
-          compareTip: everyCompared ? 'The same money in the market, each stock from the day it was bought (one bought in parts, from the average day of its money).'
+          versus: signedPercent(shownApart(versus === undefined ? undefined : sum.gainPercent, marketPercent)),
+          versusTone: tone(shownApart(versus === undefined ? undefined : sum.gainPercent, marketPercent)),
+          compareTip: everyCompared && versus !== undefined ? apartText(sum.gainPercent!, marketPercent!, 'together') +
+              ' The same money in the market, each stock from the day it was bought (one bought in parts, from the average day of its money).'
             : compared.length === 0 ? 'The market since you bought needs, for each stock, a purchase date and the market\'s price on that day.'
               : `${compared.length} of your ${priceable.length} priced stocks can be compared with the market (a purchase date, and the market\'s price on that day): those are ${signedPercent(comparedGain)} against the market's ${signedPercent(marketPercent)}.`,
           bad: marked > 0 ? signedWholeMoney(-badTogether) : DASH,

@@ -130,7 +130,7 @@ describe('PortfolioTableComponent', () => {
   it('is one table: the runs of columns named over them, what is held, what the buy adds, each part summed up', () => {
     expect(all('table.rows').length).toBe(1);
     expect(all('thead tr.bands th').map(say).filter(Boolean)).toEqual(['Your position', 'Risk', 'From the Watchlist', 'What to do']);
-    expect(all('thead tr.cols th').map(say).slice(0, -1)).toEqual(['Stock', 'Value', '% of total', 'Gain $', 'Gain %', 'The marketMarket', 'Against it', 'Bad case', 'Good case',
+    expect(all('thead tr.cols th').map(say).slice(0, -1)).toEqual(['Stock', 'Value', '% of total', 'Gain $', 'Gain %', 'Vs the marketVs market', 'Bad case', 'Good case',
       'Mark · dropped', 'Watchlist AI', 'Holders in profitIn profit', 'The plan']);
     expect(all('table.rows > tbody').map(body => body.dataset['part'])).toEqual(['held', 'add:p1', 'later']);
     expect(say(one('tbody[data-part="held"] tr.sep'))).toBe('Your positions 2 stocks · $51,000');

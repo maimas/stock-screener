@@ -425,7 +425,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
 
   /** How many columns the table has: a row under a stock (its details, a form) spans them all. */
   get columns(): number {
-    return 14 + (this.table?.hasGroups ? 1 : 0) + (this.table?.hasAi || this.aiPending ? 1 : 0);
+    return 13 + (this.table?.hasGroups ? 1 : 0) + (this.table?.hasAi || this.aiPending ? 1 : 0);
   }
 
   /** The column of the portfolio's AI is there once it said something, and while it is being asked. */
