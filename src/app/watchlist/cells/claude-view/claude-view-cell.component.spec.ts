@@ -81,10 +81,12 @@ describe('ClaudeViewCellComponent (Claude\'s view of a stock, in its row)', () =
     expect(tip()).toBe('It reports its results next week. Asked Nov 14.');
   });
 
-  it('says "asking…" while the stock waits for its answer, and its word as soon as it is there', () => {
+  it('shows three dots while the stock waits for its answer, and its word as soon as it is there', () => {
     views.knows({views: {}, queue: {symbols: ['ABCD', 'EFGH'], done: [], failed: {}}});
     fixture.detectChanges();
-    expect(say()).toBe('asking…');
+    const dots = fixture.nativeElement.querySelector('.ai-dots') as HTMLElement | null;
+    expect(dots).withContext('three dots while the AI is asked').not.toBeNull();
+    expect(dots!.getAttribute('aria-label')).toBe('asking');
     views.knows({views: {ABCD: {'2026-11-20': keptView('AVOID')}}, queue: {symbols: ['ABCD', 'EFGH'], done: ['ABCD'], failed: {}}});
     fixture.detectChanges();
     expect(say()).toBe('Avoid Results due next week');

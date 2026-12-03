@@ -259,7 +259,9 @@ describe('PortfolioTableComponent', () => {
       expect(all('thead th.ai-head').length).toBe(0);
       say$({asking: {portfolio: 'p1', kind: 'stands', symbols: []}});
       expect(say(one('thead th.ai-head'))).toBe('AIPortfolio AI');
-      expect(say(rowOf('held', 'HHH').querySelector('td.ai-cell'))).toBe('asking…');
+      const dots = rowOf('held', 'HHH').querySelector('td.ai-cell .ai-dots');
+      expect(dots).withContext('three dots while the AI is asked').not.toBeNull();
+      expect(dots!.getAttribute('aria-label')).toBe('asking');
       expect(say(one('.ai-status'))).toBe('AI The AI is reading what you hold: about a minute.');
       expect(one('.ai-status').getAttribute('aria-busy')).toBe('true');
     });
@@ -671,6 +673,10 @@ describe('PortfolioTableComponent', () => {
       kept([{id: 'o9', symbol: 'ZZZ', side: 'buy', qty: 2, limitPrice: 300, filledQty: 0}]);
       expect(rowOf('held', 'HHH').querySelector<HTMLButtonElement>('button.order')!.disabled).withContext('a fresh copy came').toBeFalse();
       expect(row.querySelector('button.order, button.add, button.leave, input')).withContext('nothing to order, record or type on it').toBeNull();
+      (box as any).aiStep = 'asking';
+      expect(box.moveAsking).withContext('the buy is being asked').toBeTrue();
+      expect(box.aiAsking({part: 'ordered'} as any)).withContext('no dots on a waiting order: the AI is asked nothing of it').toBeFalse();
+      (box as any).aiStep = undefined;
       row.querySelector<HTMLButtonElement>('button.cancel-order')!.click();
       const asked = http.expectOne('/broker/orders/cancel');
       expect(asked.request.body).toEqual({id: 'o9'});

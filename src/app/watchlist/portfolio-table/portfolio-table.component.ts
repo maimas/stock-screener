@@ -437,9 +437,10 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
     return this.standsAsking || this.moveAsking;
   }
 
-  /** What an empty cell of the AI's column says: that it is being asked, or that it said nothing of this row. */
-  aiNone(row: TableRow): string {
-    return (row.part === 'held' ? this.standsAsking : this.moveAsking) ? 'asking…' : '—';
+  /** An empty cell of the AI's column shows the three dots while the AI is asked about its row, else "—". */
+  aiAsking(row: TableRow): boolean {
+    // A waiting order at Alpaca: the AI is asked nothing about it.
+    return row.part === 'held' ? this.standsAsking : row.part === 'ordered' ? false : this.moveAsking;
   }
 
   /** The width of a holders bar, in pixels of its 28. */

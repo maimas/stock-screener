@@ -184,30 +184,9 @@
   color: var(--ink-2);
 }
 
-// Three dots that take turns while the AI answers; still for a reader who asked for less motion.
-.dots {
-  display: inline-block;
-  width: 18px;
-  height: 6px;
+// The three dots that take turns while the AI answers: `.ai-dots` in the page's styles.
+.ai-status .ai-dots {
   margin-right: 6px;
-  background: radial-gradient(circle 3px, var(--ai) 98%, transparent) 0 50% / 6px 6px repeat-x;
-  animation: asking 1.2s steps(3, end) infinite;
-}
-
-@keyframes asking {
-  from {
-    clip-path: inset(0 12px 0 0);
-  }
-
-  to {
-    clip-path: inset(0 -6px 0 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dots {
-    animation: none;
-  }
 }
 
 // What the buy says before its rows.

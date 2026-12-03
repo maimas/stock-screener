@@ -162,7 +162,7 @@
           </div>
           <!-- One button for the view's AIs: what to buy, and a word on what is held. -->
           <button mat-stroked-button type="button" class="ask-ai" *ngIf="ask" [disabled]="!ask.can || ask.busy"
-                  (click)="askAi.emit()" [matTooltip]="ask.tip" matTooltipClass="multiline-tooltip">{{ ask.busy ? 'The AI is answering…' : ask.label }}</button>
+                  (click)="askAi.emit()" [matTooltip]="ask.tip" matTooltipClass="multiline-tooltip"><span class="ai-dots" *ngIf="ask.busy" aria-hidden="true"></span>{{ ask.busy ? 'The AI is answering' : ask.label }}</button>
         </div>
       </div>
 

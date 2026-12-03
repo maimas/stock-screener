@@ -17,7 +17,7 @@
           <button type="button" class="link" *ngIf="filter" (click)="pointOut(undefined)">show all</button>
           <span class="grow"></span>
           <span class="ai-status" *ngIf="aiStatus as status" role="status" [attr.aria-busy]="status.busy"><span class="ai-cap"
-            [matTooltip]="tagHelp['AI']">AI</span>&ngsp;<span class="dots" *ngIf="status.busy" aria-hidden="true"></span>{{ status.text }}</span>
+            [matTooltip]="tagHelp['AI']">AI</span>&ngsp;<span class="ai-dots" *ngIf="status.busy" aria-hidden="true"></span>{{ status.text }}</span>
           <button type="button" class="link plan-order" *ngIf="tableOrders.length" (click)="planOrder()">back to the plan's order</button>
         </div>
 
@@ -153,7 +153,7 @@
                   <button type="button" class="link use-it" *ngIf="said.use" (click)="useAiAmount(row)"
                           [attr.aria-label]="'Use the AI\'s amount for ' + row.symbol">use it</button>
                 </ng-container>
-                <ng-template #noAi><span class="quiet">{{ aiNone(row) }}</span></ng-template>
+                <ng-template #noAi><span class="ai-dots" *ngIf="aiAsking(row); else noWord" role="img" aria-label="asking"></span><ng-template #noWord><span class="quiet">—</span></ng-template></ng-template>
               </td>
               <td class="act">
                 <!-- A row of the portfolio a broker keeps: nothing is recorded by hand. An order still waiting there

@@ -81,7 +81,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
                   matTooltipClass="multiline-tooltip" (click)="ask()">{{ againLabel }}</button>
         </p>
       </ng-container>
-      <p class="busy" *ngIf="busy" role="status" aria-busy="true">{{ busy }}</p>
+      <p class="busy" *ngIf="busy" role="status" aria-busy="true"><span class="ai-dots" aria-hidden="true"></span>{{ busy }}</p>
       <p class="failed" *ngIf="failure" role="alert" [matTooltip]="failure === askFailed ? restartTip : ''" matTooltipClass="multiline-tooltip"
          [attr.tabindex]="failure === askFailed ? 0 : null">{{ failure }}</p>
       <button mat-stroked-button type="button" class="ask" *ngIf="canAsk && !view" [disabled]="sending" appTipOnFocus [matTooltip]="tip"
@@ -114,6 +114,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
     a:hover { text-decoration-color: currentColor; }
     ul { margin: 6px 0 0; padding-left: 18px; max-width: 70ch; }
     .source, .by, .none, .busy { font-size: var(--text-meta); color: var(--ink-3); }
+    .busy .ai-dots { margin-right: 6px; }
     .failed { color: var(--warn); }
     .again {
       min-height: 28px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--link);
@@ -239,7 +240,7 @@ export class ClaudeViewDetailComponent implements OnChanges, OnInit, OnDestroy {
     if (!through) {
       return ASKING_ONE;
     }
-    // Only under a stock of a group that is still to be compared: "Comparing group A…" under a stock of no group says nothing true.
+    // Only under a stock of a group that is still to be compared: "Comparing group A" under a stock of no group says nothing true.
     const letter = this.letter;
     return queue.done.length + Object.keys(queue.failed).length >= queue.symbols.length && !!letter && queue.comparing?.includes(letter)
       ? COMPARING(letter) : '';

@@ -185,7 +185,7 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     expect(buttons()).toEqual([]);
     views.knows({views: {ABCD: {'2026-11-20': keptView('WAIT')}}, queue: {symbols: ['ABCD'], done: ['ABCD'], failed: {}, comparing: ['A']}});
     fixture.detectChanges();
-    expect(say('.busy')).toBe('Comparing group A…');
+    expect(say('.busy')).toBe('Comparing group A');
     expect(say('.verdict dd')).withContext('its own view is there already').toBe('Wait');
     views.knows({views: {ABCD: {'2026-11-20': keptView('WAIT')}}});
     fixture.detectChanges();
@@ -248,7 +248,7 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     expect(ASK_ONE_TIP.split(/\s+/).length).toBeLessThanOrEqual(50);
   });
 
-  it('says "Comparing group A…" only under a stock of that group', () => {
+  it('says "Comparing group A" only under a stock of that group', () => {
     views.setTied(tied(['EFGH', 'IJKL']));
     create();
     views.knows({views: {ABCD: {'2026-11-20': keptView('WAIT')}}, queue: {symbols: ['ABCD', 'EFGH'], done: ['ABCD', 'EFGH'], failed: {}, comparing: ['A']}});
@@ -256,7 +256,7 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     expect(fixture.nativeElement.querySelector('.busy')).withContext('ABCD is in no group').toBeNull();
     fixture.componentRef.setInput('stock', stock('EFGH'));
     fixture.detectChanges();
-    expect(say('.busy')).toBe('Comparing group A…');
+    expect(say('.busy')).toBe('Comparing group A');
   });
 
   it('says when its group could not be compared, and why', () => {

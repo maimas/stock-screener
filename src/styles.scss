@@ -415,3 +415,32 @@ dl.fact-rows dd {
 html.mask-money input[data-money] {
   -webkit-text-security: disc;
 }
+
+// Three dots that take turns while the AI is being asked, the same in every place that waits for it (the owner,
+// 2026-11-30: "I like this indicator if animated 3 dots - add it for the places where ai is asking"). Still for a
+// reader who asked for less motion. Where the dots stand alone, the element carries role="img" and a label.
+.ai-dots {
+  display: inline-block;
+  flex: none;
+  width: 27px;
+  height: 6px;
+  vertical-align: middle;
+  background: radial-gradient(circle 3px, var(--ink) 98%, transparent) 0 50% / 9px 6px repeat-x;
+  animation: ai-dots 1.2s steps(3, end) infinite;
+}
+
+@keyframes ai-dots {
+  from {
+    clip-path: inset(0 18px 0 0);
+  }
+
+  to {
+    clip-path: inset(0 -9px 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-dots {
+    animation: none;
+  }
+}

@@ -39,7 +39,8 @@ import {ClaudeViewService} from "../../claude-view.service";
       <span class="short" *ngIf="!compact && cell.short"> {{ cell.short }}</span>
       <span class="from" *ngIf="!compact && cell.from"> {{ cell.from }}</span>
     </span>
-    <ng-template #none><span class="none" [matTooltip]="waiting ? '' : notAsked">{{ waiting ? 'asking…' : '—' }}</span></ng-template>`,
+    <ng-template #none><span class="ai-dots" *ngIf="waiting; else notYet" role="img" aria-label="asking"></span></ng-template>
+    <ng-template #notYet><span class="none" [matTooltip]="notAsked">—</span></ng-template>`,
   styles: [`
     /* The word, then its few words of why beside it: one line a cell. */
     .view { display: inline-flex; align-items: baseline; gap: 2px; white-space: pre; }

@@ -241,13 +241,13 @@ export const PICK_HELP = '"1st of A": its first buy of group A\'s stocks it comp
  * found some 95, a wall; a review of the page's words the same day counted 69 with that line).
  */
 export const VIEW_HELP = 'The AI\'s view; it changes nothing else. ' + PICK_HELP;
-export const COMPARING = (letter: string): string => `Comparing group ${letter}…`;
+export const COMPARING = (letter: string): string => `Comparing group ${letter}`;
 /** "Group A could not be compared: The AI took too long and was stopped. Ask again." */
 export function compareFailureText(letter: string, reason: string): string {
   return `Group ${letter} could not be compared: ${viewFailureText(reason)}`;
 }
 export const ASK_BUTTON = (stocks: number): string => stocks === 1 ? 'Ask AI about this one' : `Ask AI about these ${stocks}`;
-export const ASKING = (done: number, stocks: number): string => `Asking AI… ${done} of ${stocks}`;
+export const ASKING = (done: number, stocks: number): string => `Asking AI: ${done} of ${stocks}`;
 /** Where the pointer rests on the button, or the keyboard reaches it: who is asked what, what it costs in time. */
 /** Under the pointer on "Ask AI": at most 50 words (review 22, 2026-11-28, found some 80). */
 export const ASK_TIP = 'The AI (Claude Code on this computer) reads each stock\'s figures and news and says buy some, wait or avoid, with a ' +

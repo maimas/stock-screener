@@ -1312,27 +1312,16 @@ td.ai-cell.old .ai-word {
 // While the AI works: a dot that pulses before the sentence, so a wait of minutes does not look stuck (five reviews
 // found one still sentence). The sentence says how long; a run on this computer cannot be stopped from the page. No
 // pulse where the reader asked for less motion: the dot stays.
+// Since 2026-11-30 the three dots that take turns, as everywhere the AI is asked (`.ai-dots` in the page's styles).
 .ai-asking::before {
   content: '';
   display: inline-block;
-  width: 8px;
-  height: 8px;
+  width: 27px;
+  height: 6px;
   margin-right: 6px;
-  border-radius: 50%;
-  background: var(--ai-ink);
   vertical-align: middle;
-  animation: ai-working 1.2s ease-in-out infinite;
-}
-
-@keyframes ai-working {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-
-  50% {
-    opacity: 1;
-  }
+  background: radial-gradient(circle 3px, var(--ai-ink) 98%, transparent) 0 50% / 9px 6px repeat-x;
+  animation: ai-dots 1.2s steps(3, end) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

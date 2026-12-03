@@ -199,7 +199,7 @@ describe("Claude's view of a stock", () => {
     expect(VIEW_HEADING).toBe('AI · not tested');
     expect(ASK_BUTTON(5)).toBe('Ask AI about these 5');
     expect(ASK_BUTTON(1)).toBe('Ask AI about this one');
-    expect(ASKING(2, 5)).toBe('Asking AI… 2 of 5');
+    expect(ASKING(2, 5)).toBe('Asking AI: 2 of 5');
   });
 });
 
@@ -298,7 +298,7 @@ describe("Claude's pick among stocks that move together", () => {
     expect(PICK_HELP).toContain('moved closely together over the past year');
     expect(PICK_HELP).toContain('not tested');
     expect(PICK_HELP).toContain('the page\'s marks rank no stock');
-    expect(COMPARING('A')).toBe('Comparing group A…');
+    expect(COMPARING('A')).toBe('Comparing group A');
     expect(VIEW_HELP.endsWith(PICK_HELP)).withContext('the heading of the column says it').toBeTrue();
     // Review 22 (2026-11-28): the column's hover was a wall of some 95 words, with the AI's record after it.
     expect(VIEW_HELP.split(' ').length).withContext('short enough to read under the pointer').toBeLessThanOrEqual(50);

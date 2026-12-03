@@ -1947,7 +1947,8 @@ describe('PositionsCardComponent, placed as the bar and as "What you own"', () =
     page.ask = {...page.ask!, busy: true};
     fixture.detectChanges();
     expect(button().disabled).toBeTrue();
-    expect(button().textContent?.trim()).toBe('The AI is answering…');
+    expect(button().textContent?.trim()).toBe('The AI is answering');
+    expect(button().querySelector('.ai-dots')).withContext('three dots while it answers').not.toBeNull();
     page.ask = {...page.ask!, busy: false, can: false};
     fixture.detectChanges();
     expect(button().disabled).toBeTrue();

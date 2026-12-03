@@ -34,7 +34,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
  *
  * With the list go the groups its stocks are in (the letters of the "Group" column: stocks that moved closely
  * together), each with its stocks that are in any of the reader's own lists. After the stocks, Claude compares each
- * such group and puts up to three of its stocks in the order it would buy them; the button then says "Comparing group A…".
+ * such group and puts up to three of its stocks in the order it would buy them; the button then says "Comparing group A" after the three dots.
  *
  * Without Claude Code this adds nothing and the page is as it was.
  */
@@ -45,7 +45,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
   template: `
     <ng-container *ngIf="available && stocks.length">
       <button type="button" class="link-button ask-claude" [disabled]="mine || sending" appTipOnFocus [matTooltip]="tip"
-              matTooltipClass="multiline-tooltip" (click)="ask()">{{ label }}</button>
+              matTooltipClass="multiline-tooltip" (click)="ask()"><span class="ai-dots" *ngIf="mine" aria-hidden="true"></span>{{ label }}</button>
       <span class="asked" *ngIf="asked">{{ asked }}</span>
       <span class="ask-note" role="status" [class.failed]="!!note && noteIsTrouble" [matTooltip]="noteTip" matTooltipClass="multiline-tooltip"
             [attr.tabindex]="noteTip ? 0 : null">{{ note || groupNote }}</span>
@@ -58,6 +58,8 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
       color: var(--link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
     }
     .link-button.ask-claude:disabled { color: var(--ink-3); text-decoration: none; cursor: default; }
+    /* While this list is asked about: the three dots that take turns, as everywhere the AI is asked. */
+    .ask-claude .ai-dots { margin-right: 6px; }
     .asked, .ask-note { font-size: var(--text-meta); color: var(--ink-3); }
     .ask-note:empty { display: none; }
     /* Not in the grey of "asked Nov 20" beside it: a review (2026-11-28) took the failure for a date. */
