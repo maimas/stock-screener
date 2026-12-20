@@ -43,5 +43,14 @@
     "pathRewrite": {
       "^/gnews": ""
     }
+  },
+  "/fred": {
+    "target": "https://fred.stlouisfed.org",
+    "secure": true,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "pathRewrite": {
+      "^/fred": ""
+    }
   }
 }
