@@ -58,6 +58,13 @@ export class MicrosoftMoneyService {
     );
   }
 
+  /** Five years of weekly prices per instrument (for the macro sensitivities on the Signals page). */
+  getWeeklyCharts(ids: string[]): Observable<ChartData[]> {
+    return this.http.get<unknown>(chartsPath(ids, '5Y'), {headers: this.defaultHeaders}).pipe(
+      map(response => asList<ChartData>(response))
+    );
+  }
+
   getStocks(symbols: string[]): Observable<Stock[]> {
     return this.getStockIds(symbols).pipe(
       switchMap(ids => this.getQuotes(ids.filter(it => !!it))),

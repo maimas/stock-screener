@@ -47,6 +47,11 @@ export const AppRoutes: Routes = [
         loadComponent: () => import('./investors/investor-panel.component').then(m => m.InvestorPanelComponent)
       },
       {
+        // Research signals: a composite score, the market backdrop and what moves each stock. Untested in this app.
+        path: 'signals',
+        loadComponent: () => import('./signals/signals.component').then(m => m.SignalsComponent)
+      },
+      {
         // An address that is no page of the app (a slip of the hand: /portfolios, /Watchlist, /watchlist/ACME)
         // used to show the bar over an empty page, with no way on. It leads to the portfolio's view.
         path: '**',

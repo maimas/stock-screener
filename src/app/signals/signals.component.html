@@ -1,0 +1,257 @@
+<section class="signals" aria-labelledby="signals-title">
+
+  <h2 class="section-title" id="signals-title">Research signals</h2>
+  <p class="untested">
+    <strong>Untested in this app.</strong> These signals come from published studies; the app's own tests have not
+    checked them. Read them beside the marks, as a second opinion.
+  </p>
+
+  <!-- The market backdrop: it sets the score's weights -->
+  <section class="backdrop" [ngClass]="'regime-' + (backdrop?.reading?.regime ?? 'unknown')" aria-labelledby="backdrop-title">
+    <h3 id="backdrop-title">
+      Market backdrop:
+      <span *ngIf="backdropLoading">loading…</span>
+      <span *ngIf="!backdropLoading && backdrop?.reading?.regime as r" class="regime">{{ regimeWords[r].title }}</span>
+      <span *ngIf="!backdropLoading && !backdrop?.reading?.regime" class="regime">not known</span>
+    </h3>
+    <p class="lead" *ngIf="!backdropLoading">
+      <ng-container *ngIf="backdrop?.reading?.regime as r">{{ regimeWords[r].line }}</ng-container>
+      <ng-container *ngIf="!backdrop?.reading?.regime">The economic data did not come, so the score uses its normal weights.</ng-container>
+    </p>
+    <ul class="triggers" *ngIf="backdrop">
+      <li *ngFor="let t of backdrop.reading.triggers" [ngClass]="t.on === undefined ? 'unknown' : t.on ? 'on' : 'off'">
+        <span class="trigger-mark" [attr.aria-label]="t.on === undefined ? 'unknown' : t.on ? 'on' : 'off'">{{ t.on === undefined ? '?' : t.on ? '●' : '○' }}</span>
+        <span><b>{{ t.label }}</b><span class="reading">{{ t.reading }}</span></span>
+      </li>
+    </ul>
+    <p class="meta" *ngIf="backdrop?.reading?.asOf">
+      As of {{ backdrop?.reading?.asOf }}, from FRED (St. Louis Fed). A warning, not a market-timing call: what to do with it is yours.
+    </p>
+  </section>
+
+  <div class="how">
+    <button type="button" class="link-button" [attr.aria-expanded]="showHow" (click)="showHow = !showHow">
+      {{ showHow ? 'Hide' : 'How to read this' }}
+    </button>
+    <div class="how-body" *ngIf="showHow">
+      <p>
+        <b>Score (0–100)</b>: where a stock stands among the stocks you loaded, on four kinds of evidence. 80 means it
+        beats 8 in 10 of them. Each figure is ranked within its sector when the list has at least
+        {{ minSectorSize }} stocks of that sector, otherwise against the whole list, so a bank is not judged by a
+        software company's margins. A part needs half its figures; the score needs three parts.
+      </p>
+      <table class="weights">
+        <caption>The parts and their weight now ({{ regimeWords[regime].title }})</caption>
+        <thead><tr><th scope="col">Part</th><th scope="col">What it looks at</th><th scope="col" class="num">Weight</th></tr></thead>
+        <tbody>
+        <tr *ngFor="let s of sleeves" [class.missing]="s.id === 'expectations'">
+          <th scope="row">{{ s.label }}</th>
+          <td>
+            <ng-container *ngFor="let m of s.metrics; let last = last">
+              {{ metrics[m].label }}<span *ngIf="metrics[m].missing" class="missing-why"> (no data: {{ metrics[m].missing }})</span><ng-container *ngIf="!last">; </ng-container>
+            </ng-container>
+          </td>
+          <td class="num">{{ weightNow(s.id) !== undefined ? weightNow(s.id) + '%' : 'left out' }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <p>
+        <b>Left out</b> before scoring: a price of $5 or less, a market value of $300M or less, trading of $2M a day or
+        less, and the {{ distressShare.calm * 100 }}% of the list with the most signs of distress
+        ({{ distressShare.stress * 100 }}% in Stress): high debt, losses, a weak year, big swings, small size.
+      </p>
+      <p>
+        <b>Swing now</b>: how much the price moves in a year, at today's pace (recent weeks count most). A ▲ means it
+        swings at least a quarter more than its own average of the year.
+        <b>Market ×</b>: how far it moved for each 1% of the market, over the last three years of weeks.
+        <b>Moves with</b>: rates, credit stress, oil or the dollar, named only where the link is clear (t above 2).
+        That is the past, not a forecast.
+      </p>
+      <p>
+        <b>The backdrop</b> reads four warning signs: credit stress, an inverted yield curve, the Sahm rule on jobs, and
+        a falling market with a high VIX. None on is Calm, one is Caution, two or more (or a panic alone) is Stress.
+        The weights are fixed and round on purpose; they were not fitted to past prices.
+      </p>
+      <p class="meta">
+        Sources: Jegadeesh and Titman (momentum), George and Hwang (52-week high), Novy-Marx (gross profit), Ball et al.
+        (cash profitability), Asness, Frazzini and Pedersen (quality), Fama and French (value, asset growth), Pontiff and
+        Woodgate (share issuance), Campbell, Hilscher and Szilagyi (distress), Piotroski (F-score), RiskMetrics (swing),
+        Sahm (jobs). Published signals have earned about half as much after they were published. Not investment advice.
+      </p>
+    </div>
+  </div>
+
+  <!-- Which stocks -->
+  <fieldset class="panel">
+    <legend class="panel-title">Stocks to score</legend>
+    <div class="pick">
+      <div class="field">
+        <label for="sig-list">A list</label>
+        <select id="sig-list" [ngModel]="selectedListLabel ?? ''" (ngModelChange)="onPresetChange($event)">
+          <option value="">— the symbols I type —</option>
+          <option *ngFor="let list of lists" [value]="list.label">{{ list.label }}</option>
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="sig-symbols">Or type symbols (the score compares them with each other, so give at least 10)</label>
+        <input #sigField id="sig-symbols" type="text" placeholder="AAPL, KO, NVDA" [matAutocomplete]="sigSuggest.panel"
+               [(ngModel)]="customSymbols" (ngModelChange)="onCustomChange()"
+               (keydown.enter)="!sigSuggest.takesEnter() && canAsk && ask()" autocapitalize="characters" spellcheck="false">
+        <app-symbol-suggest #sigSuggest [for]="sigField" [multi]="true"></app-symbol-suggest>
+      </div>
+      <button type="button" class="ask" [disabled]="!canAsk" (click)="ask()">
+        {{ state === 'loading' ? 'Scoring…' : 'Score them' }}
+      </button>
+    </div>
+    <p class="field-hint" *ngIf="state === 'loading'" role="status">
+      Loading {{ symbols.length }} stocks, 10 at a time, with five years of weekly prices…
+    </p>
+  </fieldset>
+
+  <p class="error" role="alert" *ngIf="state === 'error'">
+    {{ errorMessage }} <button type="button" class="link-button" (click)="ask()">Try again</button>
+  </p>
+
+  <ng-container *ngIf="state === 'done'">
+    <p class="summary">
+      {{ scoredCount }} of {{ rows.length }} stocks scored, with the {{ regimeWords[regime].title }} weights.
+      <span class="meta">Click a column to sort; click a stock for what its score is made of.</span>
+    </p>
+
+    <div class="table-wrap">
+      <table class="answers">
+        <thead>
+        <tr>
+          <th scope="col">Stock</th>
+          <th scope="col" class="num sortable" [class.sorted]="sortKey === 'score'" [attr.aria-sort]="sortKey === 'score' ? 'descending' : null">
+            <button type="button" (click)="sortBy('score')">Score</button>
+          </th>
+          <th scope="col" class="num sortable" *ngFor="let s of shownSleeves" [class.sorted]="sortKey === s.id" [attr.aria-sort]="sortKey === s.id ? 'descending' : null">
+            <button type="button" (click)="sortBy(s.id)" [title]="s.label">{{ s.short }}</button>
+          </th>
+          <th scope="col">App mark</th>
+          <th scope="col" class="num sortable" [class.sorted]="sortKey === 'swing'" [attr.aria-sort]="sortKey === 'swing' ? 'descending' : null">
+            <button type="button" (click)="sortBy('swing')" title="How much the price moves in a year, at today's pace">Swing now</button>
+          </th>
+          <th scope="col" class="num sortable" [class.sorted]="sortKey === 'beta'" [attr.aria-sort]="sortKey === 'beta' ? 'descending' : null">
+            <button type="button" (click)="sortBy('beta')" title="How far it moved for each 1% of the market">Market ×</button>
+          </th>
+          <th scope="col">Moves with</th>
+        </tr>
+        </thead>
+        <tbody>
+        <ng-container *ngFor="let row of sorted; trackBy: trackRow">
+          <tr class="stock-row" [class.is-open]="open === row.symbol" [class.left-out]="!!row.leftOut" (click)="toggle(row.symbol)">
+            <th scope="row">
+              <button type="button" class="symbol" [attr.aria-expanded]="open === row.symbol"
+                      (click)="$event.stopPropagation(); toggle(row.symbol)">{{ row.symbol }}</button>
+              <span class="name">{{ row.facts.name }}</span>
+            </th>
+            <ng-container *ngIf="!row.leftOut; else leftOutCells">
+              <td class="num">
+                <span class="score" [ngClass]="'band-' + band(row.scored?.score)" *ngIf="row.scored?.score !== undefined; else dash">
+                  {{ row.scored?.score | number:'1.0-0' }}
+                  <span class="bar" aria-hidden="true"><span [style.width.%]="row.scored?.score"></span></span>
+                </span>
+              </td>
+              <td class="num" *ngFor="let s of shownSleeves">
+                <span class="rank" [ngClass]="'band-' + band(row.scored?.sleeves?.[s.id])" *ngIf="row.scored?.sleeves?.[s.id] !== undefined; else dash">
+                  {{ row.scored?.sleeves?.[s.id] | number:'1.0-0' }}
+                </span>
+              </td>
+            </ng-container>
+            <ng-template #leftOutCells>
+              <td [attr.colspan]="shownSleeves.length + 1" class="left-out-why">{{ row.leftOut }}</td>
+            </ng-template>
+            <td><span class="mark" *ngIf="row.mark" [ngClass]="markClass(row.mark)">{{ row.mark }}</span></td>
+            <td class="num">
+              <ng-container *ngIf="row.facts.ewma as e; else dash">
+                {{ e.now | number:'1.0-0' }}%<span class="rising" *ngIf="(row.swingRatio ?? 0) >= 1.25" title="Swings at least a quarter more than its average of the year"> ▲</span>
+              </ng-container>
+            </td>
+            <td class="num">
+              <ng-container *ngIf="row.marketBeta as b; else dash">{{ b.beta | number:'1.2-2' }}</ng-container>
+            </td>
+            <td class="labels">
+              <span *ngFor="let l of row.labels" class="label">{{ l }}</span>
+              <span *ngIf="!row.labels.length" class="meta">–</span>
+            </td>
+          </tr>
+
+          <tr *ngIf="open === row.symbol" class="detail-row">
+            <td [attr.colspan]="shownSleeves.length + 6">
+              <div class="detail">
+                <div class="detail-block">
+                  <h4>What the score is made of <span class="meta">({{ row.facts.sector }})</span></h4>
+                  <p class="meta" *ngIf="row.leftOut">{{ row.leftOut }}. Its figures are shown, unranked.</p>
+                  <div *ngFor="let s of sleeves" class="sleeve">
+                    <p class="sleeve-head">
+                      {{ s.label }}
+                      <span class="rank" [ngClass]="'band-' + band(row.scored?.sleeves?.[s.id])" *ngIf="row.scored?.sleeves?.[s.id] !== undefined">
+                        {{ row.scored?.sleeves?.[s.id] | number:'1.0-0' }}</span>
+                      <span class="meta" *ngIf="row.scored && row.scored.sleeves[s.id] === undefined">not enough data</span>
+                    </p>
+                    <ul>
+                      <li *ngFor="let m of s.metrics" [class.missing]="!!metrics[m].missing">
+                        <span>{{ metrics[m].label }}</span>
+                        <span class="value" *ngIf="!metrics[m].missing">
+                          {{ rawOf(row, m) ?? 'no data' }}
+                          <span class="meta" *ngIf="row.scored?.ranks?.[m] !== undefined">· beats {{ row.scored?.ranks?.[m] | number:'1.0-0' }}%</span>
+                        </span>
+                        <span class="value meta" *ngIf="metrics[m].missing">no data: {{ metrics[m].missing }}</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="detail-block">
+                  <h4>Risk</h4>
+                  <ul>
+                    <li *ngIf="row.facts.ewma as e">
+                      <span>Swing now / over the year</span>
+                      <span class="value">{{ e.now | number:'1.0-0' }}% / {{ e.year | number:'1.0-0' }}%</span>
+                    </li>
+                    <li *ngIf="row.distress !== undefined">
+                      <span>Signs of distress (100 = most in this list)</span>
+                      <span class="value">{{ row.distress | number:'1.0-0' }}</span>
+                    </li>
+                    <li>
+                      <span>Getting better year on year (Piotroski's tests this data allows)</span>
+                      <span class="value">{{ row.facts.piotroski.known ? row.facts.piotroski.passed + ' of ' + row.facts.piotroski.known : 'no data' }}</span>
+                    </li>
+                    <li>
+                      <span>Market value · trading a day</span>
+                      <span class="value">{{ money$(row.facts.marketCap) }} · {{ money$(row.facts.dollarVolume) }}</span>
+                    </li>
+                  </ul>
+                  <p class="meta">
+                    Not checked here, for want of data: Altman's Z and Beneish's M (need the full balance sheet),
+                    short interest and insider buying.
+                  </p>
+                </div>
+
+                <div class="detail-block">
+                  <h4>What moves it <span class="meta" *ngIf="row.betas">({{ row.betas.weeks }} weeks)</span></h4>
+                  <ul *ngIf="row.betas; else noBetas">
+                    <li *ngFor="let b of row.betas.factors">
+                      <span>{{ factorName(b) }}</span>
+                      <span class="value">
+                        {{ b.label ?? 'no clear link' }}
+                        <span class="meta">· {{ b.beta | number:'1.2-2' }}, t {{ b.t | number:'1.1-1' }}</span>
+                      </span>
+                    </li>
+                  </ul>
+                  <ng-template #noBetas><p class="meta">Needs two years of weekly prices.</p></ng-template>
+                  <p class="meta">Rates and credit in percentage points a week, oil and the dollar in %. The past, not a forecast.</p>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </ng-container>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+
+  <ng-template #dash><span class="meta">–</span></ng-template>
+</section>
