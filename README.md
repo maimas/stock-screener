@@ -80,6 +80,7 @@ The Portfolio view has an AI of its own, apart from the Watchlist's (the owner k
 
 ## For maintainers
 
+- What is built next, one item a day: [the roadmap](docs/roadmap.md). Who builds it and how: [the team](docs/team.md).
 - The development server: `npm start`, on port 4201. The page is built from the code in this folder; what it saves, asks of the AI or orders goes to the app in Docker (which must be running), so it shows your own records and what you do there is real. It needs Node 24.
 - To try things out on made-up records: `npm run start:sandbox`, on port 4202. It keeps nothing: what you enter is gone when it stops. (`npm run start:lan` is the same for a phone on your Wi-Fi.)
 - Tests: `npm run test:tools`; the page's tests, `npx ng test --watch=false --browsers=ChromeHeadless`; `npm run test:mongo`; `npm run check:docker` (starts the whole stack on a throwaway project and checks it); `npm run share:check` (says whether the folder is safe to hand over).
