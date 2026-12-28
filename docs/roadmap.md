@@ -20,7 +20,7 @@ numbers are names and stay as they are. When fewer than five items are `todo`, t
 ### 1. Tests run on every pull request
 Why: a daily change is safe to merge only when every test ran on it, and nothing runs them today.
 Done when: a GitHub Actions workflow runs `test:tools`, the page's tests and the build on each pull request and on main.
-Status: todo
+Status: done ([PR 17](https://github.com/maimas/stock-screener/pull/17))
 
 ### 2. What changed on the Watchlist
 Why: the Portfolio view says what is new since the last logged day, the Watchlist does not. A daily look should take ten seconds.
