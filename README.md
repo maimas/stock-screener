@@ -17,7 +17,7 @@ A page that shows your portfolios and watchlists and a plan for today, with mark
 - **The daily log:** the app records it by itself on weekdays at 16:30 New York time, while it is running. Outside the Americas, set `SCREENER_TZ` to a time zone name such as `Europe/Berlin`, so days are named in your zone.
 - **Moving to another computer:** stop the app, copy that folder, start the app there.
 - **"Read it for me":** sign in once with `docker compose exec reader claude`, type `/login`, then `/exit`. The sign-in has an end date and is asked for again after it. Each person uses their own Claude plan.
-- **Updating:** `git pull`, then `docker compose up -d --build` (also after `npm run evidence`).
+- **Updating:** `git pull`, then `docker compose up -d --build` (also after `npm run evidence`). Or `node tools/update/update.js --folder <this folder> --commit <full id of a commit on main>`: it copies the records first, checks that none is gone or emptied after, and puts the version before back when the new one does not work.
 - **Stopping and removing:** `docker compose down`. `docker compose down -v --rmi all` also removes the sign-in and the images (the app's and the database's). The data folder stays: it is yours to delete.
 - **If the database will not start:** move the `db` folder aside and start again, and the newest daily copy is put back by itself. Or put `COMPOSE_FILE=compose.yaml:compose.volume.yaml` into `.env` (on Windows `;` in place of `:`), then `docker compose up -d` as always. That keeps the database in a Docker volume while the daily copy still goes to the folder.
 
