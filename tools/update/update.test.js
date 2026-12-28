@@ -109,6 +109,18 @@ test('an update that was cut short is undone before the next one', async () => {
   assert.equal(s.note.now, undefined);
 });
 
+for (const [what, page, code] of [['works is kept, and updated as usual', true, 0], ['does not answer is not touched', false, 2]]) {
+  test(`after a cut-short update, a version the owner put in since that ${what}`, async () => {
+    const s = stage({kept: {before: 'before', commit: COMMIT, image: 'sha256:kept', stamp: '0'}, parents: 'theirs merged', page: () => page});
+    assert.equal(await s.go(), code);
+    assert.equal(at(s.calls, 'git reset'), -1);
+    assert.equal(at(s.calls, 'docker tag sha256:kept'), -1);
+    if (!page) {
+      assert.ok(!s.calls.some(line => /^docker (tag|compose (up|build))/.test(line)));
+    }
+  });
+}
+
 test('the scripts run in the app keep one copy an update and see a record gone or emptied', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'update-'));
   try {

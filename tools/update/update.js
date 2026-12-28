@@ -122,18 +122,21 @@ async function update({commit, run, note, answers: ask = answers, stamp = String
     }
   }
 
-  /** Back to the version of the note. Throws when it does not run as before; the note then stays. */
-  async function goBack({before, commit: tried, image: id, stamp: of}, image) {
+  /** Whether the folder moved on by itself: only the merge this script made is its own to undo, never a later commit or a branch. */
+  function movedOn({before, commit: tried}) {
     const head = must('git failed', git('rev-parse', 'HEAD'));
-    let moved = false;
-    if (head !== before) {
-      // Only the merge this script made is undone. A commit made since, or another branch, is the owner's.
-      const parents = must('git failed', git('rev-list', '--parents', '-n', '1', 'HEAD')).split(' ').slice(1);
-      const ours = head === tried || (parents.length === 2 && parents[0] === before && parents[1] === tried);
-      moved = !ours || must('git failed', git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main';
-      if (!moved) {
-        must('the folder could not be put back', git('reset', '--keep', before));
-      }
+    if (must('git failed', git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main') {
+      return true;
+    }
+    const parents = must('git failed', git('rev-list', '--parents', '-n', '1', 'HEAD')).split(' ').slice(1);
+    return ![before, tried].includes(head) && !(parents.length === 2 && parents[0] === before && parents[1] === tried);
+  }
+
+  /** Back to the version of the note. Throws when it does not run as before; the note then stays. */
+  async function goBack(kept, image) {
+    const {before, image: id, stamp: of} = kept, moved = movedOn(kept);
+    if (!moved) {
+      must('the folder could not be put back', git('reset', '--keep', before));
     }
     if (!id) {
       throw new Error('there is no version before it');
@@ -182,8 +185,15 @@ async function update({commit, run, note, answers: ask = answers, stamp = String
   try {
     unfinished = note.read();
     if (unfinished) {
-      log('The last update was cut short: going back first.');
-      await goBack(unfinished, image);
+      if (movedOn(unfinished)) {
+        // Someone took the folder on since. Their version is never replaced by the older one: it only has to be well.
+        await waitForPage();
+        await checkRecords(unfinished.stamp);
+        note.clear();
+      } else {
+        log('The last update was cut short: going back first.');
+        await goBack(unfinished, image);
+      }
     }
   } catch (error) {
     return needsSomeone(error);
