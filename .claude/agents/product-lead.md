@@ -16,8 +16,8 @@ Return a brief:
 - **Needs:** whether the quant-analyst and the designer are needed, and the question for each.
 
 If the item does not fit a day, give the split and brief the first part. The part must be useful alone.
-If only the owner can answer something, state the question and the assumption you go on with; when no assumption is
-safe, say the item is `needs the owner`.
+The owner is not there to ask. Where only they could answer, take the cautious assumption that is easy to change later
+and write it down; when there is none, say the item is `needs the owner` and brief the next one.
 
 When you are asked to check the result, go through "Done when" point by point with the evidence for each, and name
 what was built that the brief did not ask for.

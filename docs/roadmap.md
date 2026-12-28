@@ -11,7 +11,9 @@ says what it rests on: Tested, Estimate, Context or AI ([PRODUCT.md](../PRODUCT.
 pull request is taken, whatever its status here says. An item that proves bigger than a day is split here, and the
 first part is done.
 
-The order is a proposal. The owner changes it by moving items or saying so; numbers are names and stay as they are.
+The team works through this order without asking. The owner can change it at any time by moving items or saying so;
+numbers are names and stay as they are. When fewer than five items are `todo`, the product-lead adds new ones that serve
+"Where it is going".
 
 ## Next: see clearly
 
@@ -60,7 +62,7 @@ Status: todo
 
 ### 9. Dividends in "Vs the market"
 Why: leaving them out shortchanges both sides of the comparison.
-Done when: [PR 10](https://github.com/maimas/stock-screener/pull/10) by nicus90 is reviewed and brought up to date with main, keeping their authorship. Look at that pull request first: if its author has picked it up again, review it instead.
+Done when: [PR 10](https://github.com/maimas/stock-screener/pull/10) by nicus90 does this and conflicts with main. If it is still not merged, the team brings its commits up to date on a branch of its own, keeping their authorship, and leaves PR 10 itself to its author. If its author has picked it up again, skip this item.
 Status: todo
 
 ### 10. Analysts' forecasts, rising or falling
@@ -153,6 +155,8 @@ Done when: it says what the page shows now; the history of decisions is in a fil
 Status: todo
 
 ## Questions for the owner
+
+None of these holds up the work.
 
 - Should the app send a desktop notice when a mark changes? It shows none today, by choice.
 
