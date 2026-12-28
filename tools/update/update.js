@@ -9,6 +9,7 @@
  *   1. The folder is on its branch main with nothing half-merged, and the commit is on main at GitHub.
  *   2. Docker is started if it is not running, and so is the app as it is now.
  *   3. The app writes a copy of the records into before-update in its backups folder. Without it nothing is changed.
+ *      When the app's image is missing nothing can write the copy, so it goes on only if the database holds no record.
  *   4. The commit is merged into the folder. Its own commits and unsaved edits stay; when they clash, nothing changes.
  *   5. The app is built and started. It must answer, and every record of the copy must still be there.
  * When step 5 fails, the folder and the image go back to what they were, that version is started again, and the records
@@ -42,6 +43,9 @@ const countLostScript = stamp => inApp(stamp, `const c=newestCopy(dir);let lost=
   `const empty=v=>v==null||v===''||(typeof v==='object'&&Object.keys(v).length===0);` +
   `if(!c&&fs.existsSync(dir))throw new Error('unreadable copy');` +
   `for(const k of c?Object.keys(c.keys):[])if(empty((await s.read(k)).value)&&!empty(c.keys[k]))lost++;console.log(lost)`);
+
+/** Asked of the database itself, for when there is no app to ask: how many records it holds. */
+const COUNT_RECORDS = `print(db.getCollection('store').countDocuments({}))`;
 
 /** Settings kept as Windows variables of the user, which a program started before they were set does not have. */
 function withUserSettings(env, readUserVariables) {
@@ -210,6 +214,14 @@ async function update({commit, run, note, answers: ask = answers, stamp = String
       await waitForPage();
       log(`Copied ${must('The records could not be copied', inside(writeCopyScript(stamp)))} records.`);
       must('The image could not be kept', docker(['tag', image, previous]));
+    } else {
+      must('The app has no image, and its database did not start', compose(['up', '-d', '--wait', 'mongo'], 5 * MINUTE));
+      const records = must('The app has no image, and its records could not be counted',
+        compose(['exec', '-T', 'mongo', 'mongosh', '--quiet', 'screener', '--eval', COUNT_RECORDS]));
+      if (records !== '0') {
+        throw new Error('There are records, but the app has no image to copy them with. Build the version the folder has now ' +
+          '("docker compose up -d --build" there), then update again.');
+      }
     }
     note.write({before: must('git failed', git('rev-parse', 'HEAD')), commit, image: running, stamp});
     const merged = git('merge', '--no-edit', commit);

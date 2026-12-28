@@ -62,6 +62,28 @@ for (const [what, options] of Object.entries({
   });
 }
 
+for (const [what, options] of Object.entries({
+  'there are records': {says: {'docker compose exec -T mongo': '3'}},
+  'the records cannot be counted': {fails: {'docker compose exec -T mongo': 1}},
+  'the database does not start': {fails: {'docker compose up -d --wait mongo': 1}},
+})) {
+  test(`without the app's image nothing is changed when ${what}`, async () => {
+    const s = stage({...options, says: {'docker images -q': '', ...options.says}});
+    assert.equal(await s.go(), 1);
+    assert.equal(at(s.calls, 'git merge --no-edit'), -1);
+    assert.equal(at(s.calls, 'docker compose build'), -1);
+    assert.match(s.lines.at(-1), /^Not updated/);
+    assert.equal(s.note.now, undefined);
+  });
+}
+
+test('a first install, with no image and no record, is built', async () => {
+  const s = stage({says: {'docker images -q': '', 'docker compose exec -T mongo': '0'}});
+  assert.equal(await s.go(), 0);
+  assert.ok(at(s.calls, 'docker compose exec -T mongo') < at(s.calls, 'git merge --no-edit'));
+  assert.ok(at(s.calls, 'docker compose build') > 0);
+});
+
 test('a clash with changes in the folder leaves the running app alone', async () => {
   const s = stage({fails: {'git merge --no-edit': 1}});
   assert.equal(await s.go(), 1);
