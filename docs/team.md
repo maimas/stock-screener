@@ -37,6 +37,11 @@ the team merges its own work, and only when every point of [the merge gate](#the
    each role found, what was checked with its result, and what was not checked.
 8. **Merge.** When the gate holds, merge it, run the checks on main again, wait for main's run on GitHub too, and revert
    the merge if one fails. Leave the checkout clean, on main.
+9. **Update the owner's app.** The owner asked for it on 2026-12-28 ("Also update the app automatically"). Once every
+   check passed on main, here and on GitHub, run `node tools/update/update.js --folder <the owner's checkout> --commit <that
+   commit of main>`, on a day without a merge too when the app is behind. It copies the records, updates, checks, and
+   goes back by itself when the new version fails. Report its last line. When it exits with 1 or 2, do not repair
+   the owner's folder, containers or records by hand: a fault of the new version is the next day's first task.
 
 A role with nothing to do that day is left out, and the pull request says so. The reviewer and the tester are never
 left out. When the agents of `.claude/agents/` are not offered by name, start a general agent and give it the role's
@@ -51,7 +56,8 @@ open, and the next day starts with it.
 - Every check passed on exactly the commit being merged, here and on GitHub.
 - The reviewer has no open fault and the tester has seen every "Done when" work, after the last change to the code.
 - The diff holds nothing the brief did not ask for, nothing personal, and no weakened test.
-- Records saved by the version before still load, and going back to that version would not lose them.
+- Records saved by the version before still load, and going back to that version would not lose them: the update of the
+  owner's app relies on it.
 - It breaks none of the rules below.
 
 Merge with a merge commit, so that one revert undoes the day. Never force-push main, never skip or switch off a check.
@@ -60,7 +66,8 @@ Merge with a merge commit, so that one revert undoes the day. Never force-push m
 
 - **Only the team's own pull requests are merged.** Those of other people are theirs and the owner's.
 - **Never the owner's records.** Use `npm run start:sandbox` (port 4202) with made-up data. Do not run `npm start` (4201), do not open or
-  write the app on port 4200, and do not read or change its data folder, its containers or `.env`.
+  write the app on port 4200, and do not read or change its data folder, its containers or `.env`. The one exception is
+  `tools/update/update.js`, run as step 9 says and with no other command beside it.
 - **No orders.** Nothing the team does places, confirms or cancels one, on the practice account either. Orders are tried on
   the stand-in broker (`BROKER_STAND_IN=1`).
 - **The repository is public.** Made-up accounts and amounts only, in code, tests, docs, screenshots and pull requests.
