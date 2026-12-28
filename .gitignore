@@ -57,11 +57,13 @@ __pycache__/
 # The product brief it reads, PRODUCT.md, is tracked.
 /.impeccable/
 
-# Claude Code: the project's shared settings (.claude/settings.json: which plugins the project uses) are tracked, so
+# Claude Code: the project's shared settings (.claude/settings.json: which plugins the project uses) and the team's
+# roles (.claude/agents, see docs/team.md) are tracked, so
 # everyone who opens it is offered the same ones. Everything else there is this computer's own (permissions you
 # granted, settings.local.json, notes) and stays out, including anything added there later.
 .claude/*
 !.claude/settings.json
+!.claude/agents/
 
 # The working files of the plan-and-review runs: notes about this computer and its owner.
 .superpowers/
