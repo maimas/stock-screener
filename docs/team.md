@@ -35,8 +35,8 @@ the team merges its own work, and only when every point of [the merge gate](#the
 7. **Hand over.** Set the item's *Status* in the roadmap to `done` with the link, update the docs the change made
    untrue, and open one pull request, titled `Roadmap <number>: <what the reader gets>`. It says what changed, what
    each role found, what was checked with its result, and what was not checked.
-8. **Merge.** When the gate holds, merge it, run the checks on main again, and revert the merge if one fails. Leave the
-   checkout clean, on main.
+8. **Merge.** When the gate holds, merge it, run the checks on main again, wait for main's run on GitHub too, and revert
+   the merge if one fails. Leave the checkout clean, on main.
 
 A role with nothing to do that day is left out, and the pull request says so. The reviewer and the tester are never
 left out. When the agents of `.claude/agents/` are not offered by name, start a general agent and give it the role's
@@ -48,7 +48,7 @@ Nobody looks after the team, so a pull request is merged only when all of this i
 open, and the next day starts with it.
 
 - It is the team's own (`Roadmap <number>: ...`, or a repair of main), and its branch has the newest main in it.
-- Every check passed on exactly the commit being merged, here and, once roadmap item 1 is done, on GitHub.
+- Every check passed on exactly the commit being merged, here and on GitHub.
 - The reviewer has no open fault and the tester has seen every "Done when" work, after the last change to the code.
 - The diff holds nothing the brief did not ask for, nothing personal, and no weakened test.
 - Records saved by the version before still load, and going back to that version would not lose them.
@@ -79,6 +79,10 @@ These do not depend on each other and can run at the same time (about half a min
 - `npm run test:tools`
 - `npx ng test --watch=false --browsers=ChromeHeadless`
 - `npx ng build`
+
+GitHub runs these three as well, on each pull request and on main (`.github/workflows/checks.yml`), but not the Docker and
+Mongo ones below. Nothing on GitHub blocks a merge by itself: main has no branch protection, which is the owner's setting.
+So the team looks before it merges: `gh pr checks <number>`.
 
 `npm run check:docker` and `npm run test:mongo` need Docker running. Run them when `tools/server`, `tools/store`, the
 `Dockerfile` or a compose file changed; when Docker is not running, say in the pull request that they were not run.
