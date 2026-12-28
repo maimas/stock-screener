@@ -8,43 +8,59 @@
  * In this order, and each step only when the one before worked:
  *   1. The folder is on its branch main with nothing half-merged, and the commit is on main at GitHub.
  *   2. Docker is started if it is not running, and so is the app as it is now.
- *   3. The app writes today's copy of the records into its own backups folder. Without a copy nothing is changed.
+ *   3. The app writes a copy of the records into before-update in its backups folder. Without it nothing is changed.
  *   4. The commit is merged into the folder. Its own commits and unsaved edits stay; when they clash, nothing changes.
  *   5. The app is built and started. It must answer, and every record of the copy must still be there.
- * When step 5 fails, the folder and the image go back to what they were, and that version is started again.
+ * When step 5 fails, the folder and the image go back to what they were, that version is started again, and the records
+ * are counted again. What to go back to is noted in the checkout's .git folder first, so an update that was cut short
+ * (the computer went off) is undone by the next one before anything else.
  *
  * It never reads the folder's .env (Docker does), never prints a record, and never puts a copy back over records.
  * Exit code: 0 the app runs that commit; 1 it was not updated and is as it was; 2 someone has to look at it.
  */
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 const MINUTE = 60_000;
 
+/** Where the copy made before an update goes: a folder of its own, which the app's daily copy never writes to. */
+const COPIES = 'before-update', COPIES_KEPT = 10;
+
 /** Runs inside the app's container, where the database is. They print counts, never a key or a value. */
-const inApp = body => `const {openStorage}=require('/app/tools/store/open-storage');` +
-  `const {writeCopy,newestCopy}=require('/app/tools/store/backup');const dir=process.env.BACKUP_DIR;` +
+const inApp = (stamp, body) => `const fs=require('node:fs'),path=require('node:path');` +
+  `const {openStorage}=require('/app/tools/store/open-storage');` +
+  `const {writeCopy,newestCopy}=require('/app/tools/store/backup');` +
+  `const all=path.join(process.env.BACKUP_DIR,'${COPIES}'),dir=path.join(all,'${stamp}');` +
   `(async()=>{const s=await openStorage();${body};await s.close()})()` +
   `.catch(e=>{console.error(String(e.code||e.name));process.exit(1)})`;
-const WRITE_COPY = inApp(`const c=await writeCopy(s,dir);console.log(c?c.keys:0)`);
-const COUNT_MISSING = inApp(`const c=newestCopy(dir),k=await s.keys();console.log(c?Object.keys(c.keys).filter(x=>!k.includes(x)).length:0)`);
+const writeCopyScript = stamp => inApp(stamp, `const c=await writeCopy(s,dir);console.log(c?c.keys:0);` +
+  `for(const old of fs.readdirSync(all).filter(n=>/^\\d+$/.test(n)).sort().slice(0,-${COPIES_KEPT}))fs.rmSync(path.join(all,old),{recursive:true})`);
+/** How many records of the copy are gone, or are empty now and were not. */
+const countLostScript = stamp => inApp(stamp, `const c=newestCopy(dir);let lost=0;` +
+  `const empty=v=>v==null||v===''||(typeof v==='object'&&Object.keys(v).length===0);` +
+  `if(!c&&fs.existsSync(dir))throw new Error('unreadable copy');` +
+  `for(const k of c?Object.keys(c.keys):[])if(empty((await s.read(k)).value)&&!empty(c.keys[k]))lost++;console.log(lost)`);
 
 /** Settings kept as Windows variables of the user, which a program started before they were set does not have. */
 function withUserSettings(env, readUserVariables) {
-  const found = {};
-  for (const line of readUserVariables().split(/\r?\n/)) {
-    const [, name, value] = /^\s+(SCREENER_\w+)\s+REG_SZ\s+(.*?)\s*$/.exec(line) ?? [];
-    if (name) {
-      found[name] = value;
-    }
+  let own = {};
+  try {
+    own = JSON.parse(readUserVariables()) ?? {};
+  } catch {
+    // None could be read: what this program was started with is used.
   }
-  return {...found, ...env};
+  return {...Object.fromEntries(Object.entries(own).filter(([name]) => /^(SCREENER|COMPOSE|ALPACA)_/.test(name))), ...env};
 }
+
+const USER_VARIABLES = '[Console]::OutputEncoding=[Text.Encoding]::UTF8;' +
+  `$own=@{};[Environment]::GetEnvironmentVariables('User').GetEnumerator()|%{$own[[string]$_.Key]=[string]$_.Value};$own|ConvertTo-Json -Compress`;
 
 function runner(folder) {
   const env = {
     ...withUserSettings(process.env, () => process.platform === 'win32'
-      ? spawnSync('reg', ['query', 'HKCU\\Environment'], {encoding: 'utf8'}).stdout ?? '' : ''),
+      ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', USER_VARIABLES], {encoding: 'utf8'}).stdout ?? '' : ''),
     GIT_TERMINAL_PROMPT: '0',
   };
   return (program, args, timeout = 2 * MINUTE) => {
@@ -60,8 +76,20 @@ const answers = address => new Promise(resolve => {
   req.on('error', () => resolve(false));
 });
 
+/** The note of an update under way: {before, commit, image, stamp}. */
+function noteIn(folder) {
+  const {stdout} = spawnSync('git', ['rev-parse', '--absolute-git-dir'], {cwd: folder, encoding: 'utf8'});
+  const file = path.join((stdout ?? '').trim(), 'screener-update.json');
+  return {
+    file,
+    read: () => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined,
+    write: note => fs.writeFileSync(file, JSON.stringify(note)),
+    clear: () => fs.rmSync(file, {force: true}),
+  };
+}
+
 /** @returns the exit code */
-async function update({commit, run, answers: ask = answers, pause = ms => new Promise(r => setTimeout(r, ms)), log = console.log}) {
+async function update({commit, run, note, answers: ask = answers, stamp = String(Date.now()), pause = ms => new Promise(r => setTimeout(r, ms)), log = console.log}) {
   const must = (what, result) => {
     if (!result.ok) {
       throw new Error(`${what}: ${result.why}`);
@@ -69,58 +97,115 @@ async function update({commit, run, answers: ask = answers, pause = ms => new Pr
     return result.out;
   };
   const git = (...args) => run('git', args);
-  const compose = (args, timeout) => run('docker', ['compose', ...args], timeout);
+  const docker = (args, timeout) => run('docker', args, timeout);
+  const compose = (args, timeout) => docker(['compose', ...args], timeout);
   const inside = script => compose(['exec', '-T', '-u', 'node', 'app', 'node', '-e', script]);
+  const imageId = name => must('Docker could not list its images', docker(['images', '-q', '--no-trunc', name]));
 
-  async function waitForPage() {
+  async function until(what, look) {
     for (let attempt = 0; attempt < 60; attempt++) {
-      const address = compose(['port', 'app', '4200']);
-      if (address.ok && address.out && await ask(address.out)) {
+      if (await look()) {
         return;
       }
       await pause(2000);
     }
-    throw new Error('the page did not answer within two minutes');
+    throw new Error(`${what} within two minutes`);
+  }
+  const waitForPage = () => until('the page did not answer', async () => {
+    const address = compose(['port', 'app', '4200']);
+    return address.ok && address.out && ask(address.out);
+  });
+  async function checkRecords(of) {
+    const lost = must('the records could not be checked', inside(countLostScript(of)));
+    if (lost !== '0') {
+      throw new Error(`${lost} records of the copy ${COPIES}/${of} are gone or empty`);
+    }
   }
 
-  let before, hadImage, image, previous;
-  try {
-    if (must('The folder is not a git checkout', git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main') {
-      throw new Error('The folder is not on its branch main.');
+  /** Back to the version of the note. Throws when it does not run as before; the note then stays. */
+  async function goBack({before, commit: tried, image: id, stamp: of}, image) {
+    const head = must('git failed', git('rev-parse', 'HEAD'));
+    let moved = false;
+    if (head !== before) {
+      // Only the merge this script made is undone. A commit made since, or another branch, is the owner's.
+      const parents = must('git failed', git('rev-list', '--parents', '-n', '1', 'HEAD')).split(' ').slice(1);
+      const ours = head === tried || (parents.length === 2 && parents[0] === before && parents[1] === tried);
+      moved = !ours || must('git failed', git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main';
+      if (!moved) {
+        must('the folder could not be put back', git('reset', '--keep', before));
+      }
     }
+    if (!id) {
+      throw new Error('there is no version before it');
+    }
+    must('the image could not be put back', docker(['tag', id, image]));
+    must('the version before did not start', compose(['up', '-d', '--no-build', '--wait'], 5 * MINUTE));
+    await waitForPage();
+    await checkRecords(of);
+    if (moved) {
+      throw new Error('the version before runs, but the folder has newer commits or another branch and was left as it is');
+    }
+    note.clear();
+  }
+  const needsSomeone = error => {
+    log(`Someone has to look at the app: ${error.message}. The note ${note.file} says what it was before; delete it once the app is right.`);
+    return 2;
+  };
+
+  let image, previous, older;
+  try {
     if (git('rev-parse', '-q', '--verify', 'MERGE_HEAD').ok || must('git status failed', git('ls-files', '--unmerged'))) {
       throw new Error('The folder has a merge that is not finished.');
     }
     must('GitHub could not be asked', git('fetch', 'origin', 'main'));
     must('That commit is not on main at GitHub', git('merge-base', '--is-ancestor', commit, 'origin/main'));
 
-    if (!run('docker', ['info']).ok) {
+    if (!docker(['info']).ok) {
       log('Starting Docker.');
-      must('Docker did not start', run('docker', ['desktop', 'start'], 5 * MINUTE));
-      for (let attempt = 0; !run('docker', ['info']).ok; attempt++) {
-        if (attempt === 60) {
-          throw new Error('Docker did not start within two minutes.');
-        }
-        await pause(2000);
-      }
+      must('Docker did not start', docker(['desktop', 'start'], 5 * MINUTE));
+      await until('Docker did not start', () => docker(['info']).ok);
     }
     // The image's name comes from the folder's own settings, so a second copy of the app never touches the first one's.
-    image = must('The compose files could not be read', compose(['config', '--images']))
-      .split(/\r?\n/).find(name => name.startsWith('stock-screener:'));
+    // Why it failed is not said: Docker may quote the .env file, which holds keys.
+    const names = compose(['config', '--images']);
+    image = names.ok ? names.out.split(/\r?\n/).find(name => name.startsWith('stock-screener:')) : undefined;
     if (!image) {
-      throw new Error('The compose files name no image of the app.');
+      throw new Error('The compose files or .env could not be read (try "docker compose config --quiet" there).');
     }
     previous = `${image}-previous`;
-    hadImage = run('docker', ['image', 'inspect', image]).ok;
-    if (hadImage) {
+  } catch (error) {
+    log(`Not updated, nothing was changed. ${error.message}`);
+    return 1;
+  }
+
+  let unfinished;
+  try {
+    unfinished = note.read();
+    if (unfinished) {
+      log('The last update was cut short: going back first.');
+      await goBack(unfinished, image);
+    }
+  } catch (error) {
+    return needsSomeone(error);
+  }
+
+  try {
+    if (must('The folder is not a git checkout', git('rev-parse', '--abbrev-ref', 'HEAD')) !== 'main') {
+      throw new Error('The folder is not on its branch main.');
+    }
+    const running = imageId(image);
+    older = imageId(previous);
+    if (running) {
       must('The app as it is now did not start', compose(['up', '-d', '--no-build', '--wait'], 5 * MINUTE));
       await waitForPage();
-      log(`Copied ${must('The records could not be copied', inside(WRITE_COPY))} records.`);
+      log(`Copied ${must('The records could not be copied', inside(writeCopyScript(stamp)))} records.`);
+      must('The image could not be kept', docker(['tag', image, previous]));
     }
-    before = must('git failed', git('rev-parse', 'HEAD'));
+    note.write({before: must('git failed', git('rev-parse', 'HEAD')), commit, image: running, stamp});
     const merged = git('merge', '--no-edit', commit);
     if (!merged.ok) {
       git('merge', '--abort');
+      note.clear();
       throw new Error(`The new version clashes with changes in the folder: ${merged.why}`);
     }
   } catch (error) {
@@ -128,41 +213,27 @@ async function update({commit, run, answers: ask = answers, pause = ms => new Pr
     return 1;
   }
 
-  const older = run('docker', ['image', 'inspect', '-f', '{{.Id}}', previous]).out;
   try {
-    if (hadImage) {
-      must('The image could not be kept', run('docker', ['tag', image, previous]));
-    }
-    must('The build failed', compose(['build'], 25 * MINUTE));
-    must('The new version did not start', compose(['up', '-d', '--wait'], 5 * MINUTE));
+    must('it did not build', compose(['build'], 25 * MINUTE));
+    must('it did not start', compose(['up', '-d', '--wait'], 5 * MINUTE));
     await waitForPage();
-    const missing = must('The records could not be checked', inside(COUNT_MISSING));
-    if (missing !== '0') {
-      throw new Error(`${missing} records of the copy are missing`);
-    }
+    await checkRecords(stamp);
   } catch (error) {
-    log(`The new version failed: ${error.message}`);
+    log(`The new version failed: ${error.message}.`);
     try {
-      must('The folder could not be put back', git('reset', '--keep', before));
-      if (!hadImage) {
-        throw new Error('there is no version before it');
-      }
-      must('The image could not be put back', run('docker', ['tag', previous, image]));
-      must('The version before did not start', compose(['up', '-d', '--no-build', '--wait'], 5 * MINUTE));
-      await waitForPage();
+      await goBack(note.read(), image);
     } catch (second) {
-      log(`Someone has to look at the app: ${second.message}. The copy of the records is in its backups folder.`);
-      return 2;
+      return needsSomeone(second);
     }
-    log('The version before is running again.');
+    log('Not updated: the version before is running again, with every record.');
     return 1;
   }
+  note.clear();
   // Only the image this script kept two versions ago goes; Docker refuses when something still uses it.
-  const kept = run('docker', ['image', 'inspect', '-f', '{{.Id}}', previous, image]).out;
-  if (older && !kept.includes(older)) {
-    run('docker', ['image', 'rm', older]);
+  if (older && ![image, previous].some(name => docker(['images', '-q', '--no-trunc', name]).out === older)) {
+    docker(['image', 'rm', older]);
   }
-  log(`The app runs ${commit.slice(0, 7)}, and every record is there.`);
+  log(`The app runs ${commit.slice(0, 7)}, and no record is gone or emptied.`);
   return 0;
 }
 
@@ -179,10 +250,10 @@ if (require.main === module) {
     console.error('Usage: node tools/update/update.js --folder <checkout> --commit <full commit id>');
     process.exit(1);
   }
-  update({commit: args.commit, run: runner(args.folder)}).then(code => process.exit(code), error => {
+  update({commit: args.commit, run: runner(args.folder), note: noteIn(args.folder)}).then(code => process.exit(code), error => {
     console.error(`Someone has to look at the app: ${error.message}`);
     process.exit(2);
   });
 }
 
-module.exports = {update, readArgs, withUserSettings};
+module.exports = {update, readArgs, withUserSettings, writeCopyScript, countLostScript};

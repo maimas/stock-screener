@@ -40,7 +40,8 @@ the team merges its own work, and only when every point of [the merge gate](#the
 9. **Update the owner's app.** The owner asked for it on 2026-12-28 ("Also update the app automatically"). Once every
    check passed on main, here and on GitHub, run `node tools/update/update.js --folder <the owner's checkout> --commit <that
    commit of main>`, on a day without a merge too when the app is behind. It copies the records, updates, checks, and
-   goes back by itself when the new version fails. Report its last line. When it exits with 1 or 2, do not repair
+   goes back by itself when the new version fails. It can take
+   half an hour: run it in the background and wait for it. Report its last line. When it exits with 1 or 2, do not repair
    the owner's folder, containers or records by hand: a fault of the new version is the next day's first task.
 
 A role with nothing to do that day is left out, and the pull request says so. The reviewer and the tester are never
