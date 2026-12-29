@@ -97,7 +97,7 @@ import {
 import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {WhatChangedComponent} from "./what-changed/what-changed.component";
-import {WhatChanged, whatChanged} from "./what-changed/changes";
+import {ReadStock, WhatChanged, whatChanged} from "./what-changed/changes";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {MoveSettings, MoveShown} from "./buy-move/buy-move.component";
 import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
@@ -319,6 +319,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // The rows are there now: the stock the address names can be opened (once they are drawn).
         setTimeout(() => this.openFromAddress());
       }
+    }
+    if (count === 0) {
+      this.refreshChanges();   // the last answer is in, whatever it was: also a failure, or one that was dropped
     }
     this.tellBar();
   }
@@ -785,11 +788,11 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
           if (list.dataSource.data.length === 0) {
             list.state = 'error';
           }
-          this.refreshChanges();
           return;
         }
         this.failedLists.delete(list.id);
         list.dataSource = new MatTableDataSource<Stock>(stocks);
+        list.readAt = new Date();
         list.state = 'ready';
         this.recordSnapshot(stocks);
         this.refreshSummary();
@@ -810,7 +813,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         if (list.dataSource.data.length === 0 && !outdated()) {
           list.state = 'error';
         }
-        this.refreshChanges();
       },
     });
   }
@@ -1425,6 +1427,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       // Rows already loaded stay on screen for the stocks that remain; the list is fetched again only when one was added.
       const kept = (current?.dataSource.data ?? []).filter(stock => def.symbols.includes(stock.quote?.symbol));
       list.dataSource = new MatTableDataSource<Stock>(kept);
+      list.readAt = current?.readAt;
       list.state = def.symbols.length === 0 ? 'empty' : kept.length ? 'ready' : undefined;
       if (kept.length < def.symbols.length) {
         toLoad.push(list);
@@ -2441,20 +2444,28 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /**
-   * "What changed" at the top of the Watchlist, once every list has answered: a list still on its way would read as
-   * stocks that could not be checked. While one loads again (after "Try again", or a new list) what was said stays,
-   * without the stocks that have left the lists. A failed list is an answer too, and it may be the last one.
+   * "What changed" at the top of the Watchlist, once every list has answered: stocks still on their way would read as
+   * ones that could not be checked. While any list loads (again) what was said stays, without the stocks that have
+   * left the lists; the last answer works it out anew (`pending`).
    */
   private refreshChanges(): void {
     const symbols = this.shownLists.flatMap(list => list.symbols);
-    if (this.shownLists.some(list => (list.state ?? 'loading') === 'loading')) {
+    if (this.pending > 0 || this.shownLists.some(list => (list.state ?? 'loading') === 'loading')) {
       const listed = new Set(symbols);
       this.changes = this.changes && {
         ...this.changes, stocks: this.changes.stocks.filter(it => listed.has(it.symbol)), unchecked: this.changes.unchecked.filter(it => listed.has(it)),
       };
       return;
     }
-    this.changes = whatChanged({log: this.log, stocks: this.stocksBySymbol, symbols, today: this.today, now: new Date()});
+    // A stock of two lists is taken from the one read last: the other may have failed to load again.
+    const stocks = new Map<string, ReadStock>();
+    this.shownLists.forEach(({readAt, dataSource}) => dataSource.data.forEach(stock => {
+      const symbol = stock.quote?.symbol, other = symbol && stocks.get(symbol);
+      if (symbol && readAt && (!other || other.read < readAt)) {
+        stocks.set(symbol, {stock, read: readAt});
+      }
+    }));
+    this.changes = whatChanged({log: this.log, stocks, symbols, today: this.today, now: new Date()});
   }
 
   /**
@@ -3022,4 +3033,6 @@ export type Watchlist = {
   dataSource: MatTableDataSource<Stock>
   /** Undefined until the first load starts; treated as loading. */
   state?: ListState
+  /** When its last load that brought stocks arrived: the moment its rows are from. */
+  readAt?: Date
 }

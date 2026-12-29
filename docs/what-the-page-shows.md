@@ -430,7 +430,9 @@ an earlier day in the daily log, or while the first prices are still coming in, 
 (`src/app/watchlist/what-changed/`; the rules are in `changes.ts`.) It is context: facts, not a tested signal.
 
 - **The days.** The stocks as they stand on the page are compared with the latest logged day before the newest session,
-  and the title line names that day and says of when the prices are ("since Dec 24, prices so far today"). Before the
+  and the title line names that day and says of when the prices are ("since Dec 24, prices so far today"). That goes by
+  when they were read, not by the clock: a page left open since 11:00 says "prices during Dec 28, before its close" the
+  next morning. While the lists load again, what was said stays until the last of them has answered. Before the
   market opens (09:30 in New York) the newest session is the one before: the daily recorder writes a day's row after its
   close, so the prices would be compared with themselves.
 - **DIP BUY gained or lost**: "now DIP BUY", or "was DIP BUY, now WATCH". Changes between WATCH and PASS are not said.

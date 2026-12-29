@@ -31,8 +31,11 @@ const LEAST_TARGETS = 3;
 const SAME_SHARES = {over: 0.8, under: 1.25};
 
 export type MarkChange = { gained: boolean, now: 'DIP BUY' | 'WATCH' | 'PASS' };
-/** A move in %, between the closes of two days; `jump` is the ratio of a day in it that can be a share split. */
-export type PriceChange = { percent: number, from: string, to: string, jump?: number };
+/**
+ * A move in %, from the close of one day to that of another, or to a price during it (`during`: read before the
+ * session was over). `jump` is the ratio of a day in it that can be a share split.
+ */
+export type PriceChange = { percent: number, from: string, to: string, during?: true, jump?: number };
 export type TargetChange = { percent: number, jump?: number };
 /** One stock with all that changed: at least one of the three. */
 export type StockChange = { symbol: string, mark?: MarkChange, price?: PriceChange, target?: TargetChange };
@@ -42,17 +45,23 @@ export type WhatChanged = {
   since: string
   /** The newest session most stocks have a price of; none when no stock has a chart. */
   session?: string
-  /** Whether that session is over, is today's and still open, or was today's. */
-  prices: 'last close' | 'so far' | 'today\'s close'
+  /**
+   * What the prices of that session are, by when they were read and not by the clock: its close or a price during it,
+   * and whether it is today's (in New York). A page left open shows this morning's prices tonight.
+   */
+  prices: 'today\'s close' | 'last close' | 'so far' | 'before its close'
   stocks: StockChange[]
   /** Marked DIP BUY that day, and the mark could not be worked out now. A to Z. */
   unchecked: string[]
 };
 
+/** A stock as it was loaded, and when that load arrived. */
+export type ReadStock = { stock: Stock, read: Date };
+
 export type ChangesInput = {
   log: SnapshotLog
   /** The loaded stocks by symbol, and every symbol on a shown list, loaded or not. */
-  stocks: ReadonlyMap<string, Stock>
+  stocks: ReadonlyMap<string, ReadStock>
   symbols: readonly string[]
   /** Today as the log writes it, and the moment itself. */
   today: string
@@ -66,13 +75,18 @@ const NEW_YORK = new Intl.DateTimeFormat('en-US', {
 });
 
 /** The day (YYYY-MM-DD) and the time (HH:MM) in New York, where the sessions are. */
-function newYork(now: Date): { day: string, time: string } {
+type Moment = { day: string, time: string };
+
+function newYork(now: Date): Moment {
   const part = Object.fromEntries(NEW_YORK.formatToParts(now).map(it => [it.type, it.value]));
   return {day: `${part['year']}-${part['month']}-${part['day']}`, time: `${part['hour']}:${part['minute']}`};
 }
 
-/** The stock's closes that are prices, oldest first, without the bar of a session that has not opened yet. */
-function barsOf(stock: Stock, at: { day: string, time: string }): Bar[] {
+/** Whether that day's session was over at that moment. */
+const isOver = (day: string, at: Moment) => day < at.day || at.time >= '16:00';
+
+/** The stock's closes that are prices, oldest first, without the bar of a session that had not opened when it was read. */
+function barsOf(stock: Stock, at: Moment): Bar[] {
   const prices = stock.chart?.prices ?? [], stamps = stock.chart?.timeStamps ?? [];
   return prices.slice(0, stamps.length).map((close, i) => ({day: String(stamps[i]).slice(0, 10), close}))
     .filter(({day, close}) => Number.isFinite(close) && close > 0 && (day < at.day || (day === at.day && at.time >= '09:30')));
@@ -105,8 +119,8 @@ const oneDecimal = (value: number) => Math.round(Math.abs(value) * 10) / 10;
  * @returns undefined when the log has no such day
  */
 export function whatChanged({log, stocks, symbols, today, now}: ChangesInput): WhatChanged | undefined {
-  const at = newYork(now);
-  const bars = new Map([...stocks].map(([symbol, stock]) => [symbol, barsOf(stock, at)]));
+  const readAt = new Map([...stocks].map(([symbol, {read}]) => [symbol, newYork(read)]));
+  const bars = new Map([...stocks].map(([symbol, {stock}]) => [symbol, barsOf(stock, readAt.get(symbol)!)]));
   const session = sessionOf(bars.values());
   const since = Object.keys(log.days)
     .filter(day => day < today && day < (session ?? today) && Object.keys(log.days[day].s ?? {}).length > 0).sort().pop();
@@ -115,7 +129,7 @@ export function whatChanged({log, stocks, symbols, today, now}: ChangesInput): W
   }
   const changes: StockChange[] = [], unchecked: string[] = [];
   new Set([...symbols, ...stocks.keys()]).forEach(symbol => {
-    const before = log.days[since].s[symbol], stock = stocks.get(symbol);
+    const before = log.days[since].s[symbol], stock = stocks.get(symbol)?.stock;
     if (!before) {
       return;
     }
@@ -132,7 +146,7 @@ export function whatChanged({log, stocks, symbols, today, now}: ChangesInput): W
     }
     const change: StockChange = {symbol};
     const mark = markChange(before.v, is.v);
-    const price = session ? priceChange(stock, its, since, session) : undefined;
+    const price = session ? priceChange(stock, its, since, session, readAt.get(symbol)!) : undefined;
     const target = targetChange(before, is.t, stock, closeAt(its, since)?.close);
     if (mark) {
       change.mark = mark;
@@ -148,11 +162,18 @@ export function whatChanged({log, stocks, symbols, today, now}: ChangesInput): W
     }
   });
   return {
-    since, ...(session ? {session} : {}),
-    prices: session && session < at.day ? 'last close' : at.time < '16:00' ? 'so far' : 'today\'s close',
+    since, ...(session ? {session} : {}), prices: pricesOf(session ?? today, newYork(now).day, [...stocks.entries()]
+      .filter(([symbol]) => bars.get(symbol)!.slice(-1)[0]?.day === session).map(([, {read}]) => read)),
     stocks: changes.sort((a, b) => kindOf(a) - kindOf(b) || sizeOf(b) - sizeOf(a) || a.symbol.localeCompare(b.symbol)),
     unchecked: unchecked.sort(),
   };
+}
+
+/** One price read before the close is enough for "so far": the earliest read of the session's prices decides. */
+function pricesOf(session: string, today: string, reads: Date[]): WhatChanged['prices'] {
+  const first = reads.reduce<Date | undefined>((a, b) => a && a <= b ? a : b, undefined);
+  const over = !!first && isOver(session, newYork(first));
+  return session === today ? (over ? 'today\'s close' : 'so far') : over ? 'last close' : 'before its close';
 }
 
 const MARKS = {D: 'DIP BUY', W: 'WATCH', P: 'PASS'} as const;
@@ -168,7 +189,7 @@ function closeAt(bars: Bar[], day: string): Bar | undefined {
 }
 
 /** From the last close up to the logged day to the newest one: both from the chart, which is adjusted for splits. */
-function priceChange(stock: Stock, bars: Bar[], since: string, session: string): PriceChange | undefined {
+function priceChange(stock: Stock, bars: Bar[], since: string, session: string, read: Moment): PriceChange | undefined {
   const from = closeAt(bars, since), to = bars[bars.length - 1];
   if (!from || to.day !== session) {
     return undefined;
@@ -183,7 +204,7 @@ function priceChange(stock: Stock, bars: Bar[], since: string, session: string):
   if (jump === undefined && oneDecimal(percent) < limit) {
     return undefined;
   }
-  return {percent, from: from.day, to: to.day, ...(jump === undefined ? {} : {jump})};
+  return {percent, from: from.day, to: to.day, ...(isOver(to.day, read) ? {} : {during: true as const}), ...(jump === undefined ? {} : {jump})};
 }
 
 function targetChange(before: Snap, now: number | undefined, stock: Stock, close: number | undefined): TargetChange | undefined {
@@ -216,7 +237,8 @@ function shownPercent({percent, jump}: PriceChange): number {
 /** "prices at the close on Dec 28"; empty when no stock has a chart, so nothing says of when they are. */
 export function pricesWords({session, prices}: WhatChanged): string {
   return !session ? '' : prices === 'last close' ? `prices at the close on ${shortDate(session)}`
-    : prices === 'so far' ? 'prices so far today' : 'prices at today\'s close';
+    : prices === 'before its close' ? `prices during ${shortDate(session)}, before its close`
+      : prices === 'so far' ? 'prices so far today' : 'prices at today\'s close';
 }
 
 /** "was DIP BUY, now WATCH, price −9%": all that changed, without the symbol. */
@@ -244,7 +266,8 @@ export function tipOf({mark, price, target}: StockChange): string {
       : 'It no longer fits the DIP BUY rule. That is not a signal to sell.');
   }
   if (price && price.jump === undefined) {
-    says.push(`A bigger move than is usual for this stock, from the close on ${shortDate(price.from)} to ${shortDate(price.to)}, ` +
+    says.push(`A bigger move than is usual for this stock, from the close on ${shortDate(price.from)} to ` +
+      `${price.during ? `a price during ${shortDate(price.to)}, before its close` : shortDate(price.to)}, ` +
       'dividends not counted. The page does not know why.');
   }
   if (target) {

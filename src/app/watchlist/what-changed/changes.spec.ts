@@ -58,10 +58,10 @@ const snap = (v: Snap['v'] = 'W', more: Partial<Snap> = {}): Snap => ({p: 100, v
 const logOf = (days: Record<string, Record<string, Snap>>): SnapshotLog =>
   ({v: 1, days: Object.fromEntries(Object.entries(days).map(([day, s]) => [day, {s}]))});
 
-function changed(log: SnapshotLog, stocks: Stock[], o: { now?: Date, today?: string, symbols?: string[] } = {}) {
+function changed(log: SnapshotLog, stocks: Stock[], o: { now?: Date, today?: string, symbols?: string[], read?: Record<string, Date> } = {}) {
   return whatChanged({
     log, today: o.today ?? TODAY, now: o.now ?? AFTERNOON,
-    stocks: new Map(stocks.map(it => [it.quote.symbol, it])), symbols: o.symbols ?? stocks.map(it => it.quote.symbol),
+    stocks: new Map(stocks.map(stock => [stock.quote.symbol, {stock, read: o.read?.[stock.quote.symbol] ?? o.now ?? AFTERNOON}])), symbols: o.symbols ?? stocks.map(it => it.quote.symbol),
   });
 }
 
@@ -161,6 +161,12 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
 
     it('leaves out a day without a price', () => {
       expect(said({AAA: snap()}, [stockOf('AAA', {tail: [100, 0, NaN, 101]})], '2026-12-22')).toEqual([]);
+      expect(said({AAA: snap()}, [stockOf('AAA', {tail: [100, 0, 101]})])).withContext('the logged day: it would be the divisor').toEqual([]);
+      expect(said({AAA: snap()}, [stockOf('AAA', {tail: [100, 0, 110]})])).toEqual(['AAA price +10%']);
+      for (const none of [0, NaN]) {
+        const found = changed(logOf({'2026-12-23': {AAA: snap()}}), [stockOf('AAA', {tail: [100, 110, none]})])!;
+        expect([found.session, found.stocks.map(wordsOf)]).withContext(`${none} on the last day`).toEqual(['2026-12-24', ['price +10%']]);
+      }
     });
   });
 
@@ -246,6 +252,37 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
       expect(at('2026-12-28T20:59:00Z')).toBe('prices so far today');
       expect(at('2026-12-28T21:00:00Z')).toBe('prices at today\'s close');
       expect(at('2026-12-29T13:00:00Z', '2026-12-29')).toBe('prices at the close on Dec 28');
+    });
+
+    describe('when they were read before the page looks again', () => {
+      const found = (read: string, now: string, others: Record<string, Date> = {}) =>
+        changed(days, [...MOVED, stockOf('BBB'), stockOf('CCC', {last: '2026-12-24'})],
+          {now: new Date(now), today: now.slice(0, 10), read: {AAA: new Date(read), BBB: new Date(read), CCC: new Date(read), ...others}})!;
+      const words = (...its: Parameters<typeof found>) => pricesWords(found(...its));
+
+      it('goes by the moment they were read', () => {
+        expect(words('2026-12-28T16:00:00Z', '2026-12-28T22:00:00Z')).toBe('prices so far today');
+        expect(words('2026-12-28T16:00:00Z', '2026-12-29T13:00:00Z')).toBe('prices during Dec 28, before its close');
+        expect(words('2026-12-28T21:00:00Z', '2026-12-28T22:00:00Z')).toBe('prices at today\'s close');
+        expect(words('2026-12-28T21:00:00Z', '2026-12-29T13:00:00Z')).toBe('prices at the close on Dec 28');
+        expect(words('2026-12-29T13:00:00Z', '2026-12-29T15:00:00Z')).toBe('prices at the close on Dec 28');
+      });
+
+      it('goes by the earliest of those with a price of the session, not by an older row', () => {
+        const noon = new Date('2026-12-28T17:00:00Z');
+        expect(words('2026-12-28T21:30:00Z', '2026-12-28T22:00:00Z', {BBB: noon})).toBe('prices so far today');
+        expect(words('2026-12-28T21:30:00Z', '2026-12-28T22:00:00Z', {CCC: noon})).toBe('prices at today\'s close');
+      });
+
+      it('leaves out a bar read before the session opened, also once it has', () => {
+        expect(found('2026-12-28T14:29:00Z', '2026-12-28T20:00:00Z').session).toBe('2026-12-24');
+      });
+
+      it('says in the tip that the move ends during the day', () => {
+        const tip = (read: string) => tipOf(found(read, '2026-12-29T13:00:00Z').stocks[0]);
+        expect(tip('2026-12-28T16:00:00Z')).toContain('from the close on Dec 24 to a price during Dec 28, before its close, dividends not counted.');
+        expect(tip('2026-12-28T21:00:00Z')).toContain('from the close on Dec 24 to Dec 28, dividends not counted.');
+      });
     });
 
     it('takes the session most stocks have, the later one when two are as common', () => {
