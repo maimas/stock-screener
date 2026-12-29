@@ -22,7 +22,7 @@ function withReports<T extends Stock>(stock: T, ...reports: Report[]): T {
 
 const company = (...reports: Report[]) => withReports(makeStock(), ...reports);
 
-/** A DIP BUY: 20% below its high, sales up 20%; volatile with the weekly returns given, calm without. */
+/** A DIP: 20% below its high, sales up 20%; volatile with the weekly returns given, calm without. */
 function growing(below: number, weeklyReturns?: number[]) {
   return makeStock({
     price: 100 - below, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}),
@@ -79,7 +79,7 @@ describe('LOSS_RISK_RATIO', () => {
 describe('computeSignal and losing money', () => {
   const loss = report(-3e6, '2025-12-31', '2026-02-20'), profit = report(5e6, '2025-12-31', '2026-02-20');
 
-  it('says whether a DIP BUY is losing money', () => {
+  it('says whether a DIP is losing money', () => {
     expect(computeSignal(withReports(growing(20), loss), NOW)!.losingMoney).toBe(true);
     expect(computeSignal(withReports(growing(20), profit), NOW)!.losingMoney).toBe(false);
   });
@@ -88,7 +88,7 @@ describe('computeSignal and losing money', () => {
     expect('losingMoney' in computeSignal(growing(20), NOW)!).toBe(false);
   });
 
-  it('leaves it unset for a stock that is not a DIP BUY: only DIP BUYs are sized', () => {
+  it('leaves it unset for a stock that is not a DIP: only DIPs are sized', () => {
     const watch = computeSignal(withReports(growing(5), loss), NOW)!;
     expect(watch.verdict).toBe('WATCH');
     expect('losingMoney' in watch).toBe(false);
@@ -100,11 +100,11 @@ describe('losingMoneyFact (the line under "Risk of this stock")', () => {
 
   it('names the bad case it is counted at beside its group\'s', () => {
     expect(losingMoneyFact({group: 'volatile', lossPercent: 47, typicalPercent: 2.4, gainPercent: 85, losingMoney: true}, cases))
-      .toEqual({label: 'Losing money', value: 'Bad case −47% (volatile DIP BUYs: −41%)', needs: 'a net loss in its latest yearly report', tip: LOSING_TIP});
+      .toEqual({label: 'Losing money', value: 'Bad case −47% (volatile DIPs: −41%)', needs: 'a net loss in its latest yearly report', tip: LOSING_TIP});
     // A review (2026-11-28): "Bad case −NN%" read as a forecast, with nothing to say what it is.
-    expect(LOSING_TIP).toMatch(/^Bad case: in the tests, 1 in 10 DIP BUYs .+ in the 6 months after the mark\. .+ not a forecast for this one\.$/);
+    expect(LOSING_TIP).toMatch(/^Bad case: in the tests, 1 in 10 DIPs .+ in the 6 months after the mark\. .+ not a forecast for this one\.$/);
     expect(losingMoneyFact({group: 'middle', lossPercent: 40, typicalPercent: 2, gainPercent: 60, losingMoney: true}, cases)?.value)
-      .toMatch(/^Bad case −40% \(DIP BUYs between calm and volatile: −\d+%\)$/);
+      .toMatch(/^Bad case −40% \(DIPs between calm and volatile: −\d+%\)$/);
   });
 
   it('is not there for a stock whose bad case is its group\'s', () => {

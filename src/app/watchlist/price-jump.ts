@@ -8,7 +8,7 @@ import {ChartSeries, Stock} from "../api/microsoft-money.service";
  * strongest signals, because one day was 8.9 times the day before (a blind review, 2026-11-28).
  *
  * The test found that on the tested prices, which show no unadjusted splits (#11 CLEAN), the guard would have fired on
- * 2.8% of the DIP BUYs, all real moves of a third or a half; withholding the mark needed 1% or less. So, as written
+ * 2.8% of the DIPs, all real moves of a third or a half; withholding the mark needed 1% or less. So, as written
  * before the run (FLAG ONLY), a stock with such a day keeps its mark, and its price-history figures lose their colour
  * and say that they include the jump.
  */

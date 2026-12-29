@@ -14,7 +14,7 @@ import {FILTERS, tableOf, TableRow, TableSources, TableView} from "./table-view"
 
 /**
  * Made-up stocks and figures only: this repository is public. A portfolio worth $50,000: $40,000 in four stocks and
- * $10,000 in cash, a limit of 8% ($4,000). AAA is marked DIP BUY and its bad case is over the limit.
+ * $10,000 in cash, a limit of 8% ($4,000). AAA is marked DIP and its bad case is over the limit.
  */
 const TODAY = '2026-11-29';
 const CASES: TestedCases = {lossPercent: 40, typicalPercent: 5, gainPercent: 55, group: 'volatile', count: 100} as unknown as TestedCases;
@@ -33,9 +33,9 @@ function ownOf(rows: PositionRow[]): PortfolioView {
 }
 
 const ROWS = [
-  position('AAA', 100, 150, 200, {day: '2026-09-01', cases: CASES, verdict: 'DIP BUY', index: 10}),   // $20,000, +33.3%, bad −$8,000: over
+  position('AAA', 100, 150, 200, {day: '2026-09-01', cases: CASES, verdict: 'DIP', index: 10}),   // $20,000, +33.3%, bad −$8,000: over
   position('BBB', 100, 100, 110, {day: '2026-03-01', index: 12}),                                       // $11,000, +10%, behind
-  position('CCC', 50, 100, 120, {day: '2026-10-01', cases: {...CASES, lossPercent: 30, gainPercent: 40} as TestedCases, verdict: 'DIP BUY', index: 5}), // $6,000
+  position('CCC', 50, 100, 120, {day: '2026-10-01', cases: {...CASES, lossPercent: 30, gainPercent: 40} as TestedCases, verdict: 'DIP', index: 5}), // $6,000
   position('DDD', 30, 100, 100),                                                                        // $3,000, no date
 ];
 const PLANS = new Map<string, HoldingPlan>([
@@ -147,13 +147,13 @@ describe('the one table of the Portfolio view', () => {
     expect(table.sections.find(section => section.part === 'add')!.total!.gain).toBe('');
   });
 
-  it('says a bad and a good case only for a stock marked DIP BUY, and never an estimate for another', () => {
+  it('says a bad and a good case only for a stock marked DIP, and never an estimate for another', () => {
     const table = tableOf(sources());
     const a = rowOf(table, 'held:p1:AAA'), b = rowOf(table, 'held:p1:BBB');
     expect([a.bad, a.good, a.over]).toEqual(['−$8,000', '+$11,000', true]);
     expect(a.badTip).toContain('over your limit of $4,000');
     expect([b.bad, b.good, b.over]).toEqual(['—', '—', false]);
-    expect(b.badTip).toBe('Only stocks marked DIP BUY were measured in the tests; this one is not marked now.');
+    expect(b.badTip).toBe('Only stocks marked DIP were measured in the tests; this one is not marked now.');
   });
 
   it('says the plan\'s step in a stock\'s own row: what to sell and what to keep, as the head of the view counts them', () => {
@@ -196,9 +196,9 @@ describe('the one table of the Portfolio view', () => {
     // One stock has no purchase date: the market since is not said for "all" of them, and the tip says for which it is.
     expect([sum.market, sum.versus]).toEqual(['—', '—']);
     expect(sum.compareTip).toContain('3 of your 4 priced stocks can be compared with the market');
-    // The two marked DIP BUY: −$8,000 and −$1,800; +$11,000 and +$2,400.
+    // The two marked DIP: −$8,000 and −$1,800; +$11,000 and +$2,400.
     expect([sum.bad, sum.good]).toEqual(['−$9,800', '+$13,400']);
-    expect(sum.says).toBe('the 2 marked DIP BUY, if each had its bad, or its good, half-year at once');
+    expect(sum.says).toBe('the 2 marked DIP, if each had its bad, or its good, half-year at once');
     // The sums are the sums of their columns.
     const rows = table.sections[0].rows;
     expect(rows.filter(row => row.bad !== '—').reduce((total, row) => total + dollars(row.bad), 0)).toBe(dollars(sum.bad));
@@ -212,7 +212,7 @@ describe('the one table of the Portfolio view', () => {
     // Paid $30,000 for $37,000; the same money in the market: $15,000 at +10%, $10,000 at +12%, $5,000 at +5%.
     expect([sum.result, sum.market, sum.versus, sum.versusTone]).toEqual(['+23.3%', '+9.8%', '+13.5%', 'gain']);
     expect(sum.compareTip).toMatch(/^\+23\.3% together, against the market's \+9\.8% over the same time: 13\.5 points ahead of it\. The same money/);
-    expect(sum.says).toBe('the 2 marked DIP BUY, if each had its bad, or its good, half-year at once');
+    expect(sum.says).toBe('the 2 marked DIP, if each had its bad, or its good, half-year at once');
   });
 
   it('says what the portfolio\'s AI suggests beside the plan, and where it would do something else', () => {
@@ -384,7 +384,7 @@ describe('the one table of the Portfolio view', () => {
   // An audit of the view's figures and words, 2026-12-01.
   it('says a bad case just over the limit as over it, a missing market figure for what it is, and sums losses as its rows show them', () => {
     // The limit is $4,000 and the plan asks for a sale from a tenth over it, $4,400. $10,400 at a bad case of 40% is $4,160.
-    const near = position('HHH', 104, 100, 100, {cases: CASES, verdict: 'DIP BUY'});
+    const near = position('HHH', 104, 100, 100, {cases: CASES, verdict: 'DIP'});
     // Bought more than a year before the prices of the market the page has: a date, and no market figure.
     const old = position('GGG', 10, 100, 100, {day: '2024-01-15'});
     // Losses of $2.50 and $1.50: their rows say −$3 and −$2.
@@ -429,7 +429,7 @@ describe('the one table of the Portfolio view', () => {
     const whole = tableOf(sources({broker: {account: 'p1', waiting: []}}));
     expect(rowOf(whole, 'held:p1:AAA').order).toEqual({side: 'sell', dollars: 10_000, held: 100});
     // One share at $20,000: the same $10,000 to free is half a share.
-    const one = position('AAA', 1, 15_000, 20_000, {day: '2026-09-01', cases: CASES, verdict: 'DIP BUY', index: 10});
+    const one = position('AAA', 1, 15_000, 20_000, {day: '2026-09-01', cases: CASES, verdict: 'DIP', index: 10});
     const under = tableOf(sources({own: ownOf([one, ...ROWS.slice(1)]), broker: {account: 'p1', waiting: []}}));
     const row = rowOf(under, 'held:p1:AAA');
     expect(row.order).toBeUndefined();
@@ -474,7 +474,7 @@ describe('the one table of the Portfolio view', () => {
     const ai = {amounts: {'p1:EEE': 700}, whys: {'p1:EEE': 'It is the calmest of the group.'}, nothing: false, idea: ''};
     const table = tableOf(sources({moveView: moveView([]), left, ai}));
     const later = table.sections.find(section => section.part === 'later')!;
-    expect([later.title, later.facts]).toEqual(['Not this week', '2 more marked DIP BUY on your Watchlist']);
+    expect([later.title, later.facts]).toEqual(['Not this week', '2 more marked DIP on your Watchlist']);
     const f = rowOf(table, 'later:p1:FFF'), e = rowOf(table, 'later:p1:EEE');
     expect([f.plan.verb, f.plan.asks, f.plan.tip, f.putBack, f.value, f.bad]).toEqual(['NOT THIS WEEK', false, 'The Watchlist AI says wait: results in 8 days.', true, 'not held', '—']);
     expect(f.ai).toBeUndefined();
@@ -484,7 +484,7 @@ describe('the one table of the Portfolio view', () => {
     const heldLeft = rowOf(tableOf(sources({moveView: moveView([]), left: [{symbol: 'CCC', why: 'Not this week.', putBack: false}]})), 'later:p1:CCC');
     expect([heldLeft.value, heldLeft.percent, heldLeft.n.value, heldLeft.n.percent]).toEqual(['holds $6,000', '12.0%', 6000, 12]);
     // Before the portfolio has cash there is no buy: the candidates are still listed.
-    expect(tableOf(sources({left})).sections.find(section => section.part === 'later')!.title).toBe('Marked DIP BUY');
+    expect(tableOf(sources({left})).sections.find(section => section.part === 'later')!.title).toBe('Marked DIP');
   });
 
   // The three columns said, for a stock not held, its price since the Watchlist marked it. Under "Gain %" that read
@@ -501,7 +501,7 @@ describe('the one table of the Portfolio view', () => {
     const e = rowOf(table, 'add:p1:EEE');
     expect([e.result, e.resultTone, e.market, e.versus, e.versusTone]).toEqual(['—', '', '—', '—', '']);
     // Marked on Nov 14 at 110, 100 today; the market 510 then, 535.5 today: a sentence at the pointer, not a figure.
-    expect(e.resultTip).toBe('Not held here, so no gain of yours. Since the Watchlist marked it DIP BUY on Nov 14, 2026, 15 days ago: ' +
+    expect(e.resultTip).toBe('Not held here, so no gain of yours. Since the Watchlist marked it DIP on Nov 14, 2026, 15 days ago: ' +
       '−9.1%; the market +5.0% over the same days.');
     expect([e.n.result, e.n.market, e.n.versus]).withContext('not ordered by a figure it has not').toEqual([undefined, undefined, undefined]);
     expect(e.is.behind).withContext('"Behind the market" is about what is held').toBeFalse();
@@ -551,7 +551,7 @@ describe('the one table of the Portfolio view', () => {
 
   it('has no part for a portfolio that buys nothing while the whole buy buys nothing, and says "not this week" only of a buy', () => {
     const nothing: MoveView = {...moveView([], {none: 'No cash to use.'}), nothing: 'No cash to use in any portfolio counted.'};
-    const left = [{symbol: 'EEE', why: 'Marked DIP BUY. Nothing is bought this week.', putBack: false}];
+    const left = [{symbol: 'EEE', why: 'Marked DIP. Nothing is bought this week.', putBack: false}];
     const table = tableOf(sources({moveView: nothing, left}));
     expect(table.sections.map(section => section.key)).toEqual(['held', 'later']);
     expect(rowOf(table, 'later:p1:EEE').plan.verb).toBe('NOT THIS WEEK');
@@ -574,7 +574,7 @@ describe('the one table of the Portfolio view', () => {
     expect(elsewhere.sections.find(section => section.part === 'add')!.notes).toEqual(['The picks went to Savings.']);
     // Before there is a buy at all (no cash yet): no word of the plan in the row, the reason beside it.
     const before = rowOf(tableOf(sources({left})), 'later:p1:EEE');
-    expect([before.plan.verb, before.plan.asks, before.plan.tip]).toEqual(['—', false, 'Marked DIP BUY. Nothing is bought this week.']);
+    expect([before.plan.verb, before.plan.asks, before.plan.tip]).toEqual(['—', false, 'Marked DIP. Nothing is bought this week.']);
   });
 
   it('has nothing to show for a portfolio that holds nothing and has nothing to buy', () => {

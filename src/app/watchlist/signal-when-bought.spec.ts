@@ -2,7 +2,7 @@ import {wasDipBuy} from "./signal";
 import {flatCloses, makeStock, reportedQuarters} from "./testing/fixtures";
 
 /**
- * The plan covers a holding for 26 weeks if it was a DIP BUY on the day it was bought. These tests fix how that is
+ * The plan covers a holding for 26 weeks if it was a DIP on the day it was bought. These tests fix how that is
  * judged afterwards: with the growth known on that day and the price paid against the high of the year before.
  * In the fixtures the last quarter was reported on 2026-10-22 and the price history ends on 2026-11-20.
  */
@@ -17,7 +17,7 @@ const THREE_MONTHS_AGO = '2026-08-20';
 /** Growing already then: revenue 20% above a year ago in the quarter reported in July too. */
 const growingSinceJuly = () => reportedQuarters(10).map((q, i) => i >= 8 ? {...q, revenue: 120} : q);
 
-describe('wasDipBuy (was it a DIP BUY on the day it was bought, at the price paid?)', () => {
+describe('wasDipBuy (was it a DIP on the day it was bought, at the price paid?)', () => {
   it('says yes for a growing company bought 20% below the high of the year before', () => {
     const stock = makeStock({quarters: growing(), closes: flatCloses(300, 100)});
     expect(wasDipBuy(stock, AFTER_LAST_REPORT, 80)).toBe(true);

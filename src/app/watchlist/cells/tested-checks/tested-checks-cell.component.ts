@@ -4,8 +4,8 @@ import {MatTooltipModule} from "@angular/material/tooltip";
 import {TestedChecks} from "../../tested-checks";
 
 /**
- * The checks of a DIP BUY row that passed their tests (tested-checks.ts): a tag a line, the figures under the pointer.
- * A DIP BUY that passes neither shows a dash; a row with another mark shows nothing. Tested, so apart from the
+ * The checks of a DIP row that passed their tests (tested-checks.ts): a tag a line, the figures under the pointer.
+ * A DIP that passes neither shows a dash; a row with another mark shows nothing. Tested, so apart from the
  * untested "Against" tags, and set in ink rather than in their quiet grey.
  */
 @Component({

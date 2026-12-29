@@ -11,7 +11,7 @@ import {MOVE_TITLE} from "./buy-move/move-view";
  *
  * Nothing here is invented. Each step is a rule that passed a pre-registered test on stocks it was not found on,
  * applied to a limit for the loss on one stock (the user's own, or the app's starting one until they enter it):
- *  - buy stocks marked DIP BUY (every test of the verdict; on the newest list they made money, though no more than
+ *  - buy stocks marked DIP (every test of the verdict; on the newest list they made money, though no more than
  *    the market: #7, G1 and G2), in no order: the one ordering that was tested, the fastest fallers first (#6, P1),
  *    had a higher average but was not ahead inside a given week, so it is not used;
  *  - size each as a share of the portfolio, so that every stock in it carries the same risk, and never more than
@@ -42,21 +42,21 @@ import {MOVE_TITLE} from "./buy-move/move-view";
 
 /**
  * Whether the tested plan covers a holding:
- *  - a DIP BUY today: yes, whenever it was bought (holding it is the same bet as buying it today);
- *  - bought as a DIP BUY less than 6 months ago: yes, also once the dip has closed or growth has slowed, because
+ *  - a DIP today: yes, whenever it was bought (holding it is the same bet as buying it today);
+ *  - bought as a DIP less than 6 months ago: yes, also once the dip has closed or growth has slowed, because
  *    the tests held it for 26 weeks whatever happened;
- *  - past the 6 months and not a DIP BUY today: the tests disagree about what comes next;
+ *  - past the 6 months and not a DIP today: the tests disagree about what comes next;
  *  - anything else: outside the plan.
  */
 export type Coverage = 'dip-buy-now' | 'within-6-months' | 'past-6-months' | 'outside';
 
 export type Holding = {
   row: PositionRow
-  /** Whether it was a DIP BUY on the day it was bought; undefined when that cannot be told. */
+  /** Whether it was a DIP on the day it was bought; undefined when that cannot be told. */
   boughtAsDipBuy?: boolean
 };
 
-/** A DIP BUY on the page that this portfolio does not hold. */
+/** A DIP on the page that this portfolio does not hold. */
 export type Candidate = { symbol: string, cases: TestedCases };
 
 /** The most to lose on one stock: in dollars, as a share of the portfolio, and whether the user entered it. */
@@ -116,7 +116,7 @@ export type PlanStep = {
 
 export function coverageOf(holding: Holding): Coverage {
   const {row, boughtAsDipBuy} = holding;
-  if (row.verdict === 'DIP BUY') {
+  if (row.verdict === 'DIP') {
     return 'dip-buy-now';
   }
   if (row.view.daysHeld === undefined) {
@@ -131,7 +131,7 @@ export function coverageOf(holding: Holding): Coverage {
 /**
  * The steps for one portfolio, what needs doing first: no price, the limit, sell some, your call, your level, hold
  * back, good time, buy, how many, order price, keep, no opinion. Every holding is named once among the steps about
- * what is owned (sell some, your call, keep, no opinion); one that is marked DIP BUY today and has room under the
+ * what is owned (sell some, your call, keep, no opinion); one that is marked DIP today and has room under the
  * limit is also offered for adding to, and with a level picked for taking a profit one that the test followed is
  * also named by "your level" or given the price of a sell order.
  *
@@ -209,7 +209,7 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
   }
 
   // The user's own level for taking a profit, among the levels that passed their test (pre-registered #9). As
-  // written down before that test: applied to every holding the test followed (bought as a DIP BUY, inside its 6
+  // written down before that test: applied to every holding the test followed (bought as a DIP, inside its 6
   // months, with a price), also one that is over the limit. The plan reports and does not say to sell; KEEP stays
   // as it is, and nothing is taken from what could be bought.
   const profit = input.takeProfit === undefined ? undefined : takeProfitOffer(f).find(it => it.level === input.takeProfit!.percent);
@@ -232,7 +232,7 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
       why: `Kept for 6 months more, the stocks beat the market in one test (${pct(first.stay)} against ${pct(first.sp500)}) ` +
         `and not clearly in the next (${pct(second.stay)} against ${pct(second.sp500)}). ` +
         'Only these two tests went on after the 6 months, so the plan has no rule for it. ' +
-        `${one ? 'This one is' : 'These are'} not marked DIP BUY now.` +
+        `${one ? 'This one is' : 'These are'} not marked DIP now.` +
         // The line with the order's price went when the 6 months were over: an order placed earlier may still stand.
         (profit?.order ? ' If you placed a sell order for it at your level, it may still be open: in the test such an order stood ' +
           'for the 6 months only.' : ''),
@@ -249,7 +249,7 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
   // Where the level was set and which stocks it counts for. Each of the two reasons begins with what its own test
   // found (with "more" closed, a reason shows its first sentence), and says this after it.
   const asSet = `the level you set in ${SETTINGS_PLACE}, under "${TAKE_PROFIT_LABEL}". ` +
-    'It counts for a stock you bought as a DIP BUY, in its first 6 months.';
+    'It counts for a stock you bought as a DIP, in its first 6 months.';
   // Why the plan keeps is said once, under THE PLAN. Here only that it does.
   const stillKeep = ' The plan still says KEEP: the level is your own, and so is the decision.';
   if (profit && atLevel.length > 0) {
@@ -307,7 +307,7 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
   // The holdings the plan covers and that are not too big: kept, and counted when the plan says how many to hold.
   const covered = rest.filter(it => ['dip-buy-now', 'within-6-months'].includes(coverageOf(it)));
 
-  // What could be bought: the stocks marked DIP BUY that are not owned, and more of the ones that are. Neither is
+  // What could be bought: the stocks marked DIP that are not owned, and more of the ones that are. Neither is
   // listed on the line: the first are in the "Could add" box of the page, each with its size for this portfolio
   // (recommendations.ts); the second are said in each stock's own row. The line says how many, and where to look.
   // Nothing here depends on the cash: what to buy and how big is said whether the money is there or not.
@@ -325,7 +325,7 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
     const tested = 'In tests, the one way of picking among such stocks that looked promising, the fastest fallers first, beat the others in ' +
       `the same week ${tried.aheadPercent < 50 ? 'only ' : ''}${tried.aheadPercent}% of the time. ` +
       'So the tests found no dependable way to tell which will do best: the plan gives them no order, and how many matters more than which. ' +
-      `${which} marked DIP BUY on the Watchlist: the price dropped while the business keeps growing. ` +
+      `${which} marked DIP on the Watchlist: the price dropped while the business keeps growing. ` +
       'How such stocks did in the tests is under THE PLAN. ';
     steps.push({
       kind: 'buy', verb: 'BUY', items: [],
@@ -404,9 +404,9 @@ export function planSteps(input: PlanInput, f: Figures = EVIDENCE): PlanStep[] {
     steps.push({
       kind: 'outside', verb: 'NO OPINION', items: plain(outside),
       text: one ? 'The plan does not cover this stock.' : 'The plan does not cover these stocks.',
-      why: 'The tests only followed stocks that were marked DIP BUY when bought. ' +
-        (one ? 'This one is not marked DIP BUY now, and the app cannot see that it was when you bought it, so the tests say nothing about it.'
-          : 'These are not marked DIP BUY now, and the app cannot see that they were when you bought them, so the tests say nothing about them.') +
+      why: 'The tests only followed stocks that were marked DIP when bought. ' +
+        (one ? 'This one is not marked DIP now, and the app cannot see that it was when you bought it, so the tests say nothing about it.'
+          : 'These are not marked DIP now, and the app cannot see that they were when you bought them, so the tests say nothing about them.') +
         dates,
     });
   }
@@ -515,7 +515,7 @@ export function holdingPlans(steps: PlanStep[]): Map<string, HoldingPlan> {
 }
 
 /**
- * What can still be added to the holdings that are marked DIP BUY today: what each is short of its share of the
+ * What can still be added to the holdings that are marked DIP today: what each is short of its share of the
  * portfolio (recommendations.ts), within the limit. Every priced holding counts in the split; one that is too big
  * already is offered nothing. Empty while the portfolio's worth, and so every share of it, is not known.
  */

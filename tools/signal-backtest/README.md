@@ -1,5 +1,8 @@
 # Signal backtest
 
+**The mark called DIP BUY here is called DIP on the page since 2026-12-29.** Only the name changed: the rule is the one
+tested. The scripts, their registrations and their results keep the name they were written with.
+
 Checks the Signal's timing rules against what actually happened afterwards, using MSN Finance weekly price history
 (5 years, 68 large caps; the stock list is at the top of `backtest.py`).
 

@@ -3,7 +3,7 @@
  * The Buy plan's own AI: one job the page may hand to Claude Code about the plan its engine made for ONE portfolio
  * (src/app/watchlist/buy-plan/buy-plan.ts makes the plan; buy-plan-routes.js serves this job).
  *
- * The engine picks stocks marked DIP BUY and sizes them in dollars. The owner asked for the in-app AI to drive it
+ * The engine picks stocks marked DIP and sizes them in dollars. The owner asked for the in-app AI to drive it
  * further ("consider consolidating and driving it further with the in app AI", 2026-11-28) and for every result to
  * say its why ("any result needs to explain the why"). So the AI reviews the plan: for each pick, keep it, put more
  * or less in it, or drop it, each with one sentence of why; which of the stocks the plan left out it would add; the
@@ -80,7 +80,7 @@ const buyPlanReviewRecipe = {
     'You review, for someone new to investing, a plan to buy a few stocks for one portfolio they already hold: which stocks ' +
     'and how many dollars in each. You may search the web for recent news about the companies and do nothing else.',
     ...SAFE,
-    'The page made the plan by its tested rule: every pick is marked DIP BUY, each is sized so that it carries the same share ' +
+    'The page made the plan by its tested rule: every pick is marked DIP, each is sized so that it carries the same share ' +
     'of the plan\'s risk, and the total keeps a bad half-year within the owner\'s loss budget. Search the recent news for each ' +
     'picked company. Keep what the tests found (the figures marked (T)) above opinion, yours included: propose a change only for ' +
     'a reason you name, such as news the figures do not show (results, a cut forecast, a lawsuit, a takeover), a figure the news ' +
@@ -413,7 +413,7 @@ const FIGURES = [
 /** However long the question, a pick is said with at least its mark, its drop and its sales (its swings are said with it). */
 const LEAST_FIGURES = 3;
 
-const LEGEND = 'How to read the figures: mark = the page\'s tested mark (DIP BUY: dropped 15% or more from its high of the past year ' +
+const LEGEND = 'How to read the figures: mark = the page\'s tested mark (DIP: dropped 15% or more from its high of the past year ' +
   'while the business grows); drop = below its highest price of the past year; 6-month cases = what marked stocks with such swings ' +
   'did in tests (1 in 10 did worse than the bad case, 1 in 10 better than the good case); swings = price swings a year, with how ' +
   'they compare among marked stocks; sales = latest quarter against a year earlier; score = the plan\'s own score of a stock ' +
@@ -517,13 +517,13 @@ function reviewPrompt(request, headline) {
   const build = (upTo, holdingNames, leftOutNames) => [
     LEGEND,
     ...(market ? [market] : []),
-    ...(headline ? [`Tested, for every stock marked DIP BUY: ${headline}`] : []),
+    ...(headline ? [`Tested, for every stock marked DIP: ${headline}`] : []),
     ...portfolioLines,
     request.holdings.length
       ? 'The portfolio holds (each holding\'s share of what the portfolio is worth today):'
       : 'The portfolio holds no stocks yet.',
     ...request.holdings.map(stock => `- ${named(stock, holdingNames)}: ${pct(stock.share)}`),
-    'The plan\'s picks (each marked DIP BUY by the page\'s tested rule, each sized so that it carries the same share of the plan\'s risk):',
+    'The plan\'s picks (each marked DIP by the page\'s tested rule, each sized so that it carries the same share of the plan\'s risk):',
     ...request.picks.map(stock => pickLine(stock, request.holdings, upTo)),
     mixLine,
     request.leftOut.length ? 'Stocks the plan left out:' : 'The plan left no stock out.',

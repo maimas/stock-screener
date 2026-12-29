@@ -1,6 +1,6 @@
 /**
  * The order of a table's rows by one of its columns. The owner asked that every table of the page has columns its
- * rows can be ordered by ("all tables must have sortable columns"), the tables of the stocks marked DIP BUY among
+ * rows can be ordered by ("all tables must have sortable columns"), the tables of the stocks marked DIP among
  * them. Those tables still start A to Z and the page still ranks nothing by itself: an order is something the
  * reader asks for, by a click on a heading.
  */

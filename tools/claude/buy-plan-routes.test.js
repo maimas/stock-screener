@@ -10,7 +10,7 @@ const review = require('./buy-plan-review');
 const NOW = new Date('2026-11-28T15:10:00.000Z');
 const FIGURES = {seventh: {stocks: 202, profit: {mean: 9.3, median: 3.6}, market: {sp500: 10.2}}};
 // Made-up stocks and figures only: this repository is public.
-const facts = {mark: 'DIP BUY', belowHigh: 38, swings: 61, salesGrowth: 24};
+const facts = {mark: 'DIP', belowHigh: 38, swings: 61, salesGrowth: 24};
 const pick = (symbol, amount) => ({
   symbol, name: `${symbol} Corp`, amount, riskShare: 0.5, score: {total: 71, fit: 80, tested: 63, context: 55},
   cases: {bad: 41, typical: 9, good: 60}, swings: 61, facts,
@@ -102,7 +102,7 @@ test('a plan is reviewed, and the review is kept under the portfolio\'s id with 
   assert.deepEqual({state: started.body.state, asking: started.body.asking}, {state: 'asking', asking: {portfolio: 'p1', plan: PLAN}});
   await asked(1);
   assert.match(runs[0].question, /CCC Corp \(CCC\): buy \$1,200/);
-  assert.match(runs[0].question, /\+9\.3%/, 'what the tests say of every DIP BUY');
+  assert.match(runs[0].question, /\+9\.3%/, 'what the tests say of every DIP');
   assert.doesNotMatch(runs[0].question, /p1/);
   const during = await get();
   assert.equal(during.body.state, 'asking');

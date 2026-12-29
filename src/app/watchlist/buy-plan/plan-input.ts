@@ -1,6 +1,6 @@
 /**
  * From what the Portfolio view already has (the sizing's figures, the cash, "Keep outside stocks", the stocks
- * marked DIP BUY with their tested cases, the case against each, the tied groups and the page's stocks) to what
+ * marked DIP with their tested cases, the case against each, the tied groups and the page's stocks) to what
  * the Buy Plan engine works from. No Angular.
  */
 import type {Stock} from '../../api/microsoft-money.service';
@@ -26,7 +26,7 @@ export type PlanSources = {
   sizing: SizingInput
   cash?: number
   keep?: number | null
-  /** The stocks marked DIP BUY that the portfolio does not hold. */
+  /** The stocks marked DIP that the portfolio does not hold. */
   recommendations: Recommendation[]
   stocks: ReadonlyMap<string, Stock>
   cases: Record<string, StockCase>

@@ -33,7 +33,7 @@ export const FACT_COLUMNS = {dropped: 'Dropped', growing: 'Growing', target: 'An
 
 /** What each of the four columns is, said when its heading is pointed at or reached with the keyboard. */
 export const FACT_HELP = {
-  dropped: `How far the price is below its highest of the past year. A stock is marked DIP BUY from ${DIP_PERCENT}% down.`,
+  dropped: `How far the price is below its highest of the past year. A stock is marked DIP from ${DIP_PERCENT}% down.`,
   growing: 'The growth figure the mark rests on: profit per share (the next quarter as analysts expect it plus the last 3 ' +
     'reported, against the last 4 reported), or the latest quarter\'s sales against the same quarter a year earlier.',
   target: 'How far the middle one of analysts\' price targets for 12 months from now is above (+) or below (−) today\'s price. ' +

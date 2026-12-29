@@ -58,7 +58,7 @@ describe('PortfolioTableComponent', () => {
   const held = (symbol: string, shares: number, paid: number, now: number, cases?: TestedCases, day?: string): PositionRow => {
     const view = viewOf({symbol, shares, price: paid, ...(day ? {day} : {})}, {price: now, portfolioValue: 60_000, today: TODAY, indexThen: 100, indexNow: 108});
     const risk = riskOf(view, cases, 3000, 60_000);
-    return {symbol, view, ...(cases ? {verdict: 'DIP BUY' as const, cases} : {}), ...(risk ? {risk} : {})};
+    return {symbol, view, ...(cases ? {verdict: 'DIP' as const, cases} : {}), ...(risk ? {risk} : {})};
   };
   const ROWS = [held('FND', 720, 40, 50, undefined, '2026-08-01'), held('HHH', 150, 80, 100, volatile as unknown as TestedCases, '2026-10-01')];
   const own: PortfolioView = {
@@ -152,7 +152,7 @@ describe('PortfolioTableComponent', () => {
     expect(row.querySelector('td.loss')!.classList).toContain('over');
     expect(say(row.querySelector('td.act'))).toBe('Sold…');
     expect(row.querySelector('button.toggle')!.getAttribute('aria-label')).toBe('Open details for HHH');
-    // A stock that is not marked DIP BUY has no case, said as a quiet dash, never as a figure.
+    // A stock that is not marked DIP has no case, said as a quiet dash, never as a figure.
     const fund = rowOf('held', 'FND');
     expect(say(fund.querySelector('td.plan-cell'))).toBe('NO OPINION');
     expect(Array.from(fund.querySelectorAll('td.quiet')).map(say)).toContain('—');
@@ -478,11 +478,11 @@ describe('PortfolioTableComponent', () => {
     expect(say(one('.empty'))).toMatch(/^Nothing in this portfolio yet\./);
   });
 
-  it('lists the stocks marked DIP BUY before the portfolio has cash, each with "Bought…"', () => {
+  it('lists the stocks marked DIP before the portfolio has cash, each with "Bought…"', () => {
     const nothing: PortfolioView = {...own, rows: [], summary: summarize([], new Map(), undefined), portfolioValue: undefined, budget: undefined};
     show([{id: 'p1', name: 'First', recommendations}], {ownView: nothing});
     expect(say(one('.needs-cash'))).toBe('Enter your cash to see what to buy.');
-    expect(say(one('tbody[data-part="later"] button.fold'))).toBe('▾ Marked DIP BUY (4)');
+    expect(say(one('tbody[data-part="later"] button.fold'))).toBe('▾ Marked DIP (4)');
     expect(symbolsIn('later')).toEqual(['AAA', 'BBB', 'CCC', 'DDD']);
     expect(rowOf('later', 'AAA').querySelector('button.add')).not.toBeNull();
   });
@@ -493,11 +493,11 @@ describe('PortfolioTableComponent', () => {
 
     it('says what to enter to a portfolio without cash, and why nothing is bought to one that has cash', () => {
       show([{id: 'p1', name: 'First', recommendations: []}], {ownView: nothing});
-      expect(say(one('.empty'))).toBe('Nothing in this portfolio yet. Enter its cash in the bar at the top: then a stock marked DIP BUY on the ' +
+      expect(say(one('.empty'))).toBe('Nothing in this portfolio yet. Enter its cash in the bar at the top: then a stock marked DIP on the ' +
         'Watchlist shows here, with "Bought…" to record a purchase.');
       show([{id: 'p1', name: 'First', cash: 5000, recommendations: [], sizing: {portfolioValue: 5000, limitPercent: 5, holdings: []}}], {ownView: nothing});
       expect(box.view?.nothing).withContext('the buy says why it buys nothing').toBeTruthy();
-      expect(say(one('.empty'))).toBe(`Nothing in this portfolio yet. ${box.view!.nothing} Once there is something to buy, a stock marked DIP BUY on the ` +
+      expect(say(one('.empty'))).toBe(`Nothing in this portfolio yet. ${box.view!.nothing} Once there is something to buy, a stock marked DIP on the ` +
         'Watchlist shows here, with "Bought…" to record a purchase.');
       expect(say(one('.empty'))).not.toContain('Enter its cash');
     });

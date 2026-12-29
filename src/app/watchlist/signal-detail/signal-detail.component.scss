@@ -84,11 +84,6 @@
   align-items: start;
 }
 
-// The rule is closed until asked for and reads the same under every stock: across the width, under the rest.
-.the-rule {
-  grid-column: 1 / -1;
-}
-
 // Nothing to say about the reader's stake (a stock without the mark that is not held: the owner had the two
 // headings with "No size" and "Not in this portfolio" under them removed): the group takes no room.
 .your-stake:empty {
@@ -213,42 +208,6 @@ section {
   padding-top: 16px;
 }
 
-// What holds for every stock with this mark: the same sentences under each of them. Quieter than what is about
-// this stock, a size smaller and not in the full ink; its headings keep theirs, so it can still be found.
-.the-rule {
-  font-size: var(--text-data);
-  color: var(--ink-2);
-}
-
-// The line that opens it: what is behind it, set like a heading of the details, then, quieter, that it is the
-// same under every such stock (so it can be passed over the second time).
-.the-rule .same {
-  margin: 16px 0 -8px;
-  max-width: none;
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-}
-
-.the-rule .rule-title {
-  font-size: var(--text-data);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-// That the rule is the same under every DIP BUY is at the pointer and the keyboard: its title is underlined with dots,
-// as every name that says more at the pointer, and shows the ring when Tab reaches it.
-.the-rule .rule-title.has-tip {
-  cursor: help;
-  text-decoration: underline dotted var(--ink-3);
-  text-underline-offset: 3px;
-}
-
-.the-rule .rule-title.has-tip:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
 // A section's heading is what the eye jumps between in three columns: in the full ink and in bold, the size of the
 // text under it and never smaller than the names of its rows (it was 13px over 14px bold names, and lost to them),
 // with more room above it than below. The owner, 2026-11-26: "clean, clear, easy to read".
@@ -295,7 +254,7 @@ p {
 }
 
 // What the mark rests on: a row a fact. The name of the fact stands first, in bold, in a column of its own, so
-// the names read down and the figures read down; a tick stands before a fact that is enough for DIP BUY, a dash
+// the names read down and the figures read down; a tick stands before a fact that is enough for DIP, a dash
 // before one that is not (never red: red is a loss on this page, and a WATCH is not one).
 // (The grid itself is the page's `dl.fact-rows`, in styles.scss: names and phrases, read down. Here is only what
 // the rows of a mark add to it: the room for a sign before the name.)

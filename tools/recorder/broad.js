@@ -5,7 +5,7 @@
  *
  * Why: the daily log follows the stocks you chose, a few dozen that move together, too few and too hand-picked to
  * test anything new on. A fixed list nobody picked for how it went, read the same way every week, is the only way
- * a new rule (analysts' targets, an order among DIP BUYs) can ever be tested forward. Any such test is written down
+ * a new rule (analysts' targets, an order among DIPs) can ever be tested forward. Any such test is written down
  * in tools/signal-backtest/quality_rules.py before its outcome exists.
  *
  * A week's reading is the first recorded day of that week (Monday to Sunday). It never fails the day: what went

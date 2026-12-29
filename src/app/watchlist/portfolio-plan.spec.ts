@@ -12,7 +12,7 @@ const TODAY = '2026-11-21';
 
 /**
  * A company whose sales are 20% up on a year ago, `below` % under its highest price of the past year: marked
- * DIP BUY from 15% down, WATCH above that. Its price has not moved for a year, so it counts as calm: in the fixed
+ * DIP from 15% down, WATCH above that. Its price has not moved for a year, so it counts as calm: in the fixed
  * figures 1 in 10 such stocks lost 24% or more.
  */
 function growing(symbol: string, below: number): Stock {
@@ -22,7 +22,7 @@ function growing(symbol: string, below: number): Stock {
   });
 }
 
-/** NVDA and AMD are marked DIP BUY (at 80), AAPL is marked WATCH (at 95). */
+/** NVDA and AMD are marked DIP (at 80), AAPL is marked WATCH (at 95). */
 const STOCKS = new Map<string, Stock>([['NVDA', growing('NVDA', 20)], ['AMD', growing('AMD', 20)], ['AAPL', growing('AAPL', 5)]]);
 
 function context(o: Partial<PlanContext> = {}): PlanContext {
@@ -38,7 +38,7 @@ function portfolio(positions: Position[], o: { cash?: number, limit?: number } =
 
 const kinds = (steps: PlanStep[]) => steps.map(it => it.kind);
 
-// Two reviews saw stocks marked DIP BUY leave "Could add" without a word when a batch of quotes, price history or
+// Two reviews saw stocks marked DIP leave "Could add" without a word when a batch of quotes, price history or
 // earnings figures failed, and "What's new" call them "no longer to buy".
 describe('planFor: the stocks that could not be checked today', () => {
   const YESTERDAY = '2026-11-20';
@@ -48,20 +48,20 @@ describe('planFor: the stocks that could not be checked today', () => {
   const noFigures = (symbol: string) => makeStock({symbol, price: 80, high52: 100, closes: flatCloses(300, 80)});
   const day = (marks: Record<string, 'D' | 'W' | 'P' | '-'>) => ({s: Object.fromEntries(Object.entries(marks).map(([s, v]) => [s, {p: 80, v}]))});
 
-  it('names a stock marked DIP BUY whose price history did not load: it has no size', () => {
+  it('names a stock marked DIP whose price history did not load: it has no size', () => {
     const stocks = new Map(STOCKS).set('BE', noHistory('BE'));
     const plan = planFor(portfolio([]), context({stocks}));
     expect(plan.unchecked).toEqual(['BE']);
     expect(plan.recommendations.map(it => it.symbol)).not.toContain('BE');
   });
 
-  it('names a stock with no mark today that was marked DIP BUY when last checked, and not one that was not', () => {
+  it('names a stock with no mark today that was marked DIP when last checked, and not one that was not', () => {
     const stocks = new Map(STOCKS).set('CEG', noFigures('CEG')).set('KO', noFigures('KO'));
     const log: SnapshotLog = {v: 1, days: {[YESTERDAY]: day({CEG: 'D', KO: 'W'}), [TODAY]: day({NVDA: 'D'})}};
     expect(planFor(portfolio([]), context({stocks, log})).unchecked).toEqual(['CEG']);
   });
 
-  it('names a stock that is not on the page at all though it was read as DIP BUY earlier today, and leaves out one held', () => {
+  it('names a stock that is not on the page at all though it was read as DIP earlier today, and leaves out one held', () => {
     const log: SnapshotLog = {v: 1, days: {[TODAY]: day({GOOGL: 'D', META: 'D', NVDA: 'D'})}};
     const plan = planFor(portfolio([{symbol: 'META', shares: 1, price: 100}]), context({log}));
     expect(plan.unchecked).toEqual(['GOOGL']);
@@ -77,7 +77,7 @@ const step = (steps: PlanStep[], kind: PlanStep['kind']) => steps.find(it => it.
 describe('planFor (the plan for one portfolio, from what the page knows today)', () => {
   // The level the user picked for taking a profit is one of the portfolio's settings: the plan is told it.
   it('hands the plan the level the portfolio is to take a profit at', () => {
-    // Bought at 60 five weeks ago (a Saturday: no real purchase has that day), when the log marked it DIP BUY; it is at
+    // Bought at 60 five weeks ago (a Saturday: no real purchase has that day), when the log marked it DIP; it is at
     // 80 now: up a third.
     const log: SnapshotLog = {...emptyLog(), days: {'2026-10-17': {s: {NVDA: {v: 'D'}}}}} as unknown as SnapshotLog;
     const held = {...portfolio([{symbol: 'NVDA', shares: 10, price: 60, day: '2026-10-17'}], {cash: 5000}), takeProfitPercent: 15};
@@ -86,7 +86,7 @@ describe('planFor (the plan for one portfolio, from what the page knows today)',
     expect(kinds(planFor({...held, takeProfitPercent: undefined}, context({log, figures: FIGURES_WITH_TAKE_PROFIT})).steps)).not.toContain('level');
   });
 
-  it('keeps what the portfolio owns and sizes the other stocks marked DIP BUY for it, as shares of what it is worth', () => {
+  it('keeps what the portfolio owns and sizes the other stocks marked DIP for it, as shares of what it is worth', () => {
     // 10 NVDA at 80 = 800, plus 5,000 in cash: worth 5,800. The limit, 10%, is 580; of a calm stock 2,417 would fit.
     const plan = planFor(portfolio([{symbol: 'NVDA', shares: 10, price: 100}], {cash: 5000}), context());
     expect(plan.view.portfolioValue).toBe(5800);
@@ -205,8 +205,8 @@ describe('planFor (the plan for one portfolio, from what the page knows today)',
   });
 });
 
-describe('planFor: was a holding marked DIP BUY on the day it was bought?', () => {
-  /** AAPL is marked WATCH today, so the plan covers it only if it was a DIP BUY when bought. */
+describe('planFor: was a holding marked DIP on the day it was bought?', () => {
+  /** AAPL is marked WATCH today, so the plan covers it only if it was a DIP when bought. */
   const boughtOn = (day: string, price: number) => portfolio([{symbol: 'AAPL', shares: 10, price, day}], {cash: 1000});
   const logWith = (day: string, mark: 'D' | 'W' | 'P'): SnapshotLog => ({v: 1, days: {[day]: {s: {AAPL: {p: 95, v: mark}}}}});
   const owned = (steps: PlanStep[]) => steps.filter(it => ['hold', 'outside', 'review'].includes(it.kind)).map(it => [it.verb, it.items]);

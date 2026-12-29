@@ -16,7 +16,7 @@ type Holding = { shares: number, paid: number, now?: number, day?: string, index
 function row(symbol: string, o: Holding): PositionRow {
   const position = {symbol, shares: o.shares, price: o.paid, ...(o.day ? {day: o.day} : {})};
   const view = viewOf(position, {price: o.now, portfolioValue: PORTFOLIO, today: TODAY, indexThen: o.indexThen, indexNow: INDEX_NOW});
-  return {symbol, view, verdict: o.cases ? 'DIP BUY' : 'PASS', cases: o.cases, risk: riskOf(view, o.cases, undefined, PORTFOLIO)};
+  return {symbol, view, verdict: o.cases ? 'DIP' : 'PASS', cases: o.cases, risk: riskOf(view, o.cases, undefined, PORTFOLIO)};
 }
 
 /**
@@ -28,7 +28,7 @@ function row(symbol: string, o: Holding): PositionRow {
  *  CCC   3,000      30%         0     -9%     720  1,230    81 days    100     30   30  Sep 1
  *  DDD     800       8%      +600      -       -      -      -          20     10   40    -
  *
- * DDD has no purchase date and is not marked DIP BUY, so four of its cells are dashes.
+ * DDD has no purchase date and is not marked DIP, so four of its cells are dashes.
  */
 const AAA = row('AAA', {shares: 10, paid: 100, now: 70, day: '2026-11-01', indexThen: 5_000, cases: VOLATILE});
 const BBB = row('BBB', {shares: 4, paid: 200, now: 250, day: '2026-05-01', indexThen: 6_250, cases: MIDDLE});

@@ -7,18 +7,18 @@
  * The rules, all on the same money (cash kept counts):
  *   buy-plan   the plan's picks and amounts; what it does not invest stays cash
  *   equal, by-swings, one-bet   the plan's picks split by the other rules, at the amount the plan invests
- *   app-split  every stock marked DIP BUY, each sized so that its own bad case costs the same, all the cash
+ *   app-split  every stock marked DIP, each sized so that its own bad case costs the same, all the cash
  *   market     all the cash in the market fund (SPY, the daily log's `spy`)
  *   ai         for a portfolio the AI reviewed in the past week: the plan with the AI's changes (KEEP, MORE or LESS
  *              by its percent, DROP), applied to that week's plan as the page applies them (review-view.ts)
  *   watch-ai   the plan from the Watchlist AI's picks, as the page shows it since 2026-11-29: only the stocks that AI
  *              says buy some of (in a view of the past week), its order kept within a group; all cash when it says buy
- *              some of none. Recorded only once that AI was asked about any of the stocks marked DIP BUY.
+ *              some of none. Recorded only once that AI was asked about any of the stocks marked DIP.
  *   ai-move    for a portfolio the AI's buy move counted, asked in the past week (`buy-move-answers`, whichever
  *              portfolio was shown): the newest such move's amounts for that portfolio, the rest of its cash kept; all
  *              cash for "buy nothing". Amounts over the week's cash (asked when there was more) are scaled down to it.
  * The "buy-plan" rule never reads the Watchlist's AI: pre-registered #13 judges the plan without it.
- * A day without a stock marked DIP BUY records nothing: every rule but the market would hold cash.
+ * A day without a stock marked DIP records nothing: every rule but the market would hold cash.
  */
 const path = require('node:path');
 const {loadApp} = require('../recorder/app-code');
@@ -45,7 +45,7 @@ function loadEngine() {
   return {buildBuyPlan, planInputFor, signalFor, casesFor, DEFAULT_LIMIT_PERCENT, tiedGroups, caseOf, aiAmountsOf, watchWordsOf, parseViews};
 }
 
-/** The stocks marked DIP BUY today, with their tested cases, as the page finds them. */
+/** The stocks marked DIP today, with their tested cases, as the page finds them. */
 function dipBuysWith(engine) {
   return stocks => stocks.flatMap(stock => {
     const cases = stock.quote?.symbol ? engine.casesFor(engine.signalFor(stock)) : undefined;
@@ -81,7 +81,7 @@ function purchases({engine, stocks, bySymbol, recommendations, held, sizing, cas
   const sum = weights.reduce((a, b) => a + b, 0);
   rules['app-split'] = Object.fromEntries(all.map((r, i) => [r.symbol, Math.floor(weights[i] / sum * input.cashToUse)]));
   rules.market = {[MARKET]: Math.floor(input.cashToUse)};
-  // The plan from the Watchlist AI's picks, once that AI was asked lately about any of the stocks marked DIP BUY.
+  // The plan from the Watchlist AI's picks, once that AI was asked lately about any of the stocks marked DIP.
   const watch = views ? engine.watchWordsOf(views, day, tied, [...marked]) : {};
   if (Object.keys(watch).length) {
     const fromWatch = engine.buildBuyPlan(engine.planInputFor({...sources, watch}));
@@ -150,7 +150,7 @@ function moveAmounts(move, portfolio, cash) {
  * @param o.stocks    the day's stocks, as the recorder loads them (quotes, earnings, a year of prices)
  * @param o.spy       the market fund's price that day
  * @param o.portfolios the saved portfolio book, or none
- * @param o.dipBuys   which stocks are marked DIP BUY (the page's own rule unless a test gives one)
+ * @param o.dipBuys   which stocks are marked DIP (the page's own rule unless a test gives one)
  * @param o.reviews   the kept AI reviews of the Buy plan (`buy-plan-reviews`), or none
  * @param o.views     what the Watchlist's AI said, as kept under `claude-views`, or none
  * @param o.moves     the kept AI buy moves (`buy-move-answers`), or none

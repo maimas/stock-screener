@@ -11,11 +11,11 @@ import {FIGURES} from "./evidence.generated";
  * "a rising market", "a few big winners"), add that statement to the checks in tools/evidence/figures.js, so that
  * an update stops instead of printing something false. And write for someone new to investing: "the market" rather
  * than an index's name, "dropped" rather than "dip", "1 in 10" rather than "the worst tenth". The app's own marks
- * (DIP BUY, WATCH, PASS) are the only terms of art, and "volatile" and "calm" come with what they mean.
+ * (DIP, WATCH, PASS) are the only terms of art, and "volatile" and "calm" come with what they mean.
  */
 export type VolatilityGroupName = 'volatile' | 'middle' | 'calm';
 
-/** The 26-week results of one kind of DIP BUY: the worst tenth lost `bad`% or more, the best tenth gained `good`%. */
+/** The 26-week results of one kind of DIP: the worst tenth lost `bad`% or more, the best tenth gained `good`%. */
 export type TestedCase = { bad: number, typical: number, good: number };
 
 export type Figures = {
@@ -23,16 +23,16 @@ export type Figures = {
   dipPercent: number
   /** backtest_summary.py: the six out-of-sample lists pooled. */
   stocks: number
-  /** First and last purchase day of a tested DIP BUY. */
+  /** First and last purchase day of a tested DIP. */
   firstBuy: string
   lastBuy: string
   dipBuy: { mean: number, median: number, upPercent: number, fellPercent: number }
   everyDip: { mean: number, median: number }
   notGrowing: { mean: number, median: number }
   sp500: { mean: number, beatPercent: number }
-  /** Median lowest point in the 13 weeks after a DIP BUY, as % below the purchase price. */
+  /** Median lowest point in the 13 weeks after a DIP, as % below the purchase price. */
   typicalLowPercent: number
-  /** 95th percentiles among the tested DIP BUYs: how deep below the high and how volatile they got. */
+  /** 95th percentiles among the tested DIPs: how deep below the high and how volatile they got. */
   reach: { depthP95: number, volatilityP95: number }
   /** backtest_regime.py, pre-registered #4 (FAIL): an annual-revenue version of "growing" over a long history. */
   regime: { stocks: number, fromYear: number, toYear: number, growing: number, others: number, worseIn2020to2022: number }
@@ -52,7 +52,7 @@ export type Figures = {
   }
   /**
    * backtest_validation4.py, pre-registered #6, on the sixth list: the three rules the plan added.
-   *  - buyFirst (P1): DIP BUYs that fell `fallPercent`% or more in the `weeks` weeks before did better than the rest
+   *  - buyFirst (P1): DIPs that fell `fallPercent`% or more in the `weeks` weeks before did better than the rest
    *    on average, but inside one week they were ahead in only `aheadPercent`% of `weeksCompared` weeks. NOT used as
    *    a rule: the plan orders one day's candidates, and for that it is not dependable. Quoted as the reason why.
    *  - takeProfit (P2 PASS): selling at +`percent`% lowered the average result;
@@ -67,7 +67,7 @@ export type Figures = {
   }
   /**
    * backtest_validation5.py, pre-registered #7, on the seventh list: does following the plan make a profit?
-   *  - profit (G1 PASS): DIP BUYs made money over 26 weeks;
+   *  - profit (G1 PASS): DIPs made money over 26 weeks;
    *  - market (G2): `beats` is whether they made more than the S&P 500 by that test's criterion (they did not);
    *  - secondHalf (G4 FAIL): weeks 26 to 52 against the S&P 500, the result that sent the plan back to 6 months;
    *  - sellingEarly (G5 PASS): the take-profit and the stop both lowered the average here too.
@@ -211,7 +211,7 @@ function takeProfitTexts(f: Figures): {
       ...nothing,
       blocks: [{
         text: `Selling early for a gain was to be tested on ${e.stocks} more stocks never used before, but too few of them were marked ` +
-          'DIP BUY to say anything. The plan offers no level for taking a profit.',
+          'DIP to say anything. The plan offers no level for taking a profit.',
       }],
     };
   }
@@ -240,7 +240,7 @@ function takeProfitTexts(f: Figures): {
     'taking a profit made a loss rarer and gave less on average than keeping for 6 months: a sale gives up what the winners go on to make.';
   const did = (r: Rule): EvidenceRow => ({label: named(r), cells: [`${r.t.lossPercent}%`, atLeast(r.t), pct(r.t.mean), `${r.t.soldPercent}%`]});
   const whatEachDid: EvidenceTable = {
-    caption: 'Stocks marked DIP BUY: kept for 6 months, or sold early',
+    caption: 'Stocks marked DIP: kept for 6 months, or sold early',
     columns: ['What was done', 'Ended below what was paid', '1 in 10 lost at least', 'On average', 'Sold early'],
     rows: [{label: 'Kept for 6 months', cells: [`${k.lossPercent}%`, atLeast(k), pct(k.mean), '']}, ...offered.map(did)],
     ...(refused.length === 0 ? {} : {apart: {title: NOT_OFFERED, rows: refused.map(did)}}),
@@ -447,7 +447,7 @@ export function textsFor(f: Figures) {
    */
   const planBlocks: readonly EvidenceBlock[] = [
     {
-      text: `The plan: buy stocks that dropped ${f.dipPercent}% or more while the business keeps growing (the app marks them DIP BUY), ` +
+      text: `The plan: buy stocks that dropped ${f.dipPercent}% or more while the business keeps growing (the app marks them DIP), ` +
         `${several} or more rather than one; put no more into each than fits your limit; keep each for 6 months and do not sell early.`,
     },
     {
@@ -472,21 +472,21 @@ export function textsFor(f: Figures) {
   const planParts: readonly string[] = planBlocks.flatMap(block => block.text === undefined ? [] : [block.text]);
 
   return {
-    /** "mid-2023 to May 2026": when the tested DIP BUYs were bought. */
+    /** "mid-2023 to May 2026": when the tested DIPs were bought. */
     window,
     /** "2023–2026" */
     years,
 
-    dipBuyHeadline: (dipText: string): string =>
+    dipBuyHeadline: (dipText: string, who = 'A growing company'): string =>
       // The four figures of the strip on both views, with its names (the newest test: the owner's choice). It quoted
       // all the tested lists pooled ("+13.1% over 994 stocks", "1 in 3 fell a further 20%"), and a reader who
-      // hovered a DIP BUY badge took away that the mark beat the market while the strip beside it said it did not
+      // hovered a DIP badge took away that the mark beat the market while the strip beside it said it did not
       // (a review, 2026-11-27). The pooled account stays behind "How to read this".
       // The market right after the average, said as the details say it ("no more than the market"): a review
       // (2026-11-28) found the comparison last but one, under a mark that reads "buy". No typical one since the owner
       // found it made no sense (2026-11-29), as on the strip.
       // At most 50 words with the mark's name in front: a review of the page's words (2026-11-28) counted 65 to 83.
-      `A growing company, ${dipText}. In the newest test, on ${newest.stocks} stocks not used before, such stocks ` +
+      `${who}, ${dipText}. In the newest test, on ${newest.stocks} stocks not used before, such stocks ` +
       `gained ${pct(newest.profit.mean)} on average in 6 months, ${newest.market.beats ? 'more than' : 'no more than'} the market ` +
       `(${pct(newest.market.sp500)}); 1 in 10 lost ${newest.profit.worstTenth}% or more.`,
 
@@ -500,20 +500,13 @@ export function textsFor(f: Figures) {
       `Over all ${f.stocks} test stocks, such drops gained ${(Math.round((f.dipBuy.mean - f.notGrowing.mean) * 10) / 10).toFixed(1)} points ` +
       'less on average in 6 months than growing ones, a gap that comes from a few big winners.',
 
-    /** What the tests found for DIP BUYs, strongest caveats included. Shown in the row details. */
-    // The newest test first, as the strip and the mark's hover say it; all the tests together after it (a review,
-    // 2026-11-28: the reader who opened "more" met the rosier pooled figure first).
+    /**
+     * What else the tests found for DIPs: what neither the strip's newest test nor the account of all the lists
+     * (`cardNote`) says. Shown once, in "Dip candidates" behind "How to read this" (the owner, 2026-12-28: the same
+     * paragraphs stood under every DIP).
+     */
     dipBuyTestNotes: [
-      `In the newest test (${newest.stocks} stocks never used before) such stocks gained ${pct(newest.profit.mean)} on average over 6 months, ` +
-      `${newest.market.beats ? 'more than' : 'no more than'} the market (${pct(newest.market.sp500)}).`,
-      // Labelled as the other tests, with what differs: review 24 (2026-11-28) read the pooled figures as a second
-      // answer beside the strip's newest test.
-      `Other tests, all the lists together, the older ones as well as the newest: on ${f.stocks} stocks never used to build the rule ` +
-      `(bought from ${window}), stocks that dropped while the business kept growing ` +
-      `gained ${pct(f.dipBuy.mean)} on average over 6 months. Any stock that dropped gained ${pct(f.everyDip.mean)}, and the market ` +
-      `(the S&P 500) ${pct(f.sp500.mean)} over the same weeks.`,
-      `In those, the gain comes from a few big winners: ${f.dipBuy.upPercent}% were up, ${f.sp500.beatPercent}% beat the market, ` +
-      `and ${fellFirst}.`,
+      `Over all those tests ${f.dipBuy.upPercent}% of the stocks marked DIP were up after 6 months, and ${f.sp500.beatPercent}% beat the market.`,
       `Not proven outside ${years}. A simpler version of "growing" (yearly sales only), tested on ${f.regime.stocks} stocks over ` +
       `${f.regime.fromYear}–${f.regime.toYear}, showed no advantage: ${pct(f.regime.growing)} against ` +
       `${pct(f.regime.others)} for the other stocks that dropped, and about ${f.regime.worseIn2020to2022} points worse in 2020–22.`,
@@ -521,7 +514,7 @@ export function textsFor(f: Figures) {
       `${pct(f.fresh.growing)} against ${pct(f.fresh.everyDip)} for any stock that dropped.`,
     ] as readonly string[],
 
-    /** What the tests found about keeping a DIP BUY. */
+    /** What the tests found about keeping a DIP. */
     afterBuyingNotes: [
       `Half of them traded ${f.typicalLowPercent}% or more below the purchase price at some point in the next 13 weeks.`,
       `Selling after a ${f.fresh.stopPercent}% drop (a "stop-loss") lowered the average 6-month result in one test ` +
@@ -533,33 +526,33 @@ export function textsFor(f: Figures) {
       `(${pct(newest.secondHalf.stay)} against ${pct(newest.secondHalf.sp500)}).`,
     ] as readonly string[],
 
-    /** The validated risk groups: how often volatile and calm DIP BUYs fell another 20%+ within 13 weeks. */
+    /** The validated risk groups: how often volatile and calm DIPs fell another 20%+ within 13 weeks. */
     volatilityNote: (tier: 'high' | 'low', volatility: number): string => tier === 'high'
       // What the figure measures, said with it: review 24 (2026-11-28) found "105% volatile" read as "may double".
       // Said shorter, the measure kept with the figure: a review of the page's words (2026-11-28).
       ? `Volatile: ${volatility.toFixed(0)}% a year, how far its price typically moves up or down. In one test, ${fellVolatile} ` +
-        `such DIP BUYs fell a further 20% within 13 weeks, against ${fellCalm} calm ones (under ${calmBelow}%).`
+        `such DIPs fell a further 20% within 13 weeks, against ${fellCalm} calm ones (under ${calmBelow}%).`
       : `Calm: ${volatility.toFixed(0)}% a year, how far its price typically moves up or down. In one test, ${fellCalm} ` +
-        `such DIP BUYs fell a further 20% within 13 weeks, against ${fellVolatile} volatile ones (${volatileFrom}% or more).`,
+        `such DIPs fell a further 20% within 13 weeks, against ${fellVolatile} volatile ones (${volatileFrom}% or more).`,
 
     /** The same finding for a stock in neither group. */
     volatilityGroupsNote:
-      `In one test, ${fellVolatile} of the stocks marked DIP BUY whose price swings ${volatileFrom}% or more a year fell a further 20% ` +
+      `In one test, ${fellVolatile} of the stocks marked DIP whose price swings ${volatileFrom}% or more a year fell a further 20% ` +
       `within 13 weeks, against ${fellCalm} of those under ${calmBelow}%.`,
 
     /** The same finding for the Volatility column's header. */
     volatilityColumnNote:
       // A column's heading says it with a sentence after it: 81 words there (a review of the page's words, 2026-11-28).
-      `How far the price typically moves up or down in a year: the one risk measure that passed a test. Of ${f.fresh.stocks} DIP BUYs, ` +
+      `How far the price typically moves up or down in a year: the one risk measure that passed a test. Of ${f.fresh.stocks} DIPs, ` +
       `${fellVolatile} volatile ones (${volatileFrom}%+) fell a further 20% within 13 weeks; ${fellCalm} calm ones (under ${calmBelow}%).`,
 
     /**
-     * The whole tested range of one kind of DIP BUY, and how far that evidence reaches. Shown next to every
+     * The whole tested range of one kind of DIP, and how far that evidence reaches. Shown next to every
      * amount the calculator works out, so the bad case is never shown alone.
      */
     casesNote: (group: VolatilityGroupName): string => {
       const c = f.cases[group];
-      return `In tests, 1 in 10 ${GROUP_WORDS[group]} like this lost ${c.bad}% or more 6 months after being marked DIP BUY, ` +
+      return `In tests, 1 in 10 ${GROUP_WORDS[group]} like this lost ${c.bad}% or more 6 months after being marked DIP, ` +
         `and 1 in 10 gained ${c.good}% or more (one test, ${f.fresh.stocks} stocks). ` +
         `Those tests cover ${window}, when the market was rising; in a falling market it can be worse.`;
     },
@@ -580,7 +573,7 @@ export function textsFor(f: Figures) {
     // Behind "How to read this", under the label that says these are the other tests (`testedStrip().bridge`): the
     // pooled figures led that paragraph beside the strip's newest test (review 24, 2026-11-28).
     cardNote:
-      `On ${f.stocks} stocks bought from ${window}, stocks marked DIP BUY gained ${pct(f.dipBuy.mean)} on average over 6 months; ` +
+      `On ${f.stocks} stocks bought from ${window}, stocks marked DIP gained ${pct(f.dipBuy.mean)} on average over 6 months; ` +
       `any stock that dropped ${pct(f.everyDip.mean)}, the market ${pct(f.sp500.mean)}. Most of it came from a few big winners, ` +
       `and ${fellFirst}. Not proven outside ${years}.`,
 
@@ -670,10 +663,10 @@ export const takeProfitBrief = TEXTS.takeProfitBrief;
 export const takeProfitFigures = TEXTS.takeProfitFigures;
 
 /** Quotes no tested number: a WATCH is outside what the tests measured. */
-export function watchHeadline(dipText: string, dipPercent: number): string {
+export function watchHeadline(dipText: string, dipPercent: number, who = 'A growing company'): string {
   return dipText
-    ? `A growing company, ${dipText}. That is not a drop of ${dipPercent}% or more, so the tests do not apply yet.`
-    : 'A growing company, but its highest price of the past year is not known, so there is no drop to measure and the tests do not apply yet.';
+    ? `${who}, ${dipText}. That is not a drop of ${dipPercent}% or more, so the tests do not apply yet.`
+    : `${who}, but its highest price of the past year is not known, so there is no drop to measure and the tests do not apply yet.`;
 }
 
 function pct(value: number): string {

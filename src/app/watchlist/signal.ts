@@ -8,7 +8,7 @@ import {losingMoney} from "./loss-risk";
  * texts state how thin that evidence has since turned out to be. Not financial advice.
  *
  * VERDICT:
- *    DIP BUY  ≥ 15% below the 52-week high AND growing
+ *    DIP  ≥ 15% below the 52-week high AND growing
  *    WATCH    growing, but not a 15%+ dip yet
  *    PASS     not growing
  *    (none)   fewer than 8 reported quarters or under a year of prices: outside what the backtests covered
@@ -21,9 +21,9 @@ import {losingMoney} from "./loss-risk";
  *    them into the sentences shown here and in the row details.
  *
  * VALIDATED RISK AND HOLDING NOTES (pre-registered #5, fifth list; shown in the row details, not in the verdict):
- *    volatility: the more volatile DIP BUYs fell another 20%+ within 13 weeks more often   (PASS)
+ *    volatility: the more volatile DIPs fell another 20%+ within 13 weeks more often   (PASS)
  *    a 20% stop-loss lowered the average result                                            (PASS)
- *    Tested and rejected: a deep-dip caution, a 20% dip threshold, and ranking DIP BUYs by earnings-backed vs
+ *    Tested and rejected: a deep-dip caution, a 20% dip threshold, and ranking DIPs by earnings-backed vs
  *    revenue-only growth.
  *
  * VALIDATED HOLDING RULES (pre-registered #6 and #7, sixth and seventh lists; used by "Your plan today", not by
@@ -32,8 +32,8 @@ import {losingMoney} from "./loss-risk";
  *    a 20% stop lowered the average result                                                 (PASS again on the seventh)
  *    Tested and NOT used: keeping for weeks 26 to 52. It beat the S&P 500 on the sixth list (KEEP, narrowly) and
  *    not on the seventh (FAIL), so the plan keeps for 26 weeks and has no rule after that.
- *    Tested and NOT used: DIP BUYs that fell 25%+ in the 13 weeks before, first. It passed as written (a higher
- *    average), but inside one week those were ahead of the other DIP BUYs under half the time, which is what an
+ *    Tested and NOT used: DIPs that fell 25%+ in the 13 weeks before, first. It passed as written (a higher
+ *    average), but inside one week those were ahead of the other DIPs under half the time, which is what an
  *    order among one day's candidates needs. So there is still no order within a verdict.
  *
  * CONTEXT ONLY (not used in the verdict):
@@ -43,7 +43,7 @@ import {losingMoney} from "./loss-risk";
  *    analyst upside / consensus — no history in these sources yet (the snapshot log is building it)
  *    holders in profit, last EPS surprise — no edge in the timing backtests
  */
-export type SignalVerdict = 'DIP BUY' | 'WATCH' | 'PASS';
+export type SignalVerdict = 'DIP' | 'WATCH' | 'PASS';
 
 export type SignalFactor = {
   /** Context points (+ good, − bad). Not used in the verdict. */
@@ -66,22 +66,24 @@ export type SignalResult = {
   /** Annualised volatility of the last year's weekly returns, in %. */
   volatility?: number
   /**
-   * DIP BUYs only: 'high' (VOL_HIGH or more a year) or 'low' (under VOL_LOW), the two groups whose chance of a
+   * DIPs only: 'high' (VOL_HIGH or more a year) or 'low' (under VOL_LOW), the two groups whose chance of a
    * further 20% fall was validated on the fifth list. Unset in between and for other verdicts.
    */
   volatilityTier?: 'high' | 'low'
-  /** DIP BUYs only: set when the stock is deeper or more volatile than 19 in 20 of the tested DIP BUYs. */
+  /** DIPs only: set when the stock is deeper or more volatile than 19 in 20 of the tested DIPs. */
   rareInTests?: string
   /**
-   * DIP BUYs only: true when the latest yearly report filed shows a net loss, false for a profit; unset with no report
+   * DIPs only: true when the latest yearly report filed shows a net loss, false for a profit; unset with no report
    * to go by. A loss makes the tested bad case count worse, and so the size smaller (pre-registered #10, loss-risk.ts).
    */
   losingMoney?: boolean
+  /** It passes as growing on its sales alone while its expected profit falls: it is not called "a growing company". */
+  salesOnly?: boolean
   /** The next earnings report is within two weeks: the price may swing and the growth inputs will change. */
   earningsSoon: boolean
   /** Days until that report (0 = today); set only when it is within two weeks. */
   earningsInDays?: number
-  /** For sorting: DIP BUY highest, then WATCH, then PASS. Deliberately nothing finer: no ranking within a verdict has passed a test. */
+  /** For sorting: DIP highest, then WATCH, then PASS. Deliberately nothing finer: no ranking within a verdict has passed a test. */
   rank: number
 }
 
@@ -108,17 +110,19 @@ export const VOL_LOW = 35;
 /**
  * The group a price's swings put a stock in, by the figure alone: 'high' (volatile, 45% or more a year), 'low'
  * (calm, under 35%), or neither. A fact about the price, said on every row; how often such stocks fell a further
- * 20% was tested on stocks marked DIP BUY.
+ * 20% was tested on stocks marked DIP.
  */
 export function swingTier(volatility?: number | null): 'high' | 'low' | undefined {
   return typeof volatility !== 'number' || !Number.isFinite(volatility) ? undefined
     : volatility >= VOL_HIGH ? 'high' : volatility < VOL_LOW ? 'low' : undefined;
 }
-/** 95th percentiles among the tested DIP BUYs: measured by the backtests, so taken from their figures. */
+/** 95th percentiles among the tested DIPs: measured by the backtests, so taken from their figures. */
 export const TESTED_DEPTH_P95 = EVIDENCE.reach.depthP95;
 export const TESTED_VOL_P95 = EVIDENCE.reach.volatilityP95;
 const HIGH_DEBT_TO_EQUITY = 2;
 const LOW_PROFIT_RATIO = 10;
+/** From this change of the expected profit per share down, a company's profit is called falling. */
+const PROFIT_FALLING_PERCENT = -5;
 const EARNINGS_WARNING_DAYS = 14;
 /**
  * How the context line about analysts' price target begins, and the words the line about a stock's owners holds.
@@ -151,7 +155,7 @@ export function marketFear(vix?: number): MarketFear | undefined {
   };
 }
 
-const VERDICT_RANK: Record<SignalVerdict, number> = {'DIP BUY': 2, 'WATCH': 1, 'PASS': 0};
+const VERDICT_RANK: Record<SignalVerdict, number> = {'DIP': 2, 'WATCH': 1, 'PASS': 0};
 
 const signalCache = new WeakMap<Stock, Signal>();
 
@@ -189,12 +193,13 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
     const age = updated ? `last updated ${updated.toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}; ` : '';
     // In everyday words, as every line of the context is: read by someone deciding about one stock who does not
     // know the trade's words ("upside", "median", "untestable").
-    factors.push({points: upside >= 8 ? 1 : upside <= -5 ? -1 : 0,
+    // No point for or against, here and for the rating below: neither can be tested (the owner, 2026-12-28).
+    factors.push({points: 0,
       reason: `${TARGET_CONTEXT}${median.toFixed(2)} (${signed(upside)}% from here; ${age}cannot be tested: no history of targets)`});
   }
   const rate = estimate?.recommendationRate;
   if (isNum(rate) && rate > 0 && (estimate?.numberOfAnalysts ?? 0) >= MIN_ANALYSTS) {
-    factors.push({points: rate <= 1.8 ? 1 : rate >= 3 ? -1 : 0,
+    factors.push({points: 0,
       reason: `Analysts rate it ${rate.toFixed(2)} on average, where 1 is the strongest "buy" (${estimate!.numberOfAnalysts} analysts; cannot be tested)`});
   }
   const peRange = peFiveYearRange(stock);
@@ -204,6 +209,11 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
     factors.push({points: where === 'above' ? -1 : 0,
       reason: `The price is ${pe.toFixed(1)} times the yearly profit per share (P/E): ${where} its range of the past 5 years, ` +
         `${peRange.low.toFixed(1)}–${peRange.high.toFixed(1)} (made no difference in tests)`});
+  }
+  const onSalesOnly = salesOnly(growth);
+  if (onSalesOnly) {
+    factors.push({points: -1, reason: `Profit falling: expected profit per share ${signed(growth.epsOutlook!)}%; ` +
+      `its sales alone (${signed(growth.revenueGrowth!)}%) make it pass as growing`});
   }
   const eps = stock.equity?.analysis?.keyMetrics?.eps;
   if (isNum(eps) && eps <= 0) {
@@ -244,12 +254,13 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
   const dipText = belowHigh === undefined ? '' : `${belowHigh.toFixed(1)}% below its highest price of the past year`;
   let verdict: SignalVerdict;
   let headline: string;
+  const who = onSalesOnly ? SALES_ONLY : undefined;
   if (growing && dipped) {
-    verdict = 'DIP BUY';
-    headline = dipBuyHeadline(dipText);
+    verdict = 'DIP';
+    headline = dipBuyHeadline(dipText, who);
   } else if (growing) {
     verdict = 'WATCH';
-    headline = watchHeadline(dipText, DIP_PERCENT);
+    headline = watchHeadline(dipText, DIP_PERCENT, who);
   } else {
     verdict = 'PASS';
     headline = passHeadline(GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT);
@@ -258,7 +269,7 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
   const volatility = volatilityFor(stock) ?? undefined;
   let volatilityTier: 'high' | 'low' | undefined;
   let rareInTests: string | undefined;
-  if (verdict === 'DIP BUY') {
+  if (verdict === 'DIP') {
     if (volatility !== undefined) {
       volatilityTier = swingTier(volatility);
     }
@@ -269,15 +280,16 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
       wild ? `more volatile (${TESTED_VOL_P95}%+ a year)` : undefined,
     ].filter(it => !!it).join(' and ');
     if (rare) {
-      rareInTests = `${rare[0].toUpperCase()}${rare.slice(1)} than 19 in 20 tested DIP BUYs: the averages fit it less well.`;
+      rareInTests = `${rare[0].toUpperCase()}${rare.slice(1)} than 19 in 20 tested DIPs: the averages fit it less well.`;
     }
   }
 
-  const losing = verdict === 'DIP BUY' ? losingMoney(stock, now) : undefined;
+  const losing = verdict === 'DIP' ? losingMoney(stock, now) : undefined;
 
   return {
     verdict, growing, growthText, belowHigh, factors, notes, headline, volatility, volatilityTier, rareInTests,
     ...(losing === undefined ? {} : {losingMoney: losing}),
+    ...(onSalesOnly ? {salesOnly: true} : {}),
     earningsSoon, earningsInDays: earningsSoon ? next : undefined,
     rank: VERDICT_RANK[verdict],
   };
@@ -290,13 +302,25 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
  */
 export type GrowthOutlook = { epsOutlook?: number, revenueGrowth?: number, growing: boolean, shrinking: boolean, tested: boolean }
 
+/** What a company that passes on its sales alone while its profit falls is called, where others are "a growing company". */
+export const SALES_ONLY = 'Sales growing, profit falling';
+
+/**
+ * Whether a company passes the tested growth rule on its sales alone while its expected profit per share falls. The
+ * rule stays as it was tested (one of the two is enough); the page says so where the two disagree (the owner,
+ * 2026-12-28, of a miner marked as growing with its expected profit per share down 100.8%).
+ */
+export function salesOnly(growth: GrowthOutlook | undefined): boolean {
+  return !!growth?.tested && growth.growing && growth.epsOutlook !== undefined && growth.epsOutlook <= PROFIT_FALLING_PERCENT;
+}
+
 export function growthOutlook(stock: Stock, now: Date = new Date()): GrowthOutlook | undefined {
   return growthFrom(stock, now, stock.forecast?.EpsForecast);
 }
 
 /**
  * The growth number a stock is marked on, in a word and a whole percentage: "profit +21%" when the profit per
- * share passes its test, "sales +27%" otherwise. For the short list of DIP BUYs, where two numbers a stock would
+ * share passes its test, "sales +27%" otherwise. For the short list of DIPs, where two numbers a stock would
  * be too many; the Growth column shows both.
  */
 export function growthChipText(growth: GrowthOutlook | undefined): string {
@@ -344,8 +368,8 @@ function growthFrom(stock: Stock, now: Date, nextEps: number | undefined): Growt
 }
 
 /**
- * Whether the stock was a DIP BUY on the day it was bought, at the price paid. The plan needs this for a holding,
- * because the tests held a DIP BUY for 26 weeks whatever the verdict became afterwards.
+ * Whether the stock was a DIP on the day it was bought, at the price paid. The plan needs this for a holding,
+ * because the tests held a DIP for 26 weeks whatever the verdict became afterwards.
  *
  * It is judged the way the backtests judged a past day: growth from the quarters reported by then and the
  * earnings forecast for the quarter that was next then; the dip from the price paid against the highest price of

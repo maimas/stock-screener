@@ -69,7 +69,7 @@ describe('factsOf (what a row of "This week\'s buy" says about the stock itself)
 
   it('names the four columns, and says of each what it is', () => {
     expect(FACT_COLUMNS).toEqual({dropped: 'Dropped', growing: 'Growing', target: 'Analyst target', holders: 'Holders in profit'});
-    expect(FACT_HELP.dropped).toBe('How far the price is below its highest of the past year. A stock is marked DIP BUY from 15% down.');
+    expect(FACT_HELP.dropped).toBe('How far the price is below its highest of the past year. A stock is marked DIP from 15% down.');
     expect(FACT_HELP.target).toContain('Context only');
     expect(FACT_HELP.holders).toContain('Context only: it made no difference in tests.');
   });

@@ -652,7 +652,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
 
   /** Which of the app's three marks a row's stock carries, as the class the shared mark is drawn with. */
   markClass(row: PositionRow): string {
-    return row.verdict === 'DIP BUY' ? 'dip' : row.verdict === 'WATCH' ? 'watch' : 'pass';
+    return row.verdict === 'DIP' ? 'dip' : row.verdict === 'WATCH' ? 'watch' : 'pass';
   }
 
   /** The company's name for a row, or nothing when it is not known or is only the symbol again. */
@@ -863,7 +863,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
       return undefined;
     }
     return {
-      label: `${s.togetherCount === 2 ? 'Both' : `All ${s.togetherCount}`} marked DIP BUY at once`,
+      label: `${s.togetherCount === 2 ? 'Both' : `All ${s.togetherCount}`} marked DIP at once`,
       bad: signedMoney(-s.togetherLoss),
       share: s.togetherPercent === undefined ? '' : `${s.togetherPercent.toFixed(1)}% of this portfolio`,
       good: s.togetherGain === undefined ? '' : signedMoney(s.togetherGain),
@@ -961,7 +961,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   /** Under the table, in sight: when the three cases were tested, and that it can be worse. */
   readonly casesLimit = CASES_LIMIT;
 
-  /** A stock of the table has tested cases (it is marked DIP BUY): the line about the cases has something to be about. */
+  /** A stock of the table has tested cases (it is marked DIP): the line about the cases has something to be about. */
   get hasCases(): boolean {
     return this.view.rows.some(row => !!row.risk && !!row.cases);
   }
@@ -1077,7 +1077,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   readonly profitLabel = TAKE_PROFIT_LABEL;
   readonly profitLevels: readonly number[] = takeProfitOffer().map(it => it.level);
   // At most 50 words (a review of the page's words, 2026-11-28: 84). "no level" is the field's first choice, in sight.
-  readonly profitTooltip = 'Your own level for taking a profit on a DIP BUY in its first 6 months: once it is up that much, the plan ' +
+  readonly profitTooltip = 'Your own level for taking a profit on a DIP in its first 6 months: once it is up that much, the plan ' +
     'says so, with a sell order\'s price. Tested: selling there made a loss rarer but gave less on average than keeping; ' +
     'the plan still says KEEP.';
 
@@ -1095,7 +1095,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   get profitText(): string {
     const level = this.profitLevel;
     return level === undefined ? ''
-      : `${takeProfitBrief(level)} It counts for the stocks you bought as a DIP BUY, in their first 6 months: ` +
+      : `${takeProfitBrief(level)} It counts for the stocks you bought as a DIP, in their first 6 months: ` +
         'a stock needs its purchase day for that.';
   }
 
@@ -1159,8 +1159,8 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     if (s.togetherLoss === undefined) {
       return [];
     }
-    const which = s.togetherCount === 1 ? 'your stock marked DIP BUY'
-      : `${s.togetherCount === 2 ? 'both' : `all ${s.togetherCount}`} of your stocks marked DIP BUY at once`;
+    const which = s.togetherCount === 1 ? 'your stock marked DIP'
+      : `${s.togetherCount === 2 ? 'both' : `all ${s.togetherCount}`} of your stocks marked DIP at once`;
     const share = s.togetherPercent === undefined ? '' : `, ${s.togetherPercent.toFixed(1)}% of this portfolio`;
     // With no gain or loss so far (under half a cent, which shows as $0) each case is the whole of it already.
     const soFar = s.gain !== undefined && Math.abs(s.gain) >= 0.005 ? s.gain : undefined;
@@ -1230,10 +1230,10 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
     if (row.view.daysHeld === undefined || !row.view.beyondTested) {
       return '';
     }
-    // The plan keeps a stock that is marked DIP BUY today whenever it was bought (holding it is the same bet as
+    // The plan keeps a stock that is marked DIP today whenever it was bought (holding it is the same bet as
     // buying it today), and counts its 6 months from today. Saying only that it is older than the tests would
     // contradict the word KEEP beside it.
-    return row.verdict === 'DIP BUY' ? 'DIP BUY today: counts from today' : 'longer than the tests followed';
+    return row.verdict === 'DIP' ? 'DIP today: counts from today' : 'longer than the tests followed';
   }
 
   /** What that note means, in a sentence, where the pointer rests on the cell. Nothing for a cell without a note. */
@@ -1242,18 +1242,18 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
       return '';
     }
     const longer = 'Held for longer than the 6 months the tests followed.';
-    return row.verdict === 'DIP BUY'
-      ? `${longer} It is marked DIP BUY today, and holding it is the same bet as buying it today: the plan keeps it and counts its 6 months from today.`
+    return row.verdict === 'DIP'
+      ? `${longer} It is marked DIP today, and holding it is the same bet as buying it today: the plan keeps it and counts its 6 months from today.`
       // In the words of the plan's own line and reason for such a stock (YOUR CALL).
       : `${longer} After that the tests disagree, so the plan has no rule for it.`;
   }
 
   /**
    * Held for longer than the tests followed, with nothing that starts the count again: worth a second look, so
-   * the cell is set in the colour of a warning. A stock marked DIP BUY today is not: the plan covers it as it stands.
+   * the cell is set in the colour of a warning. A stock marked DIP today is not: the plan covers it as it stands.
    */
   pastTheTests(row: PositionRow): boolean {
-    return !!row.view.beyondTested && row.verdict !== 'DIP BUY';
+    return !!row.view.beyondTested && row.verdict !== 'DIP';
   }
 
   /** What the bad case would cost, as one amount. Its share of the portfolio is in the explanation, not in the cell. */
@@ -1653,7 +1653,7 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   }
 }
 
-const NOT_MEASURED = 'Only stocks marked DIP BUY were measured in the tests; this one is not marked now.';
+const NOT_MEASURED = 'Only stocks marked DIP were measured in the tests; this one is not marked now.';
 /** The columns about how a stock was bought, shown only with "All columns". */
 const BOUGHT_COLUMNS = new Set<SortColumn>(['shares', 'paid', 'now', 'bought']);
 /** How many stocks the tests found worth holding together (pre-registered #8). */

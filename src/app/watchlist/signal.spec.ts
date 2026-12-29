@@ -2,7 +2,7 @@ import {swingTier} from "./signal";
 import {computeSignal, growthChipText, growthOutlook, whyNoVerdict} from "./signal";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "./testing/fixtures";
 
-/** Growing by revenue (+20% vs a year ago) and 20% below its high: a DIP BUY when the history is long enough. */
+/** Growing by revenue (+20% vs a year ago) and 20% below its high: a DIP when the history is long enough. */
 function growingDip(quarters: number, bars: number) {
   return makeStock({
     price: 80, high52: 100,
@@ -12,8 +12,8 @@ function growingDip(quarters: number, bars: number) {
 }
 
 describe('Signal verdict: stays inside what the backtests covered', () => {
-  it('says DIP BUY for a growing company 20% below its high with 8 reported quarters and a year of prices', () => {
-    expect(computeSignal(growingDip(8, 250), NOW)?.verdict).toBe('DIP BUY');
+  it('says DIP for a growing company 20% below its high with 8 reported quarters and a year of prices', () => {
+    expect(computeSignal(growingDip(8, 250), NOW)?.verdict).toBe('DIP');
   });
 
   it('gives no verdict with only 7 reported quarters (the backtests required 8)', () => {
@@ -78,6 +78,16 @@ describe('Analyst context', () => {
     });
     const upside = computeSignal(stock, NOW)!.factors.find(it => it.reason.startsWith("Analysts' middle price target"))!;
     expect(upside.reason).toMatch(/last updated .*3/);
+  });
+
+  // The owner, 2026-12-28: analysts' ratings and targets "should not count as points for a stock, since the app says
+  // they cannot be tested".
+  it('gives no point for or against to a target or a rating, however strong or weak', () => {
+    const points = (o: {medianTarget: number, recommendationRate: number}) => computeSignal(makeStock({
+      price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 80), ...o,
+    }), NOW)!.factors.map(it => it.points);
+    expect(points({medianTarget: 150, recommendationRate: 1.1})).toEqual([0, 0]);
+    expect(points({medianTarget: 40, recommendationRate: 4.5})).toEqual([0, 0]);
   });
 
   it('says nothing about the update date when the provider gives none', () => {
@@ -170,26 +180,56 @@ describe('Signal rank (default sort)', () => {
     quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 100 - below),
   });
 
-  it('does not rank a deeper DIP BUY above a shallower one (no ranking has passed a test)', () => {
+  it('does not rank a deeper DIP above a shallower one (no ranking has passed a test)', () => {
     expect(computeSignal(dip(60), NOW)?.rank).toBe(computeSignal(dip(20), NOW)?.rank);
   });
 
-  it('ranks DIP BUY above WATCH above PASS', () => {
+  it('ranks DIP above WATCH above PASS', () => {
     const buy = computeSignal(dip(20), NOW)!;
     const watch = computeSignal(dip(5), NOW)!;
     const pass = computeSignal(makeStock({
       price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 100}), closes: flatCloses(250, 80),
     }), NOW)!;
-    expect([buy.verdict, watch.verdict, pass.verdict]).toEqual(['DIP BUY', 'WATCH', 'PASS']);
+    expect([buy.verdict, watch.verdict, pass.verdict]).toEqual(['DIP', 'WATCH', 'PASS']);
     expect(buy.rank).toBeGreaterThan(watch.rank);
     expect(watch.rank).toBeGreaterThan(pass.rank);
   });
 });
 
-// A review (2026-11-28): the word "volatile" came with the DIP BUY's tested group only.
+// A review (2026-11-28): the word "volatile" came with the DIP's tested group only.
 describe('swingTier', () => {
   it('puts every stock in a group by its figure alone, marked or not', () => {
     expect([undefined, null, NaN, 20, 34.9, 35, 44.9, 45, 120].map(it => swingTier(it)))
       .toEqual([undefined, undefined, undefined, 'low', 'low', undefined, undefined, 'high', 'high']);
+  });
+});
+
+// The owner, 2026-12-28: a miner was called "a growing company" with its expected profit per share down 100.8%. The
+// tested rule passes a company on its sales alone and stays as tested; the page says so where that happens.
+describe('A company whose sales grow while its profit falls', () => {
+  const stockWith = (nextEps: number, below = 20) => makeStock({
+    price: 100 - below, high52: 100, nextEps,
+    quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 144}), closes: flatCloses(250, 100 - below),
+  });
+
+  it('keeps the tested mark, and is not called a growing company', () => {
+    const dip = computeSignal(stockWith(-3), NOW)!;
+    expect([dip.verdict, dip.salesOnly]).toEqual(['DIP', true]);
+    expect(dip.headline).toMatch(/^Sales growing, profit falling, 20\.0% below its highest price of the past year\./);
+    expect(dip.headline).not.toMatch(/growing company/i);
+    const watch = computeSignal(stockWith(-3, 5), NOW)!;
+    expect([watch.verdict, watch.headline.startsWith('Sales growing, profit falling, ')]).toEqual(['WATCH', true]);
+  });
+
+  it('counts the falling profit against it, with both figures', () => {
+    const against = computeSignal(stockWith(-3), NOW)!.factors.filter(it => it.points < 0).map(it => it.reason);
+    expect(against).toEqual(['Profit falling: expected profit per share −100.0%; its sales alone (+44.0%) make it pass as growing']);
+  });
+
+  it('says nothing of the kind for a company whose profit holds or grows', () => {
+    const steady = computeSignal(stockWith(1), NOW)!;
+    expect(steady.salesOnly).toBeUndefined();
+    expect(steady.headline).toMatch(/^A growing company, /);
+    expect(steady.factors).toEqual([]);
   });
 });

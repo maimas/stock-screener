@@ -60,7 +60,7 @@ export type MoveBuy = { symbol: string, amount: number, badPercent?: number, cas
 export type MoveInput = {
   /** The portfolios counted, the one shown first. */
   accounts: MoveAccount[]
-  /** The stocks marked DIP BUY that any of them could buy; `held` is ignored (each portfolio's own is in `held`). */
+  /** The stocks marked DIP that any of them could buy; `held` is ignored (each portfolio's own is in `held`). */
   candidates: PlanCandidate[]
   /** What every portfolio counted holds, a symbol once, in dollars. */
   holdings: PlanHolding[]
@@ -319,7 +319,7 @@ export function checkMove(input: MoveInput, amounts: MoveAmount[]): MoveFlag[] {
     for (const it of own) {
       where.set(it.symbol, [...(where.get(it.symbol) ?? []), a.name]);
       if (!known.has(it.symbol)) {
-        flags.push({account: a.id, symbol: it.symbol, rule: 'unknown', text: `${a.name}: ${it.symbol} is not among the stocks marked DIP BUY.`});
+        flags.push({account: a.id, symbol: it.symbol, rule: 'unknown', text: `${a.name}: ${it.symbol} is not among the stocks marked DIP.`});
         continue;
       }
       const cap = capOf(a, it.symbol, input);

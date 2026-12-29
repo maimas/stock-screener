@@ -6,7 +6,7 @@ import {finalize, forkJoin, Subscription} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {
   ASK_BUSY, ASK_FAILED, ASK_ONE, ASK_ONE_AGAIN, ASK_ONE_TIP, askedLine, RESTART_TIP, ASKING_ONE, compareFailureText, COMPARING, DETAIL_TITLE, localDay, NOT_IN_A_LIST,
-  OrderRow, orderRow, pickIn, View, viewFailureText, ViewSource, ViewsState, wordSaid,
+  OrderRow, orderRow, pickIn, View, ViewEvent, viewFailureText, ViewSource, ViewsState, wordSaid,
 } from "../claude-view";
 import {groupsFor, requestFor} from "../claude-groups";
 import {ClaudeViewService, isRefusal, ViewRefusal} from "../claude-view.service";
@@ -57,6 +57,18 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
         <dl class="fact-rows ai-rows">
           <div class="verdict"><dt>Verdict</dt><dd><span class="word">{{ word }}</span></dd></div>
           <div class="why"><dt>Why</dt><dd>{{ said.why }}<span class="cut" *ngIf="cut(said.why)"> {{ cutNote }}</span></dd></div>
+          <!-- Laws, tariffs, rulings: what could move the stock beyond its results, each with the page that says so
+               (the owner, 2026-12-28: the US chip export law was not in a chip maker's details). -->
+          <div class="ahead" *ngIf="said.ahead">
+            <dt>Coming up</dt>
+            <dd>
+              <ul *ngIf="ahead.length; else noneAhead">
+                <li *ngFor="let event of ahead; trackBy: trackByWhat">{{ event.when }}: {{ event.what }} <a [href]="event.source.url" target="_blank"
+                  rel="noopener noreferrer" [attr.aria-label]="'Source: ' + titleOf(event.source)">{{ siteOf(event.source) }}</a></li>
+              </ul>
+              <ng-template #noneAhead>No law, tariff or ruling found that is still to come.</ng-template>
+            </dd>
+          </div>
           <!-- The order of its group, best first, a place a line: the owner, 2026-11-28, "I need the AI analisys to
                grade 3 best ones from a group in order". -->
           <div class="pick" *ngIf="order as chosen">
@@ -75,6 +87,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
             <span class="source"> {{ siteOf(source) }}</span>
           </li>
         </ul>
+        <p class="none not-looked" *ngIf="!said.ahead">Laws, tariffs and rulings to come were not looked for in this answer. Ask again to look.</p>
         <p class="by">
           <span class="line">{{ by }}</span>&ngsp;
           <button type="button" class="again" *ngIf="canAsk" [disabled]="sending" appTipOnFocus [matTooltip]="tip"
@@ -108,6 +121,7 @@ const REFUSED: Record<ViewRefusal['refused'], string> = {
     .first { font-weight: 600; }
     .pick-why, .after { color: var(--ink-2); }
     .cut { color: var(--ink-3); }
+    .ahead ul { margin: 0; }
     .after { display: block; margin-top: 2px; }
     /* A link as the details set theirs (their rule is scoped to their own component, so it is said again here). */
     a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(21, 101, 192, 0.35); }
@@ -172,6 +186,21 @@ export class ClaudeViewDetailComponent implements OnChanges, OnInit, OnDestroy {
 
   get view(): View | undefined {
     return this.state.views[this.symbol];
+  }
+
+  private coming: { view?: View, day: string, events: ViewEvent[] } = {day: '', events: []};
+
+  /** What the view says is ahead, without what has come and gone since it was given. */
+  get ahead(): ViewEvent[] {
+    const view = this.view, day = this.day;
+    if (this.coming.view !== view || this.coming.day !== day) {
+      this.coming = {view, day, events: (view?.ahead ?? []).filter(it => !it.day || it.day >= day)};
+    }
+    return this.coming.events;
+  }
+
+  trackByWhat(_: number, event: ViewEvent): string {
+    return event.what;
   }
 
   get word(): string {

@@ -29,7 +29,7 @@ export type Changes = {
   joined: string[]
   left: string[]
   /**
-   * The stocks marked DIP BUY that day whose mark could not be worked out today (no mark in today's reading, or among
+   * The stocks marked DIP that day whose mark could not be worked out today (no mark in today's reading, or among
    * the stocks the page could not check): not counted as having left, A to Z.
    */
   unchecked: string[]
@@ -59,7 +59,7 @@ export function changesSince(log: SnapshotLog, today: string, rows: HeldRow[], u
 
   // A stock is compared only when it was on the page on both days: one that was added to a list since, or has
   // left the lists, did not change its mark.
-  // A stock marked DIP BUY that day whose mark today is unknown (its figures did not load) did not leave: a review
+  // A stock marked DIP that day whose mark today is unknown (its figures did not load) did not leave: a review
   // saw a failed batch of quotes reported as "no longer to buy".
   const joined: string[] = [], left: string[] = [];
   const notChecked = new Set(unknown), unchecked = new Set<string>();
@@ -139,7 +139,7 @@ export function whatsNew(log: SnapshotLog, today: string, rows: PositionRow[], u
       : `Since ${since}.${market ? ` ${market}` : ''}${unchecked ? ` ${unchecked}` : ''}`,
     // Two sentences before the last: in "How the plan was tested" a reason shows its first, and "more" opens the rest.
     why: `This compares today with ${shortDate(changes.earlier)}, the last day before today in the daily log this app keeps. ` +
-      'It looks at which stocks were marked DIP BUY then and are now, which of your stocks passed 6 months of being held, and ' +
+      'It looks at which stocks were marked DIP then and are now, which of your stocks passed 6 months of being held, and ' +
       `whether the VIX crossed ${VIX_HIGH}. These are facts about what changed, not a tested signal.` +
       (changes.unchecked.length > 0 ? ' A stock whose figures did not load today could not be checked, and is not counted as no longer to buy: ' +
         'reload the prices with the button at the top.' : ''),

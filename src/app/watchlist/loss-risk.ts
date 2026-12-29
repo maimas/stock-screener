@@ -8,7 +8,7 @@ import type {TestedCases} from "./sizing";
  * Losing money as a risk of its own: pre-registered #10 (tools/signal-backtest/backtest_loss_risk.py), PASS on the
  * eighth list's month-ends of 1994-2019, which no earlier test had looked at. Among stocks that had dropped 15%+ and
  * swung as much as each other, those whose latest filed yearly report showed a net loss had a bad half-year
- * (1 in 10 did worse) several points worse than the profitable ones. So the page counts such a DIP BUY's tested bad
+ * (1 in 10 did worse) several points worse than the profitable ones. So the page counts such a DIP's tested bad
  * case LOSS_RISK_RATIO times its volatility group's (sizing.ts), and a smaller size follows from the sizing rule as
  * it stands. Nothing else changes: not the mark, not the order, not when to sell.
  */
@@ -19,7 +19,7 @@ export const LATE_FILING_DAYS = 400;
 export const STALE_MONTHS = 18;
 
 /**
- * How many times its group's bad case a loss-making DIP BUY's bad case is counted: the loss-makers' bad case against
+ * How many times its group's bad case a loss-making DIP's bad case is counted: the loss-makers' bad case against
  * their whole volatility fifth's, on all eight lists' drops of 1994-2019 together. 1 unless the test passed.
  */
 export const LOSS_RISK_RATIO: number = FIGURES.lossRisk.passed ? FIGURES.lossRisk.ratio : 1;
@@ -54,21 +54,21 @@ export function losingMoney(stock: Stock | undefined, now: Date = new Date()): b
 }
 
 /**
- * The line under "Risk of this stock" for a DIP BUY whose bad case is counted worse because the company is losing
+ * The line under "Risk of this stock" for a DIP whose bad case is counted worse because the company is losing
  * money: a name and a figure. Undefined for any other stock.
  *
  * @param counted what `casesFor` gives for the stock
  * @param cases the tested results by group; the app's own figures unless a test fixes them
  */
-/** The DIP BUYs of the tests a group's figures are of, in the words of "Swings". */
+/** The DIPs of the tests a group's figures are of, in the words of "Swings". */
 const TESTED_SET: Record<TestedCases['group'], string> = {
-  calm: 'calm DIP BUYs',
-  middle: 'DIP BUYs between calm and volatile',
-  volatile: 'volatile DIP BUYs',
+  calm: 'calm DIPs',
+  middle: 'DIPs between calm and volatile',
+  volatile: 'volatile DIPs',
 };
 
 /** What "Bad case" is on the line of a company losing money, at the pointer (a review, 2026-11-28: it read as a forecast). */
-export const LOSING_TIP = 'Bad case: in the tests, 1 in 10 DIP BUYs that swing as this one does lost this much or more ' +
+export const LOSING_TIP = 'Bad case: in the tests, 1 in 10 DIPs that swing as this one does lost this much or more ' +
   `in the 6 months after the mark. A company losing money counts ${LOSS_RISK_RATIO.toFixed(2)} times its group's, as a ` +
   'test made for it found: among stocks that had dropped, those losing money did worse in their bad half-year. A ' +
   'tested figure for stocks like it, not a forecast for this one.';

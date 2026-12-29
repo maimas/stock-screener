@@ -32,7 +32,7 @@ describe('PlanEvidenceComponent ("How the plan was tested", at the bottom of the
     expect(texts[texts.length - 1]).toMatch(/Not advice, and nothing is guaranteed\.$/);
     expect(blocks.filter(block => block.table).map(block => block.table!.caption)).toEqual([
       'Three stocks together against one alone',
-      'Stocks marked DIP BUY: kept for 6 months, or sold early',
+      'Stocks marked DIP: kept for 6 months, or sold early',
       'The stocks that were sold early, had they been kept instead',
     ]);
   });

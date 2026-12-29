@@ -5,7 +5,7 @@ import {LOSS_RISK_RATIO} from "./loss-risk";
 
 /**
  * Position sizing as arithmetic on two things: the loss the user is prepared to take on one position (their own
- * number) and how badly the tested DIP BUYs of that kind did in their worst tenth. It answers "how big a position
+ * number) and how badly the tested DIPs of that kind did in their worst tenth. It answers "how big a position
  * loses my budget in a tested bad case?" and nothing more: it does not say whether or what to buy.
  * The typical result and the best tenth of the same tests are carried along, so the bad case is never shown
  * alone; the size itself is worked out from the bad case only.
@@ -80,7 +80,7 @@ export const NO_GAP_UNDER = 0.5;
 export type VolatilityGroup = 'volatile' | 'middle' | 'calm';
 
 /**
- * What the tested DIP BUYs of one volatility group did in 26 weeks: the worst tenth lost `lossPercent` or more,
+ * What the tested DIPs of one volatility group did in 26 weeks: the worst tenth lost `lossPercent` or more,
  * the typical one returned `typicalPercent`, and the best tenth gained `gainPercent` or more.
  */
 export type TestedCases = {
@@ -94,19 +94,19 @@ export function volatilityGroup(volatility: number): VolatilityGroup {
 }
 
 /**
- * The tested cases for a stock that is a DIP BUY now. Unknown otherwise: only DIP BUYs were measured.
+ * The tested cases for a stock that is a DIP now. Unknown otherwise: only DIPs were measured.
  * When the company is losing money its bad case is counted `lossRatio` times its group's (pre-registered #10,
  * loss-risk.ts); the typical and good cases stay its group's, as that test measured the bad case only.
  *
  * @param cases the tested results by group; the app's own figures unless a test fixes them
- * @param lossRatio how much worse a loss-making DIP BUY's bad case is counted; the tested ratio unless a test fixes it
+ * @param lossRatio how much worse a loss-making DIP's bad case is counted; the tested ratio unless a test fixes it
  */
 export function casesFor(signal: Signal, cases: Figures['cases'] = EVIDENCE.cases, lossRatio: number = LOSS_RISK_RATIO): TestedCases | undefined {
-  return signal?.verdict === 'DIP BUY' ? casesOfSwings(signal, cases, lossRatio) : undefined;
+  return signal?.verdict === 'DIP' ? casesOfSwings(signal, cases, lossRatio) : undefined;
 }
 
 /**
- * The tested cases of a stock's swings whatever its mark is today: for a purchase made while it was a DIP BUY, which
+ * The tested cases of a stock's swings whatever its mark is today: for a purchase made while it was a DIP, which
  * goes on counting against the week's loss budget after the mark has gone. Unknown without its swings.
  */
 export function casesOfSwings(signal: Signal | null | undefined, cases: Figures['cases'] = EVIDENCE.cases, lossRatio: number = LOSS_RISK_RATIO): TestedCases | undefined {

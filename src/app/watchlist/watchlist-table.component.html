@@ -99,7 +99,7 @@
 
 <!-- "Dip candidates": a box across the top of the Watchlist. Its three lines say how many stocks carry each mark,
      where the market stands and what the mark was worth in the tests; under them is the table of the stocks marked
-     DIP BUY, the lists' own table (the owner: "a table on the top where it becomes a table like the other ones"):
+     DIP, the lists' own table (the owner: "a table on the top where it becomes a table like the other ones"):
      the columns and details of a list, one more column that says which list a stock is in, and an order of its own
      (A to Z until a heading is clicked; the lists are ordered together, without it). The table can be put away,
      which leaves the three lines. -->
@@ -227,7 +227,7 @@
 
 
 <ng-template #detailTemplate let-row="row">
-  <app-signal-detail [stock]="row" [noVerdict]="noVerdictFor(row)" [news]="newsFor(row)" [log]="log" [today]="today"
+  <app-signal-detail [stock]="row" [noVerdict]="noVerdictFor(row)" [news]="newsFor(row)" [log]="log" [today]="today" [overlap]="overlaps.get(symbolOf(row))"
                      [back]="backFrom(symbolOf(row))" (goBack)="backToPlan()" (closeDetails)="closeStock(row)">
     <ng-container *ngTemplateOutlet="stakeTemplate; context: {row: row}"></ng-container>
   </app-signal-detail>
@@ -236,7 +236,7 @@
 <!-- The same details under a row of the Portfolio view's table: a stock held there shows what the portfolio shown
      holds of it, with the forms that record a purchase or a sale. "Close these details" closes that row. -->
 <ng-template #ownDetailTemplate let-row="row">
-  <app-signal-detail [stock]="row" [noVerdict]="noVerdictFor(row)" [news]="newsFor(row)" [log]="log" [today]="today"
+  <app-signal-detail [stock]="row" [noVerdict]="noVerdictFor(row)" [news]="newsFor(row)" [log]="log" [today]="today" [overlap]="overlaps.get(symbolOf(row))"
                      (closeDetails)="closeInTable(row)">
     <ng-container *ngTemplateOutlet="stakeTemplate; context: {row: row}"></ng-container>
   </app-signal-detail>
@@ -292,6 +292,10 @@
 
 <ng-template #growthCellTemplate let-templateData="templateData">
   <app-growth-cell [growth]="templateData"></app-growth-cell>
+</ng-template>
+
+<ng-template #factCellTemplate let-templateData="templateData">
+  <app-fact-cell [fact]="templateData"></app-fact-cell>
 </ng-template>
 
 <ng-template #volatilityCellTemplate let-templateData="templateData">

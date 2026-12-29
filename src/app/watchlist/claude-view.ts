@@ -29,6 +29,16 @@ export const VIEW_WORDS: readonly ViewWord[] = ['BUY SOME', 'WAIT', 'AVOID'];
 
 export type ViewSource = { title: string, url: string };
 
+/** Something ahead that could move the stock beyond its results: a law, a tariff, a ruling. Kept only with its page. */
+export type ViewEvent = {
+  what: string,
+  /** When, in the AI's few words ("January", "early 2027"). */
+  when: string,
+  /** The day itself (YYYY-MM-DD) where one is set; else ''. */
+  day: string,
+  source: ViewSource,
+};
+
 export type View = {
   view: ViewWord,
   /** The main reason in a few words, for the row. */
@@ -37,6 +47,10 @@ export type View = {
   why: string,
   /** Pages the search returned and the view rests on; none when it rests on the figures alone. */
   sources: ViewSource[],
+  /** The main thing that could go wrong, as one sentence; not in views kept before 2026-12-29. */
+  risk?: string,
+  /** What is ahead beyond its results; [] when the AI looked and found none, left out when it was not asked to look. */
+  ahead?: ViewEvent[],
   asked: string,
   /** The day the view was given (YYYY-MM-DD), as the daily log names its days. */
   day: string,
@@ -108,7 +122,7 @@ export type ViewsState = {
 
 /** What the page sends about a stock. Each is left out when the stock does not have it. */
 export type ViewFacts = {
-  mark?: 'DIP BUY' | 'WATCH' | 'PASS' | 'none',
+  mark?: 'DIP' | 'WATCH' | 'PASS' | 'none',
   growing?: 'yes' | 'no',
   belowHigh?: number,
   swings?: number,
@@ -360,7 +374,7 @@ export function factsFor(stock: Stock, now: Date = new Date(), dropAbout?: Readi
   put('belowHigh', percentBelow52wHigh(stock));
   const swings = volatilityFor(stock);
   put('swings', swings);
-  if (signal?.verdict === 'DIP BUY' && isNum(swings)) {
+  if (signal?.verdict === 'DIP' && isNum(swings)) {
     facts.swingGroup = signal.volatilityTier ?? 'middle';
     const fell = EVIDENCE.fresh.fellPercent;
     if (signal.volatilityTier) {
@@ -425,7 +439,7 @@ export function factsFor(stock: Stock, now: Date = new Date(), dropAbout?: Readi
     put('typicalCase', cases.typicalPercent);
     put('goodCase', cases.gainPercent);
   }
-  if (signal?.verdict === 'DIP BUY') {
+  if (signal?.verdict === 'DIP') {
     facts.beyondTests = signal.rareInTests ? 'yes' : 'no';
   }
   // the rest of the table:
@@ -440,7 +454,7 @@ export function factsFor(stock: Stock, now: Date = new Date(), dropAbout?: Readi
   // what the daily log knows of it:
   const symbol = stock.quote?.symbol, {log, today, market} = context;
   if (symbol && log && today) {
-    const since = signal?.verdict === 'DIP BUY' ? dipBuySince(log, symbol, today) : undefined;
+    const since = signal?.verdict === 'DIP' ? dipBuySince(log, symbol, today) : undefined;
     // Only when the log knew the stock before that day: the log also records what is held, so a stock's first day
     // in it can be the day it was bought, and "marked since" would then be the age of a holding, untrue of the mark.
     if (since && Object.keys(log.days).some(day => day < since.day && !!log.days[day].s[symbol])) {
@@ -488,7 +502,17 @@ function parseView(value: unknown, day: string): View | undefined {
   const sources: ViewSource[] = (Array.isArray(it.sources) ? it.sources : [])
     .filter((source: any) => !!source && typeof source.title === 'string' && typeof source.url === 'string' && /^https?:\/\//i.test(source.url))
     .map((source: any) => ({title: source.title, url: source.url}));
-  return {view: it.view, short: it.short, why: it.why, sources, asked: typeof it.asked === 'string' ? it.asked : '', day};
+  return {
+    view: it.view, short: it.short, why: it.why, sources, asked: typeof it.asked === 'string' ? it.asked : '', day,
+    ...(typeof it.risk === 'string' && it.risk.trim() ? {risk: it.risk} : {}),
+    ...(Array.isArray(it.ahead) ? {ahead: it.ahead.filter(isEvent).map(({what, when, day: on, source}: ViewEvent) =>
+      ({what, when, day: DAY.test(on) ? on : '', source: {title: source.title, url: source.url}}))} : {}),
+  };
+}
+
+function isEvent(it: any): it is ViewEvent {
+  return !!it && [it.what, it.when, it.source?.title, it.source?.url].every(text => typeof text === 'string' && !!text)
+    && /^https?:\/\//i.test(it.source.url);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);

@@ -23,7 +23,7 @@ export type AngleSources = {
   stockCase?: StockCase
   /** Dollars bought of it in the move: its tested cases are said in dollars of this. */
   amount: number
-  /** Marked DIP BUY now. */
+  /** Marked DIP now. */
   marked: boolean
   /** What its fit with what is owned rests on, as the score says it ("moved little with what you own (0.21)"). */
   fit?: string[]
@@ -62,7 +62,7 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
 
   const tested: Angle[] = [
     ...(s.marked ? [{
-      label: 'Mark', value: 'DIP BUY', tag: 'Tested' as Tag,
+      label: 'Mark', value: 'DIP', tag: 'Tested' as Tag,
       why: 'The tested mark: well below its high of the past year while the business keeps growing. What the tests found ' +
         'for it is in "How the plan was tested" at the foot of the page.',
     }] : []),
@@ -71,7 +71,7 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
     ...fact('good', 'Good case', 'Tested', {value: inDollars('good', facts.good?.value)}),
     ...(s.stockCase?.group ? [{
       label: 'Swing class', value: s.stockCase.group === 'middle' ? 'between' : s.stockCase.group, tag: 'Tested' as Tag,
-      why: `The tests measured stocks marked DIP BUY by how much they swing: calm, between or volatile. ${s.stockCase.swingsTip}`,
+      why: `The tests measured stocks marked DIP by how much they swing: calm, between or volatile. ${s.stockCase.swingsTip}`,
       ...(s.stockCase.beyondTests ? {against: true} : {}),
     }] : []),
     ...(s.checks ?? []).map(check => ({label: 'Tested check', value: check.tag, tag: 'Tested' as Tag, why: check.text})),
@@ -85,7 +85,7 @@ export function anglesOf(s: AngleSources): AngleGroup[] {
     }] : []),
     {
       label: 'Group', value: s.group ? `Group ${s.group.letter}` : 'In no group', tag: 'Estimate',
-      why: s.group?.tip ?? 'It moved closely with no other stock marked DIP BUY over the past year.',
+      why: s.group?.tip ?? 'It moved closely with no other stock marked DIP over the past year.',
     },
     ...(s.riskShare !== undefined ? [{
       label: 'Share of the risk', value: `${Math.round(s.riskShare * 100)}%`, tag: 'Estimate' as Tag,

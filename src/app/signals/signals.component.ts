@@ -216,7 +216,7 @@ export class SignalsComponent implements OnInit {
   }
 
   markClass(mark?: SignalVerdict): string {
-    return mark === 'DIP BUY' ? 'mark-dip' : mark === 'WATCH' ? 'mark-watch' : mark === 'PASS' ? 'mark-pass' : '';
+    return mark === 'DIP' ? 'mark-dip' : mark === 'WATCH' ? 'mark-watch' : mark === 'PASS' ? 'mark-pass' : '';
   }
 
   /** The weight each sleeve has now, rescaled over the sleeves that have data. */

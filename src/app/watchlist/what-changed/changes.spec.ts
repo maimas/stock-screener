@@ -72,11 +72,11 @@ function said(before: Record<string, Snap>, stocks: Stock[], day = '2026-12-24')
 
 describe('whatChanged (the changes at the top of the Watchlist)', () => {
   describe('the marks', () => {
-    it('says which stocks became DIP BUY and which no longer are, with their mark now', () => {
+    it('says which stocks became DIP and which no longer are, with their mark now', () => {
       expect(said({AAA: snap('W'), BBB: snap('P'), CCC: snap('D'), DDD: snap('D'), EEE: snap('D'), FFF: snap('W')}, [
         stockOf('BBB', {mark: 'D'}), stockOf('AAA', {mark: 'D'}), stockOf('DDD', {mark: 'P'}), stockOf('CCC', {mark: 'W'}),
         stockOf('EEE', {mark: 'D'}), stockOf('FFF', {mark: 'P'}),
-      ])).toEqual(['AAA now DIP BUY', 'BBB now DIP BUY', 'CCC was DIP BUY, now WATCH', 'DDD was DIP BUY, now PASS']);
+      ])).toEqual(['AAA now DIP', 'BBB now DIP', 'CCC was DIP, now WATCH', 'DDD was DIP, now PASS']);
     });
 
     it('never makes news of a mark that is missing on either day', () => {
@@ -98,7 +98,7 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
     const others = [stockOf('BBB'), stockOf('CCC')];
     const against = (before: Snap, stock: Stock) => changed(logOf({'2026-12-24': {AAA: before}}), [stock, ...others])!;
 
-    it('is not compared: a DIP BUY of the logged day could not be checked, and is not lost', () => {
+    it('is not compared: a DIP of the logged day could not be checked, and is not lost', () => {
       const lost = against(snap('D'), stockOf('AAA', {mark: 'W', last: '2026-12-23'}));
       expect([lost.stocks, lost.unchecked]).toEqual([[], ['AAA']]);
       const kept = against(snap('D'), stockOf('AAA', {mark: 'D', last: '2026-12-23'}));
@@ -116,7 +116,7 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
       const stock = stockOf('AAA', {mark: 'W'});
       stock.chart = undefined;
       const found = against(snap('D'), stock);
-      expect([found.stocks.map(wordsOf), found.unchecked]).toEqual([['was DIP BUY, now WATCH'], []]);
+      expect([found.stocks.map(wordsOf), found.unchecked]).toEqual([['was DIP, now WATCH'], []]);
     });
   });
 
@@ -211,7 +211,7 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
 
   it('names a stock once, with all that changed', () => {
     expect(said({AAA: snap('W', {t: 100})}, [stockOf('AAA', {mark: 'D', tail: [100, 91], target: 92})]))
-      .toEqual(['AAA now DIP BUY, price −9%, analyst target cut 8%']);
+      .toEqual(['AAA now DIP, price −9%, analyst target cut 8%']);
   });
 
   it('orders by the first change: marks A to Z, then prices and targets with the largest first', () => {
@@ -296,7 +296,7 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
       stock.chart = undefined;
       const found = changed(days, [stock])!;
       expect([found.since, found.session, pricesWords(found)]).toEqual(['2026-12-24', undefined, '']);
-      expect(found.stocks.map(wordsOf)).toEqual(['now DIP BUY']);
+      expect(found.stocks.map(wordsOf)).toEqual(['now DIP']);
     });
   });
 
@@ -306,12 +306,12 @@ describe('whatChanged (the changes at the top of the Watchlist)', () => {
     const tip = (change: Omit<StockChange, 'symbol'>) => tipOf({symbol: 'AAA', ...change});
 
     it('explains each change in a sentence, one after the other', () => {
-      expect(tip({mark: {gained: true, now: 'DIP BUY'}})).toBe('It has dropped far enough while the business keeps growing.');
-      expect(tip({mark: {gained: false, now: 'PASS'}})).toBe('It no longer fits the DIP BUY rule. That is not a signal to sell.');
+      expect(tip({mark: {gained: true, now: 'DIP'}})).toBe('It has dropped far enough while the business keeps growing.');
+      expect(tip({mark: {gained: false, now: 'PASS'}})).toBe('It no longer fits the DIP rule. That is not a signal to sell.');
       expect(tip({price})).toBe('A bigger move than is usual for this stock, from the close on Dec 24 to Dec 28, dividends not counted. ' +
         'The page does not know why.');
       expect(tip({target: {percent: -8}})).toBe('The middle of the analysts\' price targets changed; one analyst can be enough. The marks do not use it.');
-      expect(tip({mark: {gained: true, now: 'DIP BUY'}, price: {...price, jump: 0.5}}))
+      expect(tip({mark: {gained: true, now: 'DIP'}, price: {...price, jump: 0.5}}))
         .toBe(`It has dropped far enough while the business keeps growing. ${JUMP}`);
     });
 

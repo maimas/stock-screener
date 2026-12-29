@@ -7,14 +7,13 @@
   <button type="button" class="back" *ngIf="back" (click)="goBack.emit()">{{ back }}</button>
   <!-- The details show figures with their names. The sentences that say the same in words (why the mark, the risk,
        what a size is, how the holding is doing, what the tests cover) open together, here, and stay open under
-       every stock once asked for. A review counted seven "more" in this one panel: there are three controls now,
-       this one and the two that open something else (the untested context; the rule). -->
+       every stock once asked for. A review counted seven "more" in this one panel: there are two controls now,
+       this one and the one that opens the untested context. -->
   <button type="button" class="words" [attr.aria-expanded]="wordsOpen" (click)="toggleWords()">{{ wordsOpen ? 'Hide the sentences' : 'Read these details in sentences' }}</button>
 </div>
 <!-- Four groups, by what they are about, in the order they are read (and reached with the Tab key). Side by side
      where there is room: what the mark rests on and what is risky about this stock; the reader's stake in it; why
-     its price dropped; the AI's view. Under them, across the width and closed
-     until asked for, the rule: it reads the same under every stock with this mark.
+     its price dropped; the AI's view. What the tests say of every stock with this mark is in "Dip candidates" alone.
      The owner, of these details: "too much text and not much signal". They opened with a sentence, two bullets that
      said the sentence again with its numbers, and three columns of paragraphs. The mark's two facts are rows now
      (what, how much, whether it is enough), and each further line shows its first sentence. -->
@@ -26,9 +25,9 @@
       <h4>{{ title }}</h4>
       <p class="lead" *ngIf="!facts.length">{{ lead }}</p>
       <p class="lead" *ngIf="facts.length" appMoreRest="details.words">{{ lead }}</p>
-      <!-- What the mark rests on, a row a fact: its name, its figure, and a tick where it is enough for DIP BUY. -->
+      <!-- What the mark rests on, a row a fact: its name, its figure, and a tick where it is enough for DIP. -->
       <dl class="fact-rows mark-facts" *ngIf="facts.length">
-        <!-- A fact that is early days (how a DIP BUY did since it was first marked, under four weeks) in the quiet
+        <!-- A fact that is early days (how a DIP did since it was first marked, under four weeks) in the quiet
              ink, not in the bold of the tested figures, with why at the pointer. -->
         <div *ngFor="let fact of facts; trackBy: trackByLabel" [class.met]="fact.ok === true" [class.unmet]="fact.ok === false"
              [class.quiet]="!!fact.quiet" [class.has-tip]="!!fact.tip" [matTooltip]="fact.tip ?? ''" matTooltipClass="multiline-tooltip">
@@ -36,6 +35,14 @@
           <dd><app-fig-text *ngIf="!fact.quiet; else quietValue" [text]="fact.value"></app-fig-text><ng-template #quietValue>{{ fact.value }}</ng-template><span class="needs" *ngIf="fact.needs"> · {{ fact.needs }}</span></dd>
         </div>
       </dl>
+    </section>
+
+    <!-- One or two lines on what speaks against it (the owner, 2026-12-28): from the page's own figures, then what the
+         AI named as the main risk, which can see news and laws and is not tested. -->
+    <section class="case-against" *ngIf="against || aiRisk">
+      <h4>The case against</h4>
+      <p *ngIf="against">{{ against }}</p>
+      <p *ngIf="aiRisk"><span class="note">AI · not tested:</span> {{ aiRisk }}</p>
     </section>
 
     <!-- What is risky about this one stock: how much its price swings, that it is unlike most tested ones, that its
@@ -124,7 +131,7 @@
          their tests stand under it, apart, with their own tag. In this column, under why the price dropped: the
          first column is the tallest already. -->
     <section *ngIf="hasWheel" class="wheel-section">
-      <h4>{{ wheelTitle }}<span class="note"> · {{ wheelNote }}</span></h4>
+      <h4>{{ wheelTitle }}<span class="note"> · {{ wheelCount }} · {{ wheelNote }}</span></h4>
       <app-check-wheel [stock]="stock" [symbol]="symbol"></app-check-wheel>
       <p class="tested-under-wheel" *ngIf="testedChecks?.checks?.length"><span class="tested-label">Tested:</span> <app-tested-checks-cell [checks]="testedChecks"></app-tested-checks-cell></p>
       <p appMoreRest="details.words">{{ wheelHowToRead }}</p>
@@ -137,28 +144,6 @@
        (claude-view-detail/). A column of its own: the owner, 2026-11-26, "AI view needs to be in a new column so
        that it's cleaner UX". -->
   <div class="group ai-view"><app-claude-view-detail [stock]="stock" [today]="today"></app-claude-view-detail></div>
-
-  <div class="group the-rule" *ngIf="tests.length || afterBuying.length">
-    <!-- That it is the same under every such stock, so that who opens several stocks in a row knows this part can be
-         skipped the second time, is at the pointer and the keyboard: it stood in sight under every DIP BUY (a review
-         of the page's words, 2026-11-28). -->
-    <p class="same"><span class="rule-title has-tip" tabindex="0" [matTooltip]="ruleSame" matTooltipClass="multiline-tooltip">What the tests say, and what to do after you buy</span><app-more key="details.rule" what="what the tests say, and what to do after you buy"></app-more></p>
-    <div class="rule-parts">
-      <section *ngIf="tests.length" appMoreRest="details.rule">
-        <h4>What the tests say</h4>
-        <ul>
-          <li *ngFor="let line of tests; trackBy: trackByText">{{ line }}</li>
-        </ul>
-      </section>
-
-      <section *ngIf="afterBuying.length" appMoreRest="details.rule">
-        <h4>After you buy</h4>
-        <ul>
-          <li *ngFor="let line of afterBuying; trackBy: trackByText">{{ line }}</li>
-        </ul>
-      </section>
-    </div>
-  </div>
 </div>
 <!-- The foot of the details: the one link out of the app, and a way to close the details from where the reading ends. -->
 <p class="outside">

@@ -1,6 +1,6 @@
 /**
  * From what the Portfolio view already works out for each portfolio (its worth, limit and holdings, the stocks marked
- * DIP BUY it does not hold) to what the buy move is worked out from. No Angular.
+ * DIP it does not hold) to what the buy move is worked out from. No Angular.
  */
 import type {Stock} from '../../api/microsoft-money.service';
 import type {Held, Recommendation, SizingInput} from '../recommendations';
@@ -26,7 +26,7 @@ export type MovePortfolio = {
   budgetPercent?: number
   /** None while the portfolio is worth nothing. */
   sizing?: SizingInput
-  /** The stocks marked DIP BUY it does not hold. */
+  /** The stocks marked DIP it does not hold. */
   recommendations: Recommendation[]
   /** What it bought this week from "This week's buy", recorded: not offered again, and taken from its loss budget. */
   boughtThisWeek?: { symbol: string, dollars: number }[]
@@ -55,7 +55,7 @@ function countedOf(s: MoveSources): (MovePortfolio & { sizing: SizingInput })[] 
 }
 
 /**
- * Every portfolio counted as if it were one: what they hold together (a symbol once), the stocks marked DIP BUY that
+ * Every portfolio counted as if it were one: what they hold together (a symbol once), the stocks marked DIP that
  * none of them holds. What the Buy plan's own input and "What you really own" are worked out from.
  */
 export function togetherOf(s: MoveSources): PlanSources {
@@ -82,7 +82,7 @@ export function togetherOf(s: MoveSources): PlanSources {
 }
 
 /**
- * Every portfolio counted that is worth something, as an account of the move; the stocks marked DIP BUY once each
+ * Every portfolio counted that is worth something, as an account of the move; the stocks marked DIP once each
  * (what one portfolio holds is offered to the others, and can be added to where it is held); and what all of them hold,
  * funds opened up, as what is owned. The candidates, their context, the tied groups and the correlations are the Buy
  * plan's own (plan-input.ts), worked out on everything counted as if it were one portfolio.
@@ -94,8 +94,8 @@ export function moveInputFor(s: MoveSources): MoveInput {
   // proposed what had just been recorded).
   const boughtNow = new Set(counted.flatMap(p => (p.boughtThisWeek ?? []).map(b => b.symbol)));
   // A stock bought this week takes its tested bad case from the week's loss budget. Its cases are known only while it
-  // is marked DIP BUY: once the mark went (or its quote did not load), the purchase took $0 and the page said "+$0".
-  // It was a DIP BUY when it was bought, so its swings' own case is used then; and the worst of the tested cases
+  // is marked DIP: once the mark went (or its quote did not load), the purchase took $0 and the page said "+$0".
+  // It was a DIP when it was bought, so its swings' own case is used then; and the worst of the tested cases
   // when even its swings are not known, so that a purchase never counts as no risk.
   const worst = Math.max(...Object.values(EVIDENCE.cases).map(tested => tested.bad));
   const worstCases = Object.values(EVIDENCE.cases).find(tested => tested.bad === worst)!;

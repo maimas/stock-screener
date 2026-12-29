@@ -82,7 +82,7 @@ describe('mix-model', () => {
       expect(at(0.4225) / alone).toBeCloseTo(21.7 / 32.5, 2);
     });
 
-    it('lifts the same-week DIP BUYs\' correlation of about 0.2 to that 0.42 for a fall', () => {
+    it('lifts the same-week DIPs\' correlation of about 0.2 to that 0.42 for a fall', () => {
       expect(correlationMatrix([[1, 0.2], [0.2, 1]])[0][1]).toBeCloseTo(0.42, 2);
     });
   });

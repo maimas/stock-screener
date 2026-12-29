@@ -297,6 +297,37 @@ describe("ClaudeViewDetailComponent (the AI's view of a stock, in its details)",
     fixture.detectChanges();
     expect(rows()).toEqual([['Verdict', 'Avoid'], ['Why', 'Its sales shrink and it owes a lot.']]);
   });
+
+  // The owner, 2026-12-28: "Coming events beyond results, such as laws and tariff decisions."
+  describe('what is coming up', () => {
+    const event = {what: 'Congress votes on a law on chip tool exports.', when: 'January', day: '', source: page};
+    const knows = (more: object) => create({known: {views: {ABCD: {'2026-11-18': {...keptView('WAIT') as object, ...more}}}}});
+    const ahead = () => rows().find(it => it[0] === 'Coming up')?.[1];
+
+    it('lists each event with when it is due and the page that says so', () => {
+      knows({ahead: [event]});
+      expect(ahead()).toContain('January: Congress votes on a law on chip tool exports.');
+      expect(el().querySelector<HTMLAnchorElement>('.ahead a')!.href).toBe(page.url);
+    });
+
+    it('leaves out an event whose day has passed since', () => {
+      knows({ahead: [{...event, day: '2026-11-19'}, {...event, what: 'A tariff ruling is due.', day: '2026-11-20'}]});
+      expect(ahead()).toContain('A tariff ruling is due.');
+      expect(ahead()).not.toContain('Congress');
+    });
+
+    it('says that it looked and found none, which an older view did not do', () => {
+      knows({ahead: []});
+      expect(ahead()).toBe('No law, tariff or ruling found that is still to come.');
+      expect(el().querySelector('.not-looked')).toBeNull();
+    });
+
+    it('says of an older view that the AI was not asked for them then', () => {
+      knows({});
+      expect(ahead()).toBeUndefined();
+      expect(say('.not-looked')).toBe('Laws, tariffs and rulings to come were not looked for in this answer. Ask again to look.');
+    });
+  });
 });
 
 // The page's rule ("too much text and not much signal"): a section of the details shows its signal, and its

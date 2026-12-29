@@ -13,22 +13,22 @@ describe('testedStrip (what the mark was worth in the tests, as figures)', () =>
   // case should be sufficient". The average stands with the market, how many beat it, and the worst tenth.
   it('gives the average stock with the mark, then the market, and no typical one', () => {
     expect(strip.figures.slice(0, 2).map(({label, value}) => ({label, value}))).toEqual([
-      {label: 'DIP BUY, on average', value: '+9.3%'},
+      {label: 'DIP, on average', value: '+9.3%'},
       {label: 'The market', value: '+10.2%'},
     ]);
     expect(strip.figures.map(it => it.label).join(' ')).not.toMatch(/typical/i);
   });
 
-  // A review (2026-11-27): the strip never said that DIP BUY did worse than the market in the newest test, and the
+  // A review (2026-11-27): the strip never said that DIP did worse than the market in the newest test, and the
   // reader had to compare three small figures beside 18 green badges. The owner chose, of three ways, a figure of the
-  // same test with its name: "Beat the market: 4 in 10 DIP BUYs".
-  it('says how many DIP BUYs beat the market, after how far they were from it', () => {
-    expect(strip.figures[3]).toEqual(jasmine.objectContaining({label: 'Beat the market', value: '4 in 10 DIP BUYs'}));
+  // same test with its name: "Beat the market: 4 in 10 DIPs".
+  it('says how many DIPs beat the market, after how far they were from it', () => {
+    expect(strip.figures[3]).toEqual(jasmine.objectContaining({label: 'Beat the market', value: '4 in 10 DIPs'}));
   });
 
-  // Two reviews (2026-11-27): to see that the average DIP BUY did worse than the market, the reader had to subtract
+  // Two reviews (2026-11-27): to see that the average DIP did worse than the market, the reader had to subtract
   // "+10.2%" from "+9.3%". The owner said yes (2026-11-28) to one figure with its name, right after the market.
-  it('says how far the average DIP BUY was from the market, in points, after the market', () => {
+  it('says how far the average DIP was from the market, in points, after the market', () => {
     expect(strip.figures[2]).toEqual(jasmine.objectContaining({label: 'Against the market', value: '−0.9 points'}));
   });
 
@@ -57,7 +57,7 @@ describe('testedStrip (what the mark was worth in the tests, as figures)', () =>
   // Found by a review: gains stood in sight and what limits them was a click away.
   it('gives the risk as the last of the figures, and which years the tests cover', () => {
     expect(strip.figures.length).toBe(5);
-    expect(strip.figures[4]).toEqual(jasmine.objectContaining({label: '1 in 10 DIP BUYs lost', value: '31% or more', risk: true}));
+    expect(strip.figures[4]).toEqual(jasmine.objectContaining({label: '1 in 10 DIPs lost', value: '31% or more', risk: true}));
     // Every tested list holds companies that exist today: with 29 failed ones added, an audit (2026-11-27) found DIP
     // BUY about level with the market. Said in sight as a limit, with no figure of its own.
     expect(strip.limits).toBe('Tests cover 2023–2026 only and leave out companies that failed.');

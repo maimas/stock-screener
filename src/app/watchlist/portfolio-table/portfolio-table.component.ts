@@ -34,7 +34,7 @@ import {Trade} from "../position-panel/position-panel.component";
 
 /** What the table says of itself, behind its one "How to read this". */
 export const TABLE_ABOUT = 'One table for the portfolio shown: what it holds, then what this week\'s buy adds to it, then the stocks marked ' +
-  'DIP BUY it leaves out. "The plan" is the tested plan\'s step for a stock you hold (sell some, your call, keep), and for a stock ' +
+  'DIP it leaves out. "The plan" is the tested plan\'s step for a stock you hold (sell some, your call, keep), and for a stock ' +
   'to add the engine\'s split of your cash, which is an estimate: the split itself was not tested. "Portfolio AI" is the AI\'s own ' +
   'suggestion beside it, told what you hold; "Watchlist AI" judged the stock alone. Neither AI is tested, and neither changes the ' +
   'plan: "use it" types the AI\'s amount in, and the engine checks it. Nothing here is bought or sold, and it is not advice. ' +
@@ -65,7 +65,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
   @Input() ownView?: PortfolioView;
   /** The cash of the portfolio shown after the steps, as the head of the view draws it. */
   @Input() cashAfter?: number;
-  /** The daily log: when a stock was marked DIP BUY, for its result since. */
+  /** The daily log: when a stock was marked DIP, for its result since. */
   @Input() log?: SnapshotLog;
   /** The S&P 500 now. */
   @Input() indexNow?: number;
@@ -352,7 +352,7 @@ export class PortfolioTableComponent extends BuyMoveComponent implements OnInit,
    * "Enter its cash" was said to a portfolio that had cash and nothing marked to buy.
    */
   get emptyText(): string {
-    const then = 'a stock marked DIP BUY on the Watchlist shows here, with "Bought…" to record a purchase.';
+    const then = 'a stock marked DIP on the Watchlist shows here, with "Bought…" to record a purchase.';
     const why = this.view?.nothing;
     return why ? `Nothing in this portfolio yet. ${why} Once there is something to buy, ${then}`
       : (this.portfolios[0]?.cash ?? 0) > 0 ? `Nothing in this portfolio yet. Once there is something to buy, ${then}`

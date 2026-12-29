@@ -11,7 +11,7 @@ const FIGURES = {seventh: {stocks: 202, profit: {mean: 9.3, median: 3.6}, market
 // Made-up portfolios, stocks and figures only: this repository is public.
 const stock = (symbol, more = {}) => ({
   symbol, name: `${symbol} Corp`, price: 120, cases: {bad: 41, good: 85}, swings: 61,
-  watch: {word: 'BUY SOME'}, facts: {mark: 'DIP BUY', belowHigh: 38, salesGrowth: 24}, ...more,
+  watch: {word: 'BUY SOME'}, facts: {mark: 'DIP', belowHigh: 38, salesGrowth: 24}, ...more,
 });
 const moveBody = (portfolio = 'p1', cash = 6000) => ({
   portfolio,
@@ -105,7 +105,7 @@ test('the AI\'s move is asked for and kept under the shown portfolio\'s id with 
   await asked(1);
   assert.match(runs[0].question, /- p1: worth \$60,000; cash to use \$6,000/);
   assert.match(runs[0].question, /- p2: .*whole shares only/);
-  assert.match(runs[0].question, /\+9\.3%/, 'what the tests say of every DIP BUY');
+  assert.match(runs[0].question, /\+9\.3%/, 'what the tests say of every DIP');
   assert.equal((await get()).body.state, 'asking');
   runs[0].resolve(moveAnswer);
   const body = await settled();

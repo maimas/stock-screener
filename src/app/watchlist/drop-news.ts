@@ -64,26 +64,64 @@ export function biggestDropSinceHigh(stock: Stock): BiggestDrop | undefined {
   return best && best.changePercent <= -BIG_DROP_PERCENT ? best : undefined;
 }
 
-/** Search text for a company: its name without legal suffixes, e.g. "Microsoft Corp" -> "Microsoft". */
-export function newsQuery(stock: Stock): string | undefined {
+/** A company's name without legal suffixes, e.g. "Microsoft Corp" -> "Microsoft". */
+function companyName(stock: Stock): string {
   const raw = stock.quote?.displayName || stock.quote?.shortName;   // shortName is abbreviated ("CrowdStrike Hldg")
-  const symbol = stock.quote?.symbol;
-  if (!raw && !symbol) {
-    return undefined;
-  }
-  const name = (raw ?? '')
+  return (raw ?? '')
     .replace(/\b(inc|corp|corporation|co|company|ltd|plc|holdings?|group|n\.?v|s\.?a|lp|class [a-c]|ordinary shares?|adr)\b\.?/gi, '')
     .replace(/[,.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return name ? `"${name}" stock` : `${symbol} stock`;
+}
+
+/** Search text for a company: its name, or its symbol where the name is not known. */
+export function newsQuery(stock: Stock): string | undefined {
+  const name = companyName(stock), symbol = stock.quote?.symbol;
+  return name ? `"${name}" stock` : symbol ? `${symbol} stock` : undefined;
+}
+
+/** First words of company names that many companies share, or that say nothing alone ("Applied", "Analog"). */
+const GENERAL_WORDS = new Set(('advanced allied american analog applied atlantic bank best british canadian capital central china ' +
+  'consolidated data digital dollar eastern electronic energy european federal first general global golden great home ' +
+  'industrial integrated international liberty micro national natural northern open pacific power premier public pure ' +
+  'royal simply smart solar southern standard super taiwan texas trade union united universal western world').split(' '));
+/** Companies the news calls by another name than their own. */
+const OTHER_NAMES: Record<string, string[]> = {
+  GOOG: ['Google'], GOOGL: ['Google'], META: ['Facebook'], TSM: ['TSMC'], BABA: ['Alibaba'], BRKB: ['Buffett'], 'BRK.B': ['Buffett'],
+};
+/** A symbol shorter than this is a word or an abbreviation of something else too often to count on its own. */
+const PLAIN_SYMBOL = 3;
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether a headline names the company: by its name, by the first word of that name where it is the company's own
+ * ("Freeport"), by the name the news uses ("Google"), or by its symbol. The search returns articles that only mention
+ * the company somewhere: under "Why it dropped" for MP Materials stood headlines about USA Rare Earth and Marvell
+ * (the owner, 2026-12-28). A headline turned down in error costs a line; one about another company misleads.
+ */
+export function namesCompany(title: string, stock: Stock): boolean {
+  const name = companyName(stock), symbol = stock.quote?.symbol ?? '';
+  const first = name.split(/[\s-]/)[0];
+  const names = [name, ...(first.length > 3 && !GENERAL_WORDS.has(first.toLowerCase()) ? [first] : []), ...(OTHER_NAMES[symbol] ?? [])];
+  // In any capitals ("NVIDIA", "Nvidia"), but written as a name: "miss the target" is not Target.
+  const named = names.filter(it => it.length > 1).some(it =>
+    Array.from(title.matchAll(new RegExp(`(?<![\\w-])${escaped(it)}(?!\\w)`, 'gi'))).some(found => /[A-Z0-9]/.test(found[0][0])));
+  if (named || !symbol) {
+    return named;
+  }
+  const mark = escaped(symbol);
+  return new RegExp(`\\(\\s*(?:[A-Za-z]+\\s*:\\s*)?${mark}\\s*\\)|\\$${mark}(?!\\w)|(?<![\\w-])${mark} (?:[Ss]tock|[Ss]hares)\\b`).test(title)
+    || symbol.length >= PLAIN_SYMBOL && new RegExp(`(?<![\\w-])${mark}(?!\\w)`).test(title);
 }
 
 /**
  * Parses a Google News RSS document into headlines ("Title - Source" titles are split), leaving out stock-tip
  * pieces so the few shown are the ones that explain the fall.
+ *
+ * @param about whether a title is about the company: judged before the limit, so that others do not use up its places
  */
-export function parseHeadlines(xml: string, limit = 3): Headline[] {
+export function parseHeadlines(xml: string, limit = 3, about: (title: string) => boolean = () => true): Headline[] {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
   return Array.from(doc.querySelectorAll('item')).map(item => {
     const full = item.querySelector('title')?.textContent?.trim() ?? '';
@@ -93,7 +131,7 @@ export function parseHeadlines(xml: string, limit = 3): Headline[] {
     const date = pub ? new Date(pub) : undefined;
     const link = item.querySelector('link')?.textContent?.trim() || undefined;
     return {title, source, date: date && !isNaN(date.getTime()) ? date : undefined, link};
-  }).filter(it => !!it.title && !isPromotional(it.title)).slice(0, limit);
+  }).filter(it => !!it.title && !isPromotional(it.title) && about(it.title)).slice(0, limit);
 }
 
 export function isoDay(date: Date): string {

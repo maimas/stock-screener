@@ -9,9 +9,9 @@ The app has two views, with a link to each in the bar at the top.
 | View | Address | Its question | What it holds |
 |---|---|---|---|
 | Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), and "How the plan was tested" |
-| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP BUY as a table) and "Your lists" under it, with each stock's details |
+| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP as a table) and "Your lists" under it, with each stock's details |
 
-The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP BUY on the Watchlist
+The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP on the Watchlist
 shows on the Portfolio view in "This week's buy", as a pick with its amount or among the stocks left out. (Its
 details on the Watchlist used to say that size too, under "Where it fits"; the owner had it taken out: "it should
 not be in the watchlist". A size is on the Portfolio view only.)
@@ -142,7 +142,7 @@ twice and one stock with two amounts. It is now:
    plus watchlist info - the portfolio needs to clearly show positions plus sugestion and new additions if any"):
    - **Its parts**: "Your positions" (a stock a row, then a row that sums them and a row for the cash), "New
      additions" (what this week's buy buys, a part for each portfolio it buys in, each summed up against its loss
-     budget), and "Not this week" (the stocks marked DIP BUY the buy leaves out, each with why; closed until asked
+     budget), and "Not this week" (the stocks marked DIP the buy leaves out, each with why; closed until asked
      for, open when the buy buys nothing).
    - **Its columns**, in four runs named over them. *Your position*: Stock, Group, Value, % of total, Gain $, Gain %,
      The market (since you bought the stock; for a purchase more than a year back, from the last weekly close before
@@ -151,9 +151,9 @@ twice and one stock with two amounts. It is now:
      the row of sums adds each column as its rows say it. A stock not held (one to add, one
      left out, an order that waits) has a dash in the gain columns, the market's and "Against it": they are the
      position's gain against the market since it was bought, and it has no position. (They said its price since
-     the Watchlist marked it DIP BUY; the owner, 2026-11-30: "the gain column shows gains where we actualy have
+     the Watchlist marked it DIP; the owner, 2026-11-30: "the gain column shows gains where we actualy have
      not gains". That sentence is now at the pointer on the dash under "Gain %".) *Risk*: Bad case and Good case, in dollars; only a stock marked
-     DIP BUY has them. *From the Watchlist*: its mark with how far it dropped, the Watchlist AI's word as a tag, how
+     DIP has them. *From the Watchlist*: its mark with how far it dropped, the Watchlist AI's word as a tag, how
      many of its holders are in profit. *What to do*: "The plan" (the tested plan's step for a stock held: SELL SOME
      with what to sell and what to keep, YOUR CALL, KEEP, NO OPINION; for a stock to add, BUY with the dollars in
      use, which can be typed over), "Portfolio AI" (its suggestion beside the plan's: "wait until Dec 20", "sell
@@ -194,20 +194,20 @@ new to investing. Nothing on a line opens or expands.
 | START HERE | Only for a portfolio worth nothing yet: enter your cash, so there is something to work amounts out from |
 | SELL SOME | A holding that could lose more than the limit in a tested bad half-year, with the amount to keep |
 | YOUR CALL | A holding older than 6 months. The line has both results of the two tests that went on for 6 months more (ahead of the market on one list, not clearly on the next), so the plan has no rule |
-| YOUR LEVEL | Only once you pick a level under "Take a profit at": a holding bought as a DIP BUY, in its first 6 months, that is up that much on what you paid. It reports, so it is not among what there is to do; selling is your decision. KEEP stays as it is, and the stock's row says "your level: up 18%" beside it |
+| YOUR LEVEL | Only once you pick a level under "Take a profit at": a holding bought as a DIP, in its first 6 months, that is up that much on what you paid. It reports, so it is not among what there is to do; selling is your decision. KEEP stays as it is, and the stock's row says "your level: up 18%" beside it |
 | HOLD BACK | Only once you set a share under "Keep outside stocks", and while your cash is more than a tenth short of it: what was set, what the cash is, and how much it is short. It names no stock to sell and does not say to sell. While it shows, BUY stays a line but is not among what there is to do |
 | GOOD TIME | Only while the market is fearful (VIX 25 or more). The line is the Watchlist's own of the same fact: "Market fear high (VIX 26.8)", what stocks bought then made against calm months, and that fear can get worse first |
-| BUY | Not shown as a line since 2026-11-29: "This week's buy" is the buy. The step still counts the stocks marked DIP BUY that could be added, and what can be added to one you own is in its row of "What you own" ("add 8.4% ($840)") |
+| BUY | Not shown as a line since 2026-11-29: "This week's buy" is the buy. The step still counts the stocks marked DIP that could be added, and what can be added to one you own is in its row of "What you own" ("add 8.4% ($840)") |
 | HOW MANY | Beside BUY while the plan covers fewer than three of the portfolio's stocks: three or more rather than one |
 | ORDER PRICE | With a level picked under "Take a profit at": the price of a sell order at that level for each such holding that is still under it. It is there every day, so it is not among what there is to do |
-| KEEP | Holdings the plan covers (a DIP BUY today, or bought as one less than 6 months ago): kept for 6 months, not sold early. Not a line: said in each stock's row of the table |
+| KEEP | Holdings the plan covers (a DIP today, or bought as one less than 6 months ago): kept for 6 months, not sold early. Not a line: said in each stock's row of the table |
 | NO OPINION | Holdings the tests do not cover. Also said in the stock's row |
 
-The plan is: buy stocks marked DIP BUY, three or more rather than one; put no more into each than fits the limit
+The plan is: buy stocks marked DIP, three or more rather than one; put no more into each than fits the limit
 (the sizes the page shows are smaller: an equal share of the risk, see "What could be added" below);
 keep each for 6 months and do not sell early. Every step is a rule that passed a pre-registered test on stocks it
 was not found on; where the tests say nothing, the step says so. Two things were tested and are deliberately not
-in the plan: a way of choosing among DIP BUYs (the fastest fallers first was not dependable inside a given week;
+in the plan: a way of choosing among DIPs (the fastest fallers first was not dependable inside a given week;
 the one least tied to what you own earned less) and keeping for a second half-year (it beat the market on one
 list and not on the next).
 
@@ -219,17 +219,17 @@ which.
 Does it make money? Asked directly on 202 stocks never used before (pre-registered #7): yes, +9.3% over 6 months
 on average, and no more than the market, which made +10.2% over the same weeks. Under the plan's lines a strip of
 figures says exactly that, from the numbers the test recorded, with the loss beside the average: "In tests on
-202 new stocks, over 6 months", then "DIP BUY, on average +9.3%", "The market +10.2%", "Against the market −0.9
-points", "Beat the market 4 in 10 DIP BUYs" and "1 in 10 DIP BUYs lost 31% or more". "DIP BUY, the typical one"
+202 new stocks, over 6 months", then "DIP, on average +9.3%", "The market +10.2%", "Against the market −0.9
+points", "Beat the market 4 in 10 DIPs" and "1 in 10 DIPs lost 31% or more". "DIP, the typical one"
 stood beside the average until the owner found it made no sense (2026-11-29: "worst and best case should be
 sufficient"); the page shows a bad and a good case and nothing between them. It is
 the same strip as "Dip candidates" shows on the Watchlist: both views quote the newest test, by the owner's choice
 (2026-11-26) between it and all the tested lists pooled; the pooled figures are behind "How to read this" on the
-Watchlist. "Beat the market" came on 2026-11-27: a review found that the strip never said DIP BUY did worse than
+Watchlist. "Beat the market" came on 2026-11-27: a review found that the strip never said DIP did worse than
 the market in that test, and that the reader had to compare three small figures beside a column of green badges;
 the owner chose, of three ways, a figure of the same test with its name. Two more reviews still found the reader
 subtracting "+10.2%" from "+9.3%", and on 2026-11-28 the owner said yes to "Against the market": the gap in points,
-worked out from the two figures as shown, right after the market. The sentence under a DIP BUY's pointer,
+worked out from the two figures as shown, right after the market. The sentence under a DIP's pointer,
 and the same in "Read these details in sentences", gives the strip's figures with the strip's names.
 
 Amounts show from the first visit. Until you enter "Most I can lose on one stock" at the top of the box, the
@@ -263,7 +263,7 @@ about that:
   box"), from what each stock is worth today and the year of daily prices the page loads: where the money is ("85%
   of your stock money is in Technology: 7 of your 9 stocks."), how many separate bets the stocks moved like, and
   how many times as much as the market they swung ("Over the past year your stocks moved like about 2 separate
-  bets, and about 1.9 times as much as the market."). What a bad half-year for every DIP BUY at once would
+  bets, and about 1.9 times as much as the market."). What a bad half-year for every DIP at once would
   cost is a row at the foot of the table.
   - Only figures that hold up on a year of daily prices are given: shares of the money and sector labels, which
     are exact, and two figures of the stocks taken together. A figure for one pair of stocks, or for the last
@@ -283,10 +283,10 @@ about that:
 
 The first line, WHAT'S NEW, makes a daily look short: it compares today with the last earlier day in the daily log
 (`src/app/watchlist/whats-new.ts`). It states facts, not a tested signal, and it needs the log to have an earlier
-day, which the daily recorder provides. A stock marked DIP BUY that day whose figures did not load today is named in
+day, which the daily recorder provides. A stock marked DIP that day whose figures did not load today is named in
 one sentence of the line ("AMD, ARM, BE and 3 more could not be checked today."), never "no longer to buy" and never a
 chip of its own: a failed batch of quotes is not a change of mark. "This week's buy" names the
-same stocks ("Not checked today: …, marked DIP BUY when last checked"), since they cannot be sized
+same stocks ("Not checked today: …, marked DIP when last checked"), since they cannot be sized
 (`unchecked` in `src/app/watchlist/portfolio-plan.ts`).
 
 What could be added, and at what size, is shown whether the money is there or not: the cash counts toward what the
@@ -297,7 +297,7 @@ once you set a share to keep outside stocks.
 
 The plan says KEEP for 6 months, because on average keeping paid more. Taking a profit was then tested for what
 it does to losses (pre-registered #9, on the last 202 stocks no test had used): on 201 of them, 42% of the stocks
-marked DIP BUY ended the 6 months below what was paid. With a sell order placed in advance at 15% above the
+marked DIP ended the 6 months below what was paid. With a sell order placed in advance at 15% above the
 purchase price it was 25%, and the average fell from +10.5% to +4.9%; sold after a week closed 15% or more up,
 30% and +6.3%. At +25% the difference did not reach the marks written down beforehand when the test was first
 run, and that run decides what is offered. (The figures are those of the test with one faulty weekly price of the
@@ -306,7 +306,7 @@ not offered: a result is not re-read afterwards into an offer.)
 
 So +15% is offered as one more setting, "Take a profit at", beside the cash, the limit and the share kept outside
 stocks. It is "no level" until you pick it, and until then the plan is as it was. With the level picked, two lines
-are added and nothing is taken away, for every holding you bought as a DIP BUY that is inside its 6 months (the
+are added and nothing is taken away, for every holding you bought as a DIP that is inside its 6 months (the
 stocks that test followed; a holding without a purchase day cannot be one of them, which the sentence under the
 fields says):
 
@@ -338,7 +338,7 @@ says (`TAKE_PROFIT_REGISTERED` in `tools/evidence/figures.js`); `tools/signal-ba
 "This week's buy" is the first box of the Portfolio view and the one that picks (the owner, 2026-11-28: "the best
 decision is made on picking for a buy along with risk mitigation factors"; 2026-11-29: the buy move first, weighed
 from every angle, across the portfolios). It covers the portfolio shown and the ones ticked under "Also count what
-you own in": from the stocks marked DIP BUY it picks once for all of them, gives each pick to one portfolio, and sizes
+you own in": from the stocks marked DIP it picks once for all of them, gives each pick to one portfolio, and sizes
 each portfolio's picks within its own cash, its "Most I can lose on one stock" and its loss budget. How it works and
 its limits: [This week's buy](buy-plan.md).
 
@@ -354,10 +354,10 @@ its limits: [This week's buy](buy-plan.md).
     says what the portfolios' own bad cases add to (more: they do not all fall together) and all at their bad case
     at once (Tested). Two blind reviews (2026-11-29) read the figures side by side as three answers to one question;
   - why the cash kept stays cash, a portfolio at a time, in the tooltip of the "Buy … · keep …" line;
-  - where the picks came from ("Picked from the Watchlist AI's "buy some": 4 of 15 DIP BUYs"), and beside it the
-    newest test, tagged Tested ("DIP BUY, on average +9.3% in 6 months · the market +10.2%"): its tooltip says
+  - where the picks came from ("Picked from the Watchlist AI's "buy some": 4 of 15 DIPs"), and beside it the
+    newest test, tagged Tested ("DIP, on average +9.3% in 6 months · the market +10.2%"): its tooltip says
     whether the mark beat the market there and what this buy adds (the sizes, within the loss budget). A blind review
-    (2026-11-29) found the plan's strip saying DIP BUYs trailed the market under "Buy" them, with nothing here on it.
+    (2026-11-29) found the plan's strip saying DIPs trailed the market under "Buy" them, with nothing here on it.
 - Which portfolios the buy counts and spends from is "Also count" in the bar at the top of the view, with the
   portfolio's other settings; its loss budget for the shown portfolio is there too (a counted portfolio's is in
   its own part of the buy).
@@ -402,7 +402,7 @@ stocks left out, the amounts typed and which move is in use; the AI's answers ar
 
 ## "Could add", folded into "This week's buy" (2026-11-29)
 
-Until 2026-11-29 a box "Could add" listed every stock marked DIP BUY that the portfolio shown does not hold, each
+Until 2026-11-29 a box "Could add" listed every stock marked DIP that the portfolio shown does not hold, each
 with a size of its own, tick boxes that split the cash between the ticked stocks, a "Your mix" panel and a
 side-by-side comparison of the ticked. The same stocks stood in "This week's buy" with other amounts (one stock,
 two amounts on one screen). The owner: "I need a clean view of the portfolio - no noise ... and a clean what to
@@ -412,7 +412,7 @@ What became of it:
 
 | It had | Where it is now |
 |---|---|
-| Every stock marked DIP BUY the portfolio does not hold | Rows of "This week's buy": the picks, then "Left out (N)", a table that opens on a click (open by itself when the buy buys nothing). With no cash at all they are all under "Left out"; before any cash is entered they are listed as "Marked DIP BUY (N)" under "Enter your cash to see what to buy." |
+| Every stock marked DIP the portfolio does not hold | Rows of "This week's buy": the picks, then "Left out (N)", a table that opens on a click (open by itself when the buy buys nothing). With no cash at all they are all under "Left out"; before any cash is entered they are listed as "Marked DIP (N)" under "Enter your cash to see what to buy." |
 | "Add" in each row | In every row of the buy, a pick or a stock left out: it opens the form that records a purchase made, under the row. A pick's form starts from its amount; it records into that row's portfolio, a left-out stock into the portfolio shown |
 | Dropped, Growing, Swings, Analyst target, Holders in profit, how it fits what you own | Under "Every angle" of the row (a pick or a stock left out), each tagged with what it rests on. There is no choice of columns on the Portfolio view (the owner: "the key and all columns don't make sense in the portfolio - consolidate the info and remove the buttons") |
 | "Against" | A column of the buy's rows, in red, as before |
@@ -435,7 +435,7 @@ an earlier day in the daily log, or while the first prices are still coming in, 
   next morning. While the lists load again, what was said stays until the last of them has answered. Before the
   market opens (09:30 in New York) the newest session is the one before: the daily recorder writes a day's row after its
   close, so the prices would be compared with themselves.
-- **DIP BUY gained or lost**: "now DIP BUY", or "was DIP BUY, now WATCH". Changes between WATCH and PASS are not said.
+- **DIP gained or lost**: "now DIP", or "was DIP, now WATCH". Changes between WATCH and PASS are not said.
 - **An unusual price move**, between two closes of the stock's chart: 2.5 times the stock's own daily swing or more (3% a
   day where its history is too short), widened by the square root of the sessions between, and never under 4%. Dividends are
   not counted. A day that moved the price by a share split's ratio is worded as that: "price ×0.50, a share split or a
@@ -443,7 +443,7 @@ an earlier day in the daily log, or while the first prices are still coming in, 
 - **The analysts' target cut or raised** by 3% or more, when at least 3 analysts gave one now. It is not compared
   when the logged price shows that the shares were split since.
 - **What is missing is never news.** A figure that is missing on either day is not compared, nor is a stock whose last close
-  is older than the newest session (its row may be from an earlier load). A stock marked DIP BUY that day which could
+  is older than the newest session (its row may be from an earlier load). A stock marked DIP that day which could
   not be checked now is named in a sentence beside the changes, and only when there are any.
 - Marks come first, then prices, then targets, the largest first. Of 8 or more stocks 6 are shown, and "Show all" the rest.
 
@@ -464,7 +464,7 @@ The page is made for a browser window that fills a large monitor, and still work
 | 2500px and wider | "Your plan today" on the left with "How the plan was tested" under it; "Could add" down the right side of both, the two sharing the window evenly | "Dip candidates" across the top, as wide as the window; under it "Your lists", one under the other, each as wide as the window (the owner asked for them stacked, 2026-11-27) |
 | 2300px to 2499px | One column; in "Could add" the table stands on the left and what is said about it on the right | The same as above |
 | 1800px to 2299px | The same one column | One column: "Dip candidates", then the lists one under the other |
-| Narrower | One column; "Could add" as above while its box is at least 1620px wide, and under its table in a narrower one | The same one column; the table of "Dip candidates" leaves out "List" in a box under 1340px and "Past year" under 1100px, as a list does |
+| Narrower | One column; "Could add" as above while its box is at least 1620px wide, and under its table in a narrower one | The same one column; the table of "Dip candidates" leaves out "List" in a box under 1340px and "Group" under 1200px, as a list does |
 
 - **The answer comes first.** In "Your plan today" the portfolio being shown is the filled button, and the line "To do
   today: ..." is the largest line in the box, right under the portfolio's names. In a box of 1200px or more the plan's
@@ -472,7 +472,7 @@ The page is made for a browser window that fills a large monitor, and still work
   them on one line, a fixed gap away however wide the box is, with what they come to under them; in a narrower box
   the fields come first, then the plan. The order in the page itself is always
   portfolio, fields, plan. Each verb in that line wears the colour of its mark in the lines under it (BUY in the
-  green of the DIP BUY mark, what has to be put right first in amber). The line about what changed since the last day
+  green of the DIP mark, what has to be put right first in amber). The line about what changed since the last day
   is quiet on a day nothing changed and firm on a day something did.
 
 - **The bar across the top** holds what is about the whole page: the app's name (the page's one top heading), the two
@@ -503,7 +503,7 @@ The page is made for a browser window that fills a large monitor, and still work
   Keep it · Remove it", the keyboard on "Keep it"): a review's double click removed two holdings, the next row having
   come under the pointer. Once removed, the notice and its Undo stand where the stock was, with the keyboard on Undo.
   What the two cases of the marked stocks add up to if they all come true is a row at the foot of the table
-  ("Both marked DIP BUY at once · bad case 7.4% of this portfolio", then the two sums under their columns), from
+  ("Both marked DIP at once · bad case 7.4% of this portfolio", then the two sums under their columns), from
   two marked stocks on. A stock without a purchase date says "add date" where its weeks would stand. Under the
   table one line says how a purchase or a sale is told to the page ("Bought or sold? Click the stock's symbol
   here to record it; a first purchase is recorded with "Add" in "Could add"."). Under the fields stand figures
@@ -531,8 +531,8 @@ The page is made for a browser window that fills a large monitor, and still work
   is asked again.
 - **A list shows what a mark rests on, a line a stock**: Stock, Group, Mark · dropped, "AI · not tested" (beside
   the mark at the owner's word, its word set small and quiet so that it does not read as a second mark), Tested
-  checks (on DIP BUY rows only, as in "Could add"; it cannot order the rows), Price,
-  Growing, Next results, Swings, Past year. (One fact has one name on the page: "Dropped",
+  checks (on DIP rows only, as in "Could add"; it cannot order the rows), Price,
+  Growing, Next results, Swings, Moves with yours. (One fact has one name on the page: "Dropped",
   "Growing" and "Swings" are the headings of "Dip candidates" and "Could add" too, and the rows of a stock's
   details; a stock without a mark is "NO MARK" in its row, in the legend and in its details, with the reason
   beside it.) A cell says its fact in few words (the owner, 2026-11-26: "reduce some of the verbosity to condense
@@ -543,9 +543,10 @@ The page is made for a browser window that fills a large monitor, and still work
   in "Could add". What a cell leaves out is in the explanation under the pointer.
   Every list has those columns at the same places, so a column can be read down the page. The nine
   shares are measured so that no cell is cut where two lists stand side by side on a 2560px monitor, also once
-  the window's own scroll bar has taken its 15px; in a window of about 1100px the lists show eight of them:
-  "Past year", the one that is context, gives way there and stays under "All columns". "All columns"
-  adds the rest (the analysts' target, the range of the past year, valuation and the other context) and, over each
+  the window's own scroll bar has taken its 15px; in a window under about 1250px the lists show one fewer:
+  "Group" gives way there and stays behind "Groups" and under "All columns". "All columns"
+  adds the rest (the past year's change, what speaks against a stock, $1,000 in a bad quarter, the investor checks,
+  the analysts' target, the range of the past year, valuation and the other context) and, over each
   list, its typical price changes (the middle stock of the list for each period, which one stock with an extreme
   year does not pull). In the key columns colour is for the mark and what it rests on (the mark itself, growth
   that passes, results that are due soon, a price that swings a lot). With "All columns" the owner asked for the
@@ -565,6 +566,30 @@ The page is made for a browser window that fills a large monitor, and still work
   on a side casts a shadow only while columns are out of sight on that side. The two small charts of that view
   (the split of analysts' ratings, where a stock's owners bought) tell their parts apart by how dark they are, in
   the page's grey, not in green, red and orange.
+- **What the owner asked for after comparing six stocks** (2026-12-28, on the page since 2026-12-29).
+  - **The mark is called DIP**; it was DIP BUY, which sounds like advice while the stocks so marked trailed the market
+    in the newest test. The rule behind it is the one that was tested. Records keep a letter for the mark, so older
+    ones still read.
+  - **"Moves with yours"** in every row: with how many of the stocks and funds you hold, over all portfolios, a stock
+    moved closely over the past year ("5 of 6"; closely is a correlation of 0.5 or more; the stock itself is not
+    counted). The names are at the pointer and in the details. It took the place of "Past year" in the key columns.
+  - **"The case against"** in a stock's details: one line from its figures (a loss, profit falling while sales grow, high
+    debt, big swings), then the AI's main risk, tagged "AI · not tested", once it was asked.
+  - **"Coming up"** in the AI's view: up to three dated events other than results (a law, a tariff decision, a ruling),
+    each with a page the AI's search returned. An event without such a page is dropped, and one whose day is over is not shown. A view
+    asked before 2026-12-29 says that it did not look. The app has no other source for these.
+  - **The investor checks as one total** ("35 of 50 pass, 1 could not be checked"), beside the wheel and under "All
+    columns". It is a count, not a grade: no test used it.
+  - **"$1,000 in a bad quarter"**: what $1,000 could become in three months that 1 quarter in 10 ends below, worked out
+    from how much the price swings, with no gain assumed. Tagged as an estimate; the tested bad case, over 6 months, is on the
+    Portfolio.
+  - **A company that passes on its sales alone while its expected profit falls** (5% or more) is said to have "Sales
+    growing, profit falling", not to be growing. It keeps its mark: the tested rule asks for one of the two.
+  - **"Why it dropped" shows only headlines that name the company**, and says so when there are none.
+  - **Analysts' targets and ratings count neither for nor against a stock** on the Watchlist: no test could use them.
+    They stay as context. "This week's buy" still counts them (docs/buy-plan.md), because its rules are being
+    tested as they stand.
+  - **What the tests say of every DIP is said once**, under "How to read this", not in each stock's details.
 - **A stock is found by typing.** "Find a stock", at the top of the Watchlist beside "Key columns / All columns"
   (the owner, 2026-11-28: "this should probably go on the top of the page"; both stood in the line of "Your lists",
   under "Dip candidates", and the choice sets the columns of both tables), takes a symbol or a part of a company's
@@ -592,14 +617,14 @@ The page is made for a browser window that fills a large monitor, and still work
   a box narrower than about 1,760px the strip's figures take the box's whole width under its title, so its six
   figures stay on one line at 1440; under about 1,240px they stand as two rows of three. And the daily log no longer
   puts a reading with no mark over a mark recorded earlier the same day: a batch of forecasts that failed gave its
-  stocks no mark, and over the morning's DIP BUY that made "What's new" say the stock was no longer one. "List"
+  stocks no mark, and over the morning's DIP that made "What's new" say the stock was no longer one. "List"
   now means the reader's own lists only: a set of stocks in a test is "a test" in every sentence about the tests
   ("in one test", "In the newest test", "All the tests together"), as the strip says "the newest test" (the plan's
   "beat the market on one list ... and not clearly on the next" read as one of the reader's own lists).
 - **What a review of the Watchlist alone found** (2026-11-28, 30 of 40). A list whose prices did not load is
   named under the title of "Dip candidates" ("The prices of the list ... did not load, so its stocks are not in
   this table", with "Try again"), and the bar says "Some prices could not be loaded" when the other lists have
-  theirs: the table lost that list's DIP BUYs without a word, and the bar said every price was an old one. Each
+  theirs: the table lost that list's DIPs without a word, and the bar said every price was an old one. Each
   figure of the strip says on hover what it is. A stock's "What the tests say" opens with the newest test, as the
   strip does, and gives all the tests together after it. The live record under the table says "Too early to tell"
   for four weeks, as the AI's record does, instead of quoting two days as a result. A calm market is "Market calm"
@@ -612,15 +637,15 @@ The page is made for a browser window that fills a large monitor, and still work
   their counts beside "In your lists" are no Tab stops any more (they looked like filter chips and lengthened the
   way to the table); "How to read this" gives all four meanings, NO MARK's too.
 - **What a further review of the Watchlist found** (2026-11-28, 28 of 40). In the top table, where every row is a
-  DIP BUY, the mark is tinted (green words on a light green wash) rather than filled: a column of the same solid
+  DIP, the mark is tinted (green words on a light green wash) rather than filled: a column of the same solid
   green mark read as "buy" over the tested figures; the lists keep the filled mark. The strip's two comparisons with the
   market, "Against the market" and "Beat the market", take the colour of their sign (red when the market did
-  better, green when DIP BUY did); the gains stay black. A DIP BUY's hover says the market right after the average
+  better, green when DIP did); the gains stay black. A DIP's hover says the market right after the average
   ("+9.3% on average over 6 months, no more than the market (+10.2%)"). How far the marked stocks are one bet has
   figures with names on the market line ("Moved together: closely", "In Technology: 11 of 18"), shown only when it
   is a risk, with the sentence on hover and still in "How to read this". "Swings" says "volatile" or "calm" by the
-  figure alone on every row (it did on DIP BUY rows only); the stock's details add the word for a stock not marked
-  DIP BUY. While the first prices come in, "Dip candidates" says "Still loading: 2 of 6 lists so far." When no price
+  figure alone on every row (it did on DIP rows only); the stock's details add the word for a stock not marked
+  DIP. While the first prices come in, "Dip candidates" says "Still loading: 2 of 6 lists so far." When no price
   arrived, the line above the lists is gone: the bar and "Dip candidates" say it. In "How to read this" the line
   that leads into the account of the tests no longer ends a column on its own. In a held stock's details the button
   says "Remove this holding" (on the Watchlist, "Remove" read as "remove from this list"). A stock's details are
@@ -630,8 +655,8 @@ The page is made for a browser window that fills a large monitor, and still work
   and a click shows the next ones; at the far end it says "← First columns". It stood in the pinned heading at
   first, and there it covered the heading of a column in view.
 - **What review 17 of the Watchlist found** (2026-11-28, 29 of 40). The marks are one family of tags wherever they
-  stand, in the lists, the top table and the Portfolio view alike: each in its colour on a light wash of it (DIP BUY
-  green, WATCH blue, PASS grey), NO MARK in a dashed line, all of one size. A filled green "DIP BUY" read as the
+  stand, in the lists, the top table and the Portfolio view alike: each in its colour on a light wash of it (DIP
+  green, WATCH blue, PASS grey), NO MARK in a dashed line, all of one size. A filled green "DIP" read as the
   page's "buy" over the tested figures that say it did no better than the market, and the same mark was drawn two
   ways. Beside "Ask AI about these", what the AI said of the table's stocks is counted ("AI · not tested: Buy some 2
   Wait 5"). "Moved together" says "closely last month" when only the last month was close, and the sentence behind
@@ -646,7 +671,7 @@ The page is made for a browser window that fills a large monitor, and still work
   only, and what is recorded there goes into that portfolio. They used to switch the whole app, the Portfolio view
   too, without a word, and a stock held in another portfolio showed none of it. With "All columns", open details
   stay in place while the table scrolls sideways (one scroll took them out of the window). Under "Dip candidates"
-  the line of tested figures comes right after the counts, and the market's line after it, as context. A DIP BUY
+  the line of tested figures comes right after the counts, and the market's line after it, as context. A DIP
   that is losing money says its own bad case in the mark's hover, as its details count it, and "Growing" says
   "loss" where the profit figure cannot be worked out (a dash read as "no data"). The second group's dot is a
   mustard yellow (its amber read as a warning). In a stock's details, "Context, not part of the mark" says under its
@@ -658,7 +683,7 @@ The page is made for a browser window that fills a large monitor, and still work
   the others' did says so over its rows, with the time of the prices it still shows and "Try again"; the bar names
   that list and keeps the time of the others. The row under the pointer or the keyboard has a deeper shade, a line
   above and below and a mark at its left end, to follow it across a wide window. The losing-money line names the
-  stocks its second figure is of ("volatile DIP BUYs: −41%"), where "its group" read as the lettered groups.
+  stocks its second figure is of ("volatile DIPs: −41%"), where "its group" read as the lettered groups.
   Under "Dip candidates", the market's line is figures with names under "The market now" ("S&P 500 6.8% below its
   high", "Market fear calm (VIX 23.8)"), as the tested figures above it are: its sentence was the largest text in a
   head of some twenty items.
@@ -675,7 +700,7 @@ The page is made for a browser window that fills a large monitor, and still work
 - **What review 21 of the Watchlist found** (2026-11-28, 29 of 40). The top table and the lists stand on one grid
   of key columns: each column starts at the same place in every table (they were 80 to 200px apart), the top
   table's "List" stands last from a box of 1,780px and a list's last column takes its share. "Growing" has the room
-  for "losing money", which was cut by up to 74px in both. "Past year" gives way under a box of 1,200px. The AI's
+  for "losing money", which was cut by up to 74px in both. "Past year" gave way under a box of 1,200px (since 2026-12-29 "Group" does). The AI's
   cell is one way in both tables: its place, and its few words of why where the box is wide. In a stock's details
   the risk rows say what they are at the pointer ("Bad case" read as a forecast), and the context's counts ("Facts
   for it") show the lines they count. The lists' order line ends "back to the mark order".
@@ -760,7 +785,7 @@ The page is made for a browser window that fills a large monitor, and still work
   table, and at most one sentence; what explains how to read it is behind one control a box, "How to read this",
   closed until asked for and remembered in this browser. Nothing was deleted: the sentences are behind that
   control or behind a "more", whole. In "Dip candidates" the three marks are one line of marks with their counts
-  ("DIP BUY 7", and "no mark 2" beside them), and what a mark means is said on the mark, where the pointer rests
+  ("DIP 7", and "no mark 2" beside them), and what a mark means is said on the mark, where the pointer rests
   or the Tab key lands; the tested result is a strip of figures under one quiet line, the loss beside the average
   so the average does not stand alone (below, "Gains never stand without their risk").
 - **Signal before sentences on the Portfolio view** (the same remark of the owner, made about this view with
@@ -768,11 +793,11 @@ The page is made for a browser window that fills a large monitor, and still work
   says what to do next. What was a sentence with a number in it is a figure with its name (`dl.facts`): beside the
   headline of "What you own", under the fields, and for the answer to a tick in "Could add" ("The 2 ticked
   could take $9,539 bought together, less than alone ($11,200) · Cash to split $1,500, 16% of the $9,539, the
-  same part for each · Stocks you own 5 today, 7 after · Bad half-year, every DIP BUY at once
+  same part for each · Stocks you own 5 today, 7 after · Bad half-year, every DIP at once
   −$2,916 today, −$3,531 after · Moved together ACME and BOLT (group A)"; the first was "Short of their shares",
   which beside a stock read as shares of stock). Each figure has the sentence it comes
   from where the pointer rests on it. "Could add" says beside its title how many stocks it lists and that the page
-  ranks none of them ("16 stocks marked DIP BUY, not in Brokerage yet · not ranked"), and keeps one instruction
+  ranks none of them ("16 stocks marked DIP, not in Brokerage yet · not ranked"), and keeps one instruction
   ("Tick stocks to split your cash ($1,500) between them."); what the plan's sale would free is a figure with the
   box that counts it. Everything that explains a box is behind one control a box, closed until asked for and
   remembered in this browser: "How to read this box" at the foot of the plan's box, "How to read this table"
@@ -793,7 +818,7 @@ The page is made for a browser window that fills a large monitor, and still work
   inside their block). Opened by the plan's "How it was tested", the box at the foot of the page is brought to
   the top of the window again once it has its new height. The headings "Sector (you own)" and "Moves with yours"
   say what they are where the pointer rests or the Tab key lands, as the other headings do; the few words under
-  the weeks held ("DIP BUY today: counts from today") have their sentence where the pointer rests. The line
+  the weeks held ("DIP today: counts from today") have their sentence where the pointer rests. The line
   YOUR LIMIT names its field and starts with what to do ("Set "Most I can lose on one stock": until then the plan
   assumes $4,000.").
 - **The case against a stock, where the reader chooses** (the owner, 2026-11-26: "I need the risk analysis to be
@@ -817,7 +842,7 @@ The page is made for a browser window that fills a large monitor, and still work
   hid the figures of two more). And the sentence under a mark's pointer named the test its figures were from
   ("Over all 994 test stocks, ..."), beside a strip that quotes the newest one; a later review (2026-11-27) found a
   reader who hovered the badge taking away the opposite of the strip (+13.1% against the market's +10.2%, where the
-  strip says +9.3%), so under a DIP BUY it now gives the strip's own figures and names. The BUY
+  strip says +9.3%), so under a DIP it now gives the strip's own figures and names. The BUY
   line stays as it was: a line with amounts would put an untested split of the cash into the plan's own words.
 - **Three faults a third fresh review found on the Portfolio view** (2026-11-26). The room kept for the answer to
   a tick was an empty band of 80 to 110px above the table of "Could add": the instruction now stands in that
@@ -849,12 +874,12 @@ The page is made for a browser window that fills a large monitor, and still work
   figure in words open together, with one control at the head of the details ("Read these details in
   sentences"), and stay open under every stock once asked for; a row opened near the foot of the window brings
   its details into the window. What the mark rests on is a row a fact: its name, its figure, and a tick where
-  it is enough for DIP BUY ("Dropped  20.0% below its highest price of the past year · DIP BUY needs 15% or
+  it is enough for DIP ("Dropped  20.0% below its highest price of the past year · DIP needs 15% or
   more"), so a WATCH or a PASS shows at a glance which of the two it is short of; a third row says since when the
   stock has the mark. The sentence that says the same in words is behind "more" at the heading, and each line
   about risk shows its first sentence. The rule (what the tests say, and what they found about selling after you
-  buy) reads the same under every stock with that mark: it is one line across the foot of the details, closed
-  until asked for. The context is said in everyday words ("the price is 38 times the yearly profit per share
+  buy) reads the same for every stock with that mark: since 2026-12-29 it stands once, under "How to read this" of
+  "Dip candidates", and not in the details. The context is said in everyday words ("the price is 38 times the yearly profit per share
   (P/E)", "cannot be tested", "made no difference in tests"), and its "+" and "−" markers have no green or red:
   they are not points awarded by a test.
 - **"The business" is in a stock's details, as context.** Under "Why it dropped", in the column that is about
@@ -886,7 +911,7 @@ The page is made for a browser window that fills a large monitor, and still work
 - **Gains never stand without their risk in the same sight.** The tested figures of "Dip candidates" are five, the
   plan's strip: a stock with the mark on average, the market, the gap between them, how many beat the market, and
   how much 1 in 10 lost; a line under them says which years were tested and that failed companies are left out. In a
-  stock's details "Risk of this stock" is two figures under every stock marked DIP BUY (how much its price swings
+  stock's details "Risk of this stock" is two figures under every stock marked DIP (how much its price swings
   in a year, and how many such stocks fell a further 20% within 13 weeks of the mark, with the other group's
   figure beside it); the sentence that says them is behind "more". For a stock that is held, "What you own of it"
   is rows of a name and a figure (holding, worth now, held, share, then the bad and the good
@@ -966,7 +991,7 @@ The page is made for a browser window that fills a large monitor, and still work
   view". "more" is left there inside "How the plan was tested", once that box is opened.) What is shortened is
   explanation: the lead of "Could add", its worked example and the notes about its columns; what the two "case"
   columns are and how alike the holdings move; what a share kept outside stocks and a level for taking a profit
-  come to; each verb of "How the plan was tested" and how the plan did; how stocks marked DIP BUY did (under "Dip
+  come to; each verb of "How the plan was tested" and how the plan did; how stocks marked DIP did (under "Dip
   candidates"); and in a stock's details the test results after the first sentence of "Why ...", the context
   that is not part of the mark, and the part that is the same under every stock. The answer is never shortened:
   the plan's lines, every figure, the reader's own results, the bad and the good case in dollars, what a form
@@ -1052,7 +1077,7 @@ The page is made for a browser window that fills a large monitor, and still work
   "Savings" with its 6 stocks?"), with "Keep it" first and under the keyboard, then "Delete it". It is the one act
   on the page that takes a whole account's holdings, and its Undo is gone at the next change.
 - **The live record says the middle stock.** The line under "Dip candidates" ("Since Nov 21 this page has flagged
-  21 DIP BUYs: the typical one is +2.1% so far, against ...") gives the middle return, not the average: one stock
+  21 DIPs: the typical one is +2.1% so far, against ...") gives the middle return, not the average: one stock
   whose first recorded price was wrong moved the average of twenty by many points. A change that rounds to nothing
   is "0.0%", never "-0.0%".
 - **What a row's numbers mean can be reached with the keyboard.** In "What you own" and in "Could add" the cells
@@ -1104,13 +1129,13 @@ The page is made for a browser window that fills a large monitor, and still work
   under a stock that some portfolio holds; where the portfolio being shown holds none of it, the row says which
   one does ("You hold this in Savings.") and a click on that name shows the holding.
 - **A stock's details say nothing about a stake there is none of.** Under a stock without the mark stood "Where
-  it fits" over "No size: it is not marked DIP BUY.", and under a stock that is not held "What you own of it" over
+  it fits" over "No size: it is not marked DIP.", and under a stock that is not held "What you own of it" over
   "Not in this portfolio." and a button "Enter what you hold", which opened a form for a first entry. The owner,
   with a picture of the three: "remove that - I don't need it there"; asked how much of it, they chose "only when
   it is empty". So "What you own of it" is under a stock that is held only, and the first-entry form is gone with
-  its button. ("Where it fits" stayed under a stock marked DIP BUY for a few hours more; then the owner had it
+  its button. ("Where it fits" stayed under a stock marked DIP for a few hours more; then the owner had it
   taken out of the app: "remove the where it fits from the app - it should not be in the watchlist".) A first purchase is recorded with "Add" in
-  "Could add", which lists the stocks marked DIP BUY. What is given up, and was said with the choice: a holding of
+  "Could add", which lists the stocks marked DIP. What is given up, and was said with the choice: a holding of
   a stock without the mark that was never recorded can no longer be typed in on the page ("Import" at the foot of
   the plan box replaces every portfolio at once).
 - **Small things.** "Delete list" in a list's editor asks in place, the
@@ -1121,7 +1146,7 @@ The page is made for a browser window that fills a large monitor, and still work
   on the top where it becomes a table like the other ones but more polished in terms of prose"). The box
   (`src/app/watchlist/dip-candidates/`) is the table's frame, three short lines: the title with the marks' counts
   (the stocks marked today are in "What changed", above the box); the market; the tested figures. Under them the page hands
-  in the lists' own table with the stocks marked DIP BUY, A to Z: the lists' columns (key or all, by the one
+  in the lists' own table with the stocks marked DIP, A to Z: the lists' columns (key or all, by the one
   choice above the lists), the AI's column with "Ask AI about these" on the title's line, a stock's details opened
   where its row stands, and one more column, "List", that says which of the reader's lists the stock is in (both,
   for a stock in two). The table has an order of its own: a click on one of its headings orders it alone, and the

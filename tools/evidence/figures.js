@@ -42,7 +42,7 @@ const ABOUT_THE_SAME_POINTS = 2;
 const RISING_MARKET_PERCENT = 5;
 /** "The fast fallers beat the others bought in the same week N% of the time" needs this many weeks with both kinds. */
 const MIN_WEEKS_COMPARED = 12;
-/** From this share of weeks ahead, "no dependable way to order DIP BUYs" would no longer be a fair summary. */
+/** From this share of weeks ahead, "no dependable way to order DIPs" would no longer be a fair summary. */
 const DEPENDABLE_FROM = 0.6;
 /** "The average comes from a few big winners": the typical result is under this share of the average. */
 const FEW_WINNERS_SHARE = 0.6;
@@ -204,7 +204,7 @@ function toFigures(recorded) {
 /**
  * Pre-registered #10, on the eighth list's month-ends 1994-2019: among stocks as volatile as each other, the bad
  * half-year of those with a net loss in their latest filed yearly report was `worsePoints` points worse. Only after a
- * PASS does the page multiply a loss-making DIP BUY's tested bad case by `ratio` (worked out on all eight lists'
+ * PASS does the page multiply a loss-making DIP's tested bad case by `ratio` (worked out on all eight lists'
  * drops together); otherwise the ratio is 1 and nothing changes.
  */
 function lossRiskFigures(l) {
@@ -238,18 +238,18 @@ function check(recorded, previous) {
   };
 
   claim(now.dipBuy.mean > now.everyDip.mean,
-    `The app says DIP BUYs returned more on average than every dip. Now: ${signed(now.dipBuy.mean)} against ${signed(now.everyDip.mean)}.`);
+    `The app says DIPs returned more on average than every dip. Now: ${signed(now.dipBuy.mean)} against ${signed(now.everyDip.mean)}.`);
   claim(now.dipBuy.mean > now.notGrowing.mean,
-    `The app says dips in companies that are not growing returned less than DIP BUYs. Now: ${signed(now.notGrowing.mean)} against ${signed(now.dipBuy.mean)}.`);
+    `The app says dips in companies that are not growing returned less than DIPs. Now: ${signed(now.notGrowing.mean)} against ${signed(now.dipBuy.mean)}.`);
   claim(now.dipBuy.median > 0,
-    `The app says the typical DIP BUY gained. Now its median result is ${signed(now.dipBuy.median)}.`);
+    `The app says the typical DIP gained. Now its median result is ${signed(now.dipBuy.median)}.`);
   claim(Math.abs(s.dipBuy.median - s.notGrowing.median) <= ABOUT_THE_SAME_POINTS,
     `The app says the typical results of growing and other dips were about the same. Now: ${signed(now.dipBuy.median)} against ${signed(now.notGrowing.median)}.`);
   claim(s.sp500.mean >= RISING_MARKET_PERCENT,
     `The app calls the tested period a rising market. Now the S&P 500 averaged ${signed(now.sp500.mean)} over the same weeks.`);
   claim(f.verdicts.H2 === 'PASS',
     `The app shows a volatility risk note (pre-registered H2). On the fresh list H2 is now ${f.verdicts.H2}: ` +
-    `${now.fresh.fellPercent.volatile}% of volatile DIP BUYs fell another 20%+ against ${now.fresh.fellPercent.calm}% of calm ones.`);
+    `${now.fresh.fellPercent.volatile}% of volatile DIPs fell another 20%+ against ${now.fresh.fellPercent.calm}% of calm ones.`);
   claim(f.verdicts.H3 === 'PASS',
     `The app says a 20% stop-loss lowered the average result (pre-registered H3). H3 is now ${f.verdicts.H3}: ` +
     `${signed(now.fresh.withStop)} with the stop against ${signed(now.fresh.holding)} holding.`);
@@ -287,7 +287,7 @@ function check(recorded, previous) {
     `The app says that on the sixth list the stocks kept for a second 6 months beat the market. Now: ` +
     `${signed(now.sixth.afterHolding.stay)} against ${signed(now.sixth.afterHolding.sp500)}.`);
   claim(s.dipBuy.median < s.dipBuy.mean * FEW_WINNERS_SHARE,
-    `The app says the pooled average comes from a few big winners, but the typical DIP BUY gained ${signed(now.dipBuy.median)} ` +
+    `The app says the pooled average comes from a few big winners, but the typical DIP gained ${signed(now.dipBuy.median)} ` +
     `against ${signed(now.dipBuy.mean)} on average.`);
   // The ordering "fastest fallers first" (P1) is NOT a rule of the plan: inside one week it was not ahead often
   // enough. The app only quotes how often it was, as the reason for giving no order. So P1's own verdict does not
@@ -296,7 +296,7 @@ function check(recorded, previous) {
     `The app says how often the fast fallers beat the others bought in the same week, but only ` +
     `${x.buyFirst.weeksCompared} weeks had both kinds: too few to say.`);
   claim(x.buyFirst.aheadWeeks < DEPENDABLE_FROM,
-    `The app says there is no dependable way to order DIP BUYs: the fast fallers beat the others bought in the same week ` +
+    `The app says there is no dependable way to order DIPs: the fast fallers beat the others bought in the same week ` +
     `under half the time. Now they did in ${now.sixth.buyFirst.aheadPercent}% of weeks, which may deserve a test of its own ` +
     `(pre-registered as a within-week comparison, on a list never used).`);
   claim(p.months >= MIN_PLAN_MONTHS,
@@ -366,7 +366,7 @@ function check(recorded, previous) {
       `Only ${count.toLocaleString('en-US')} ${label} came back, against ${before.toLocaleString('en-US')} last time: ` +
       `that looks like a failed download, not a market change.`);
     fewer('stocks on the pooled test lists', s.stocks, previous.summary.stocks, MIN_SHARE_OF_STOCKS);
-    fewer('DIP BUYs', s.dipBuy.n, previous.summary.dipBuy.n, MIN_SHARE_OF_DIP_BUYS);
+    fewer('DIPs', s.dipBuy.n, previous.summary.dipBuy.n, MIN_SHARE_OF_DIP_BUYS);
     fewer('stocks on the fresh list', f.stocks, previous.fresh.stocks, MIN_SHARE_OF_STOCKS);
     if (previous.sixth) {
       fewer('stocks on the sixth list', x.stocks, previous.sixth.stocks, MIN_SHARE_OF_STOCKS);
@@ -379,15 +379,15 @@ function check(recorded, previous) {
     }
   }
 
-  // Losing money (pre-registered #10). The page sizes a loss-making DIP BUY by a worse bad case because the first
+  // Losing money (pre-registered #10). The page sizes a loss-making DIP by a worse bad case because the first
   // whole download passed; a later run reads the same saved prices, so a different verdict means the data changed.
   if (recorded.lossRisk) {
     claim(recorded.lossRisk.verdict === LOSS_RISK_REGISTERED,
-      `The app sizes a DIP BUY that is losing money by a worse bad case (pre-registered #10, ${LOSS_RISK_REGISTERED} on its first ` +
+      `The app sizes a DIP that is losing money by a worse bad case (pre-registered #10, ${LOSS_RISK_REGISTERED} on its first ` +
       `run). ${LOSS_RISK_SCRIPT} now gives ${recorded.lossRisk.verdict}: look at its saved prices before changing what the app does.`);
     const [low, high] = LOSS_RISK_RATIO_RANGE;
     claim(!now.lossRisk.passed || (now.lossRisk.ratio >= low && now.lossRisk.ratio <= high),
-      `The bad case of a DIP BUY that is losing money would be multiplied by ${now.lossRisk.ratio} (pre-registered #10). ` +
+      `The bad case of a DIP that is losing money would be multiplied by ${now.lossRisk.ratio} (pre-registered #10). ` +
       `Outside ${low} to ${high} that looks like broken data, not a result.`);
   }
 

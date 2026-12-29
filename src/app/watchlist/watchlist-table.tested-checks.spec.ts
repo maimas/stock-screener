@@ -12,11 +12,11 @@ import {flatCloses, makeStock, reportedQuarters} from "./testing/fixtures";
 import {TestedChecksCellComponent} from "./cells/tested-checks/tested-checks-cell.component";
 import {TESTED_CHECKS_COLUMN, TESTED_CHECKS_HELP} from "./tested-checks";
 
-// Backlog story #1: the investor checks that passed their tests stand on the DIP BUY rows of the Watchlist.
+// Backlog story #1: the investor checks that passed their tests stand on the DIP rows of the Watchlist.
 describe('WatchlistTableComponent: the tested investor checks', () => {
   let fixture: ComponentFixture<WatchlistTableComponent>;
 
-  // ABCD is marked DIP BUY (20% below its high, growing); FLAT is not growing, so it is not.
+  // ABCD is marked DIP (20% below its high, growing); FLAT is not growing, so it is not.
   const dip = makeStock({symbol: 'ABCD', price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 80)});
   const flat = makeStock({symbol: 'FLAT', price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 100}), closes: flatCloses(250, 80)});
 
@@ -53,11 +53,11 @@ describe('WatchlistTableComponent: the tested investor checks', () => {
     expect(def.columnTooltip).toBe(TESTED_CHECKS_HELP);
   });
 
-  it('works the checks out for the DIP BUY row only', () => {
+  it('works the checks out for the DIP row only', () => {
     const cells = fixture.debugElement.queryAll(By.directive(TestedChecksCellComponent)).map(it => it.componentInstance as TestedChecksCellComponent);
     expect(cells.length).toBe(2);
     const withChecks = cells.filter(it => !!it.checks);
-    expect(withChecks.length).withContext('the DIP BUY row').toBe(1);
+    expect(withChecks.length).withContext('the DIP row').toBe(1);
     // The made-up stock has no yearly statements, so neither check applies: a dash, and why under the pointer.
     expect(withChecks[0].checks!.checks).toEqual([]);
     expect(withChecks[0].checks!.tip).toContain('Neither tested check applies');

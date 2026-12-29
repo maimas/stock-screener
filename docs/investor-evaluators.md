@@ -104,7 +104,7 @@ and the sign of EPS across the years.
 | L6 | Fast growers only: growth between 15% and 30%, since faster rarely lasts | growth |
 | L7 | Stock not piling up: inventory turnover not worse than the industry | `companyMetrics` vs `industryMetrics.inventoryTurnover` |
 
-This is the closest fit to what the app already does (DIP BUY = dropped while the business keeps growing). It's
+This is the closest fit to what the app already does (DIP = dropped while the business keeps growing). It's
 the best first one to build and test.
 
 ## 5. Bill Ackman: "Great, simple business, temporarily out of favour"
@@ -126,7 +126,7 @@ fall.
 | A7 | Out of favour: price ≥ 15% below its 52-week high (the app's own drop measure) | quote / chart |
 
 A6 and A7 make this the evaluator that fits the "dropped while the business is fine" idea most directly. It's the
-natural candidate to test **together with** DIP BUY ("does an Ackman pass make a DIP BUY better?").
+natural candidate to test **together with** DIP ("does an Ackman pass make a DIP better?").
 
 Not computable: activism and catalysts (a new CEO, a spin-off). These are left to the reader, or to the existing
 Claude Code news reader.
@@ -145,7 +145,7 @@ Claude Code news reader.
 
 ## Suggested order
 
-1. **Lynch** is closest to the current DIP BUY logic and has the best data coverage.
+1. **Lynch** is closest to the current DIP logic and has the best data coverage.
 2. **Ackman** is the natural "does quality improve a dip?" test.
 3. **Graham** is simple, fully mechanical and a clear contrast.
 4. **Buffett** and 5. **Munger** share code. Build them together and show both.
@@ -153,7 +153,7 @@ Claude Code news reader.
 ## Testing plan (to move any of them beyond "context only")
 
 For each evaluator, write the hypothesis and its pass mark into the rules file **before** looking at the numbers,
-for example: "Among DIP BUY stocks, those passing ≥ 5 of 7 Lynch checks beat those passing ≤ 3 by ≥ 3 points over 26
+for example: "Among DIP stocks, those passing ≥ 5 of 7 Lynch checks beat those passing ≤ 3 by ≥ 3 points over 26
 weeks". Run it on the tuning lists, then once on stocks not used. Use point-in-time statements (`sourceDate`, the same
 look-ahead care as in the README), and report the result with its caveats, as `evidence.generated.ts` does today.
 If an evaluator fails, it stays on the page as context, and the page says it was tested and didn't help.

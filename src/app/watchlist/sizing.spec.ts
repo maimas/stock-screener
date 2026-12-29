@@ -24,21 +24,21 @@ describe('volatilityGroup', () => {
   });
 });
 
-describe('casesFor (what tested DIP BUYs of that volatility did over 26 weeks: worst tenth, typical, best tenth)', () => {
-  it('is a 41% loss, +2.4% and an 85% gain for a volatile DIP BUY', () => {
+describe('casesFor (what tested DIPs of that volatility did over 26 weeks: worst tenth, typical, best tenth)', () => {
+  it('is a 41% loss, +2.4% and an 85% gain for a volatile DIP', () => {
     expect(casesFor(computeSignal(growing(20, [0.10, -1 / 11]), NOW), CASES)).toEqual(VOLATILE);
   });
 
-  it('is a 31% loss, -0.1% and a 56% gain for a DIP BUY between the two tested groups', () => {
+  it('is a 31% loss, -0.1% and a 56% gain for a DIP between the two tested groups', () => {
     expect(casesFor(computeSignal(growing(20, [0.057, -0.0539]), NOW), CASES))
       .toEqual({group: 'middle', lossPercent: 31, typicalPercent: -0.1, gainPercent: 56});
   });
 
-  it('is a 24% loss, +4.1% and a 41% gain for a calm DIP BUY', () => {
+  it('is a 24% loss, +4.1% and a 41% gain for a calm DIP', () => {
     expect(casesFor(computeSignal(growing(20), NOW), CASES)).toEqual(CALM);
   });
 
-  it('is unknown for a WATCH: the cases were measured on DIP BUYs only', () => {
+  it('is unknown for a WATCH: the cases were measured on DIPs only', () => {
     expect(casesFor(computeSignal(growing(5), NOW), CASES)).toBeUndefined();
   });
 
@@ -51,7 +51,7 @@ describe('casesFor (what tested DIP BUYs of that volatility did over 26 weeks: w
   });
 });
 
-describe('casesFor a DIP BUY losing money (pre-registered #10: a net loss in the latest yearly report filed)', () => {
+describe('casesFor a DIP losing money (pre-registered #10: a net loss in the latest yearly report filed)', () => {
   /** The yearly report the data source gives, with only the fields the test reads. */
   function reporting(stock: ReturnType<typeof growing>, netIncome: number) {
     stock.equity.analysis.annualStatements = {
@@ -69,7 +69,7 @@ describe('casesFor a DIP BUY losing money (pre-registered #10: a net loss in the
     expect(casesFor(computeSignal(reporting(growing(20), -3e6), NOW), CASES, 1.15)).toEqual({...CALM, lossPercent: 28, losingMoney: true});
   });
 
-  it("leaves a profitable DIP BUY's bad case as its group's", () => {
+  it("leaves a profitable DIP's bad case as its group's", () => {
     expect(casesFor(computeSignal(reporting(growing(20, [0.10, -1 / 11]), 5e6), NOW), CASES, 1.15)).toEqual(VOLATILE);
   });
 

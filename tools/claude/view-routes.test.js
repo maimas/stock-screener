@@ -11,7 +11,7 @@ const {viewRoutes, oneAtATime} = require('./view-routes');
 const NOW = new Date('2026-11-26T15:10:00.000Z');
 const DAY = localDay(NOW);
 const FIGURES = {seventh: {stocks: 202, profit: {mean: 9.3, median: 3.6}, market: {sp500: 10.2}}};
-const stock = (symbol, facts = {mark: 'DIP BUY', belowHigh: 41.7}) => ({symbol, name: `${symbol} Corp`, facts});
+const stock = (symbol, facts = {mark: 'DIP', belowHigh: 41.7}) => ({symbol, name: `${symbol} Corp`, facts});
 const page = {title: 'Example Corp lowers its sales forecast', url: 'https://news.example.com/forecast'};
 const answer = (view = 'WAIT') => ({
   ok: true, output: {view, short: 'Results due next week', why: 'It reports its results next week.', sources: [page]}, links: [page],
@@ -238,7 +238,7 @@ test('oneAtATime lets one run through and tells any other it is busy', async () 
 // The owner: "can the read it for me and AI view be combined?". What the AI finds about the stock's worst day is kept
 // as the stock's reading, in the place and the shape "Why it dropped" already reads.
 test('keeps what the AI found about the fall as the stock\'s reading', async () => {
-  const fell = stock('ABCD', {mark: 'DIP BUY', bigDropDay: '2026-11-03', bigDropPercent: -12});
+  const fell = stock('ABCD', {mark: 'DIP', bigDropDay: '2026-11-03', bigDropPercent: -12});
   await post({list: [fell]});
   await asked(1);
   runs[0].resolve({...answer(), output: {...answer().output, fall: {what: 'The company lowered its sales forecast', about: 'company', sources: [page]}}});

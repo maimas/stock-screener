@@ -263,16 +263,16 @@
       <ng-container *ngTemplateOutlet="leftOut"></ng-container>
     </ng-container>
 
-    <!-- The stocks the buy leaves out, a row a stock: every other stock marked DIP BUY, with why it is left out, what
+    <!-- The stocks the buy leaves out, a row a stock: every other stock marked DIP, with why it is left out, what
          speaks against it, every angle on it, "Add" and "Put back" (the owner, 2026-11-29: "Could add" folded in).
          Closed until asked for; open when the buy buys nothing. -->
     <ng-template #leftOut>
       <section class="left-out" *ngIf="left.length > 0" aria-labelledby="left-out-title">
         <h3 class="left-title" id="left-out-title"><button type="button" class="fold" (click)="toggleLeft()" [attr.aria-expanded]="leftOpen"
-          aria-controls="left-out-table"><span class="mark" aria-hidden="true">{{ leftOpen ? '▾' : '▸' }}</span> {{ view ? 'Left out' : 'Marked DIP BUY' }} ({{ left.length }})</button></h3>
+          aria-controls="left-out-table"><span class="mark" aria-hidden="true">{{ leftOpen ? '▾' : '▸' }}</span> {{ view ? 'Left out' : 'Marked DIP' }} ({{ left.length }})</button></h3>
         <div class="table-scroll" id="left-out-table" *ngIf="leftOpen">
           <table class="lines left-lines">
-            <caption class="visually-hidden">The stocks marked DIP BUY that this week's buy leaves out, with why</caption>
+            <caption class="visually-hidden">The stocks marked DIP that this week's buy leaves out, with why</caption>
             <thead>
             <tr>
               <th scope="col" [attr.aria-sort]="sortedAs('symbol')" [attr.data-order]="wayOf('symbol')"><button type="button" class="sort-head" (click)="sortBy('symbol', $event)">Stock<app-order-place [orders]="orders" column="symbol"></app-order-place></button></th>
@@ -286,7 +286,7 @@
             <ng-container *ngFor="let row of leftRows; trackBy: bySymbol">
             <tr [attr.data-symbol]="row.symbol" [class.opened]="isOpen(leftPart, row.symbol)">
               <th scope="row"><button type="button" class="symbol" (click)="open.emit(row.symbol)" [matTooltip]="nameOf(row.symbol)" appTipOnFocus>{{ row.symbol }}</button><span
-                class="new-mark" *ngIf="fresh.has(row.symbol)" aria-label="Marked DIP BUY today">new</span></th>
+                class="new-mark" *ngIf="fresh.has(row.symbol)" aria-label="Marked DIP today">new</span></th>
               <td class="why">{{ row.why }}<span class="check-tag" *ngFor="let check of checksOf(row.symbol)?.checks ?? []" tabindex="0" [matTooltip]="'Tested: ' + check.text" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ check.tag }}</span></td>
               <td class="against">
                 <span *ngIf="row.against.count; else nothingAgainst" class="said" tabindex="0" [matTooltip]="row.against.tip" matTooltipClass="multiline-tooltip" appTipOnFocus>{{ row.against.text }}</span>

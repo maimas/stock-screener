@@ -45,9 +45,9 @@ export type LeftRow = { symbol: string, why: string, putBack: boolean, against: 
 
 /** Before the portfolio has cash: what the box says, and what a candidate's row says in place of a reason. */
 export const NEEDS_CASH_LEAD = 'Enter your cash to see what to buy.';
-export const NEEDS_CASH = 'Marked DIP BUY. Enter your cash to size it.';
-/** A stock marked DIP BUY that the buy neither picks nor names among those it left out (it buys nothing; there is no cash). */
-export const NOT_SIZED = 'Marked DIP BUY. Nothing is bought this week.';
+export const NEEDS_CASH = 'Marked DIP. Enter your cash to size it.';
+/** A stock marked DIP that the buy neither picks nor names among those it left out (it buys nothing; there is no cash). */
+export const NOT_SIZED = 'Marked DIP. Nothing is bought this week.';
 /** The part of the box that "Every angle" of a left-out stock is kept under. */
 const LEFT = 'left';
 
@@ -80,7 +80,7 @@ export const FROM_MOVE_INTRO = `Filled in from "${MOVE_TITLE}", at today's price
   'empty the shares of a stock to leave it out.';
 
 /** What the box says about itself, behind its one "How to read this". */
-export const MOVE_ABOUT = 'One buy across the portfolios you count. The picks come from the stocks marked DIP BUY that the ' +
+export const MOVE_ABOUT = 'One buy across the portfolios you count. The picks come from the stocks marked DIP that the ' +
   'Watchlist\'s AI says buy some of (all of them while it was not asked in the past week), scored on how little each moved ' +
   'with everything you own (fit), on what the tests found (tested) and on facts no test used (context). They are shared ' +
   'out by each portfolio\'s room, a stock in one portfolio only, and sized so each carries the same share of that ' +
@@ -112,10 +112,10 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
   @Input() bare = false;
   /** The stocks that got their mark today. */
   @Input() fresh: ReadonlySet<string> = new Set<string>();
-  /** The stocks marked DIP BUY when last checked whose figures did not load today: named, since they are in no table. */
+  /** The stocks marked DIP when last checked whose figures did not load today: named, since they are in no table. */
   @Input() unchecked: string[] = [];
   @Input() stocks: ReadonlyMap<string, Stock> = new Map();
-  /** The case against each stock marked DIP BUY, by symbol. */
+  /** The case against each stock marked DIP, by symbol. */
   @Input() cases: Record<string, StockCase> = {};
   @Input() tied: TiedGroups = NO_GROUPS;
   /** The companies' names, by symbol, for the pointer on a symbol. */
@@ -470,7 +470,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     return {symbol, why, putBack, against: {text: said.tags.join(' · '), tip: said.tip, count: said.tags.length}, ...(group ? {group} : {})};
   }
 
-  /** The stocks marked DIP BUY that the portfolio shown does not hold. */
+  /** The stocks marked DIP that the portfolio shown does not hold. */
   private shownCandidates(): string[] {
     return (this.portfolios[0]?.recommendations ?? []).map(r => r.symbol);
   }
@@ -481,7 +481,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     return new Set([...picks, ...this.left.map(l => `${this.shownId}:${l.symbol}`)]);
   }
 
-  /** "Not checked today: AAA and BBB ...": the stocks that were marked DIP BUY when last checked and could not be checked now. */
+  /** "Not checked today: AAA and BBB ...": the stocks that were marked DIP when last checked and could not be checked now. */
   get uncheckedSays(): string {
     const n = this.unchecked.length;
     if (n === 0) {
@@ -489,7 +489,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     }
     const names = n < 2 ? this.unchecked.join('') : n > 6 ? `${this.unchecked.slice(0, 5).join(', ')} and ${n - 5} more`
       : `${this.unchecked.slice(0, -1).join(', ')} and ${this.unchecked[n - 1]}`;
-    return `Not checked today: ${names}, marked DIP BUY when last checked. ${n === 1 ? 'Its figures' : 'Their figures'} did not load, so ` +
+    return `Not checked today: ${names}, marked DIP when last checked. ${n === 1 ? 'Its figures' : 'Their figures'} did not load, so ` +
       `${n === 1 ? 'it is' : 'they are'} in no table here. Reload ${n === 1 ? 'it' : 'them'} with the button at the top.`;
   }
 
@@ -638,7 +638,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     this.input = moveInputFor(sources);
     // A stock ordered or recorded since the amounts were typed is one of the week's buys now and is offered no more:
     // it leaves the typed amounts too. Kept there, it stayed in the table with its amount beside the order that had
-    // already taken its cash, flagged "not among the stocks marked DIP BUY" and "more than the cash" (an audit, 2026-12-01).
+    // already taken its cash, flagged "not among the stocks marked DIP" and "more than the cash" (an audit, 2026-12-01).
     if (this.own) {
       const bought = new Set(this.input.accounts.flatMap(a => (a.bought ?? []).map(b => b.symbol)));
       const left = this.own.filter(it => !bought.has(it.symbol));
@@ -685,7 +685,7 @@ export class BuyMoveComponent implements OnChanges, OnInit, OnDestroy {
     });
     this.view = moveViewOf(this.move, {flags, cases: this.cases, resultsIn, plan, ...aiOptions, ...(this.own ? {whose: 'your amounts'} : {})});
     this.left = this.view.leftOut.map(l => this.leftRow(l.symbol, l.why, l.putBack, resultsIn[l.symbol]));
-    // Every stock marked DIP BUY that the shown portfolio does not hold stays in sight, with its "Add", also when
+    // Every stock marked DIP that the shown portfolio does not hold stays in sight, with its "Add", also when
     // the buy says nothing of it (no cash to use: the owner, 2026-11-22, "even if no cash - show the recommendation").
     // Not what a portfolio bought this week: that is said in its part and offered nowhere again.
     const said = new Set([

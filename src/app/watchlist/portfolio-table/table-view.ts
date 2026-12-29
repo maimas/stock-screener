@@ -2,7 +2,7 @@
  * The one table of the Portfolio view (the owner, 2026-11-29: "more of a table format with AI sugestions and
  * considerations of the protfolio plus watchlist info - the portfolio needs to clearly show positions plus sugestion
  * and new additions if any"): what the portfolio holds, a stock a row, then what this week's buy adds to it, then the
- * stocks marked DIP BUY it leaves out. Each row says the position, its risk, what the Watchlist says of the stock,
+ * stocks marked DIP it leaves out. Each row says the position, its risk, what the Watchlist says of the stock,
  * what the tested plan says to do and what the portfolio's AI suggests beside it.
  *
  * Nothing is worked out here that the page does not already work out: a holding's figures are `portfolioView`'s, its
@@ -118,7 +118,7 @@ export type TableRow = {
   account: string
   symbol: string
   name: string
-  /** Marked DIP BUY today. */
+  /** Marked DIP today. */
   fresh: boolean
   group?: { letter: string, index: number }
   groupTip: string
@@ -267,7 +267,7 @@ export type TableSources = {
 };
 
 export const DASH = '—';
-const NOT_MEASURED = 'Only stocks marked DIP BUY were measured in the tests; this one is not marked now.';
+const NOT_MEASURED = 'Only stocks marked DIP were measured in the tests; this one is not marked now.';
 /** The plan's verbs in the order the plan itself lists its steps: what asks for something first. */
 const PLAN_ORDER = ['NO PRICE', 'SELL SOME', 'YOUR CALL', 'BUY', 'ORDERED', 'KEEP', 'NO OPINION', 'NOT THIS WEEK'];
 const WATCH_ORDER = ['BUY SOME', 'WAIT', 'AVOID'];
@@ -378,7 +378,7 @@ export function tableOf(s: TableSources): TableView {
       return undefined;
     }
     return {
-      verdict: said ?? 'NO MARK', cls: said === 'DIP BUY' ? 'dip' : said === 'WATCH' ? 'watch' : said === 'PASS' ? 'pass' : 'none',
+      verdict: said ?? 'NO MARK', cls: said === 'DIP' ? 'dip' : said === 'WATCH' ? 'watch' : said === 'PASS' ? 'pass' : 'none',
       dropped: facts?.dropped ?? '', tip: [signal?.headline, facts?.droppedTip].filter(Boolean).join(' '),
     };
   };
@@ -527,7 +527,7 @@ export function tableOf(s: TableSources): TableView {
   // ---- what this week's buy adds, and what it leaves out ----
 
   /**
-   * Since the Watchlist marked a stock DIP BUY: its price's move and the market's, from the daily log, as a sentence
+   * Since the Watchlist marked a stock DIP: its price's move and the market's, from the daily log, as a sentence
    * at the pointer on the dash under "Gain %". Not a gain: the stock is not held, so the "Gain" columns say nothing of it (they
    * did until 2026-11-30, and the owner read them as gains: "the gain column shows gains where we actualy have not
    * gains").
@@ -544,7 +544,7 @@ export function tableOf(s: TableSources): TableView {
     const days = Math.round((Date.parse(`${s.today}T12:00:00Z`) - Date.parse(`${since.day}T12:00:00Z`)) / 86_400_000);
     const when = dayText(since.day) + (days === 0 ? ', today' : `, ${days} day${days === 1 ? '' : 's'} ago`);
     const market = since.spy && indexNow ? `; the market ${signedPercent((indexNow / since.spy - 1) * 100)} over the same days` : '';
-    return `Since the Watchlist marked it DIP BUY on ${when}: ${signedPercent((price / since.price - 1) * 100)}${market}.`;
+    return `Since the Watchlist marked it DIP on ${when}: ${signedPercent((price / since.price - 1) * 100)}${market}.`;
   };
 
   /** What a row of the broker's portfolio is at the broker: kept there, what it can order, what of it is waiting. */
@@ -773,8 +773,8 @@ export function tableOf(s: TableSources): TableView {
           bad: marked > 0 ? signedWholeMoney(-badTogether) : DASH,
           good: marked > 0 ? signedWholeMoney(goodTogether) : DASH,
           says: marked === 0 ? '' : marked === sum.count ? 'if every one had its bad, or its good, half-year at once'
-            : `the ${marked} marked DIP BUY, if ${marked === 1 ? 'it' : 'each'} had its bad, or its good, half-year at once`,
-          saysTip: 'Only a stock marked DIP BUY has tested cases. ' + (sum.togetherPercent === undefined ? '' : `The bad cases together are ${sum.togetherPercent.toFixed(1)}% of this portfolio.`),
+            : `the ${marked} marked DIP, if ${marked === 1 ? 'it' : 'each'} had its bad, or its good, half-year at once`,
+          saysTip: 'Only a stock marked DIP has tested cases. ' + (sum.togetherPercent === undefined ? '' : `The bad cases together are ${sum.togetherPercent.toFixed(1)}% of this portfolio.`),
           over: false, tag: 'Tested',
         },
       } : {}),
@@ -839,8 +839,8 @@ export function tableOf(s: TableSources): TableView {
 
   if (s.left.length > 0) {
     sections.push({
-      key: 'later', part: 'later', account: s.shown.id, title: s.moveView ? 'Not this week' : 'Marked DIP BUY',
-      facts: `${s.left.length} more marked DIP BUY on your Watchlist`, tip: 'The stocks marked DIP BUY that this week\'s buy leaves out, each with why.',
+      key: 'later', part: 'later', account: s.shown.id, title: s.moveView ? 'Not this week' : 'Marked DIP',
+      facts: `${s.left.length} more marked DIP on your Watchlist`, tip: 'The stocks marked DIP that this week\'s buy leaves out, each with why.',
       rows: s.left.map(laterRow), notes: [],
     });
   }

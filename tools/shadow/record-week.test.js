@@ -48,7 +48,7 @@ test('records each portfolio that has cash to use, on its own cash, and none tha
   assert.equal(books.batches.filter(b => b.book === 'p2').length, 0);
 });
 
-test('records a week once, and nothing on a day without a stock marked DIP BUY', () => {
+test('records a week once, and nothing on a day without a stock marked DIP', () => {
   const once = week();
   const again = recordWeek({books: once, day: '2026-05-06', stocks, spy: 500, portfolios, engine, dipBuys});
   assert.equal(again.batches.length, once.batches.length);

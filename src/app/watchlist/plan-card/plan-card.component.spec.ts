@@ -79,7 +79,7 @@ describe('PlanCardComponent: what the plan did in its test, as figures', () => {
     expect(strip.title).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
     const figures = Array.from(el.querySelectorAll('.record dl.facts > div'));
     expect(figures.map(it => [said(it.querySelector('dt')), said(it.querySelector('dd'))])).toEqual(strip.figures.map(it => [it.label, it.value]));
-    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP BUY, on average', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+    expect(figures.map(it => said(it.querySelector('dt')))).toEqual(['DIP, on average', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIPs lost']);
     expect(figures.map(it => it.classList.contains('risk'))).withContext('the loss is one of the figures, and marked as the risk').toEqual([false, false, false, false, true]);
   });
 
@@ -308,7 +308,7 @@ describe('PlanCardComponent, placed with some of the lines', () => {
   it('leaves out the line about what changed on a day nothing did, and shows it on a day something did', () => {
     expect(verbs(placed({only: ['news', 'setup'], record: false}))).toEqual(['YOUR LIMIT']);
     TestBed.resetTestingModule();
-    const changed = [step('news', "WHAT'S NEW", 'AAA is marked DIP BUY since yesterday.'), ...steps.slice(1)];
+    const changed = [step('news', "WHAT'S NEW", 'AAA is marked DIP since yesterday.'), ...steps.slice(1)];
     expect(verbs(placed({steps: changed, only: ['news', 'setup'], record: false}))).toEqual(["WHAT'S NEW", 'YOUR LIMIT']);
   });
 

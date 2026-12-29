@@ -566,7 +566,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   // Found by a review of the page: a click on a heading reordered one list, and the others stayed as they were.
   it('orders every list by the column that was clicked in one of them, and remembers it for a list shown later', () => {
     const fixture = create(), page = fixture.componentInstance;
-    expect(page.listSort).withContext('to begin with: the marks, DIP BUY first').toEqual({active: 'signal', direction: 'desc'});
+    expect(page.listSort).withContext('to begin with: the marks, DIP first').toEqual({active: 'signal', direction: 'desc'});
     const tables = [{sortTo: jasmine.createSpy('sortTo')}, {sortTo: jasmine.createSpy('sortTo')}];
     (page as unknown as { tables: unknown }).tables = tables;
     page.sortLists({active: 'oneYear', direction: 'asc'});

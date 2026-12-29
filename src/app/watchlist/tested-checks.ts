@@ -4,7 +4,7 @@ import {INVESTOR_EVIDENCE} from '../investors/investor-evidence.generated';
 import {Signal} from './signal';
 
 /**
- * Two investor-style checks that passed their pre-registered tests, shown on a row marked DIP BUY (issue #1 of the
+ * Two investor-style checks that passed their pre-registered tests, shown on a row marked DIP (issue #1 of the
  * backlog). The owner: "reduce the risk and not lose money". Until now they stood only as context on /investors, out
  * of sight of the reader choosing among the dips.
  *
@@ -27,7 +27,7 @@ export type TestedCheckId = 'quality' | 'lynch-avoids';
 /** One check a stock passes: the words the cell prints, and the sentence under the pointer. */
 export type TestedCheck = { id: TestedCheckId, tag: string, text: string };
 
-/** What a DIP BUY row shows: its checks (often none), and their sentences, a paragraph each. */
+/** What a DIP row shows: its checks (often none), and their sentences, a paragraph each. */
 export type TestedChecks = { checks: TestedCheck[], tip: string };
 
 type Evidence = {
@@ -45,7 +45,7 @@ export const TESTED_TAGS: Record<TestedCheckId, string> = {
 };
 
 /** What the column is, at its heading. */
-export const TESTED_CHECKS_HELP = 'On DIP BUY rows, two checklists that passed their tests: a dip Buffett\'s or Munger\'s '
+export const TESTED_CHECKS_HELP = 'On DIP rows, two checklists that passed their tests: a dip Buffett\'s or Munger\'s '
   + 'checklist likes fell another 30% less often, but earned less; stocks Lynch\'s checklist avoids trailed. '
   + 'Judged on the numbers the tests had. Nothing is ranked or sized by them. More on /investors.';
 
@@ -96,12 +96,12 @@ export function lynchText(e: Evidence = INVESTOR_EVIDENCE): string {
 }
 
 /**
- * The tested checks of a row, or nothing for a row not marked DIP BUY (the cell stays empty there).
+ * The tested checks of a row, or nothing for a row not marked DIP (the cell stays empty there).
  * @param signal the stock's mark, as the row has it
  * @param evidence the tests' figures; made-up ones in the tests of the wording
  */
 export function testedChecksOf(stock: Stock | undefined, signal: Signal, evidence: Evidence = INVESTOR_EVIDENCE): TestedChecks | undefined {
-  if (!stock || signal?.verdict !== 'DIP BUY') {
+  if (!stock || signal?.verdict !== 'DIP') {
     return undefined;
   }
   const cached = evidence === INVESTOR_EVIDENCE ? checksCache.get(stock) : undefined;

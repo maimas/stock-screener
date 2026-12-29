@@ -14,15 +14,15 @@ import {flatCloses, makeStock, reportedQuarters} from "./testing/fixtures";
 
 // The owner, with a picture of the Watchlist ("Dip candidates" as a pane beside the lists): "maybe that can be a
 // table on the top where it becomes a table like the other ones but more polished in terms of prose", and "go" to a
-// sketch: the stocks marked DIP BUY in the lists' own table at the top of the Watchlist, with the lists' columns,
+// sketch: the stocks marked DIP in the lists' own table at the top of the Watchlist, with the lists' columns,
 // the AI column, details in place, and a column that says which list a stock is in.
-describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the top of the Watchlist', () => {
+describe('WatchlistTableComponent: the stocks marked DIP as a table at the top of the Watchlist', () => {
   let fixture: ComponentFixture<WatchlistTableComponent>;
 
   const quarters = reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120});
-  /** A growing company 20% below its highest price of the past year: marked DIP BUY. */
+  /** A growing company 20% below its highest price of the past year: marked DIP. */
   const marked = (symbol: string) => makeStock({symbol, price: 80, high52: 100, quarters, closes: flatCloses(250, 80)});
-  /** The same company 1% below it: no DIP BUY. */
+  /** The same company 1% below it: no DIP. */
   const unmarked = (symbol: string) => makeStock({symbol, price: 99, high52: 100, quarters, closes: flatCloses(250, 99)});
 
   const page = () => fixture.componentInstance;
@@ -91,7 +91,7 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     expect(symbols(box())).toEqual(['ABCD', 'EFGH', 'HELD', 'MNOP']);
   });
 
-  it('shows every stock marked DIP BUY in one table inside the box, A to Z, whichever list it is in', () => {
+  it('shows every stock marked DIP in one table inside the box, A to Z, whichever list it is in', () => {
     load();
     expect(box().querySelectorAll('app-smart-table').length).toBe(1);
     expect(box().querySelector('mat-card .stocks app-smart-table')).withContext('inside the box, under its three lines').not.toBeNull();
@@ -101,7 +101,7 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
 
   // Reviews (2026-11-28): a column of solid green marks read as "buy" over the tested figures above it, and the mark
   // drawn two ways (tinted in the top table, filled in the lists) read as two marks. One look, tinted, everywhere.
-  it('draws the DIP BUY mark the same in the top table and in the lists: green words on a light wash', () => {
+  it('draws the DIP mark the same in the top table and in the lists: green words on a light wash', () => {
     load();
     const pill = (within: Element) => getComputedStyle(within.querySelector<HTMLElement>('tr.main-row .verdict-pill.dip')!);
     const top = pill(box()), list = pill(el().querySelector('.lists')!);
@@ -110,7 +110,7 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     expect(top.color).withContext('not white on a filled green').not.toBe('rgb(255, 255, 255)');
   });
 
-  // A review (2026-11-28): the AI said "Wait" on most of the rows marked DIP BUY, and nothing said so as a figure.
+  // A review (2026-11-28): the AI said "Wait" on most of the rows marked DIP, and nothing said so as a figure.
   it('counts what the AI said of the stocks in the table, beside the button that asks it', () => {
     load();
     const said = (view: 'BUY SOME' | 'WAIT') => ({view, short: 'Made up', why: 'Made up.', sources: [], asked: '2026-11-21', day: '2026-11-21'});
@@ -341,7 +341,7 @@ describe('WatchlistTableComponent: the stocks marked DIP BUY as a table at the t
     load(['WXYZ'], [], []);
     expect(box().querySelector('app-smart-table')).toBeNull();
     expect(box().querySelector('app-claude-ask')).toBeNull();
-    expect(say(box().querySelector('.empty'))).toMatch(/^Nothing is marked DIP BUY right now/);
+    expect(say(box().querySelector('.empty'))).toMatch(/^Nothing is marked DIP right now/);
   });
 
   it('keeps an open row open when prices arrive again: the same table, the same rows', () => {

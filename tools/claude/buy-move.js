@@ -4,7 +4,7 @@
  * engine works out across the owner's portfolios (src/app/watchlist/buy-move/move.ts; buy-move-routes.js serves it).
  *
  * The owner, 2026-11-29: the Portfolio view decides the next buy move, "the AI concludes and sizes across portfolios".
- * So this AI is given every angle the page has on each stock marked DIP BUY (the tested cases and mark, the swings,
+ * So this AI is given every angle the page has on each stock marked DIP (the tested cases and mark, the swings,
  * the group, the score, the Watchlist AI's word, every figure of the stock), every portfolio counted (by its id, never
  * its name: what it is worth, its cash to use, its loss budget for this purchase, its limit for one stock, whether it
  * buys whole shares only, what it holds) and the engine's own move. It concludes: the idea in a few sentences, then an
@@ -65,7 +65,7 @@ const buyMoveRecipe = {
     'The portfolios are named by their ids (p1, p2, ...) and never by name. Each has its own cash to use, its own loss budget ' +
     'for this purchase (the most the owner accepts to lose on it in a bad half-year), its own limit for one stock, and may be ' +
     'set to whole shares only.',
-    'You are given every figure the page has on every stock marked DIP BUY, and the move the page\'s engine made: it picks from ' +
+    'You are given every figure the page has on every stock marked DIP, and the move the page\'s engine made: it picks from ' +
     'the stocks the Watchlist\'s AI says BUY SOME of (asked about each stock on its own, never about these portfolios; not ' +
     'tested), sizes them so that each carries the same share of the risk, and shares them out by each portfolio\'s room. Weigh ' +
     'every figure, the tested ones (T) above opinion, yours included; search the recent news for the companies you would buy; ' +
@@ -158,7 +158,7 @@ function accountFrom(item) {
   return {account: {...account, holdings: holdings.list}};
 }
 
-/** One stock marked DIP BUY, checked: its price, tested cases, swings, group, score, the Watchlist AI's word, why left out, figures. */
+/** One stock marked DIP, checked: its price, tested cases, swings, group, score, the Watchlist AI's word, why left out, figures. */
 function stockFrom(item) {
   const made = namedFrom(item);
   if (made.error) {
@@ -223,7 +223,7 @@ function stockFrom(item) {
 
 /**
  * A request for the AI's move, checked: the id of the portfolio shown (where the answer is kept); 1 to 6 portfolios,
- * each by its id with its dollars; 1 to 25 stocks marked DIP BUY with every figure; the engine's move (each line a
+ * each by its id with its dollars; 1 to 25 stocks marked DIP with every figure; the engine's move (each line a
  * portfolio sent and a stock sent, at most each portfolio's cash to use) and its mix in dollars when it buys something.
  * The request carries the move's fingerprint (`move`) besides.
  */
@@ -358,10 +358,10 @@ function movePrompt(request, headline) {
   const build = (upTo, holdingNames, leftOutNames, pickNames) => [
     LEGEND,
     ...(market ? [market] : []),
-    ...(headline ? [`Tested, for every stock marked DIP BUY: ${headline}`] : []),
+    ...(headline ? [`Tested, for every stock marked DIP: ${headline}`] : []),
     'The portfolios counted, by their ids:',
     ...request.accounts.map(a => accountLine(a, holdingNames)),
-    'The stocks marked DIP BUY by the page\'s tested rule, with every figure the page has:',
+    'The stocks marked DIP by the page\'s tested rule, with every figure the page has:',
     ...request.stocks.map(s => stockLine(s, lines, upTo, inMove.has(s.symbol) ? pickNames : leftOutNames)),
     mixLine,
     ASK,

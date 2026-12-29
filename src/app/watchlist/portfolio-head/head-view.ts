@@ -30,7 +30,7 @@ export type Chip = {
 };
 
 export type HeadSources = {
-  /** The stocks the portfolio holds that have a price, with their tested cases where they are marked DIP BUY. */
+  /** The stocks the portfolio holds that have a price, with their tested cases where they are marked DIP. */
   holdings: Held[]
   /** The cash entered for the portfolio; 0 when none. */
   cash: number
@@ -198,7 +198,7 @@ export function headOf(s: HeadSources): HeadView | undefined {
     figures.push({
       key: 'bad', label: 'All at their bad case', now: signedMoney(-badNow), after: signedMoney(-badAfter),
       change: better(badAfter - badNow), tag: 'Tested',
-      tip: 'What it would cost if every stock with a tested bad case had its bad half-year at once. Only a stock marked DIP BUY ' +
+      tip: 'What it would cost if every stock with a tested bad case had its bad half-year at once. Only a stock marked DIP ' +
         'has one. Buying with cash makes this larger: cash cannot fall.',
     });
   }

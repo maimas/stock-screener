@@ -7,7 +7,7 @@ import {JUMP_NOTE, jumpNote, PriceJump} from "../../price-jump";
 /**
  * How widely the price swings (annualised, from the last year's weekly returns), with the word of its group,
  * "volatile" or "calm", by the figure alone on every row (`swingTier`). The two groups differed in the tests in how
- * often a stock marked DIP BUY fell another 20%; the hover says that. A year that holds a price jump (a share split
+ * often a stock marked DIP fell another 20%; the hover says that. A year that holds a price jump (a share split
  * the data does not adjust for, or a real move of that size) says so in place of the word.
  */
 @Component({

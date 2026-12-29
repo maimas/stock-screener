@@ -20,7 +20,7 @@ describe('maskText: what a shared screen may show', () => {
   });
 
   it('leaves text without an amount as it is', () => {
-    expect(maskText('DIP BUY −40%')).toBe('DIP BUY −40%');
+    expect(maskText('DIP −40%')).toBe('DIP −40%');
     expect(maskText('S&P 500')).toBe('S&P 500');
     expect(maskText('')).toBe('');
   });

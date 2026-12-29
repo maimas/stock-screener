@@ -31,7 +31,7 @@ const VOLATILE: TestedCases = {group: 'volatile', lossPercent: 41, typicalPercen
 const PORTFOLIO = 40_000, LIMIT = 800;
 
 /**
- * A holding bought at 100 (or at `paid`) and at 90 now; marked DIP BUY (so the tests have a bad and a good case for
+ * A holding bought at 100 (or at `paid`) and at 90 now; marked DIP (so the tests have a bad and a good case for
  * it) unless told otherwise.
  */
 function row(symbol: string, o: { shares?: number, day?: string, marked?: boolean, limit?: number | null, paid?: number } = {}): PositionRow {
@@ -39,7 +39,7 @@ function row(symbol: string, o: { shares?: number, day?: string, marked?: boolea
   const view = viewOf(position, {price: 90, portfolioValue: PORTFOLIO, today: TODAY});
   const cases = o.marked === false ? undefined : VOLATILE;
   const limit = o.limit === null ? undefined : o.limit ?? LIMIT;
-  return {symbol, view, verdict: cases ? 'DIP BUY' : 'PASS', cases, risk: riskOf(view, cases, limit, PORTFOLIO)};
+  return {symbol, view, verdict: cases ? 'DIP' : 'PASS', cases, risk: riskOf(view, cases, limit, PORTFOLIO)};
 }
 
 /** A holding with a purchase day, so it can be compared with the market: bought at 100 on Aug 13, the market at 500 then and 520 now. */
@@ -163,10 +163,10 @@ describe('PositionsCardComponent, in everyday words', () => {
   it('adds the two cases of the marked stocks up for a row at the foot of the table, from two of them', () => {
     const card = cardWith([nvda, amd]);
     expect(card.totals).toEqual({
-      label: 'Both marked DIP BUY at once', bad: '−$2,583', share: '6.5% of this portfolio', good: '+$5,355',
+      label: 'Both marked DIP at once', bad: '−$2,583', share: '6.5% of this portfolio', good: '+$5,355',
       tip: card.togetherLines.join(' '),
     });
-    expect(cardWith([nvda, amd, row('ARM')]).totals!.label).toBe('All 3 marked DIP BUY at once');
+    expect(cardWith([nvda, amd, row('ARM')]).totals!.label).toBe('All 3 marked DIP at once');
     expect(cardWith([amd]).totals).withContext('one marked stock: its own row has the two figures').toBeUndefined();
     expect(cardWith([row('SPCX', {marked: false})]).totals).toBeUndefined();
   });
@@ -369,7 +369,7 @@ describe('PositionsCardComponent, in everyday words', () => {
 
   it('gives the bad and the good outcome a line each', () => {
     expect(cardWith([nvda, amd]).togetherLines).toEqual([
-      'If the bad case hit both of your stocks marked DIP BUY at once: −$2,583, 6.5% of this portfolio. ' +
+      'If the bad case hit both of your stocks marked DIP at once: −$2,583, 6.5% of this portfolio. ' +
       'Added to your loss so far, that is −$3,283 (−46.9%) since bought.',
       'If the good case did: +$5,355, which would be +$4,655 (+66.5%) since bought.',
     ]);
@@ -383,23 +383,23 @@ describe('PositionsCardComponent, in everyday words', () => {
       'In tests, 1 in 10 stocks like this gained 85% or more after 6 months. Here that would be the amount shown.');
   });
 
-  it('says why a stock that is not marked DIP BUY has no bad or good case', () => {
+  it('says why a stock that is not marked DIP has no bad or good case', () => {
     const fund = row('SPCX', {marked: false});
     const card = cardWith([fund]);
     expect([card.badCase(fund), card.goodCase(fund)]).toEqual(['—', '—']);
-    expect(card.badCaseTooltip(fund)).toBe('Only stocks marked DIP BUY were measured in the tests; this one is not marked now.');
-    expect(card.goodCaseTooltip(fund)).toBe('Only stocks marked DIP BUY were measured in the tests; this one is not marked now.');
+    expect(card.badCaseTooltip(fund)).toBe('Only stocks marked DIP were measured in the tests; this one is not marked now.');
+    expect(card.goodCaseTooltip(fund)).toBe('Only stocks marked DIP were measured in the tests; this one is not marked now.');
   });
 
   it('adds the bad and the good cases up, as if they all came at once, and puts each on top of the loss so far', () => {
     // Together the two cost 7,000 and are down 700; the bad cases take another 2,583, the good ones add 5,355.
     expect(cardWith([nvda, amd]).togetherText).toBe(
-      'If the bad case hit both of your stocks marked DIP BUY at once: −$2,583, 6.5% of this portfolio. ' +
+      'If the bad case hit both of your stocks marked DIP at once: −$2,583, 6.5% of this portfolio. ' +
       'Added to your loss so far, that is −$3,283 (−46.9%) since bought. ' +
       'If the good case did: +$5,355, which would be +$4,655 (+66.5%) since bought.');
-    expect(cardWith([nvda, amd, row('ARM')]).togetherText).toContain('If the bad case hit all 3 of your stocks marked DIP BUY at once: ');
+    expect(cardWith([nvda, amd, row('ARM')]).togetherText).toContain('If the bad case hit all 3 of your stocks marked DIP at once: ');
     expect(cardWith([amd]).togetherText).toBe(
-      'If the bad case hit your stock marked DIP BUY: −$369, 0.9% of this portfolio. ' +
+      'If the bad case hit your stock marked DIP: −$369, 0.9% of this portfolio. ' +
       'Added to your loss so far, that is −$469 (−46.9%) since bought. ' +
       'If the good case did: +$765, which would be +$665 (+66.5%) since bought.');
     expect(cardWith([row('SPCX', {marked: false})]).togetherText).toBe('');
@@ -409,14 +409,14 @@ describe('PositionsCardComponent, in everyday words', () => {
     // Bought at 50 and at 90 now: 10 shares cost 500 and are worth 900, so +400 so far; the bad case takes 369 of
     // it, the good case adds 765 to it.
     expect(cardWith([row('AMD', {paid: 50})]).togetherText).toBe(
-      'If the bad case hit your stock marked DIP BUY: −$369, 0.9% of this portfolio. ' +
+      'If the bad case hit your stock marked DIP: −$369, 0.9% of this portfolio. ' +
       'Taken from your gain so far, that is +$31 (+6.2%) since bought. ' +
       'If the good case did: +$765, which would be +$1,165 (+233.0%) since bought.');
   });
 
   it('leaves the totals since bought out while there is no gain or loss so far to add them to', () => {
     expect(cardWith([row('AMD', {paid: 90})]).togetherText).toBe(
-      'If the bad case hit your stock marked DIP BUY: −$369, 0.9% of this portfolio. If the good case did: +$765.');
+      'If the bad case hit your stock marked DIP: −$369, 0.9% of this portfolio. If the good case did: +$765.');
   });
 
   it('says what the portfolio is worth with its cash', () => {
@@ -454,12 +454,12 @@ describe('PositionsCardComponent: how long a position has been held', () => {
     expect(card.pastTheTests(old)).withContext('worth a second look: shown in the colour of a warning').toBe(true);
   });
 
-  // The plan keeps a stock that is marked DIP BUY today whenever it was bought: holding it is the same bet as
+  // The plan keeps a stock that is marked DIP today whenever it was bought: holding it is the same bet as
   // buying it today. A warning about its age beside the word KEEP would contradict the plan.
-  it('says that the 6 months count from today for an old position that is marked DIP BUY again, and does not warn', () => {
+  it('says that the 6 months count from today for an old position that is marked DIP again, and does not warn', () => {
     const again = row('NVDA', {day: '2025-10-01'});
     expect(card.held(again)).toBe('59 weeks');
-    expect(card.heldNote(again)).toBe('DIP BUY today: counts from today');
+    expect(card.heldNote(again)).toBe('DIP today: counts from today');
     expect(card.pastTheTests(again)).toBe(false);
     expect(card.pastTheTests(row('NVDA', {day: '2026-10-15'}))).withContext('a young position').toBe(false);
   });
@@ -469,11 +469,11 @@ describe('PositionsCardComponent: how long a position has been held', () => {
     expect(card.heldNote(row('NVDA'))).toBe('');
   });
 
-  // Found by a review of the page: "DIP BUY today: counts from today" stood in the cell with nothing to say what
+  // Found by a review of the page: "DIP today: counts from today" stood in the cell with nothing to say what
   // it means. The few words of the note have their sentence where the pointer rests.
   it('says what the note under the weeks means where the pointer rests on it, and nothing for a cell without a note', () => {
     expect(card.heldTip(row('NVDA', {day: '2025-10-01'}))).toBe(
-      'Held for longer than the 6 months the tests followed. It is marked DIP BUY today, and holding it is the same bet as ' +
+      'Held for longer than the 6 months the tests followed. It is marked DIP today, and holding it is the same bet as ' +
       'buying it today: the plan keeps it and counts its 6 months from today.');
     expect(card.heldTip(row('AMZN', {day: '2025-10-01', marked: false}))).toBe(
       'Held for longer than the 6 months the tests followed. After that the tests disagree, so the plan has no rule for it.');
@@ -774,7 +774,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
       it('says what it is for where the pointer or the keyboard rests on it', () => {
         // A review of the page's words (2026-11-28): 84 words at the pointer.
         expect(box().card.profitTooltip).toBe(
-          'Your own level for taking a profit on a DIP BUY in its first 6 months: once it is up that much, the plan says so, with ' +
+          'Your own level for taking a profit on a DIP in its first 6 months: once it is up that much, the plan says so, with ' +
           'a sell order\'s price. Tested: selling there made a loss rarer but gave less on average than keeping; the plan still ' +
           'says KEEP.');
         expect(box().card.profitTooltip.split(/\s+/).length).toBeLessThanOrEqual(50);
@@ -797,7 +797,7 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
         // What the level did in its test, then which stocks it counts for: a portfolio typed in from a broker's list
         // has no purchase days, and the level then names nothing, which the page has to say somewhere.
         expect(said).toBe(textsFor(EVIDENCE).takeProfitBrief(15) +
-          ' It counts for the stocks you bought as a DIP BUY, in their first 6 months: a stock needs its purchase day for that.');
+          ' It counts for the stocks you bought as a DIP, in their first 6 months: a stock needs its purchase day for that.');
         expect(said).toMatch(/^At \+15%, in a test on \d+ stocks: \d+% ended below what was paid with a sell order placed in advance/);
         expect(card.profitText).toBe(said!);
       });
@@ -922,10 +922,10 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
   describe('a column that says the same in every row', () => {
     const together: TiedGroups = {groups: [{letter: 'A', index: 0, symbols: ['AMD', 'AMZN', 'NVDA'], level: 0.8, sector: ''} as any], alone: [], unknown: []};
     const headings = (el: HTMLElement) => Array.from(el.querySelectorAll('thead th')).map(text);
-    /** Bought the same day as `dated`, and marked DIP BUY: the table has its foot. */
+    /** Bought the same day as `dated`, and marked DIP: the table has its foot. */
     const datedMarked = (symbol: string): PositionRow => {
       const it = dated(symbol);
-      return {...it, verdict: 'DIP BUY', cases: VOLATILE, risk: riskOf(it.view, VOLATILE, LIMIT, PORTFOLIO)};
+      return {...it, verdict: 'DIP', cases: VOLATILE, risk: riskOf(it.view, VOLATILE, LIMIT, PORTFOLIO)};
     };
 
     it('steps out of the table and is said once over it, under the name of its column', () => {
@@ -986,14 +986,14 @@ describe('PositionsCardComponent, as shown: one box for a portfolio\'s plan and 
     expect(body.querySelectorAll('p.budget').length).toBeGreaterThan(1);
     expect(body.querySelectorAll('p.market').length).toBeGreaterThan(0);
     expect(text(body)).toContain('"Bad case" and "good case": in tests, 1 in 10 stocks like these');
-    expect(text(body)).toContain('If the bad case hit both of your stocks marked DIP BUY at once');
+    expect(text(body)).toContain('If the bad case hit both of your stocks marked DIP at once');
   });
 
   it('gives the two cases of the marked stocks at once as a row at the foot of the table', () => {
     const el = shown(page => page.card = cardWith([row('AMD'), row('NVDA', {shares: 60})], {cash: 500}));
     const foot = el.querySelector('table tfoot tr.together')!;
     // The share of the portfolio stands with the row's name: in the cell it made the column, and the table, wider.
-    expect(text(foot.querySelector('th'))).toBe('Both marked DIP BUY at once · bad case 6.5% of this portfolio');
+    expect(text(foot.querySelector('th'))).toBe('Both marked DIP at once · bad case 6.5% of this portfolio');
     expect(Array.from(foot.querySelectorAll('td')).map(text)).toEqual(['−$2,583', '+$5,355']);
     const columns = el.querySelectorAll('table thead th').length;
     const spanned = Array.from(foot.children).reduce((sum, cell) => sum + Number(cell.getAttribute('colspan') ?? 1), 0);
@@ -1279,13 +1279,13 @@ describe('PositionsCardComponent, as shown: which columns "What you own" has', (
     const t = table();
     expect(t.headings()).toEqual(KEY);
     expect(t.el.querySelector('tbody .row-actions')).withContext('no button that removes a holding one click from reading').toBeNull();
-    expect(t.el.querySelector('tbody .verdict')).withContext('the mark would stand as "DIP BUY" beside "KEEP"').toBeNull();
+    expect(t.el.querySelector('tbody .verdict')).withContext('the mark would stand as "DIP" beside "KEEP"').toBeNull();
   });
 
   it('shows every column when asked: how the stock was bought, its mark, and the button that removes it', () => {
     const t = table(page => page.allColumns = true);
     expect(t.headings()).toEqual([...KEY, 'Shares', 'Price paid', 'Price now', 'Bought', 'Actions']);
-    expect(text(t.el.querySelector('tbody .verdict'))).toBe('DIP BUY');
+    expect(text(t.el.querySelector('tbody .verdict'))).toBe('DIP');
     expect(Array.from(t.el.querySelector('tbody .verdict')!.classList).sort()).withContext('drawn as the mark is drawn in the lists')
       .toEqual(['dip', 'verdict', 'verdict-pill']);
     expect(t.el.querySelector('tbody .row-actions button')!.getAttribute('aria-label')).toBe('Remove ARM from what you own');
@@ -1593,7 +1593,7 @@ describe('PositionsCardComponent, as shown: "Swings" and "Against", and the AI o
   beforeEach(() => TestBed.configureTestingModule({providers: AI_PROVIDERS}));
   const text = (el?: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-  /** A made-up company marked DIP BUY whose price swings: sales up 20%, the price 20% under its high, no profit. */
+  /** A made-up company marked DIP whose price swings: sales up 20%, the price 20% under its high, no profit. */
   const swinging = (symbol: string): Stock => makeStock({
     symbol, price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}),
     closes: weeklyPattern(250, [0.05, -0.05 / 1.05]),

@@ -9,21 +9,21 @@ import {Subscription} from "rxjs";
 import {MatCardModule} from "@angular/material/card";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {DIP_PERCENT, MarketFear} from "../signal";
-import {CARD_NOTE, FEAR_HIGH_SHORT} from "../evidence";
+import {AFTER_BUYING_NOTES, CARD_NOTE, DIP_BUY_TEST_NOTES, FEAR_HIGH_SHORT} from "../evidence";
 import {testedStrip} from "../tested-strip";
 import {VIEW_WORDS} from "../claude-view";
 import type {TrackFigure} from "../watchlist-table.component";
 
-/** A stock marked DIP BUY, as the page describes it to its other parts (the plan, "Could add"). */
+/** A stock marked DIP, as the page describes it to its other parts (the plan, "Could add"). */
 export type DipCandidate = {
   symbol: string
   /** The company's name, when it is known. */
   name?: string
-  /** How far the price is below its highest of the past year, in %. A DIP BUY is one because it dropped, so it is known. */
+  /** How far the price is below its highest of the past year, in %. A DIP is one because it dropped, so it is known. */
   belowHigh: number
   /** The growth figure the stock is marked on: "profit +21%" or "sales +27%". */
   growthText: string
-  /** Became a DIP BUY today, on a stock the daily log already knew. */
+  /** Became a DIP today, on a stock the daily log already knew. */
   isNew: boolean
   /** Reports its results within 2 weeks. */
   earningsSoon: boolean
@@ -57,7 +57,7 @@ export function aiTallyOf(words: (string | undefined)[]): AiCount[] {
 const GROUPS_KEY = 'dip.groups';
 
 /**
- * "Dip candidates": the box at the top of the Watchlist that holds the table of the stocks marked DIP BUY.
+ * "Dip candidates": the box at the top of the Watchlist that holds the table of the stocks marked DIP.
  *
  * The owner, of the box as it was (a pane beside the lists with a small table of its own and paragraphs about it):
  * "maybe that can be a table on the top where it becomes a table like the other ones but more polished in terms of
@@ -100,7 +100,7 @@ export class DipCandidatesComponent implements OnDestroy {
   @Input() stillLoading = '';
   /**
    * What the AI said of the stocks in the table ("Buy some 6", "Wait 12"), beside the button that asks it: a review
-   * (2026-11-28) found its "Wait" on most rows marked DIP BUY said nowhere as a figure.
+   * (2026-11-28) found its "Wait" on most rows marked DIP said nowhere as a figure.
    */
   @Input() aiTally: AiCount[] = [];
 
@@ -158,7 +158,7 @@ export class DipCandidatesComponent implements OnDestroy {
   /** Back to A to Z. */
   @Output() orderBack = new EventEmitter<void>();
 
-  /** How many stocks the groups were worked out for: the table's own; the DIP BUYs counted before that is known. */
+  /** How many stocks the groups were worked out for: the table's own; the DIPs counted before that is known. */
   private get groupedCount(): number {
     const counted = this.tied.groups.reduce((sum, group) => sum + group.symbols.length, 0) + this.tied.alone.length + this.tied.unknown.length;
     return counted || this.marks.dipBuy;
@@ -183,12 +183,17 @@ export class DipCandidatesComponent implements OnDestroy {
   readonly fearHighShort = FEAR_HIGH_SHORT;
   /** What each of the three marks means, a sentence each: on the mark, and first behind "How to read this". */
   readonly meanings = {
-    dipBuy: `The price dropped ${DIP_PERCENT}% or more from its highest of the past year while the business keeps growing.`,
+    dipBuy: `The price dropped ${DIP_PERCENT}% or more from its highest of the past year while its sales or profit keep growing.`,
     watch: 'Growing, but no such drop yet.',
     pass: 'Not growing enough.',
   } as const;
-  /** How stocks marked DIP BUY did in tests, in one paragraph: behind "How to read this". */
+  /** How stocks marked DIP did in tests, in one paragraph: behind "How to read this". */
   readonly cardNote = CARD_NOTE;
+  /** What holds for every stock marked DIP: said here once, not under each of them (the owner, 2026-12-28). */
+  readonly ruleParts: readonly { title: string, lines: readonly string[] }[] = [
+    {title: 'What else the tests say', lines: DIP_BUY_TEST_NOTES},
+    {title: 'After you buy', lines: AFTER_BUYING_NOTES},
+  ];
   /**
    * The tested result as figures, the risk among them (`testedStrip`, shared with any other view that shows them).
    * The same numbers as the sentence (`cardNote`), which keeps the full account behind "How to read this".

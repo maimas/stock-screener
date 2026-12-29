@@ -26,7 +26,7 @@ function swingsOver(percent: number): number[] {
   return [up, -up / (1 + up)];
 }
 
-describe('Volatility tier of a DIP BUY (validated on the fresh universe: 45%+ a year vs under 35%)', () => {
+describe('Volatility tier of a DIP (validated on the fresh universe: 45%+ a year vs under 35%)', () => {
   it('is "high" for a stock swinging about 69% a year', () => {
     expect(computeSignal(growing(20, SWINGS_69), NOW)?.volatilityTier).toBe('high');
   });
@@ -41,31 +41,31 @@ describe('Volatility tier of a DIP BUY (validated on the fresh universe: 45%+ a 
     expect(signal.volatilityTier).toBeUndefined();
   });
 
-  it('is not set for a WATCH: the risk numbers were measured on DIP BUYs only', () => {
+  it('is not set for a WATCH: the risk numbers were measured on DIPs only', () => {
     const signal = computeSignal(growing(5, SWINGS_69), NOW)!;
     expect(signal.verdict).toBe('WATCH');
     expect(signal.volatilityTier).toBeUndefined();
   });
 });
 
-describe('Cases that were rare in the tests (beyond 19 in 20 of the tested DIP BUYs)', () => {
-  it('flags a DIP BUY further below its high than 19 in 20 of the tested ones', () => {
+describe('Cases that were rare in the tests (beyond 19 in 20 of the tested DIPs)', () => {
+  it('flags a DIP further below its high than 19 in 20 of the tested ones', () => {
     expect(computeSignal(growing(TESTED_DEPTH_P95 + 3), NOW)?.rareInTests).toMatch(/below/i);
   });
 
-  it('flags a DIP BUY that swings more than 19 in 20 of the tested ones', () => {
+  it('flags a DIP that swings more than 19 in 20 of the tested ones', () => {
     const signal = computeSignal(growing(20, swingsOver(TESTED_VOL_P95)), NOW)!;
     expect(signal.volatility).toBeGreaterThan(TESTED_VOL_P95);
     expect(signal.rareInTests).toMatch(/volatil/i);
   });
 
-  it('does not flag a DIP BUY just inside both: the flag starts at the 95th percentiles', () => {
+  it('does not flag a DIP just inside both: the flag starts at the 95th percentiles', () => {
     expect(TESTED_DEPTH_P95).toBeGreaterThan(40);
     expect(TESTED_VOL_P95).toBeGreaterThan(50);
     expect(computeSignal(growing(TESTED_DEPTH_P95 - 3, SWINGS_40), NOW)?.rareInTests).toBeUndefined();
   });
 
-  it('does not flag an ordinary DIP BUY: 30% below its high, about 40% a year', () => {
+  it('does not flag an ordinary DIP: 30% below its high, about 40% a year', () => {
     expect(computeSignal(growing(30, SWINGS_40), NOW)?.rareInTests).toBeUndefined();
   });
 
@@ -73,11 +73,11 @@ describe('Cases that were rare in the tests (beyond 19 in 20 of the tested DIP B
   it('says it in one short sentence, with the figures it is beyond', () => {
     const both = computeSignal(growing(TESTED_DEPTH_P95 + 3, swingsOver(TESTED_VOL_P95)), NOW)!;
     expect(both.rareInTests).toBe(`Further below its high (${TESTED_DEPTH_P95}%+) and more volatile (${TESTED_VOL_P95}%+ a year) ` +
-      'than 19 in 20 tested DIP BUYs: the averages fit it less well.');
+      'than 19 in 20 tested DIPs: the averages fit it less well.');
     expect(computeSignal(growing(TESTED_DEPTH_P95 + 3), NOW)!.rareInTests)
-      .toBe(`Further below its high (${TESTED_DEPTH_P95}%+) than 19 in 20 tested DIP BUYs: the averages fit it less well.`);
+      .toBe(`Further below its high (${TESTED_DEPTH_P95}%+) than 19 in 20 tested DIPs: the averages fit it less well.`);
     expect(computeSignal(growing(20, swingsOver(TESTED_VOL_P95)), NOW)!.rareInTests)
-      .toBe(`More volatile (${TESTED_VOL_P95}%+ a year) than 19 in 20 tested DIP BUYs: the averages fit it less well.`);
+      .toBe(`More volatile (${TESTED_VOL_P95}%+ a year) than 19 in 20 tested DIPs: the averages fit it less well.`);
   });
 
   it('does not flag a PASS, however deep', () => {
@@ -93,12 +93,12 @@ describe('Cases that were rare in the tests (beyond 19 in 20 of the tested DIP B
 describe('signalSortValue (Signal column, sorted descending by default)', () => {
   const value = (below: number, symbol: string) => signalSortValue(computeSignal(growing(below, undefined, symbol), NOW), symbol)!;
 
-  it('lists DIP BUYs A to Z rather than deepest first', () => {
+  it('lists DIPs A to Z rather than deepest first', () => {
     const rows = [{s: 'NVDA', v: value(48, 'NVDA')}, {s: 'AMD', v: value(36, 'AMD')}, {s: 'NBIS', v: value(73, 'NBIS')}];
     expect(rows.sort((a, b) => b.v - a.v).map(r => r.s)).toEqual(['AMD', 'NBIS', 'NVDA']);
   });
 
-  it('keeps every DIP BUY above every WATCH', () => {
+  it('keeps every DIP above every WATCH', () => {
     expect(value(20, 'ZS')).toBeGreaterThan(value(5, 'AAPL'));
   });
 

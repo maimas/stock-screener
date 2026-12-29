@@ -21,17 +21,17 @@ export type OwnFact = { label: string, value: string, over?: boolean, tip?: stri
 
 /**
  * Before the cases of a held stock: whose cases they are. A review set a group's case against the tested strip's
- * figures (every DIP BUY) and read a contradiction.
+ * figures (every DIP) and read a contradiction.
  */
 const SWINGS_SAID: Record<VolatilityGroup, string> = {
-  volatile: 'volatile · the cases below are those of volatile DIP BUYs in tests',
-  middle: 'between calm and volatile · the cases below are those of such DIP BUYs in tests',
-  calm: 'calm · the cases below are those of calm DIP BUYs in tests',
+  volatile: 'volatile · the cases below are those of volatile DIPs in tests',
+  middle: 'between calm and volatile · the cases below are those of such DIPs in tests',
+  calm: 'calm · the cases below are those of calm DIPs in tests',
 };
 
 /**
  * The group in each case's name: "Bad case · in between". With the Swings row above them, review 20 still set a
- * group's case against the strip's figure for every DIP BUY and could not tell which was its stock's.
+ * group's case against the strip's figure for every DIP and could not tell which was its stock's.
  * The words are the groups' names under "Swings" (calm, in between, volatile).
  */
 const CASE_GROUP: Record<VolatilityGroup, string> = {volatile: 'volatile', middle: 'in between', calm: 'calm'};
@@ -73,7 +73,7 @@ export class PositionPanelComponent implements OnChanges {
   @Input() stock!: Stock;
   /** The holding in this stock. Without one the panel shows nothing. */
   @Input() row?: PositionRow;
-  /** What tested DIP BUYs of this volatility did, when the stock is a DIP BUY now. */
+  /** What tested DIPs of this volatility did, when the stock is a DIP now. */
   @Input() cases?: TestedCases;
   /** The loss budget for one position, in dollars, once the settings are entered. */
   @Input() budget?: number;
@@ -230,10 +230,10 @@ export class PositionPanelComponent implements OnChanges {
       return `Week ${v.week} of the 26 the tests followed.`;
     }
     const weeks = Math.floor(v.daysHeld / 7);
-    // The plan keeps a stock that is marked DIP BUY today whenever it was bought: it must not read as overdue here
+    // The plan keeps a stock that is marked DIP today whenever it was bought: it must not read as overdue here
     // while the table of what you own says KEEP.
-    return this.row!.verdict === 'DIP BUY'
-      ? `Held ${weeks} weeks. It is a DIP BUY now, so the plan keeps it as if bought today.`
+    return this.row!.verdict === 'DIP'
+      ? `Held ${weeks} weeks. It is a DIP now, so the plan keeps it as if bought today.`
       : `Held ${weeks} weeks: longer than the 6 months the tests followed, and after that they disagree.`;
   }
 
@@ -263,8 +263,8 @@ export class PositionPanelComponent implements OnChanges {
         label: 'Held',
         value: v.daysHeld === undefined ? 'no purchase date recorded'
           : !v.beyondTested ? `week ${v.week} of the 26 the tests followed`
-            : `${Math.floor(v.daysHeld / 7)} weeks · ` + (this.row!.verdict === 'DIP BUY'
-              ? 'a DIP BUY now, so the plan keeps it as if bought today' : 'longer than the 6 months the tests followed'),
+            : `${Math.floor(v.daysHeld / 7)} weeks · ` + (this.row!.verdict === 'DIP'
+              ? 'a DIP now, so the plan keeps it as if bought today' : 'longer than the 6 months the tests followed'),
       },
     ];
     if (v.weightPercent !== undefined) {
@@ -316,7 +316,7 @@ export class PositionPanelComponent implements OnChanges {
     return `A good half-year in the same tests (${signedWholePercent(cases.gainPercent)}) would mean ${signedMoney(risk.gain)}.`;
   }
 
-  /** The whole tested range for this kind of DIP BUY, and how far that evidence reaches. */
+  /** The whole tested range for this kind of DIP, and how far that evidence reaches. */
   get casesText(): string {
     return this.cases ? casesNote(this.cases.group) : '';
   }

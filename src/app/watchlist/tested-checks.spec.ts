@@ -10,7 +10,7 @@ const made = {
   lynchAvoids: {stocks: 60, pass: true, gap: -0.05},
 };
 
-const DIP: Signal = {verdict: 'DIP BUY'} as unknown as Signal;
+const DIP: Signal = {verdict: 'DIP'} as unknown as Signal;
 const WATCH: Signal = {verdict: 'WATCH'} as unknown as Signal;
 
 type Row = { eps: number, roe?: number, margin?: number, pe?: number, debt?: number };
@@ -87,7 +87,7 @@ describe('tested investor checks: which rows get them', () => {
   // Lynch avoids a stock expensive for its growth: P/E far above its growth.
   const pricey = () => company({pe: 60, price: 80, eps3y: 3, sales5y: 2, years: steady().map(r => ({...r, pe: 60}))});
 
-  it('shows nothing on a row not marked DIP BUY', () => {
+  it('shows nothing on a row not marked DIP', () => {
     expect(testedChecksOf(quality(), WATCH, made)).toBeUndefined();
     expect(testedChecksOf(quality(), null, made)).toBeUndefined();
     expect(testedChecksOf(undefined, DIP, made)).toBeUndefined();

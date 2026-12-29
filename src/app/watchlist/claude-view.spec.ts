@@ -23,8 +23,8 @@ describe("Claude's view of a stock", () => {
     const facts = factsFor(stock, NOW);
 
     it('sends the mark and what it rests on', () => {
-      expect(computeSignal(stock, NOW)?.verdict).toBe('DIP BUY');
-      expect(facts.mark).toBe('DIP BUY');
+      expect(computeSignal(stock, NOW)?.verdict).toBe('DIP');
+      expect(facts.mark).toBe('DIP');
       expect(facts.growing).toBe('yes');
       expect(facts.belowHigh).toBe(20);
       expect(facts.salesGrowth).toBe(20);
@@ -611,7 +611,7 @@ describe("Claude's pick: what a review found", () => {
 // The owner: "the AI needs to factor all the app indicators - that indormation needs to be feeded to AI for the
 // decision on the stock". Every indicator the page shows of a stock and of the market goes with it.
 describe('factsFor: every indicator of the app', () => {
-  /** A made-up company marked DIP BUY: 20% below its high, sales up 20%; analysts' middle target at 120. */
+  /** A made-up company marked DIP: 20% below its high, sales up 20%; analysts' middle target at 120. */
   const marked = (): Stock => {
     const stock = makeStock({
       symbol: 'ACME', price: 80, high52: 100, medianTarget: 120, providerForwardEps: 4,
@@ -623,7 +623,7 @@ describe('factsFor: every indicator of the app', () => {
     return stock;
   };
   const TODAY = '2026-11-21';
-  /** The daily log (days of a weekend, as every made-up day here): marked DIP BUY on Nov 8 at 90 with a target of 150, and since. */
+  /** The daily log (days of a weekend, as every made-up day here): marked DIP on Nov 8 at 90 with a target of 150, and since. */
   const log = (() => {
     let made = record(emptyLog(), '2026-10-18', {s: {ACME: {p: 95, v: 'W', t: 150}}});
     for (const day of ['2026-11-08', '2026-11-15', TODAY]) {
@@ -634,7 +634,7 @@ describe('factsFor: every indicator of the app', () => {
 
   it('sends the tested cases of a marked stock, and whether the tests fit it', () => {
     const facts = factsFor(marked(), NOW);
-    expect(facts.mark).toBe('DIP BUY');
+    expect(facts.mark).toBe('DIP');
     expect(facts.badCase).toBeLessThan(0);
     expect(facts.goodCase).toBeGreaterThan(0);
     expect(typeof facts.typicalCase).toBe('number');
