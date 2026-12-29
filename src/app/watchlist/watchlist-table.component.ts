@@ -77,7 +77,7 @@ import {
   swingTier,
   whyNoVerdict
 } from "./signal";
-import {caseOf, StockCase} from "./case-against";
+import {againstCell, againstOf, CASE_COLUMNS, CASE_HELP, caseOf, StockCase} from "./case-against";
 import {alsoFits, Findable, findMatches, notFound} from "./find-stock";
 import {costDistributionFor, firstDayOf, trendFor, volatilityFor} from "./market-math";
 import {jumpNote, jumpWithin, PriceJump} from "./price-jump";
@@ -117,15 +117,21 @@ import {Recommendation, SizingInput} from "./recommendations";
 import {PageView} from "./page-view";
 import {finalize, map, of, Subscription, switchMap} from "rxjs";
 
+import {Overlap, OVERLAP_COLUMN, OVERLAP_HELP, overlapOf, overlapText} from "./overlap";
+import {BAD_QUARTER_COLUMN, BAD_QUARTER_HELP, badQuarterOf} from "./bad-quarter";
+import {CHECKS_COLUMN, CHECKS_HELP, wheelOf, wheelTotal, wheelTotalText} from "./check-wheel/wheel";
+import {FactCell, FactCellComponent} from "./cells/fact/fact-cell.component";
+
 export type ViewMode = 'decision' | 'all';
 
 /**
  * The short default view: the mark, what it rests on (growth, and the results that will change it), the price,
- * the one tested measure of risk, and the past year. The analysts' target and the range of the past year are
- * context no test used, and the range says again what stands beside the mark (how far the price dropped): both
+ * the one tested measure of risk, and how many of the stocks held it moves with (the owner, 2026-12-28; it took the
+ * place of the past year, which nothing rests on). The past year, the analysts' target and the range of the past year are
+ * context no test used, and the range says again what stands beside the mark (how far the price dropped): all
  * are under "All columns".
  */
-const DECISION_COLUMNS = ['symbol', 'group', 'signal', 'price', 'growth', 'earnings', 'volatility', 'oneYear', 'claudeView', 'testedChecks'];
+const DECISION_COLUMNS = ['symbol', 'group', 'signal', 'price', 'growth', 'earnings', 'volatility', 'overlap', 'claudeView', 'testedChecks'];
 /** The same in the table at the top, in "Dip candidates": there a column also says which list a stock is in. */
 const DIP_DECISION_COLUMNS = [...DECISION_COLUMNS, 'list'];
 /** Where a click on "Claude · not tested" puts each of its words; a stock with no view comes last. */
@@ -193,6 +199,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     NgTemplateOutlet,
     SignalCellComponent,
     TestedChecksCellComponent,
+    FactCellComponent,
     SignalDetailComponent,
     PositionsCardComponent,
     PositionPanelComponent,
@@ -563,6 +570,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   private casesCache = new WeakMap<Stock, TestedCases | null>();
   /** Every stock of the page by symbol, a new map with each load: the Portfolio view's two boxes read it for their own AI. */
   stocksBySymbol = new Map<string, Stock>();
+  /** By symbol, how many of the stocks held in any portfolio the stock moved with (overlap.ts). */
+  overlaps = new Map<string, Overlap>();
   indexNow?: number;
   /** One year of S&P 500 closes, to compare each position with the index since it was bought. */
   private indexHistory?: ChartSeries;
@@ -589,6 +598,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   @ViewChild('signalCellTemplate', {static: true}) signalCellTemplate!: TemplateRef<any>;
   @ViewChild('testedChecksCellTemplate', {static: true}) testedChecksCellTemplate!: TemplateRef<any>;
   @ViewChild('growthCellTemplate', {static: true}) growthCellTemplate!: TemplateRef<any>;
+  @ViewChild('factCellTemplate', {static: true}) factCellTemplate!: TemplateRef<any>;
   @ViewChild('volatilityCellTemplate', {static: true}) volatilityCellTemplate!: TemplateRef<any>;
   @ViewChild('claudeViewCellTemplate', {static: true}) claudeViewCellTemplate!: TemplateRef<any>;
   /** Claude's views of the stocks, asked for with the button above a list (the column "Claude · not tested"). */
@@ -1824,12 +1834,45 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
+  /** Which of the stocks held, in all the portfolios together, each stock on the page moved with. */
+  private refreshOverlaps(): void {
+    const symbols = new Set(this.book.portfolios.flatMap(it => Object.keys(it.positions)));
+    const held = [...symbols].flatMap(symbol => this.stocksBySymbol.get(symbol) ?? []);
+    this.overlaps = new Map([...this.stocksBySymbol].flatMap(([symbol, stock]) => {
+      const found = held.length ? overlapOf(stock, held) : undefined;
+      return found ? [[symbol, found] as [string, Overlap]] : [];
+    }));
+  }
+
+  private overlapCell(stock: Stock): FactCell {
+    const found = this.overlaps.get(stock.quote?.symbol ?? '');
+    return found ? {text: `${found.count} of ${found.of}`, tip: overlapText(found)}
+      : {text: '', tip: 'You hold no other stock it could be compared with.'};
+  }
+
+  private againstCellOf(stock: Stock): FactCell {
+    const signal = signalFor(stock), against = signal ? againstOf(signal) : [];
+    const {tags, more} = againstCell(against);
+    return {text: [...tags, ...(more ? [`+${more}`] : [])].join(', '), tip: against.map(it => it.text).join('\n')};
+  }
+
+  private badQuarterCell(stock: Stock): FactCell {
+    const left = jumpWithin(stock) ? undefined : badQuarterOf(volatilityFor(stock));
+    return {text: left === undefined ? '' : `$${left}`, tip: BAD_QUARTER_HELP};
+  }
+
+  private checksCell(stock: Stock): FactCell {
+    const wheel = wheelOf(stock), total = wheel && wheelTotal(wheel);
+    return total ? {text: `${total.passed} of ${total.of}`, tip: `${wheelTotalText(total)}. Not tested as a whole.`} : {text: '', tip: ''};
+  }
+
   /**
    * Works out the plan from today's prices: in full for the portfolio being shown, and for every other portfolio
    * as far as its button needs: what that plan expects.
    */
   private refreshPositions(): void {
     this.askLongHistory();
+    this.refreshOverlaps();
     const context = {
       stocks: this.stocksBySymbol, today: this.today, log: this.log,
       indexNow: this.indexNow, indexHistory: this.indexHistory, indexHistoryLong: this.indexHistoryLong, fear: this.fear,
@@ -2678,6 +2721,39 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // 2026-11-28). How often such stocks fell further was tested on marked ones; the hover says so.
         templateData: (it: Stock) => ({volatility: volatilityFor(it), tier: swingTier(volatilityFor(it)), jump: jumpWithin(it)}),
         sortValue: (it: Stock) => volatilityFor(it)
+      },
+      {
+        // How much of it the reader has already, by another name. Never sent to the AI.
+        columnName: 'overlap',
+        columnDisplayName: OVERLAP_COLUMN,
+        columnTooltip: OVERLAP_HELP,
+        template: this.factCellTemplate,
+        templateData: (it: Stock) => this.overlapCell(it),
+        sortValue: (it: Stock) => this.overlaps.get(it.quote?.symbol ?? '')?.count
+      },
+      {
+        columnName: 'against',
+        columnDisplayName: CASE_COLUMNS.against,
+        columnTooltip: CASE_HELP.against,
+        template: this.factCellTemplate,
+        templateData: (it: Stock) => this.againstCellOf(it),
+      },
+      {
+        columnName: 'badQuarter',
+        columnDisplayName: BAD_QUARTER_COLUMN,
+        columnTooltip: BAD_QUARTER_HELP,
+        template: this.factCellTemplate,
+        templateData: (it: Stock) => this.badQuarterCell(it),
+        sortValue: (it: Stock) => jumpWithin(it) ? undefined : badQuarterOf(volatilityFor(it)),
+        sortStart: 'asc'
+      },
+      {
+        columnName: 'investorChecks',
+        columnDisplayName: CHECKS_COLUMN,
+        columnTooltip: CHECKS_HELP,
+        template: this.factCellTemplate,
+        templateData: (it: Stock) => this.checksCell(it),
+        sortValue: (it: Stock) => { const wheel = wheelOf(it); return wheel && wheelTotal(wheel).passed; }
       },
       {
         columnName: 'projection',

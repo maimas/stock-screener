@@ -37,6 +37,14 @@
       </dl>
     </section>
 
+    <!-- One or two lines on what speaks against it (the owner, 2026-12-28): from the page's own figures, then what the
+         AI named as the main risk, which can see news and laws and is not tested. -->
+    <section class="case-against" *ngIf="against || aiRisk">
+      <h4>The case against</h4>
+      <p *ngIf="against">{{ against }}</p>
+      <p *ngIf="aiRisk"><span class="note">AI · not tested:</span> {{ aiRisk }}</p>
+    </section>
+
     <!-- What is risky about this one stock: how much its price swings, that it is unlike most tested ones, that its
          results are due. Its own lines, so with the stock and in the full ink; each shows its first sentence. -->
     <section *ngIf="hasRisk">
@@ -123,7 +131,7 @@
          their tests stand under it, apart, with their own tag. In this column, under why the price dropped: the
          first column is the tallest already. -->
     <section *ngIf="hasWheel" class="wheel-section">
-      <h4>{{ wheelTitle }}<span class="note"> · {{ wheelNote }}</span></h4>
+      <h4>{{ wheelTitle }}<span class="note"> · {{ wheelCount }} · {{ wheelNote }}</span></h4>
       <app-check-wheel [stock]="stock" [symbol]="symbol"></app-check-wheel>
       <p class="tested-under-wheel" *ngIf="testedChecks?.checks?.length"><span class="tested-label">Tested:</span> <app-tested-checks-cell [checks]="testedChecks"></app-tested-checks-cell></p>
       <p appMoreRest="details.words">{{ wheelHowToRead }}</p>

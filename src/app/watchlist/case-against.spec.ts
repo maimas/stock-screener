@@ -1,5 +1,5 @@
 import {Stock} from "../api/microsoft-money.service";
-import {againstCell, CASE_COLUMNS, CASE_HELP, caseOf, FactKey, StockCase} from "./case-against";
+import {againstCell, CASE_COLUMNS, CASE_HELP, caseLine, caseOf, FactKey, StockCase} from "./case-against";
 import {EVIDENCE, inTen, VOLATILITY_COLUMN_NOTE, VOLATILITY_GROUPS_NOTE, volatilityNote} from "./evidence";
 import {signedWholePercent} from "./format";
 import {trendFor} from "./market-math";
@@ -334,5 +334,29 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     const when = new Date(fell.chart!.timeStamps[200]).toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
     expect(caseAt(fell).facts.bigDay?.value).toBe(`−12.0% on ${when}`);
     expect(caseAt(marked()).facts.bigDay?.value).toBe('none: a slide');
+  });
+});
+
+// The owner, 2026-12-28: "The case against: one or two lines on the main risk of each stock." In a stock's details.
+describe('caseLine (the case against a stock in one line)', () => {
+  const line = (stock: Stock) => caseLine(stock, computeSignal(stock, NOW));
+
+  it('names each fact against the stock with its figure, the company first', () => {
+    const stock = marked({providerEpsTtm: -2, nextEps: -3, swings: SWINGS_69});
+    Object.assign(stock.equity!.analysis!.companyMetrics!, {debtEquityRatio: 3});
+    expect(line(stock)).toBe('It lost money over the past year; its profit is falling while its sales grow; it owes 3.0 times what belongs to its owners; ' +
+      'its price swings a lot (69% a year).');
+  });
+
+  it('counts nothing that analysts say, and names results that are due', () => {
+    expect(line(reportsIn(marked({recommendationRate: 4.5, medianTarget: 20}), 5))).toBe('Its results are due in 5 days, and prices often jump then.');
+  });
+
+  it('says so where none of the page\'s facts speaks against it, which is not "no risk"', () => {
+    expect(line(marked())).toBe('None of the figures on this page speaks against it. That does not make it safe: they do not see news, laws or rivals.');
+  });
+
+  it('says nothing of a stock without a mark', () => {
+    expect(caseLine(makeStock({}), null)).toBe('');
   });
 });

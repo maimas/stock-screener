@@ -17,6 +17,7 @@
  * own: no order among the stocks of a list, because no order among marked stocks held up in the tests.
  */
 const {oneLine, plainName, isDay, returnedSources, sentenceOf} = require('./why-it-dropped');
+const {localDay} = require('../store/day');
 
 const VIEWS = ['BUY SOME', 'WAIT', 'AVOID'];
 /** What a fall can have been about, as a reading of it says (why-it-dropped.js). */
@@ -31,6 +32,9 @@ const MAX_SHORT_WORDS = 6;
 const MAX_WHY_WORDS = 80;
 /** The cut of the sentence about what a fall was about: the same, for the same reason (it was found cut short too). */
 const MAX_FALL_WORDS = 80;
+/** Events ahead that are asked for and kept, and the words kept of when one is due. */
+const MAX_EVENTS = 3;
+const MAX_WHEN_WORDS = 6;
 /** A symbol as a list of the page can hold it (src/app/watchlist/watchlists.ts): one that starts with a digit too. */
 const SYMBOL = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
 
@@ -45,8 +49,11 @@ const days = count => `${count} day${count === 1 ? '' : 's'}`;
  * Every figure a request may carry: what it may be, and how the question names it. A figure marked as tested is
  * part of the page's tested rule or of its tested risk measure; the others could not be used in any test.
  */
+/** What a page opened before 2026-12-29 still sends for the mark: its name then. */
+const OLD_MARK = 'DIP BUY';
+
 const FACT_FIELDS = {
-  mark: word(['DIP', 'DIP BUY', 'WATCH', 'PASS', 'none'], 'Mark of the page\'s rule (DIP = dropped 15% or more while sales or expected profit grow)', true),
+  mark: word(['DIP', 'WATCH', 'PASS', 'none'], 'Mark of the page\'s rule (DIP = dropped 15% or more while sales or expected profit grow)', true),
   growing: word(['yes', 'no'], 'Business growing, as that rule counts it', true),
   belowHigh: number(0, 100, 'Below its highest price of the past year', percent, true),
   swings: number(0, 500, 'Price swings a year (volatility)', percent),
@@ -131,6 +138,13 @@ const recipe = {
     '"AVOID" when you would stay away.',
     '- short: your main reason in at most 6 words, plain words a beginner knows, no symbols or abbreviations.',
     '- why: one sentence of at most 25 words that says the reason in full. No price forecast and no price target of your own.',
+    '- risk: the case against buying it, one sentence of at most 25 words naming the one thing most likely to go wrong for this ' +
+    'company (a customer, a law, a rival, its debt), not what analysts think of it.',
+    '- ahead: up to 3 events still to come, beyond its own results, that could move this stock: a law being voted on, export rules, a ' +
+    'tariff decision, a court or regulator ruling, a big contract or product decision. Search for these too. Each with what, one ' +
+    'sentence of at most 20 words; when, a few words such as "January 15" or "early 2027"; day, the date as YYYY-MM-DD when one is ' +
+    'set, else empty; url, the page that says so, exactly as the search returned it. Only what a page you found says, nothing that is ' +
+    'over, and an empty list when you found none.',
     '- fall: about the stock\'s biggest one-day fall since its highest price, when the figures give its day: what, one sentence of at ' +
     'most 25 words in the past tense saying what happened that day, no advice and no forecast; about, "company" when the cause was ' +
     'this company\'s own news, "industry" when its whole industry fell for a shared reason, "market" when the whole stock market fell ' +
@@ -141,11 +155,19 @@ const recipe = {
     'Never invent a url. Leave it empty when your view rests on the figures alone.',
   ].join('\n'),
   schema: {
-    type: 'object', additionalProperties: false, required: ['view', 'short', 'why', 'fall', 'sources'],
+    type: 'object', additionalProperties: false, required: ['view', 'short', 'why', 'risk', 'ahead', 'fall', 'sources'],
     properties: {
       view: {type: 'string', enum: VIEWS},
       short: {type: 'string'},
       why: {type: 'string'},
+      risk: {type: 'string'},
+      ahead: {
+        type: 'array', maxItems: MAX_EVENTS,
+        items: {
+          type: 'object', additionalProperties: false, required: ['what', 'when', 'day', 'url'],
+          properties: {what: {type: 'string'}, when: {type: 'string'}, day: {type: 'string'}, url: {type: 'string'}},
+        },
+      },
       fall: {
         type: 'object', additionalProperties: false, required: ['what', 'about', 'sources'],
         properties: {
@@ -180,7 +202,8 @@ function factsFrom(given) {
     return undefined;
   }
   const facts = {};
-  for (const [field, value] of Object.entries(given)) {
+  for (const [field, sent] of Object.entries(given)) {
+    const value = field === 'mark' && sent === OLD_MARK ? 'DIP' : sent;
     const known = Object.hasOwn(FACT_FIELDS, field) ? FACT_FIELDS[field] : undefined;
     if (!known) {
       return undefined;
@@ -304,16 +327,21 @@ function testedSummary(figures) {
   return said.join(' ');
 }
 
-/** The question about one stock: its name, every figure (or "unknown"), what the tests say, and what is asked. */
-function promptFor({symbol, name, facts}, headline) {
+/**
+ * The question about one stock: its name, every figure (or "unknown"), what the tests say, and what is asked.
+ *
+ * @param today the day it is asked (YYYY-MM-DD), so that what is "still to come" can be told from what is over
+ */
+function promptFor({symbol, name, facts}, headline, today) {
   const lines = Object.entries(FACT_FIELDS).filter(([, known]) => !known.hidden).map(([field, known]) =>
     `- ${known.label}${known.tested ? ' (tested)' : ''}: ${Object.hasOwn(facts, field) ? known.say(facts[field]) : 'unknown'}`);
   return [
     `Stock: ${name} (${symbol}).`,
+    ...(today ? [`Today: ${today}.`] : []),
     'Figures:',
     ...lines,
     ...(headline ? [`Tested, for every stock marked DIP: ${headline}`] : []),
-    'Search the recent news about this company, then give your view of this stock for someone deciding whether to buy some of it now.',
+    'Search the recent news about this company, and laws, export rules, tariffs and rulings ahead that touch it, then give your view of this stock for someone deciding whether to buy some of it now.',
   ].join('\n');
 }
 
@@ -342,14 +370,38 @@ function viewFrom(output, links, now) {
     return {ok: false, reason: 'no-answer'};
   }
   const fall = fallFrom(output.fall, links);
+  const risk = plainSentence(output.risk);
   return {
     ok: true,
     view: {
       view: output.view, short, why: sentence,
-      sources: returnedSources(output.sources, links), asked: now.toISOString(),
+      sources: returnedSources(output.sources, links),
+      ...(risk ? {risk} : {}),
+      ...(Array.isArray(output.ahead) ? {ahead: aheadFrom(output.ahead, links, now)} : {}),
+      asked: now.toISOString(),
     },
     ...(fall ? {fall} : {}),
   };
+}
+
+/** A sentence as the page may show it, or '' for anything else (nothing said, an address in it). */
+const plainSentence = said => {
+  const sentence = typeof said === 'string' ? sentenceOf(said, MAX_WHY_WORDS) : '';
+  return /https?:\/\//i.test(sentence) ? '' : sentence;
+};
+
+/**
+ * What the answer says is still to come. An event is a claim about the world, so it is kept only with a page the
+ * search really returned, and not when its day is over.
+ */
+function aheadFrom(said, links, now) {
+  const today = localDay(now);
+  return said.filter(isObject).flatMap(event => {
+    const what = plainSentence(event.what), [source] = returnedSources([{url: event.url}], links);
+    const day = isDay(event.day) ? event.day : '';
+    const when = typeof event.when === 'string' && !/https?:\/\//i.test(event.when) ? firstWords(oneLine(event.when), MAX_WHEN_WORDS).replace(/[.,;:]+$/, '') : '';
+    return what && source && !(day && day < today) ? [{what, when: when || 'date not set', day, source}] : [];
+  }).slice(0, MAX_EVENTS);
 }
 
 /**

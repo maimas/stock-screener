@@ -98,22 +98,22 @@
   // last report did ("Nov 12 beat 161%").
   .mat-column-earnings { width: 10.42%; }
   .mat-column-volatility { width: 9.64%; }
-  .mat-column-oneYear { width: 7.99%; }
+  .mat-column-overlap { width: 7.99%; }
   // The AI's word, small and quiet, and its place in its group after it ("Buy some · 2nd of A").
   .mat-column-claudeView { width: 12%; }
   // Its heading ("AI · not tested") takes two lines there, so the column is as wide as its cells need and no wider.
-  th.mat-column-claudeView {
+  th.mat-column-claudeView, th.mat-column-overlap {
     white-space: normal;
     line-height: 1.25;
   }
 }
 
 // In a box under 1,200px (a window of up to about 1,250px) nine key columns need more than the box has, and the
-// widest cells were cut. "Past year" gives way there, in the lists and in the top table: it is the one key column
-// that is context and not what a mark rests on, and it stays under "All columns". (It gave way under 1,100px until
-// "Growing" came to say "losing money" for a company losing money.)
+// widest cells were cut. "Group" gives way there, in the lists and in the top table: which stocks move together is
+// also behind "Groups", and how many of the reader's own a stock moves with has a column beside it. (Until
+// 2026-12-29 "Past year" stood in that column's place and gave way.)
 @container (max-width: 1199px) {
-  ::ng-deep .smart-table.short .mat-column-oneYear {
+  ::ng-deep .smart-table.short .mat-column-group {
     display: none;
   }
 }
@@ -145,6 +145,10 @@
   .mat-column-oneMonth { min-width: 78px; }
   .mat-column-threeMonths { min-width: 76px; }
   .mat-column-sixMonths { min-width: 76px; }
+  .mat-column-overlap { min-width: 120px; }
+  .mat-column-against { min-width: 170px; }
+  .mat-column-badQuarter { min-width: 120px; }
+  .mat-column-investorChecks { min-width: 110px; }
   .mat-column-oneYear { min-width: 94px; }
   .mat-column-eps-ttm { min-width: 98px; }
   .mat-column-pe-ttm { min-width: 98px; }
@@ -444,10 +448,10 @@
     .mat-column-growth { width: 17.38%; }
     .mat-column-earnings { width: 7.39%; }
     .mat-column-volatility { width: 6.87%; }
-    .mat-column-oneYear { width: 5.77%; }
+    .mat-column-overlap { width: 5.77%; }
     .mat-column-list { width: 12.3%; }
   }
-  ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 18.07%; }
+  ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-overlap { width: 18.07%; }
 }
 
 // From 2,240px (a window of 2,288px and wider, up to 2560) the reason has more than its longest few words need
@@ -464,10 +468,10 @@
     .mat-column-growth { width: 15.96%; }
     .mat-column-earnings { width: 8.07%; }
     .mat-column-volatility { width: 7.66%; }
-    .mat-column-oneYear { width: 6.79%; }
+    .mat-column-overlap { width: 6.79%; }
     .mat-column-list { width: 11.92%; }
   }
-  ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 18.71%; }
+  ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-overlap { width: 18.71%; }
 }
 
 // While no stock on the page has an answer of the AI (a first visit, or it was never asked: the class "no-ai"),
@@ -485,10 +489,10 @@
     .mat-column-growth { width: 19.41%; }
     .mat-column-earnings { width: 9.42%; }
     .mat-column-volatility { width: 8.9%; }
-    .mat-column-oneYear { width: 7.8%; }
+    .mat-column-overlap { width: 7.8%; }
     .mat-column-list { width: 14.31%; }
   }
-  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 22.11%; }
+  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-overlap { width: 22.11%; }
 }
 
 @container (min-width: 2240px) {
@@ -501,10 +505,10 @@
     .mat-column-growth { width: 17.42%; }
     .mat-column-earnings { width: 9.53%; }
     .mat-column-volatility { width: 9.12%; }
-    .mat-column-oneYear { width: 8.25%; }
+    .mat-column-overlap { width: 8.25%; }
     .mat-column-list { width: 13.37%; }
   }
-  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-oneYear { width: 21.62%; }
+  :host(.no-ai) ::ng-deep app-smart-table:not(.dip-table) .smart-table.short .mat-column-overlap { width: 21.62%; }
 }
 
 // How far apart the cells stand, in the lists and in the top table alike (columns that line up need one spacing):

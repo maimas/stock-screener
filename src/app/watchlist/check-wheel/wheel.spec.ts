@@ -4,7 +4,7 @@ import {Stock} from "../../api/microsoft-money.service";
 import {MORE_THEMES} from "../../investors/evaluators-more";
 import {makeStock} from "../testing/fixtures";
 import {CheckWheelComponent} from "./check-wheel.component";
-import {cellPath, labelOf, polar, RING, SHORT_NAMES, wedgeAngles, wedgeSays, wheelOf, wheelSummary} from "./wheel";
+import {cellPath, labelOf, polar, RING, SHORT_NAMES, wedgeAngles, wedgeSays, wheelOf, wheelSummary, wheelTotal, wheelTotalText} from "./wheel";
 
 const NOW = new Date('2026-11-21T12:00:00Z');
 
@@ -54,6 +54,15 @@ describe('The check wheel: the investor checklists by theme', () => {
     expect(says).toBe('Big, established company: 1 of 2 checks pass, 1 fails\n' +
       '✓ passes · Benjamin Graham: Not a small company (worth at least $2 billion) ($40.0B)\n' +
       '✗ fails · Bill Ackman: Large ($1.0B)');
+  });
+
+  // The owner, 2026-12-28: "One total for the investor checks, such as "34 of 50"." There was none until then.
+  it('counts how many of all the checks pass, and how many could not be made', () => {
+    const wheel = wheelOf(acme(), NOW)!, total = wheelTotal(wheel);
+    const count = (result: string) => wheel.wedges.flatMap(w => w.cells).filter(c => c.result === result).length;
+    expect(total).toEqual({passed: count('pass'), of: 50, unknown: count('unknown')});
+    expect(wheelTotalText({passed: 34, of: 50, unknown: 0})).toBe('34 of 50 pass');
+    expect(wheelTotalText({passed: 34, of: 50, unknown: 6})).toBe('34 of 50 pass, 6 could not be checked');
   });
 
   it('sums up a small wheel by wedge for a screen reader, and gives no total', () => {

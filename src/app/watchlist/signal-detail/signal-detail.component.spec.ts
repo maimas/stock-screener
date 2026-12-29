@@ -10,7 +10,10 @@ import {DropNews} from "../drop-news";
 import {Reading} from "../reading";
 import {ReadingService} from "../reading.service";
 import {FakeReadings} from "../testing/fake-readings";
-import {flatCloses, makeStock, NOW, reportedQuarters} from "../testing/fixtures";
+import {flatCloses, makeStock, NOW, reportedQuarters, weeklyPattern} from "../testing/fixtures";
+import {FakeClaudeViews, keptView} from "../testing/fake-claude-views";
+import {ClaudeViewService} from "../claude-view.service";
+import {Overlap} from "../overlap";
 import {MORE_STORAGE_KEY, MoreService} from "../more/more.service";
 import {MatTooltip} from "@angular/material/tooltip";
 import {AFTER_BUYING_NOTES, DIP_BUY_TEST_NOTES} from "../evidence";
@@ -305,10 +308,10 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     // stands above why it dropped in two and three columns and left of it in four (a review, 2026-11-28, found the
     // Tab key going to why it dropped first, then up to the stake).
     expect(groups).toEqual([
-      ['about-stock', ['Why DIP', 'Risk of this stock', 'Context, not part of the mark']],
+      ['about-stock', ['Why DIP', 'The case against', 'Risk of this stock', 'Context, not part of the mark']],
       ['your-stake', ['Where it fits', 'What you own of it']],
       // The investor checklists on one round chart, under why it dropped (check-wheel/), headed as untested.
-      ['dropped', ['Why it dropped', 'The investor checklists, by theme · not tested, not part of the mark']],
+      ['dropped', ['Why it dropped', jasmine.stringMatching(/^The investor checklists, by theme · \d+ of 50 pass(, \d+ could not be checked)? · not tested, not part of the mark$/) as unknown as string]],
       // The AI's own view (not tested, and headed so) in a column of its own: the owner, 2026-11-26, "AI view needs
       // to be in a new column so that it's cleaner UX".
       ['ai-view', ['AI view · not tested · on this stock alone']],
@@ -697,5 +700,56 @@ describe('SignalDetailComponent: how a DIP did since the page first marked it', 
     expect(row.classList).not.toContain('quiet');
     expect(row.querySelectorAll('b.fig').length).toBeGreaterThan(0);
     expect(tip).toBe('');
+  });
+});
+
+// The owner, 2026-12-28, of what the details lacked: the case against, the overlap with what is held, dollars at risk.
+describe('SignalDetailComponent: the case against, the overlap and the dollars at risk', () => {
+  const stock = makeStock({symbol: 'ACME', price: 80, high52: 100, nextEps: -3, closes: weeklyPattern(250, [0.05, -0.04]),
+    quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 144})});
+  let views: FakeClaudeViews;
+
+  function details(o: { overlap?: Overlap, known?: object } = {}) {
+    views = new FakeClaudeViews();
+    if (o.known) {
+      views.knows({views: {ACME: {'2026-11-20': {...keptView('WAIT') as object, ...o.known}}}});
+    }
+    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [
+      {provide: ClaudeViewService, useValue: views}, {provide: ReadingService, useValue: new FakeReadings()}]});
+    const fixture = TestBed.createComponent(SignalDetailComponent);
+    fixture.componentRef.setInput('stock', stock);
+    fixture.componentRef.setInput('overlap', o.overlap);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const rowsOf = (el: HTMLElement) => Array.from(el.querySelectorAll('.about-stock dl.mark-facts > div')).map(it => [clean(it.querySelector('dt')), clean(it.querySelector('dd'))]);
+
+  it('gives the case against in one line, and the AI\'s main risk after it, marked as the AI\'s and not tested', () => {
+    const lines = Array.from(details({known: {risk: 'A new law could end its sales to China.'}}).querySelectorAll('.case-against p')).map(clean);
+    expect(lines).toEqual([
+      jasmine.stringMatching(/^Its profit is falling while its sales grow/) as unknown as string,
+      'AI · not tested: A new law could end its sales to China.',
+    ]);
+  });
+
+  it('leaves the AI\'s line out where it said none', () => {
+    expect(details({known: {}}).querySelectorAll('.case-against p').length).toBe(1);
+  });
+
+  it('says how many of the stocks held it moved with, with their names', () => {
+    const el = details({overlap: {count: 2, of: 5, names: ['ABCD', 'EFGH'], unknown: 0}});
+    expect(rowsOf(el)).toContain(['Moves with yours', '2 of the 5 others you hold · ABCD, EFGH']);
+    TestBed.resetTestingModule();
+    expect(rowsOf(details()).map(it => it[0])).withContext('nothing held').not.toContain('Moves with yours');
+  });
+
+  it('says what $1,000 could become in a bad quarter, as an estimate', () => {
+    expect(rowsOf(details()).find(it => it[0] === '$1,000 in a bad quarter')![1]).toMatch(/^about \$\d{3} · estimate, 1 in 10 quarters$/);
+  });
+
+  it('names a company that passes on its sales alone for what it is', () => {
+    expect(rowsOf(details())[0][0]).toBe('Sales growing, profit falling (enough for the mark)');
   });
 });

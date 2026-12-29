@@ -29,6 +29,16 @@ export const VIEW_WORDS: readonly ViewWord[] = ['BUY SOME', 'WAIT', 'AVOID'];
 
 export type ViewSource = { title: string, url: string };
 
+/** Something ahead that could move the stock beyond its results: a law, a tariff, a ruling. Kept only with its page. */
+export type ViewEvent = {
+  what: string,
+  /** When, in the AI's few words ("January", "early 2027"). */
+  when: string,
+  /** The day itself (YYYY-MM-DD) where one is set; else ''. */
+  day: string,
+  source: ViewSource,
+};
+
 export type View = {
   view: ViewWord,
   /** The main reason in a few words, for the row. */
@@ -37,6 +47,10 @@ export type View = {
   why: string,
   /** Pages the search returned and the view rests on; none when it rests on the figures alone. */
   sources: ViewSource[],
+  /** The main thing that could go wrong, as one sentence; not in views kept before 2026-12-29. */
+  risk?: string,
+  /** What is ahead beyond its results; [] when the AI looked and found none, left out when it was not asked to look. */
+  ahead?: ViewEvent[],
   asked: string,
   /** The day the view was given (YYYY-MM-DD), as the daily log names its days. */
   day: string,
@@ -488,7 +502,17 @@ function parseView(value: unknown, day: string): View | undefined {
   const sources: ViewSource[] = (Array.isArray(it.sources) ? it.sources : [])
     .filter((source: any) => !!source && typeof source.title === 'string' && typeof source.url === 'string' && /^https?:\/\//i.test(source.url))
     .map((source: any) => ({title: source.title, url: source.url}));
-  return {view: it.view, short: it.short, why: it.why, sources, asked: typeof it.asked === 'string' ? it.asked : '', day};
+  return {
+    view: it.view, short: it.short, why: it.why, sources, asked: typeof it.asked === 'string' ? it.asked : '', day,
+    ...(typeof it.risk === 'string' && it.risk.trim() ? {risk: it.risk} : {}),
+    ...(Array.isArray(it.ahead) ? {ahead: it.ahead.filter(isEvent).map(({what, when, day: on, source}: ViewEvent) =>
+      ({what, when, day: DAY.test(on) ? on : '', source: {title: source.title, url: source.url}}))} : {}),
+  };
+}
+
+function isEvent(it: any): it is ViewEvent {
+  return !!it && [it.what, it.when, it.source?.title, it.source?.url].every(text => typeof text === 'string' && !!text)
+    && /^https?:\/\//i.test(it.source.url);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);

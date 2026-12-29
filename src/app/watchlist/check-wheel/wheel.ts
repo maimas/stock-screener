@@ -12,7 +12,7 @@ import {MORE_EVALUATORS, MORE_THEMES, MoreTheme, moreEvaluationsOf} from "../../
  *
  * Radar charts mislead in two known ways, and the wheel is drawn so that neither can happen:
  * - a filled area grows with the square of the values and reads as a score: here nothing is filled but the cells,
- *   each one check, and there is no total of any kind (as in case-against.ts, "no score and no total");
+ *   each one check. How many pass is said once, as a count in words (`wheelTotal`; the owner, 2026-12-28), never drawn;
  * - moving the axes round changes the shape without changing the data: the order of the wedges is MORE_THEMES's,
  *   and inside a wedge the checks keep the order of the checklists, the same for every stock, so that a cell is the
  *   same check on every wheel.
@@ -59,8 +59,8 @@ export const WHEEL_NOTE = 'not tested, not part of the mark';
 /** How to read it, behind the details' one control for sentences. */
 export const WHEEL_HOW_TO_READ = 'Each cell is one check from the seven investor checklists on the Investors page, grouped ' +
   'by what it looks at. Green passes, red with stripes fails, an empty cell could not be checked for want of data. ' +
-  'The cells keep the same place for every stock, so two wheels can be held side by side. There is no score: the ' +
-  'checklists as a whole were not tested, and their agreement did not pick better stocks in the tests.';
+  'The cells keep the same place for every stock, so two wheels can be held side by side. The total is a count, not a ' +
+  'grade: the checklists as a whole were not tested, and their agreement did not pick better stocks in the tests.';
 
 const NAMES: Record<string, string> = Object.fromEntries([...EVALUATORS, ...MORE_EVALUATORS].map(e => [e.id, e.name]));
 
@@ -93,6 +93,23 @@ export function wheelOf(stock: Stock | undefined, now?: Date): Wheel | undefined
     cache.set(stock, wheel ?? null);
   }
   return wheel;
+}
+
+/** How many of all the checks pass, and how many could not be made for want of data. */
+export type WheelTotal = { passed: number, of: number, unknown: number };
+
+export const CHECKS_COLUMN = 'Investor checks';
+export const CHECKS_HELP = 'How many of the 50 checks of the seven investor checklists the stock passes (the Investors page has them). ' +
+  'A check that could not be made for want of data does not pass. Not tested as a whole: a count, not a grade.';
+
+/** One total for the investor checks, "34 of 50" (the owner, 2026-12-28). A count: it changes no mark and no order. */
+export function wheelTotal(wheel: Wheel): WheelTotal {
+  const sum = (of: (wedge: Wedge) => number) => wheel.wedges.reduce((all, wedge) => all + of(wedge), 0);
+  return {passed: sum(w => w.passed), of: sum(w => w.cells.length), unknown: sum(w => w.unknown)};
+}
+
+export function wheelTotalText(total: WheelTotal): string {
+  return `${total.passed} of ${total.of} pass${total.unknown ? `, ${total.unknown} could not be checked` : ''}`;
 }
 
 /** By the stock object: a page asks on every check of its view, and a fresh quote is a new object. */

@@ -348,7 +348,7 @@ test('says what the tests say in full, from the figures the backtests record, an
 // The owner: "can the read it for me and AI view be combined?". The same run says why the stock fell on its worst day.
 test('asks, with the view, why the stock fell on its worst day, and for a judgment made with care', () => {
   assert.equal(recipe.effort, 'high');
-  assert.deepEqual(recipe.schema.required, ['view', 'short', 'why', 'fall', 'sources']);
+  assert.deepEqual(recipe.schema.required, ['view', 'short', 'why', 'risk', 'ahead', 'fall', 'sources']);
   assert.deepEqual(recipe.schema.properties.fall.properties.about.enum, ['company', 'industry', 'market', 'unclear', 'none']);
   assert.match(recipe.system, /fall: .*biggest one-day fall/);
   assert.match(recipe.system, /Weigh all the figures/);
@@ -426,4 +426,56 @@ test('asks for the pages about the day of the fall apart from the pages the view
   assert.deepEqual(recipe.schema.properties.fall.required, ['what', 'about', 'sources']);
   assert.equal(recipe.schema.properties.fall.properties.sources.maxItems, 3);
   assert.match(recipe.system, /sources, up to 3 pages about that day/);
+});
+
+// The owner, 2026-12-28: "The case against: one or two lines on the main risk of each stock" and "Coming events beyond
+// results, such as laws and tariff decisions. The US chip export law was not in AMAT's details."
+test('asks for the main risk and for the laws, tariffs and rulings still to come, and tells the day', () => {
+  assert.match(recipe.system, /- risk: /);
+  assert.match(recipe.system, /export rules/);
+  assert.match(recipe.system, /tariff/);
+  assert.deepEqual([...recipe.schema.required].sort(), Object.keys(recipe.schema.properties).sort());
+  assert.equal(recipe.schema.properties.ahead.maxItems, 3);
+  const asked = listFrom({list: [stock]}).list[0];
+  assert.match(promptFor(asked, '', '2026-12-29'), /^Today: 2026-12-29\.$/m);
+  assert.doesNotMatch(promptFor(asked, ''), /Today:/);
+});
+
+const SAID = {view: 'WAIT', short: 'Results due soon', why: 'It reports in a week.', sources: []};
+const EVENT = {what: 'Congress votes on a law that limits chip tool exports', when: 'January', day: '', url: 'https://news.example.com/business/example-forecast'};
+
+test('keeps the main risk as one sentence, and none that is empty or holds an address', () => {
+  assert.equal(viewFrom({...SAID, risk: 'New export rules could cut its sales to China'}, links, NOW).view.risk, 'New export rules could cut its sales to China.');
+  for (const risk of [undefined, '', 42, 'See https://example.com']) {
+    assert.ok(!('risk' in viewFrom({...SAID, risk}, links, NOW).view), JSON.stringify(risk));
+  }
+});
+
+test('keeps an event ahead only with a page the search returned', () => {
+  const ahead = viewFrom({...SAID, ahead: [EVENT, {...EVENT, url: 'https://elsewhere.example/made-up'}]}, links, NOW).view.ahead;
+  assert.deepEqual(ahead, [{
+    what: 'Congress votes on a law that limits chip tool exports.', when: 'January', day: '',
+    source: {title: 'Example Corp lowers its sales forecast', url: 'https://news.example.com/business/example-forecast'},
+  }]);
+});
+
+test('leaves out an event that is over, and one that says nothing or whose day is no day', () => {
+  const kept = event => viewFrom({...SAID, ahead: [{...EVENT, ...event}]}, links, NOW).view.ahead;
+  assert.equal(kept({day: '2026-11-25'}).length, 0, 'the day before the question');
+  assert.equal(kept({day: '2026-11-27'})[0].day, '2026-11-27');
+  assert.equal(kept({day: 'soon'})[0].day, '', 'a day that is none is not shown as one');
+  assert.equal(kept({what: ''}).length, 0);
+  assert.equal(kept({what: 'See https://example.com'}).length, 0);
+  assert.equal(kept({when: ''})[0].when, 'date not set');
+});
+
+test('a view that looked and found nothing ahead says so by an empty list; an answer without the field has none', () => {
+  assert.deepEqual(viewFrom({...SAID, ahead: []}, links, NOW).view.ahead, []);
+  assert.ok(!('ahead' in viewFrom(SAID, links, NOW).view));
+});
+
+test('takes the mark\'s old name from a page that was open before it was renamed', () => {
+  const taken = mark => listFrom({list: [{symbol: 'ABCD', name: 'Example Corp', facts: {mark}}]});
+  assert.equal(taken('DIP BUY').list[0].facts.mark, 'DIP');
+  assert.equal(taken('BUY').ok, false);
 });

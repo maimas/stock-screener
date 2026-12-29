@@ -3,7 +3,7 @@ import {biggestDropSinceHigh} from "./drop-news";
 import {EVIDENCE, inTen, VOLATILITY_COLUMN_NOTE, VOLATILITY_GROUPS_NOTE, volatilityNote} from "./evidence";
 import {signedWholePercent} from "./format";
 import {trendFor} from "./market-math";
-import {daysUntilEarnings, debtToEquity, peFiveYearRange, Signal, signalFor, SignalResult, TESTED_DEPTH_P95, TESTED_VOL_P95} from "./signal";
+import {daysUntilEarnings, debtToEquity, peFiveYearRange, Signal, signalFor, SignalResult, swingTier, TESTED_DEPTH_P95, TESTED_VOL_P95} from "./signal";
 import {COLUMNS} from "./recommendations";
 import {earningsWhen, resultsSoonLine} from "./results-soon";
 import {casesFor, VolatilityGroup, volatilityGroup} from "./sizing";
@@ -132,6 +132,36 @@ export function caseOf(stock: Stock | undefined, o: CaseOptions = {}): StockCase
     againstTip: against.map(it => it.text).join('\n'),
     facts: factsFor(stock, signal, group, said, change, now),
   };
+}
+
+/** Facts named in one line before the rest is left to the rows of the details. */
+const MOST_FACTS = 4;
+
+/**
+ * The case against a stock in one line, from what the page knows of it, for the top of its details (the owner,
+ * 2026-12-28: "one or two lines on the main risk of each stock"). The company first, then its price. What analysts say
+ * is not in it. What the page cannot see (news, laws, rivals) is for the AI's own line, said apart from this one.
+ */
+export function caseLine(stock: Stock, signal: Signal): string {
+  if (!signal) {
+    return '';
+  }
+  const eps = stock.equity?.analysis?.keyMetrics?.eps, debt = debtToEquity(stock);
+  const has = (start: string) => signal.factors.some(it => it.points < 0 && it.reason.startsWith(start));
+  const pe = signal.factors.some(it => it.points < 0 && it.reason.includes('(P/E)')) ? stock.quote?.peRatio : undefined;
+  const facts = [
+    signal.losingMoney || isNum(eps) && eps <= 0 ? 'it lost money over the past year' : '',
+    signal.salesOnly ? 'its profit is falling while its sales grow' : '',
+    signal.growing ? '' : 'neither its profit nor its sales grow enough for a mark',
+    has('High debt') && debt !== undefined ? `it owes ${debt.toFixed(1)} times what belongs to its owners` : '',
+    isNum(pe) ? `its price is high for its profit (${pe.toFixed(0)} times a year of it, above its range of the past 5 years)` : '',
+    signal.volatility !== undefined && swingTier(signal.volatility) === 'high' ? `its price swings a lot (${signal.volatility.toFixed(0)}% a year)` : '',
+  ].filter(it => !!it).slice(0, MOST_FACTS).join('; ');
+  const lines = [
+    facts ? `${facts[0].toUpperCase()}${facts.slice(1)}.` : '',
+    signal.earningsInDays === undefined ? '' : `Its results are due ${earningsWhen(signal.earningsInDays)}, and prices often jump then.`,
+  ].filter(it => !!it);
+  return lines.join(' ') || 'None of the figures on this page speaks against it. That does not make it safe: they do not see news, laws or rivals.';
 }
 
 /** What the "Against" cell of a row prints: the first tags, and how many more there are (their sentences are under the pointer). */

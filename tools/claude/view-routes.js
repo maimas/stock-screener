@@ -100,7 +100,7 @@ function viewRoutes({
 
   /** One stock: asked, asked again while Claude is busy elsewhere, and its view kept. Resolves to why not, or nothing. */
   const askOne = async (asked, headline) => {
-    const outcome = await untilFree(run, promptFor(asked, headline));
+    const outcome = await untilFree(run, promptFor(asked, headline, localDay(now())));
     if (!outcome?.ok) {
       return outcome?.reason ?? 'failed';
     }

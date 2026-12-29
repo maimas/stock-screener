@@ -25,8 +25,12 @@ import {JUMP_NOTE, jumpNote, jumpWithin} from "../price-jump";
 import {CHECK_AFTER_DAYS, dayAfter} from "../claude-view-record";
 import {shortDay} from "../claude-view";
 import {CheckWheelComponent} from "../check-wheel/check-wheel.component";
-import {WHEEL_HOW_TO_READ, WHEEL_NOTE, WHEEL_TITLE, wheelOf} from "../check-wheel/wheel";
+import {WHEEL_HOW_TO_READ, WHEEL_NOTE, WHEEL_TITLE, wheelOf, wheelTotal, wheelTotalText} from "../check-wheel/wheel";
 import {TestedChecksCellComponent} from "../cells/tested-checks/tested-checks-cell.component";
+import {caseLine} from "../case-against";
+import {ClaudeViewService} from "../claude-view.service";
+import {BAD_QUARTER_COLUMN, BAD_QUARTER_HELP, badQuarterOf} from "../bad-quarter";
+import {Overlap, OVERLAP_COLUMN, overlapText} from "../overlap";
 import {TestedChecks, testedChecksOf} from "../tested-checks";
 
 type ContextLine = { mark: 'plus' | 'minus' | 'neutral', text: string };
@@ -137,6 +141,8 @@ export class SignalDetailComponent implements OnChanges {
   @Input() noVerdict: NoVerdict = 'no-data';
   @Input() news?: DropNews;
   @Input() log?: SnapshotLog;
+  /** How many of the stocks held it moved with (overlap.ts); unset while nothing else is held. */
+  @Input() overlap?: Overlap;
   /** Today's key in the log (YYYY-MM-DD). */
   @Input() today = '';
   /**
@@ -163,7 +169,15 @@ export class SignalDetailComponent implements OnChanges {
   /** What the one control at the head of the details opens, here and in the panels handed in: the sentences. */
   static readonly WORDS = 'details.words';
 
-  constructor(private readonly more: MoreService) {
+  constructor(private readonly more: MoreService, private readonly views: ClaudeViewService) {
+  }
+
+  /** The case against it in one line, from the page's figures; empty for a stock without a mark. */
+  against = '';
+
+  /** The main risk as the AI's view of it says, for the line after that one; its panel does not say it again. */
+  get aiRisk(): string {
+    return this.views.state$.value.views[this.symbol]?.risk ?? '';
   }
 
   /** The sentences that say the figures in words are shown (asked for once, they stay open under every stock). */
@@ -219,6 +233,8 @@ export class SignalDetailComponent implements OnChanges {
   hasWheel = false;
   readonly wheelTitle = WHEEL_TITLE;
   readonly wheelNote = WHEEL_NOTE;
+  /** "34 of 50 pass": one total for the checks, a count beside the heading. */
+  wheelCount = '';
   readonly wheelHowToRead = WHEEL_HOW_TO_READ;
   /** For a DIP, the two checklist results that passed their tests: shown apart from the wheel, as tested. */
   testedChecks?: TestedChecks;
@@ -237,7 +253,10 @@ export class SignalDetailComponent implements OnChanges {
     this.lead = signal ? signal.headline : NO_VERDICT_TEXT[this.noVerdict];
 
     const isDipBuy = signal?.verdict === 'DIP';
-    this.hasWheel = !!signal && !!wheelOf(stock);
+    this.against = caseLine(stock, signal);
+    const wheel = signal ? wheelOf(stock) : undefined;
+    this.hasWheel = !!wheel;
+    this.wheelCount = wheel ? wheelTotalText(wheelTotal(wheel)) : '';
     this.testedChecks = this.hasWheel ? testedChecksOf(stock, signal) : undefined;
     const since = isDipBuy ? this.sinceFact(symbol, stock.quote?.price) : undefined;
     this.facts = signal ? [...verdictFacts(signal), ...(since ? [since] : [])] : [];
@@ -261,6 +280,17 @@ export class SignalDetailComponent implements OnChanges {
     const losing = losingMoneyFact(casesFor(signal));
     if (losing) {
       this.riskFacts = [...this.riskFacts, losing];
+    }
+    // In dollars, from its swings: not where a jump in its prices makes those swings untrue.
+    const quarter = jump ? undefined : badQuarterOf(signal?.volatility);
+    if (quarter !== undefined) {
+      this.riskFacts = [...this.riskFacts, {label: BAD_QUARTER_COLUMN, value: `about $${quarter}`, needs: 'estimate, 1 in 10 quarters', tip: BAD_QUARTER_HELP}];
+    }
+    if (this.overlap) {
+      const it = this.overlap;
+      this.riskFacts = [...this.riskFacts, {label: OVERLAP_COLUMN, value: `${it.count} of the ${it.of} others you hold`,
+        ...(it.names.length ? {needs: it.names.length > 6 ? `${it.names.slice(0, 6).join(', ')} and ${it.names.length - 6} more` : it.names.join(', ')} : {}),
+        tip: overlapText(it)}];
     }
     // Said where a mark's risk would stand: a stock with no mark (a fund, too young, no data) has no such part to miss.
     const history = hasHistory(stock);
