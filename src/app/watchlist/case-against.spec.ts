@@ -348,6 +348,20 @@ describe('caseLine (the case against a stock in one line)', () => {
       'its price swings a lot (69% a year).');
   });
 
+  // The yearly report can show a loss while the four quarters since add up to a profit.
+  it('does not say it lost money over the past year when only its latest yearly report shows a loss', () => {
+    const stock = marked({providerEpsTtm: 2});
+    const said = caseLine(stock, {...computeSignal(stock, NOW)!, losingMoney: true});
+    expect(said).toContain('Its latest yearly report shows a loss');
+    expect(said).not.toContain('over the past year');
+  });
+
+  it('does not say of a PASS that it has no mark', () => {
+    const stock = marked({});
+    const said = caseLine(stock, {...computeSignal(stock, NOW)!, growing: false, verdict: 'PASS'});
+    expect(said).toContain('Neither its profit nor its sales grow enough for DIP or WATCH');
+  });
+
   it('counts nothing that analysts say, and names results that are due', () => {
     expect(line(reportsIn(marked({recommendationRate: 4.5, medianTarget: 20}), 5))).toBe('Its results are due in 5 days, and prices often jump then.');
   });

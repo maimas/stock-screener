@@ -150,9 +150,9 @@ export function caseLine(stock: Stock, signal: Signal): string {
   const has = (start: string) => signal.factors.some(it => it.points < 0 && it.reason.startsWith(start));
   const pe = signal.factors.some(it => it.points < 0 && it.reason.includes('(P/E)')) ? stock.quote?.peRatio : undefined;
   const facts = [
-    signal.losingMoney || isNum(eps) && eps <= 0 ? 'it lost money over the past year' : '',
+    isNum(eps) && eps <= 0 ? 'it lost money over the past year' : signal.losingMoney ? 'its latest yearly report shows a loss' : '',
     signal.salesOnly ? 'its profit is falling while its sales grow' : '',
-    signal.growing ? '' : 'neither its profit nor its sales grow enough for a mark',
+    signal.growing ? '' : 'neither its profit nor its sales grow enough for DIP or WATCH',
     has('High debt') && debt !== undefined ? `it owes ${debt.toFixed(1)} times what belongs to its owners` : '',
     isNum(pe) ? `its price is high for its profit (${pe.toFixed(0)} times a year of it, above its range of the past 5 years)` : '',
     signal.volatility !== undefined && swingTier(signal.volatility) === 'high' ? `its price swings a lot (${signal.volatility.toFixed(0)}% a year)` : '',
