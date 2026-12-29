@@ -23,8 +23,8 @@ describe('viewOf', () => {
     const [from, buy, risk] = view.lines;
     const largest = plan.picks.map(p => `${p.symbol} ${money(p.amount)}`).join(', ');
     expect(view.lines.length).toBe(3);
-    // The Watchlist's AI was not asked about these lately: the plan picks from every stock marked DIP BUY, and says so.
-    expect(from).toEqual(jasmine.objectContaining({key: 'from', text: 'Picked from all 4 DIP BUYs: the Watchlist AI was not asked about them in the past week', tag: 'Context'}));
+    // The Watchlist's AI was not asked about these lately: the plan picks from every stock marked DIP, and says so.
+    expect(from).toEqual(jasmine.objectContaining({key: 'from', text: 'Picked from all 4 DIPs: the Watchlist AI was not asked about them in the past week', tag: 'Context'}));
     expect(buy).toEqual({key: 'buy', text: `Buy ${largest}: ${money(plan.invested)} of your $14,500`, tag: plan.kept.tag, tip: plan.kept.why});
     expect(risk.key).toBe('risk');
     expect(risk.text).toBe(`Bad case ${signedMoney(plan.mix.bad.value)}, within your $3,100 loss budget`);
@@ -54,17 +54,17 @@ describe('viewOf', () => {
     it('heads the box with where the picks came from: the Watchlist AI\'s "buy some"', () => {
       const [from] = viewOf(watched).lines;
       expect(from.key).toBe('from');
-      expect(from.text).toBe('Picked from the Watchlist AI\'s "buy some": 3 of 4 DIP BUYs');
+      expect(from.text).toBe('Picked from the Watchlist AI\'s "buy some": 3 of 4 DIPs');
       expect(from.tag).toBe('AI');
       expect(from.tip).toContain('asked about each stock on its own');
       expect(from.tip).toContain('wait 1');
       const back = viewOf(buildBuyPlan({...input, candidates: candidates.map(c => ({...c, watch: {word: 'WAIT' as const, short: '', day}})), putBack: ['AAA']}));
-      expect(back.lines[0].text).toBe('Picked from the 1 you put back: the Watchlist AI says "buy some" of none of the 4 DIP BUYs');
+      expect(back.lines[0].text).toBe('Picked from the 1 you put back: the Watchlist AI says "buy some" of none of the 4 DIPs');
       const plus = viewOf(buildBuyPlan({
         ...input, putBack: ['BBB'],
         candidates: candidates.map(c => ({...c, watch: c.symbol === 'BBB' ? {word: 'WAIT' as const, short: '', day} : {word: 'BUY SOME' as const, short: '', day}})),
       }));
-      expect(plus.lines[0].text).toBe('Picked from the Watchlist AI\'s "buy some": 3 of 4 DIP BUYs, plus 1 you put back');
+      expect(plus.lines[0].text).toBe('Picked from the Watchlist AI\'s "buy some": 3 of 4 DIPs, plus 1 you put back');
     });
 
     it('shows the Watchlist AI\'s word and its place in each row, with its reason under the pointer', () => {
@@ -222,7 +222,7 @@ describe('viewOf', () => {
 
   it('says why there is no plan', () => {
     const empty = viewOf(buildBuyPlan({...input, candidates: []}));
-    expect(empty.empty).toContain('DIP BUY');
+    expect(empty.empty).toContain('DIP');
     expect(empty.rows).toEqual([]);
   });
 

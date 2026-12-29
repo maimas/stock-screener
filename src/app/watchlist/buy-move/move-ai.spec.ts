@@ -50,7 +50,7 @@ describe('the AI\'s buy move', () => {
     expect((made.body['accounts'] as any[])[1].lossBudget).toBe(1_500 - 410);
   });
 
-  it('asks with every stock marked DIP BUY and every figure, the engine\'s lines and its mix', () => {
+  it('asks with every stock marked DIP and every figure, the engine\'s lines and its mix', () => {
     const it = input({leaveOut: ['CCC']});
     const move = buildMove(it);
     const made = aiMoveRequestOf(move, it, {shown: 'p1', stocks, names, now: NOW})!;

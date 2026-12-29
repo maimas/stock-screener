@@ -14,7 +14,7 @@ import {Stock} from "../api/microsoft-money.service";
 
 // A blind review (2026-11-28) found one stock of the development lists 637% "volatile" in orange and thousands of
 // percent up in green: one day of its year of prices was 8.9 times the day before. Pre-registered #12 decided, before
-// it was run, what a guard may do: it fired on 2.8% of the tested DIP BUYs, all real moves, so it only flags. The mark
+// it was run, what a guard may do: it fired on 2.8% of the tested DIPs, all real moves, so it only flags. The mark
 // stays; the figures worked out from the prices lose their colour and say what they include.
 describe('WatchlistTableComponent: a stock whose price jumped by a share split\'s ratio in a day', () => {
   let fixture: ComponentFixture<WatchlistTableComponent>;
@@ -91,6 +91,6 @@ describe('WatchlistTableComponent: a stock whose price jumped by a share split\'
   });
 
   it('keeps the mark: the guard only flags', () => {
-    expect(say(cell('ABCD', 'signal'))).toContain('DIP BUY');
+    expect(say(cell('ABCD', 'signal'))).toContain('DIP');
   });
 });

@@ -17,7 +17,7 @@
  * rules forward.
  *
  * Unlike the page, it records nothing when part of the data does not come back. A day of readings without
- * earnings data would show every stock without a verdict and break the log's DIP BUY runs, and nobody is
+ * earnings data would show every stock without a verdict and break the log's DIP runs, and nobody is
  * watching to notice. The outcome of each run is left in the database under recorder-status, which the page shows.
  */
 const {loadApp} = require('./app-code');

@@ -32,7 +32,7 @@ describe('record', () => {
 });
 
 // Found 2026-11-28: a batch of forecasts that failed gave its stocks no mark, and that reading went over the same
-// day's DIP BUY, in this browser and in the database; "What's new" then said the stock was no longer one.
+// day's DIP, in this browser and in the database; "What's new" then said the stock was no longer one.
 describe('keepingMarks (a reading with no mark does not go over the same day\'s mark)', () => {
   it('leaves out a reading with no mark where the day has one with a mark, and keeps the rest of the entry', () => {
     const log = record(emptyLog(), '2026-11-21', {s: {ABCD: {p: 80, v: 'D'}, EFGH: {p: 20, v: '-'}}});
@@ -53,7 +53,7 @@ describe('keepingMarks (a reading with no mark does not go over the same day\'s 
 });
 
 describe('dipBuySince', () => {
-  it('finds the day the current DIP BUY run began, with the price and S&P level then', () => {
+  it('finds the day the current DIP run began, with the price and S&P level then', () => {
     const log = logOf({
       '2026-11-02': {spy: 760, s: {NVDA: {p: 220, v: 'W'}}},
       '2026-11-03': {spy: 750, s: {NVDA: {p: 200, v: 'D'}}},
@@ -81,7 +81,7 @@ describe('dipBuySince', () => {
     expect(dipBuySince(log, 'NVDA', '2026-11-21')?.day).toBe('2026-11-03');
   });
 
-  it('is undefined when the stock is not a DIP BUY today', () => {
+  it('is undefined when the stock is not a DIP today', () => {
     const log = logOf({'2026-11-03': {s: {NVDA: {p: 200, v: 'D'}}}, '2026-11-21': {s: {NVDA: {p: 230, v: 'W'}}}});
     expect(dipBuySince(log, 'NVDA', '2026-11-21')).toBeUndefined();
   });
@@ -104,7 +104,7 @@ describe('valueBefore', () => {
 });
 
 describe('trackRecord', () => {
-  it('averages the return of every DIP BUY since it was first flagged, next to the S&P over the same days', () => {
+  it('averages the return of every DIP since it was first flagged, next to the S&P over the same days', () => {
     const log = logOf({
       '2026-11-03': {spy: 500, s: {NVDA: {p: 100, v: 'D'}, AMD: {p: 210, v: 'W'}}},
       '2026-11-04': {spy: 505, s: {NVDA: {p: 104, v: 'D'}, AMD: {p: 200, v: 'D'}}},
@@ -142,14 +142,14 @@ describe('trackRecord', () => {
     expect(trackRecord(logOf({'2026-11-21': {spy: 690, s: {NVDA: {p: 125, v: 'D'}}}}), '2026-11-21').typicalReturn).toBeUndefined();
   });
 
-  it('counts a DIP BUY first seen today but leaves it out of the averages (nothing has happened yet)', () => {
+  it('counts a DIP first seen today but leaves it out of the averages (nothing has happened yet)', () => {
     const log = logOf({'2026-11-21': {spy: 690, s: {NVDA: {p: 125, v: 'D'}}}});
     const record = trackRecord(log, '2026-11-21');
     expect(record.opened).toBe(1);
     expect(record.averageReturn).toBeUndefined();
   });
 
-  it('keeps following a stock after it stops being a DIP BUY', () => {
+  it('keeps following a stock after it stops being a DIP', () => {
     const log = logOf({
       '2026-11-03': {spy: 500, s: {NVDA: {p: 100, v: 'D'}}},
       '2026-11-21': {spy: 500, s: {NVDA: {p: 130, v: 'W'}}},
@@ -159,7 +159,7 @@ describe('trackRecord', () => {
 });
 
 describe('snapshotOf', () => {
-  it('records the price, the verdict as a letter, the growth inputs and the analyst figures of a DIP BUY', () => {
+  it('records the price, the verdict as a letter, the growth inputs and the analyst figures of a DIP', () => {
     const stock = makeStock({
       symbol: 'NVDA', price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}),
       closes: flatCloses(250, 80), medianTarget: 150, recommendationRate: 1.81, providerForwardEps: 9.31,

@@ -35,7 +35,7 @@ describe('moveInputFor', () => {
     expect(input.accounts[1].held).toEqual({AAA: 5_000});
   });
 
-  it('offers every stock marked DIP BUY once, held or not, and counts what every portfolio holds', () => {
+  it('offers every stock marked DIP once, held or not, and counts what every portfolio holds', () => {
     const input = moveInputFor(sources());
     expect(input.candidates.map(c => c.symbol).sort()).toEqual(['AAA', 'BBB', 'CCC']);
     expect(input.holdings.map(h => [h.symbol, h.value]).sort()).toEqual([['AAA', 5_000], ['BBB', 5_000], ['HLD', 9_000]]);
@@ -47,7 +47,7 @@ describe('moveInputFor', () => {
   it('passes on what each portfolio bought this week, with its tested bad case, and offers none of it again', () => {
     const bought: MovePortfolio = {...second, boughtThisWeek: [{symbol: 'AAA', dollars: 400}, {symbol: 'ZZZ', dollars: 100}]};
     const input = moveInputFor(sources({portfolios: [first, bought]}));
-    // ZZZ is no longer marked DIP BUY and the page has no quote of it: it was one when it was bought, so it still
+    // ZZZ is no longer marked DIP and the page has no quote of it: it was one when it was bought, so it still
     // takes a bad case from the week's loss budget, the worst of the tested ones for want of its own. (It took none,
     // and the page said "At their tested bad case +$0".)
     const worst = Math.max(...Object.values(EVIDENCE.cases).map(tested => tested.bad));

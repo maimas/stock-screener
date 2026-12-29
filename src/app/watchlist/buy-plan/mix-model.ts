@@ -8,7 +8,7 @@
  * past year, raised for a fall, when stocks move together more than on an average day.
  *
  * The constants are in docs/buy-plan.md with how they were chosen: `FALL_LIFT`
- * makes three same-week DIP BUYs (correlation about 0.2) reproduce pre-registered #8, where three stocks bought
+ * makes three same-week DIPs (correlation about 0.2) reproduce pre-registered #8, where three stocks bought
  * together had 0.67 of one stock's bad case.
  */
 
@@ -29,7 +29,7 @@ export type PositionInput = {
   symbol: string
   /** Dollars. */
   amount: number
-  /** Tested cases, for a stock marked DIP BUY. */
+  /** Tested cases, for a stock marked DIP. */
   cases?: Cases
   /** Yearly swings in %, for a holding without tested cases (a fund, an unmarked stock). */
   volatility?: number

@@ -304,7 +304,7 @@ describe('BuyMoveComponent', () => {
   });
 
   // An audit, 2026-12-01: amounts typed, then one of the stocks ordered or recorded. It stayed in the table with its
-  // amount beside the purchase that had taken its cash, flagged as "not among the stocks marked DIP BUY".
+  // amount beside the purchase that had taken its cash, flagged as "not among the stocks marked DIP".
   it('drops from the typed amounts a stock that was bought since they were typed', () => {
     const rows = () => all('table.lines tbody tr:not(.angles-row) th').map(it => it.textContent!.trim());
     const symbols = rows();
@@ -317,7 +317,7 @@ describe('BuyMoveComponent', () => {
     show([{...first, boughtThisWeek: [{symbol: symbols[0], dollars: 250}]}, second]);
     expect(rows()).not.toContain(symbols[0]);
     expect(rows().length).withContext('the other typed rows stay').toBe(symbols.filter(symbol => symbol !== symbols[0]).length);
-    expect(text()).not.toContain('is not among the stocks marked DIP BUY');
+    expect(text()).not.toContain('is not among the stocks marked DIP');
   });
 
   // A review, 2026-11-29: after "Record these purchases" the box proposed the same buy again, the notice stood in
@@ -438,14 +438,14 @@ describe('BuyMoveComponent', () => {
       fixture.detectChanges();
       const angles = leftRows()[0].nextElementSibling as HTMLElement;
       expect(angles.classList).toContain('angles-row');
-      expect(angles.textContent).toContain('DIP BUY');
+      expect(angles.textContent).toContain('DIP');
       expect(angles.textContent).not.toContain('$0');
     });
 
     it('lists the candidates with "Add" before the portfolio has any cash, and says what is missing', () => {
       show([{id: 'p1', name: 'First', recommendations: recommendations.slice(0, 2)}]);
       expect(text()).toContain('Enter your cash to see what to buy.');
-      expect(fold().textContent!.replace(/\s+/g, ' ').trim()).toBe('▾ Marked DIP BUY (2)');
+      expect(fold().textContent!.replace(/\s+/g, ' ').trim()).toBe('▾ Marked DIP (2)');
       expect(leftRows().map(symbolOf)).toEqual(['AAA', 'BBB']);
       expect(leftRows().every(row => !!row.querySelector('button.add'))).toBeTrue();
       expect(leftRows()[0].querySelector('button.put-back')).toBeNull();
@@ -454,7 +454,7 @@ describe('BuyMoveComponent', () => {
     it('names the stocks that could not be checked today: they are in no table', () => {
       box.unchecked = ['YYY', 'ZZZ'];
       fixture.detectChanges();
-      expect(all('p.unchecked')[0].textContent).toBe('Not checked today: YYY and ZZZ, marked DIP BUY when last checked. ' +
+      expect(all('p.unchecked')[0].textContent).toBe('Not checked today: YYY and ZZZ, marked DIP when last checked. ' +
         'Their figures did not load, so they are in no table here. Reload them with the button at the top.');
     });
 

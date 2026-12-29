@@ -17,10 +17,10 @@ describe('GrowthCellComponent (the two numbers a mark rests on)', () => {
   // A review of the page's words (2026-11-28): 59 words in every row, how both figures are worked out, which the
   // column's heading and a stock's details say once. The row's own figures, each with its bar, and what they make.
   it('gives the row\'s own two figures with the bar each must reach, and what they make of the company', () => {
-    expect(cell(growth(21.1, 44.7)).tooltip).toBe('Profit per share +21.1% (passes at 10%), sales +44.7% (passes at 15%): growing, as DIP BUY and WATCH need.');
+    expect(cell(growth(21.1, 44.7)).tooltip).toBe('Profit per share +21.1% (passes at 10%), sales +44.7% (passes at 15%): growing, as DIP and WATCH need.');
     expect(cell(growth(0.8, -1.6)).tooltip).toBe('Profit per share +0.8% (passes at 10%), sales −1.6% (passes at 15%): not growing, so the mark is PASS.');
     expect(cell({revenueGrowth: 20, growing: true, shrinking: false, tested: true}).tooltip)
-      .toBe('Profit per share not known (passes at 10%), sales +20.0% (passes at 15%): growing, as DIP BUY and WATCH need.');
+      .toBe('Profit per share not known (passes at 10%), sales +20.0% (passes at 15%): growing, as DIP and WATCH need.');
   });
 
   it('gives no tick to a company too young for the tested rule, and says its numbers are context only', () => {

@@ -11,7 +11,7 @@ import {MORE_STORAGE_KEY} from "../more/more.service";
 const DAY = 86_400_000;
 const isoDay = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().slice(0, 10);
 
-/** A DIP BUY (20% below its high, sales +20%) whose latest yearly report, ended 10 months ago and filed 8 months ago, shows `netIncome`. */
+/** A DIP (20% below its high, sales +20%) whose latest yearly report, ended 10 months ago and filed 8 months ago, shows `netIncome`. */
 function dipBuyReporting(netIncome: number) {
   const stock = makeStock({
     symbol: 'ABCD', price: 80, high52: 100,
@@ -34,14 +34,14 @@ function riskRows(netIncome: number): string[][] {
   return Array.from(risk.querySelectorAll('dl.mark-facts > div')).map(row => [clean(row.querySelector('dt')), clean(row.querySelector('dd'))]);
 }
 
-describe('SignalDetailComponent: a DIP BUY that is losing money (pre-registered #10)', () => {
+describe('SignalDetailComponent: a DIP that is losing money (pre-registered #10)', () => {
   beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
   afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
 
   it('says under "Risk of this stock" what bad case it is counted at, beside its group\'s: a name and a figure', () => {
     const rows = riskRows(-3e6);
     expect(rows.map(it => it[0])).toEqual(['Swings', 'Fell a further 20%', 'Losing money']);
-    expect(rows[2][1]).toMatch(/^Bad case −\d+% \((calm|volatile) DIP BUYs: −\d+%\) · a net loss in its latest yearly report$/);
+    expect(rows[2][1]).toMatch(/^Bad case −\d+% \((calm|volatile) DIPs: −\d+%\) · a net loss in its latest yearly report$/);
   });
 
   it('has no such line when the latest yearly report shows a profit', () => {

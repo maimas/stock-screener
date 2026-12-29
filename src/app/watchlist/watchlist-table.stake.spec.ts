@@ -11,14 +11,14 @@ import {FakeReadings} from "./testing/fake-readings";
 import {flatCloses, makeStock, reportedQuarters} from "./testing/fixtures";
 
 // The owner, with a picture of the third column of a stock's details ("Where it fits: No size: it is not marked
-// DIP BUY.", "What you own of it: Not in this portfolio." and a button "Enter what you hold"): "remove that - I
+// DIP.", "What you own of it: Not in this portfolio." and a button "Enter what you hold"): "remove that - I
 // don't need it there". Asked how much of it, they chose: only when it is empty. A part of the reader's stake is in
 // the details when it has something to say, and not otherwise.
 describe("WatchlistTableComponent: the reader's stake in a stock's details", () => {
   let fixture: ComponentFixture<WatchlistTableComponent>;
 
   const quarters = reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120});
-  /** A growing company 20% below its highest price of the past year: marked DIP BUY. */
+  /** A growing company 20% below its highest price of the past year: marked DIP. */
   const marked = (symbol: string) => makeStock({symbol, price: 80, high52: 100, quarters, closes: flatCloses(250, 80)});
   /** The same company 1% below it: no mark. */
   const unmarked = (symbol: string) => makeStock({symbol, price: 99, high52: 100, quarters, closes: flatCloses(250, 99)});

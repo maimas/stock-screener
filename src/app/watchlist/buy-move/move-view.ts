@@ -286,9 +286,9 @@ function againstText(tags: string[]): string {
 }
 
 /**
- * Where the picks came from, with the newest test beside it: how DIP BUYs did against the market, and what this buy
- * adds. A blind review (2026-11-29) found the plan's strip saying DIP BUYs trailed the market right under "Buy" them,
- * with nothing in this box to square the two. The same names as the strip ("DIP BUY, on average", "the market").
+ * Where the picks came from, with the newest test beside it: how DIPs did against the market, and what this buy
+ * adds. A blind review (2026-11-29) found the plan's strip saying DIPs trailed the market right under "Buy" them,
+ * with nothing in this box to square the two. The same names as the strip ("DIP, on average", "the market").
  */
 function withTest(from: HeadLine | undefined): HeadLine | undefined {
   const t = FIGURES.seventh;
@@ -300,8 +300,8 @@ function withTest(from: HeadLine | undefined): HeadLine | undefined {
     ? 'In this test the mark did better than the market.'
     : 'So the mark is not a way to beat the market: a fund of the whole market is the plain alternative.';
   return {...from, also: {
-    text: `DIP BUY, on average ${pct(t.profit.mean)} in 6 months · the market ${pct(t.market.sp500)}`, tag: 'Tested',
-    tip: `The newest test list (${t.stocks} stocks never used to build the rule): DIP BUYs returned ${pct(t.profit.mean)} on ` +
+    text: `DIP, on average ${pct(t.profit.mean)} in 6 months · the market ${pct(t.market.sp500)}`, tag: 'Tested',
+    tip: `The newest test list (${t.stocks} stocks never used to build the rule): DIPs returned ${pct(t.profit.mean)} on ` +
       `average over 6 months, the S&P 500 ${pct(t.market.sp500)} over the same weeks; ${t.market.beatPercent}% of them beat it. ` +
       `${verdict} What this buy adds is the size: each pick held so that a bad half-year stays within your loss budget, ` +
       'and stocks that move together not bought as if they were apart.',

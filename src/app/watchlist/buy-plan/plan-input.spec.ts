@@ -62,7 +62,7 @@ describe('planInputFor', () => {
     expect(planInputFor(sources()).candidates.every(c => !c.watch)).toBeTrue();
   });
 
-  it('offers the stocks marked DIP BUY, held or not, with their tested cases', () => {
+  it('offers the stocks marked DIP, held or not, with their tested cases', () => {
     const input = planInputFor(sources());
     expect(input.candidates.map(c => c.symbol)).toEqual(['AAA', 'BBB', 'HLD']);
     const [aaa, bbb, hld] = input.candidates;

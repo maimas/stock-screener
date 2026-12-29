@@ -11,7 +11,7 @@ const VOLATILE: TestedCases = {group: 'volatile', lossPercent: 41, typicalPercen
 /** A 40,000 portfolio and a 2% limit: 800 on one stock. */
 const PORTFOLIO = 40_000, LIMIT = 800;
 
-/** The panel for NVDA at 90 a share: held (bought at 100) when `shares` is given, marked DIP BUY unless told otherwise. */
+/** The panel for NVDA at 90 a share: held (bought at 100) when `shares` is given, marked DIP unless told otherwise. */
 function panel(o: { shares?: number, day?: string, marked?: boolean, limit?: number | null } = {}): PositionPanelComponent {
   const cases = o.marked === false ? undefined : VOLATILE;
   const limit = o.limit === null ? undefined : LIMIT;
@@ -19,7 +19,7 @@ function panel(o: { shares?: number, day?: string, marked?: boolean, limit?: num
   if (o.shares) {
     const position = {symbol: 'NVDA', shares: o.shares, price: 100, ...(o.day ? {day: o.day} : {})};
     const view = viewOf(position, {price: 90, portfolioValue: PORTFOLIO, today: TODAY});
-    row = {symbol: 'NVDA', view, verdict: cases ? 'DIP BUY' : 'PASS', cases, risk: riskOf(view, cases, limit, PORTFOLIO)};
+    row = {symbol: 'NVDA', view, verdict: cases ? 'DIP' : 'PASS', cases, risk: riskOf(view, cases, limit, PORTFOLIO)};
   }
   return Object.assign(new PositionPanelComponent(), {stock: makeStock({symbol: 'NVDA', price: 90}), row, cases, budget: limit, today: TODAY});
 }
@@ -34,10 +34,10 @@ describe('PositionPanelComponent: how long the position has been held', () => {
       'Held 59 weeks: longer than the 6 months the tests followed, and after that they disagree.');
   });
 
-  // The plan keeps a stock that is marked DIP BUY today whenever it was bought, so it must not read as overdue.
-  it('says that the 6 months count from today when an older position is marked DIP BUY again', () => {
+  // The plan keeps a stock that is marked DIP today whenever it was bought, so it must not read as overdue.
+  it('says that the 6 months count from today when an older position is marked DIP again', () => {
     expect(panel({shares: 10, day: '2025-10-01'}).timeText).toBe(
-      'Held 59 weeks. It is a DIP BUY now, so the plan keeps it as if bought today.');
+      'Held 59 weeks. It is a DIP now, so the plan keeps it as if bought today.');
   });
 
   it('asks for the purchase date when there is none', () => {
@@ -72,7 +72,7 @@ describe('PositionPanelComponent, in everyday words', () => {
       ['Value', '$5,400 · −$600 (−10.0%)', false],
       ['Held', 'no purchase date recorded', false],
       ['% of total', '13.5% of your portfolio', false],
-      ['Swings', 'volatile · the cases below are those of volatile DIP BUYs in tests', false],
+      ['Swings', 'volatile · the cases below are those of volatile DIPs in tests', false],
       ['Bad case · volatile', '−$2,214 (−41%) · 5.5% of your portfolio · over your limit of $800', true],
       ['Good case · volatile', '+$4,590 (+85%)', false],
     ]);

@@ -7,7 +7,7 @@ import {shortDate} from "../whats-new";
 
 /**
  * "What changed" at the top of the Watchlist: which stocks changed since the last logged day before the newest
- * session. Four kinds: became DIP BUY, no longer DIP BUY, a price move that is unusual for the stock, and a changed
+ * session. Four kinds: became DIP, no longer DIP, a price move that is unusual for the stock, and a changed
  * analyst target. Facts read off the daily log and the year of closes (Context): no test stands behind them.
  *
  * What is missing is never news: a figure that is not there on either day is not compared.
@@ -30,7 +30,7 @@ const LEAST_TARGETS = 3;
  */
 const SAME_SHARES = {over: 0.8, under: 1.25};
 
-export type MarkChange = { gained: boolean, now: 'DIP BUY' | 'WATCH' | 'PASS' };
+export type MarkChange = { gained: boolean, now: 'DIP' | 'WATCH' | 'PASS' };
 /**
  * A move in %, from the close of one day to that of another, or to a price during it (`during`: read before the
  * session was over). `jump` is the ratio of a day in it that can be a share split.
@@ -51,7 +51,7 @@ export type WhatChanged = {
    */
   prices: 'today\'s close' | 'last close' | 'so far' | 'before its close'
   stocks: StockChange[]
-  /** Marked DIP BUY that day, and the mark could not be worked out now. A to Z. */
+  /** Marked DIP that day, and the mark could not be worked out now. A to Z. */
   unchecked: string[]
 };
 
@@ -176,9 +176,9 @@ function pricesOf(session: string, today: string, reads: Date[]): WhatChanged['p
   return session === today ? (over ? 'today\'s close' : 'so far') : over ? 'last close' : 'before its close';
 }
 
-const MARKS = {D: 'DIP BUY', W: 'WATCH', P: 'PASS'} as const;
+const MARKS = {D: 'DIP', W: 'WATCH', P: 'PASS'} as const;
 
-/** DIP BUY gained or lost; a mark that is missing on either day says nothing. */
+/** DIP gained or lost; a mark that is missing on either day says nothing. */
 function markChange(was: Snap['v'], is: Snap['v']): MarkChange | undefined {
   return was === '-' || is === '-' || (was === 'D') === (is === 'D') ? undefined : {gained: is === 'D', now: MARKS[is]};
 }
@@ -219,7 +219,7 @@ function targetChange(before: Snap, now: number | undefined, stock: Stock, close
   return oneDecimal(percent) < LEAST_TARGET_PERCENT ? undefined : {percent, ...(isJump(ratio) ? {jump: ratio} : {})};
 }
 
-/** The place of a stock's first change: now DIP BUY, was DIP BUY, price, target. */
+/** The place of a stock's first change: now DIP, was DIP, price, target. */
 function kindOf(change: StockChange): number {
   return change.mark ? (change.mark.gained ? 0 : 1) : change.price ? 2 : 3;
 }
@@ -241,11 +241,11 @@ export function pricesWords({session, prices}: WhatChanged): string {
       : prices === 'so far' ? 'prices so far today' : 'prices at today\'s close';
 }
 
-/** "was DIP BUY, now WATCH, price −9%": all that changed, without the symbol. */
+/** "was DIP, now WATCH, price −9%": all that changed, without the symbol. */
 export function wordsOf({mark, price, target}: StockChange): string {
   const words: string[] = [];
   if (mark) {
-    words.push(mark.gained ? 'now DIP BUY' : `was DIP BUY, now ${mark.now}`);
+    words.push(mark.gained ? 'now DIP' : `was DIP, now ${mark.now}`);
   }
   if (price) {
     words.push(price.jump === undefined ? `price ${signedWholePercent(price.percent)}`
@@ -263,7 +263,7 @@ export function tipOf({mark, price, target}: StockChange): string {
   const says: string[] = [];
   if (mark) {
     says.push(mark.gained ? 'It has dropped far enough while the business keeps growing.'
-      : 'It no longer fits the DIP BUY rule. That is not a signal to sell.');
+      : 'It no longer fits the DIP rule. That is not a signal to sell.');
   }
   if (price && price.jump === undefined) {
     says.push(`A bigger move than is usual for this stock, from the close on ${shortDate(price.from)} to ` +

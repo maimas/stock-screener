@@ -108,7 +108,7 @@ export type ViewsState = {
 
 /** What the page sends about a stock. Each is left out when the stock does not have it. */
 export type ViewFacts = {
-  mark?: 'DIP BUY' | 'WATCH' | 'PASS' | 'none',
+  mark?: 'DIP' | 'WATCH' | 'PASS' | 'none',
   growing?: 'yes' | 'no',
   belowHigh?: number,
   swings?: number,
@@ -360,7 +360,7 @@ export function factsFor(stock: Stock, now: Date = new Date(), dropAbout?: Readi
   put('belowHigh', percentBelow52wHigh(stock));
   const swings = volatilityFor(stock);
   put('swings', swings);
-  if (signal?.verdict === 'DIP BUY' && isNum(swings)) {
+  if (signal?.verdict === 'DIP' && isNum(swings)) {
     facts.swingGroup = signal.volatilityTier ?? 'middle';
     const fell = EVIDENCE.fresh.fellPercent;
     if (signal.volatilityTier) {
@@ -425,7 +425,7 @@ export function factsFor(stock: Stock, now: Date = new Date(), dropAbout?: Readi
     put('typicalCase', cases.typicalPercent);
     put('goodCase', cases.gainPercent);
   }
-  if (signal?.verdict === 'DIP BUY') {
+  if (signal?.verdict === 'DIP') {
     facts.beyondTests = signal.rareInTests ? 'yes' : 'no';
   }
   // the rest of the table:
@@ -440,7 +440,7 @@ export function factsFor(stock: Stock, now: Date = new Date(), dropAbout?: Readi
   // what the daily log knows of it:
   const symbol = stock.quote?.symbol, {log, today, market} = context;
   if (symbol && log && today) {
-    const since = signal?.verdict === 'DIP BUY' ? dipBuySince(log, symbol, today) : undefined;
+    const since = signal?.verdict === 'DIP' ? dipBuySince(log, symbol, today) : undefined;
     // Only when the log knew the stock before that day: the log also records what is held, so a stock's first day
     // in it can be the day it was bought, and "marked since" would then be the age of a holding, untrue of the mark.
     if (since && Object.keys(log.days).some(day => day < since.day && !!log.days[day].s[symbol])) {

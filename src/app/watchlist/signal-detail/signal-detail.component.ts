@@ -90,9 +90,9 @@ export type MarkFact = { label: string, value: string, needs?: string, ok?: bool
 /** What the two rows of a stock's swings are, at the pointer: a figure with nothing to say what it is read as a forecast. */
 export const SWINGS_TIP = 'How much the price moves up and down in a year (its volatility). The tests put the stocks ' +
   'they marked into calm, in between and volatile by it: the more a stock swings, the deeper its bad case was.';
-export const FELL_TIP = 'In the tests: of the stocks marked DIP BUY that swing as this one does, how many fell a further ' +
+export const FELL_TIP = 'In the tests: of the stocks marked DIP that swing as this one does, how many fell a further ' +
   '20% or more within 13 weeks of the mark.';
-export const FELL_BETWEEN_TIP = 'In the tests: of the stocks marked DIP BUY, how many fell a further 20% or more within ' +
+export const FELL_BETWEEN_TIP = 'In the tests: of the stocks marked DIP, how many fell a further 20% or more within ' +
   '13 weeks of the mark, the calm ones and the volatile ones apart. There is no figure for the stocks between the two, ' +
   'so the range of the two is given.';
 
@@ -176,7 +176,7 @@ export class SignalDetailComponent implements OnChanges {
 
   title = '';
   lead = '';
-  /** What the mark rests on, a row a fact; then, for a DIP BUY, since when it has the mark. */
+  /** What the mark rests on, a row a fact; then, for a DIP, since when it has the mark. */
   facts: MarkFact[] = [];
   tests: readonly string[] = [];
   risks: string[] = [];
@@ -206,7 +206,7 @@ export class SignalDetailComponent implements OnChanges {
   named = false;
   /** What the chart shows: the biggest one-day fall since the high, or that there was none. */
   /** At the rule's title: what stood beside it in sight. */
-  readonly ruleSame = 'The same under every stock marked DIP BUY.';
+  readonly ruleSame = 'The same under every stock marked DIP.';
   fall = '';
   /** The fall as a figure with its name, in sight; `fall` says it in a sentence, with the details' other sentences. */
   fallFact?: MarkFact;
@@ -223,7 +223,7 @@ export class SignalDetailComponent implements OnChanges {
   readonly wheelTitle = WHEEL_TITLE;
   readonly wheelNote = WHEEL_NOTE;
   readonly wheelHowToRead = WHEEL_HOW_TO_READ;
-  /** For a DIP BUY, the two checklist results that passed their tests: shown apart from the wheel, as tested. */
+  /** For a DIP, the two checklist results that passed their tests: shown apart from the wheel, as tested. */
   testedChecks?: TestedChecks;
 
   ngOnChanges(): void {
@@ -239,30 +239,30 @@ export class SignalDetailComponent implements OnChanges {
     this.title = signal ? `Why ${signal.verdict}` : 'No mark';
     this.lead = signal ? signal.headline : NO_VERDICT_TEXT[this.noVerdict];
 
-    const isDipBuy = signal?.verdict === 'DIP BUY';
+    const isDipBuy = signal?.verdict === 'DIP';
     this.hasWheel = !!signal && !!wheelOf(stock);
     this.testedChecks = this.hasWheel ? testedChecksOf(stock, signal) : undefined;
     const since = isDipBuy ? this.sinceFact(symbol, stock.quote?.price) : undefined;
     this.facts = signal ? [...verdictFacts(signal), ...(since ? [since] : [])] : [];
     this.tests = isDipBuy ? DIP_BUY_TEST_NOTES : [];
     this.afterBuying = isDipBuy ? AFTER_BUYING_NOTES : [];
-    // Every stock marked DIP BUY gets the two figures, also one that is neither calm nor volatile: a review found
-    // "Risk of this stock" under one DIP BUY and not under the next.
+    // Every stock marked DIP gets the two figures, also one that is neither calm nor volatile: a review found
+    // "Risk of this stock" under one DIP and not under the next.
     const swings = isDipBuy && signal?.volatility !== undefined;
     this.swings = !swings ? '' : signal!.volatilityTier ? volatilityNote(signal!.volatilityTier, signal!.volatility!) : VOLATILITY_GROUPS_NOTE;
     this.riskFacts = swings ? swingFacts(signal!.volatilityTier, signal!.volatility!)
-      // Not marked DIP BUY: how much its price swings is a fact about it all the same (the list shows it in its row,
+      // Not marked DIP: how much its price swings is a fact about it all the same (the list shows it in its row,
       // and a review found the details silent on it). How often such stocks fell further was tested for marked
       // stocks only, so that figure is left out here.
       : signal?.volatility !== undefined ? [{label: 'Swings', value: `${signal.volatility.toFixed(0)}% a year`,
-        needs: `${swingWord(signal.volatility)}tested for stocks marked DIP BUY only`}] : [];
+        needs: `${swingWord(signal.volatility)}tested for stocks marked DIP only`}] : [];
     // A year of prices with a day that moved by a share split's ratio, or beyond any real day (pre-registered #12,
     // FLAG ONLY): the swings row says "jump" in place of its group's word, and what the jump is stands among the risks.
     const jump = jumpWithin(stock);
     if (jump) {
       this.riskFacts = this.riskFacts.map(fact => fact.label === 'Swings' ? {...fact, needs: JUMP_NOTE, tip: jumpNote(jump)} : fact);
     }
-    // A DIP BUY that is losing money has its bad case counted worse, and so a smaller size (pre-registered #10).
+    // A DIP that is losing money has its bad case counted worse, and so a smaller size (pre-registered #10).
     const losing = losingMoneyFact(casesFor(signal));
     if (losing) {
       this.riskFacts = [...this.riskFacts, losing];
@@ -307,8 +307,8 @@ export class SignalDetailComponent implements OnChanges {
   }
 
   /**
-   * Since when the daily log has this stock as a DIP BUY, and what its price and the market did since: one row
-   * with the mark's two facts. It was two sentences ("First recorded as a DIP BUY today. From tomorrow this line
+   * Since when the daily log has this stock as a DIP, and what its price and the market did since: one row
+   * with the mark's two facts. It was two sentences ("First recorded as a DIP today. From tomorrow this line
    * shows what has happened since.").
    */
   private sinceFact(symbol: string, price?: number): MarkFact | undefined {
@@ -430,12 +430,12 @@ export function verdictInputs(signal: SignalResult): string[] {
   return [
     `${signal.growing ? 'Growing' : 'Not growing'}: ${signal.growthText}.`,
     signal.belowHigh === undefined ? 'Its highest price of the past year is not known.'
-      : `${signal.belowHigh.toFixed(1)}% below its highest price of the past year (DIP BUY needs ${DIP_PERCENT}% or more).`,
+      : `${signal.belowHigh.toFixed(1)}% below its highest price of the past year (DIP needs ${DIP_PERCENT}% or more).`,
   ];
 }
 
 /**
- * The same two facts as rows: the name of each, its figure, what DIP BUY needs of it, and whether it is enough.
+ * The same two facts as rows: the name of each, its figure, what DIP needs of it, and whether it is enough.
  * A reader sees at a glance which of the two a WATCH or a PASS is short of.
  */
 export function verdictFacts(signal: SignalResult): MarkFact[] {
@@ -455,7 +455,7 @@ export function verdictFacts(signal: SignalResult): MarkFact[] {
  * it puts the stock in, then how many stocks of that group fell a further 20% within 13 weeks of the mark, with
  * the other group's figure beside it. The same figures as `volatilityNote`, which says them in a sentence.
  */
-/** "volatile · " or "calm · " by the figure alone, for a stock not marked DIP BUY, as its row says it. */
+/** "volatile · " or "calm · " by the figure alone, for a stock not marked DIP, as its row says it. */
 function swingWord(volatility: number): string {
   const tier = swingTier(volatility);
   return tier === 'high' ? 'volatile · ' : tier === 'low' ? 'calm · ' : '';

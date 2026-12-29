@@ -1,7 +1,7 @@
 /**
  * The AI's buy move, on the page's side (tools/claude/buy-move.js is the question and its checks). The page asks with
  * every portfolio counted by its id, never its name (what it is worth, its cash to use, its loss budget for this
- * purchase, its limit for one stock, whole shares only, what it holds), every stock marked DIP BUY with every figure of
+ * purchase, its limit for one stock, whole shares only, what it holds), every stock marked DIP with every figure of
  * its details, and the engine's own move. The AI answers with the idea and an amount per portfolio per stock, each with
  * its reason, or "buy nothing". Its amounts are re-checked by the engine (checkMove) and shown flagged, never fixed.
  * No Angular.
@@ -64,7 +64,7 @@ export type AiRequestSources = {
 
 /**
  * What the page asks the AI about this week's buy, and the fingerprint of the move asked about; nothing while no
- * portfolio has cash to use or no stock is marked DIP BUY.
+ * portfolio has cash to use or no stock is marked DIP.
  */
 export function aiMoveRequestOf(engine: Move, input: MoveInput, s: AiRequestSources): { body: Record<string, unknown>, fingerprint: string } | undefined {
   const accounts = input.accounts.filter(a => a.value > 0).slice(0, MOST.accounts);
@@ -139,7 +139,7 @@ export function aiWhysOf(ai: AiMove): Record<string, string> {
 /** The AI's line at the top of the box: its idea, or where its answer stands; and whether "Ask the AI" is offered. */
 export type AiLine = { text: string, tip: string, asked?: string, sources: { title: string, url: string }[], canAsk: boolean };
 
-export const AI_TIP = 'The AI weighs every figure of each stock marked DIP BUY, what each portfolio holds and the engine\'s split, ' +
+export const AI_TIP = 'The AI weighs every figure of each stock marked DIP, what each portfolio holds and the engine\'s split, ' +
   'searches the news, and decides the buy. Not tested: a record kept week by week shows how its moves do. The engine re-checks ' +
   'each amount against the portfolio\'s cash, its "Most I can lose on one stock", its loss budget and one share, and ' +
   'says what breaks a rule, never changing it. The AI is told each portfolio by a number, never its name.';

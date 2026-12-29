@@ -18,7 +18,7 @@ const OWN: Limit = {dollars: BUDGET, percent: 1, own: true};
 const STARTING: Limit = {dollars: BUDGET, percent: 10, own: false};
 
 type Spec = {
-  verdict?: 'DIP BUY' | 'WATCH' | 'PASS', day?: string, shares?: number, price?: number, cases?: TestedCases, boughtAsDipBuy?: boolean,
+  verdict?: 'DIP' | 'WATCH' | 'PASS', day?: string, shares?: number, price?: number, cases?: TestedCases, boughtAsDipBuy?: boolean,
   /** The stock's quote did not load: no price, and so no verdict either. */
   noPrice?: boolean
 };
@@ -27,7 +27,7 @@ type Spec = {
 function holding(symbol: string, o: Spec = {}): Holding {
   const position = {symbol, shares: o.shares ?? 10, price: 100, ...(o.day ? {day: o.day} : {})};
   const view = viewOf(position, {price: o.noPrice ? undefined : o.price ?? 100, portfolioValue: PORTFOLIO, today: TODAY});
-  const cases = o.verdict === 'DIP BUY' ? o.cases ?? VOLATILE : undefined;
+  const cases = o.verdict === 'DIP' ? o.cases ?? VOLATILE : undefined;
   const row: PositionRow = {symbol, view, verdict: o.verdict, cases, risk: riskOf(view, cases, BUDGET, PORTFOLIO)};
   return {row, boughtAsDipBuy: o.boughtAsDipBuy};
 }
@@ -43,22 +43,22 @@ const step = (list: PlanStep[], kind: PlanStep['kind']) => list.find(it => it.ki
 const symbols = (it: PlanStep) => it.items.map(item => item.symbol);
 
 describe('coverageOf (does the tested plan cover this holding?)', () => {
-  it('covers a holding that is a DIP BUY today, whenever it was bought: holding it is the same bet as buying it today', () => {
-    expect(coverageOf(holding('NVDA', {verdict: 'DIP BUY'}))).toBe('dip-buy-now');
-    expect(coverageOf(holding('NVDA', {verdict: 'DIP BUY', day: '2024-01-10'}))).toBe('dip-buy-now');
+  it('covers a holding that is a DIP today, whenever it was bought: holding it is the same bet as buying it today', () => {
+    expect(coverageOf(holding('NVDA', {verdict: 'DIP'}))).toBe('dip-buy-now');
+    expect(coverageOf(holding('NVDA', {verdict: 'DIP', day: '2024-01-10'}))).toBe('dip-buy-now');
   });
 
-  it('covers a holding bought as a DIP BUY for 6 months, also once the dip has closed: the tests held it that long', () => {
+  it('covers a holding bought as a DIP for 6 months, also once the dip has closed: the tests held it that long', () => {
     expect(coverageOf(holding('NVDA', {verdict: 'WATCH', day: '2026-10-01', boughtAsDipBuy: true}))).toBe('within-6-months');
     expect(coverageOf(holding('NVDA', {verdict: 'PASS', day: '2026-06-10', boughtAsDipBuy: true}))).withContext('week 24').toBe('within-6-months');
   });
 
-  it('says the tested 6 months are over for an older holding that is not a DIP BUY today', () => {
+  it('says the tested 6 months are over for an older holding that is not a DIP today', () => {
     expect(coverageOf(holding('NVDA', {verdict: 'WATCH', day: '2026-01-10', boughtAsDipBuy: true}))).withContext('week 46').toBe('past-6-months');
     expect(coverageOf(holding('NVDA', {verdict: 'WATCH', day: '2026-01-10'}))).withContext('bought too long ago to tell').toBe('past-6-months');
   });
 
-  it('does not cover a holding that was not a DIP BUY when bought and is not one today', () => {
+  it('does not cover a holding that was not a DIP when bought and is not one today', () => {
     expect(coverageOf(holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}))).toBe('outside');
     expect(coverageOf(holding('AMZN', {verdict: 'PASS', day: '2025-01-10', boughtAsDipBuy: false}))).toBe('outside');
   });
@@ -79,21 +79,21 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const everything = steps({
       limit: STARTING, fear: {vix: 35.9, high: true},
       holdings: [
-        holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'}),
+        holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP'}),
         holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}),
         holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}),
       ],
       candidates: [candidate('COHR'), candidate('KO', {cases: CALM})],
     });
     expect(kinds(everything)).toEqual(['setup', 'trim', 'review', 'timing', 'buy', 'spread', 'hold', 'outside']);
-    const noPrice = steps({holdings: [holding('GONE', {noPrice: true}), holding('NVDA', {verdict: 'DIP BUY', shares: 60})]});
+    const noPrice = steps({holdings: [holding('GONE', {noPrice: true}), holding('NVDA', {verdict: 'DIP', shares: 60})]});
     expect(kinds(noPrice)[0]).toBe('missing');
     const unknownWorth = [...steps({limit: undefined, candidates: [candidate('COHR')]}), ...steps({candidates: [candidate('COHR')]})];
     const toBuy = [
       ...steps({candidates: [candidate('COHR')]}),
       ...steps({candidates: [candidate('COHR'), candidate('KO', {cases: CALM})]}),
-      ...steps({holdings: [holding('AMD', {verdict: 'DIP BUY'})]}),
-      ...steps({holdings: [holding('AMD', {verdict: 'DIP BUY'}), holding('ARM', {verdict: 'DIP BUY'})]}),
+      ...steps({holdings: [holding('AMD', {verdict: 'DIP'})]}),
+      ...steps({holdings: [holding('AMD', {verdict: 'DIP'}), holding('ARM', {verdict: 'DIP'})]}),
     ];
     expect(new Set(kinds(toBuy))).toEqual(new Set(['buy', 'spread', 'hold']));
     // Two lines carry their tested figures, by the owner's yes of 2026-11-26, and are longer for it: GOOD TIME is the
@@ -104,14 +104,14 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     [...everything, ...noPrice, ...unknownWorth, ...toBuy].forEach(it => {
       expect(it.text.length).withContext(it.text).toBeLessThanOrEqual(withFigures.includes(it.kind) ? 170 : 80);
       expect(it.text.replace(/\(VIX [\d.]+\)/, '')).withContext(it.text)
-        .not.toMatch(/DIP BUY|budget|stop-loss|volatil|VIX|bad case|tenth|S&P|index|position|backtest/i);
+        .not.toMatch(/DIP|budget|stop-loss|volatil|VIX|bad case|tenth|S&P|index|position|backtest/i);
       expect(it.verb.length).withContext(it.verb).toBeLessThanOrEqual(10);
       expect(it.why.length).withContext(it.verb).toBeGreaterThan(40);
     });
   });
 
   it('sets aside a holding whose price did not load, rather than calling it outside the plan', () => {
-    const list = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY', shares: 24})]});
+    const list = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP', shares: 24})]});
     expect(kinds(list)).toEqual(['missing', 'hold']);
     expect(list[0].verb).toBe('NO PRICE');
     expect(list[0].items).toEqual([{symbol: 'GEV'}]);
@@ -183,7 +183,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   });
 
   it('gives no week to a holding that is marked to buy today and has no purchase date: its year starts now', () => {
-    const list = steps({limit: undefined, holdings: [holding('GEV', {verdict: 'DIP BUY'})]});
+    const list = steps({limit: undefined, holdings: [holding('GEV', {verdict: 'DIP'})]});
     expect(step(list, 'hold').items).toEqual([{symbol: 'GEV'}]);
     expect(step(list, 'hold').text).toBe('Keep this one for 6 months. In tests, selling early, up or down, paid less.');
   });
@@ -193,21 +193,21 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   // to be sold down. While a holding has no price the plan asks to sell none, and NO PRICE says so.
   it('asks to sell none while a holding has no price: the limit is a share of a worth that lacks it', () => {
     const list = steps({holdings: [
-      holding('GEV', {noPrice: true}), holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY', shares: 24}),
+      holding('GEV', {noPrice: true}), holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP', shares: 24}),
     ]});
     expect(kinds(list)).not.toContain('trim');
     expect(kinds(list)[0]).toBe('missing');
     expect(list[0].why).toContain('Until then it asks to sell none: whether a stock is over your limit depends on what the portfolio is worth.');
     expect(list.flatMap(it => it.items.map(item => item.symbol)).filter(symbol => symbol === 'NVDA').length)
       .withContext('NVDA is still named, once').toBe(1);
-    const nothingOver = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY', shares: 24})]});
+    const nothingOver = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP', shares: 24})]});
     expect(nothingOver[0].why).withContext('nothing to sell: nothing said of it').not.toContain('sell none');
   });
 
   it('asks to sell part of a holding that could lose more than the limit, down to the amount that fits', () => {
     // 60 shares at 100 = 6,000; in a bad half-year 1 in 10 such stocks lost 41% = 2,460, over the 1,000 limit.
     // 1,000 / 41% = 2,439 is what fits.
-    const list = steps({holdings: [holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY', shares: 24})]});
+    const list = steps({holdings: [holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP', shares: 24})]});
     expect(kinds(list)).toEqual(['trim', 'hold']);
     expect(step(list, 'trim').verb).toBe('SELL SOME');
     expect(step(list, 'trim').text).toBe('This stock could lose more than your $1,000 limit. Keep only the amount shown.');
@@ -220,14 +220,14 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   });
 
   it('calls it "the limit" while it is the app\'s starting one, not the user\'s', () => {
-    const list = steps({limit: STARTING, holdings: [holding('NVDA', {verdict: 'DIP BUY', shares: 60})]});
+    const list = steps({limit: STARTING, holdings: [holding('NVDA', {verdict: 'DIP', shares: 60})]});
     expect(step(list, 'trim').text).toBe('This stock could lose more than the $1,000 limit. Keep only the amount shown.');
   });
 
   it('gives every holding that is over the limit the amount that fits how much its price swings', () => {
     const list = steps({holdings: [
-      holding('NVDA', {verdict: 'DIP BUY', shares: 60}),
-      holding('KO', {verdict: 'DIP BUY', shares: 60, cases: CALM}),
+      holding('NVDA', {verdict: 'DIP', shares: 60}),
+      holding('KO', {verdict: 'DIP', shares: 60, cases: CALM}),
     ]});
     expect(step(list, 'trim').items).toEqual([{symbol: 'KO', label: 'keep $4,167'}, {symbol: 'NVDA', label: 'keep $2,439'}]);
     expect(step(list, 'trim').text).toBe('These could lose more than your $1,000 limit. Keep only the amounts shown.');
@@ -237,12 +237,12 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
 
   it('leaves alone a holding that is over by less than a tenth: prices move that much in days', () => {
     // 26 shares = 2,600; the bad half-year would cost 1,066, a little over the 1,000 limit.
-    const list = steps({holdings: [holding('NVDA', {verdict: 'DIP BUY', shares: 26})]});
+    const list = steps({holdings: [holding('NVDA', {verdict: 'DIP', shares: 26})]});
     expect(kinds(list)).toEqual(['hold']);
   });
 
   it('does not ask to sell anything while the portfolio\'s worth is unknown', () => {
-    const list = steps({limit: undefined, holdings: [holding('NVDA', {verdict: 'DIP BUY', shares: 60})]});
+    const list = steps({limit: undefined, holdings: [holding('NVDA', {verdict: 'DIP', shares: 60})]});
     expect(kinds(list)).toEqual(['setup', 'hold']);
   });
 
@@ -258,7 +258,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     expect(list[0].why).toBe(
       'Kept for 6 months more, the stocks beat the market in one test (+16.1% against +7.4%) and not clearly in the next ' +
       '(+9.4% against +7.7%). Only these two tests went on after the 6 months, so the plan has no rule for it. ' +
-      'This one is not marked DIP BUY now.');
+      'This one is not marked DIP now.');
   });
 
   it('says which holdings the plan has no opinion on, and which of them only lack a purchase date', () => {
@@ -271,7 +271,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     expect(list[0].text).toBe('The plan does not cover these stocks.');
     expect(symbols(list[0])).toEqual(['AMZN', 'SPCX']);
     expect(list[0].why).toBe(
-      'The tests only followed stocks that were marked DIP BUY when bought. These are not marked DIP BUY now, and the app cannot ' +
+      'The tests only followed stocks that were marked DIP when bought. These are not marked DIP now, and the app cannot ' +
       'see that they were when you bought them, so the tests say nothing about them. ' +
       'SPCX has no purchase date: add it and the app can check.');
   });
@@ -280,7 +280,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const list = steps({holdings: [holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false})]});
     expect(list[0].text).toBe('The plan does not cover this stock.');
     expect(list[0].why).toBe(
-      'The tests only followed stocks that were marked DIP BUY when bought. This one is not marked DIP BUY now, and the app cannot ' +
+      'The tests only followed stocks that were marked DIP when bought. This one is not marked DIP now, and the app cannot ' +
       'see that it was when you bought it, so the tests say nothing about it.');
   });
 
@@ -299,7 +299,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       'In tests, the one way of picking among such stocks that looked promising, the fastest fallers first, beat the others in ' +
       'the same week only 47% of the time. So the tests found no dependable way to tell which will do best: the plan gives ' +
       'them no order, and how many matters more than which. ' +
-      'These are the stocks marked DIP BUY on the Watchlist: the price dropped while the business keeps growing. ' +
+      'These are the stocks marked DIP on the Watchlist: the price dropped while the business keeps growing. ' +
       'How such stocks did in the tests is under THE PLAN. ' +
       'The size of each is a share of this portfolio, worked out so that a bad half-year would cost about the same for every ' +
       'stock in it: one whose price swings more gets less. No size is more than fits your limit, and none depends on the cash ' +
@@ -309,37 +309,37 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   it('says "1 stock" and "its size" for a single stock to buy', () => {
     const list = steps({candidates: [candidate('MU')]});
     expect(list[0].text).toBe('1 stock could be added: "This week\'s buy" sizes it.');
-    expect(list[0].why).toContain('This is a stock marked DIP BUY on the Watchlist: the price dropped while the business keeps growing.');
+    expect(list[0].why).toContain('This is a stock marked DIP on the Watchlist: the price dropped while the business keeps growing.');
   });
 
   it('points to the rows of what you own when the only thing to buy is more of it', () => {
     // AMD: 10 shares at 100 = 1,000 held; 2,439 fits the limit, so 1,439 more: 1.4% of the portfolio.
-    const one = steps({holdings: [holding('AMD', {verdict: 'DIP BUY'})]});
+    const one = steps({holdings: [holding('AMD', {verdict: 'DIP'})]});
     expect(kinds(one)).toEqual(['buy', 'spread', 'hold']);
     expect(step(one, 'buy').text).toBe('You could add to 1 stock you own: see "add" in its row.');
     expect(step(one, 'buy').items).toEqual([]);
     expect(step(one, 'buy').inRows).toEqual([{symbol: 'AMD', label: 'add 1.4% ($1,439)'}]);
-    expect(step(one, 'buy').why).toContain('This is a stock you own that is marked DIP BUY on the Watchlist: the price dropped');
-    const two = steps({holdings: [holding('AMD', {verdict: 'DIP BUY'}), holding('ARM', {verdict: 'DIP BUY'})]});
+    expect(step(one, 'buy').why).toContain('This is a stock you own that is marked DIP on the Watchlist: the price dropped');
+    const two = steps({holdings: [holding('AMD', {verdict: 'DIP'}), holding('ARM', {verdict: 'DIP'})]});
     expect(step(two, 'buy').text).toBe('You could add to 2 stocks you own: see "add" in their rows.');
-    expect(step(two, 'buy').why).toContain('These are stocks you own that are marked DIP BUY on the Watchlist: the price dropped');
+    expect(step(two, 'buy').why).toContain('These are stocks you own that are marked DIP on the Watchlist: the price dropped');
   });
 
   // A review saw a failed quote grow every size: each is a share of what the portfolio is worth, which then lacks
   // the holding. Until the prices load the plan names what could be bought, and no size.
   it('names no size to buy while a holding has no price: the sizes wait for the prices', () => {
-    const list = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
+    const list = steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP'})], candidates: [candidate('MU')]});
     expect(step(list, 'buy').text).toBe('1 stock could be added: see "This week\'s buy". Its size waits for the prices.');
     expect(list[0].why).toContain('Until then it names no size to buy: each is a share of what the portfolio is worth.');
     expect(step(list, 'buy').inRows).withContext('no "add" in the rows of what you own').toEqual([]);
     const two = steps({holdings: [holding('GEV', {noPrice: true})], candidates: [candidate('MU'), candidate('KO', {cases: CALM})]});
     expect(step(two, 'buy').text).toBe('2 stocks could be added: see "This week\'s buy". Their sizes wait for the prices.');
-    expect(steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP BUY'})]}).map(it => it.kind))
+    expect(steps({holdings: [holding('GEV', {noPrice: true}), holding('AMD', {verdict: 'DIP'})]}).map(it => it.kind))
       .withContext('nothing to buy but more of a stock you own: no line, until the prices load').not.toContain('buy');
   });
 
   it('asks to look at what to buy, and says in the row of a stock that is owned what could be added to it', () => {
-    const list = steps({fear: {vix: 35.9, high: true}, holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
+    const list = steps({fear: {vix: 35.9, high: true}, holdings: [holding('AMD', {verdict: 'DIP'})], candidates: [candidate('MU')]});
     expect(kinds(list)).toEqual(['timing', 'buy', 'spread', 'hold']);
     expect(step(list, 'buy').text).toBe('1 stock could be added: "This week\'s buy" sizes it.');
     expect(step(list, 'buy').inRows).toEqual([{symbol: 'AMD', label: 'add 1.4% ($1,439)'}]);
@@ -355,7 +355,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   });
 
   it('says how many beside what to buy, while the plan covers fewer than three of the stocks in the portfolio', () => {
-    const list = steps({holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
+    const list = steps({holdings: [holding('AMD', {verdict: 'DIP'})], candidates: [candidate('MU')]});
     expect(kinds(list)).toEqual(['buy', 'spread', 'hold']);
     expect(step(list, 'spread').verb).toBe('HOW MANY');
     expect(step(list, 'spread').items).toEqual([]);
@@ -371,10 +371,10 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   });
 
   it('says nothing about how many once the plan covers three of them, a holding that is too big included', () => {
-    const three = [holding('AMD', {verdict: 'DIP BUY'}), holding('ARM', {verdict: 'DIP BUY'}),
+    const three = [holding('AMD', {verdict: 'DIP'}), holding('ARM', {verdict: 'DIP'}),
       holding('AVGO', {verdict: 'WATCH', day: '2026-10-15', boughtAsDipBuy: true})];
     expect(kinds(steps({holdings: three, candidates: [candidate('MU')]}))).toEqual(['buy', 'hold']);
-    const withBig = [holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'}), holding('ARM', {verdict: 'DIP BUY'})];
+    const withBig = [holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP'}), holding('ARM', {verdict: 'DIP'})];
     expect(kinds(steps({holdings: withBig, candidates: [candidate('MU')]}))).toEqual(['trim', 'buy', 'hold']);
     const two = three.slice(0, 2);
     expect(kinds(steps({holdings: two, candidates: [candidate('MU')]}))).toEqual(['buy', 'spread', 'hold']);
@@ -384,12 +384,12 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   it('does not count a holding the plan has no opinion on, and says nothing while there is nothing to buy', () => {
     const outside = [holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}), holding('SPCX', {}), holding('KO', {})];
     expect(kinds(steps({holdings: outside, candidates: [candidate('MU')]}))).toEqual(['buy', 'spread', 'outside']);
-    expect(kinds(steps({holdings: [holding('AMD', {verdict: 'DIP BUY', shares: 23})]}))).toEqual(['hold']);
+    expect(kinds(steps({holdings: [holding('AMD', {verdict: 'DIP', shares: 23})]}))).toEqual(['hold']);
   });
 
   it('says how much more of a stock you own would bring it to its share, when it is marked to buy today', () => {
     // AMD: 10 shares at 100 = 1,000 held. An equal share of the risk would be far more, but only 2,439 fits the limit: 1,439 more.
-    const list = steps({holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
+    const list = steps({holdings: [holding('AMD', {verdict: 'DIP'})], candidates: [candidate('MU')]});
     expect(kinds(list)).toEqual(['buy', 'spread', 'hold']);
     expect(step(list, 'buy').inRows).toEqual([{symbol: 'AMD', label: 'add 1.4% ($1,439)'}]);
     expect(symbols(step(list, 'hold'))).toEqual(['AMD']);
@@ -398,11 +398,11 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
   it('works that share out as an equal share of the risk when the limit leaves room for it', () => {
     // A limit of 20% of 100,000. Three stocks alike, 1,000 held of each: a third of the portfolio each, so 32,333 more.
     const roomy: Limit = {dollars: 20_000, percent: 20, own: true};
-    const three = ['AMD', 'ARM', 'MU'].map(symbol => holding(symbol, {verdict: 'DIP BUY'}));
+    const three = ['AMD', 'ARM', 'MU'].map(symbol => holding(symbol, {verdict: 'DIP'}));
     expect(step(steps({limit: roomy, holdings: three}), 'buy').inRows)
       .toEqual(['AMD', 'ARM', 'MU'].map(symbol => ({symbol, label: 'add 32.3% ($32,333)'})));
     // A calm stock beside two that swing a lot takes more: 41 / (41 + 24 + 24) of the portfolio, 46,067, less the 1,000 held.
-    const mixed = [holding('KO', {verdict: 'DIP BUY', cases: CALM}), holding('AMD', {verdict: 'DIP BUY'}), holding('ARM', {verdict: 'DIP BUY'})];
+    const mixed = [holding('KO', {verdict: 'DIP', cases: CALM}), holding('AMD', {verdict: 'DIP'}), holding('ARM', {verdict: 'DIP'})];
     expect(step(steps({limit: roomy, holdings: mixed}), 'buy').inRows).toEqual([
       {symbol: 'AMD', label: 'add 26.0% ($25,966)'}, {symbol: 'ARM', label: 'add 26.0% ($25,966)'}, {symbol: 'KO', label: 'add 45.1% ($45,067)'},
     ]);
@@ -410,15 +410,15 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
 
   it('does not offer to add to a holding that is nearly as big as fits, is over the limit, or is not marked to buy today', () => {
     const list = steps({holdings: [
-      holding('FULL', {verdict: 'DIP BUY', shares: 23}),      // 2,300 of the 2,439 that fits: under a tenth of it is left
-      holding('OVER', {verdict: 'DIP BUY', shares: 60}),
+      holding('FULL', {verdict: 'DIP', shares: 23}),      // 2,300 of the 2,439 that fits: under a tenth of it is left
+      holding('OVER', {verdict: 'DIP', shares: 60}),
       holding('WAIT', {verdict: 'WATCH', day: '2026-10-01', boughtAsDipBuy: true}),
     ]});
     expect(kinds(list)).toEqual(['trim', 'hold']);
   });
 
   it('does not offer to add to a holding while the portfolio\'s worth is unknown: how much fits is not known', () => {
-    const list = steps({limit: undefined, holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]});
+    const list = steps({limit: undefined, holdings: [holding('AMD', {verdict: 'DIP'})], candidates: [candidate('MU')]});
     expect(step(list, 'buy').inRows).toEqual([]);
     expect(step(list, 'buy').text).toBe('1 stock could be added: see "This week\'s buy".');
   });
@@ -442,7 +442,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       'In tests, three stocks held together had a milder bad half-year than one alone (1 in 10 lost 22% or more, against 33%).',
     ]);
     // And the two about what is owned: too big for the limit, and kept.
-    const owned = steps({holdings: [holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'})]});
+    const owned = steps({holdings: [holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP'})]});
     expect(kinds(owned)).toContain('trim');
     expect(kinds(owned)).toContain('hold');
     ['trim', 'hold'].forEach(kind => {
@@ -477,8 +477,8 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
     const list = steps({
       fear: {vix: 35.9, high: true},
       holdings: [
-        holding('NVDA', {verdict: 'DIP BUY', shares: 60}),
-        holding('AMD', {verdict: 'DIP BUY', shares: 24}),
+        holding('NVDA', {verdict: 'DIP', shares: 60}),
+        holding('AMD', {verdict: 'DIP', shares: 24}),
         holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}),
         holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}),
       ],
@@ -489,7 +489,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
 
   it('names each holding once among the steps about what you own', () => {
     const list = steps({holdings: [
-      holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'}),
+      holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP'}),
       holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}), holding('SPCX', {}),
     ]});
     const owned = list.filter(it => ['trim', 'review', 'hold', 'outside'].includes(it.kind));
@@ -564,7 +564,7 @@ describe('planSteps: a verb, one plain sentence and the stocks with their amount
       const list = steps({
         reserve: short, fear: {vix: 35.9, high: true}, candidates: [candidate('COHR')],
         holdings: [
-          holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'}),
+          holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP'}),
           holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}),
         ],
       });
@@ -616,7 +616,7 @@ describe('toDoVerbs (what a plan expects of you today, by name)', () => {
 
   it('uses the words the lines themselves carry', () => {
     const list = steps({
-      limit: STARTING, holdings: [holding('NVDA', {verdict: 'DIP BUY', shares: 60}), holding('AMD', {verdict: 'DIP BUY'})],
+      limit: STARTING, holdings: [holding('NVDA', {verdict: 'DIP', shares: 60}), holding('AMD', {verdict: 'DIP'})],
       candidates: [candidate('MU')],
     });
     expect(toDoVerbs(list)).toEqual(['YOUR LIMIT', 'SELL SOME', 'BUY']);
@@ -642,7 +642,7 @@ describe('saidInRows (the steps said once, in the row of each stock they are abo
   it('loses no stock: each one such a step names has a row that says the step\'s verb', () => {
     const list = steps({
       holdings: [
-        holding('AMD', {verdict: 'DIP BUY'}),
+        holding('AMD', {verdict: 'DIP'}),
         holding('AVGO', {verdict: 'WATCH', day: '2026-10-15', boughtAsDipBuy: true}),
         holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}),
         holding('SPCX', {}),
@@ -661,8 +661,8 @@ describe('holdingPlans (what the plan says about each stock you own)', () => {
 
   it('gives every holding the verb and the sentence of the step that names it, with the amount when the step has one', () => {
     const plans = holdingPlans(steps({holdings: [
-      holding('NVDA', {verdict: 'DIP BUY', shares: 60}),     // could lose more than the limit
-      holding('FULL', {verdict: 'DIP BUY', shares: 23}),     // about as much as fits
+      holding('NVDA', {verdict: 'DIP', shares: 60}),     // could lose more than the limit
+      holding('FULL', {verdict: 'DIP', shares: 23}),     // about as much as fits
       holding('OLD', {verdict: 'WATCH', day: '2025-01-10', boughtAsDipBuy: true}),
       holding('AMZN', {verdict: 'PASS', day: '2026-10-23', boughtAsDipBuy: false}),
     ]}));
@@ -689,7 +689,7 @@ describe('holdingPlans (what the plan says about each stock you own)', () => {
 
   it('says how much can be added to a holding the plan would also buy today, and what that amount is', () => {
     // AMD: 1,439 more fits the limit.
-    const plans = holdingPlans(steps({holdings: [holding('AMD', {verdict: 'DIP BUY'})], candidates: [candidate('MU')]}));
+    const plans = holdingPlans(steps({holdings: [holding('AMD', {verdict: 'DIP'})], candidates: [candidate('MU')]}));
     expect(plans.get('AMD')).toEqual({
       kind: 'hold', verb: 'KEEP', text: KEEP_ONE,
       add: {verb: 'BUY', label: 'add 1.4% ($1,439)', text: 'You own less of this stock than the size the plan gives it. This is how much more you could buy to bring it up to that size.'},

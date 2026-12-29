@@ -165,7 +165,7 @@ const EVIDENCE_STATUS_KEY = 'evidence-status';
 /** What the app keeps of its last daily copy of the records: {triedAt, ok, file} or {triedAt, ok: false, message}. */
 const COPY_STATUS_KEY = 'copy-status';
 
-/** A stock marked DIP BUY, before it is known which portfolio is shown: whether it is held is added for that one. */
+/** A stock marked DIP, before it is known which portfolio is shown: whether it is held is added for that one. */
 export type Opportunity = Omit<DipCandidate, 'held'>;
 
 export type ListState = 'loading' | 'ready' | 'error' | 'empty';
@@ -280,7 +280,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   view: ViewMode = readView();
   visibleColumns?: string[] = this.view === 'decision' ? DECISION_COLUMNS : undefined;
 
-  /** DIP BUYs across every list, A to Z: no ranking among them has passed a test. */
+  /** DIPs across every list, A to Z: no ranking among them has passed a test. */
   opportunities: Opportunity[] = [];
   /**
    * The same stocks as the rows of the table at the top of the Watchlist, in the box "Dip candidates" (the owner:
@@ -350,7 +350,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   private lastChecked?: Date;
 
   /**
-   * The names of the lists whose prices did not load and that show no stock: their DIP BUYs are not in "Dip
+   * The names of the lists whose prices did not load and that show no stock: their DIPs are not in "Dip
    * candidates", which names them (a review, 2026-11-28: the table quietly lost a list's stocks, and the count beside
    * its title dropped with them). The same array while nothing changes, as the box takes it as an input.
    */
@@ -367,7 +367,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   /**
    * While the first prices are still coming in: how many of the lists have answered, for "Dip candidates", whose
-   * counts and rows grow until every list is in (a review, 2026-11-28, read a third of the DIP BUYs as the count).
+   * counts and rows grow until every list is in (a review, 2026-11-28, read a third of the DIPs as the count).
    * Empty once every list has answered once; a reload keeps the old rows and says nothing here.
    */
   get firstLoadText(): string {
@@ -401,7 +401,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   fear?: MarketFear;
   /** Where the S&P 500 stands against its 52-week high, as a sentence. */
   indexLine = '';
-  /** How much the DIP BUYs are one bet: shared sector and how closely they have moved together. */
+  /** How much the DIPs are one bet: shared sector and how closely they have moved together. */
   oneBet = '';
   /** The same as figures with names, for the market line of "Dip candidates": only when it is a risk. */
   together: TogetherFigure[] = [];
@@ -494,18 +494,18 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** What the portfolio's box is given while prices are still arriving: no plan for its rows and nothing on the buttons, as its plan lines show none. */
   readonly noSteps: PlanStep[] = [];
   readonly nothingYet: Record<string, string[]> = {};
-  /** The stocks marked DIP BUY that the portfolio being shown does not hold, each sized for it: its "Could add". */
+  /** The stocks marked DIP that the portfolio being shown does not hold, each sized for it: its "Could add". */
   recommendations: Recommendation[] = [];
   sizing?: SizingInput;
   /** The owner's other portfolios, valued today, that "This week's buy" can count and spend from too. */
   moveOthers: { id: string, name: string }[] = [];
   /** The portfolio shown, then the ones it counts: what "This week's buy" is worked out from. */
   movePortfolios: MovePortfolio[] = [];
-  /** The case against each stock marked DIP BUY that any of those portfolios could buy or add to, by symbol. */
+  /** The case against each stock marked DIP that any of those portfolios could buy or add to, by symbol. */
   moveCases: Record<string, StockCase> = {};
   /** The names of those companies, by symbol. */
   moveNames: Record<string, string> = {};
-  /** The stocks marked DIP BUY when last checked that the shown portfolio does not hold and that could not be checked today: "This week's buy" names them. */
+  /** The stocks marked DIP when last checked that the shown portfolio does not hold and that could not be checked today: "This week's buy" names them. */
   moveUnchecked: string[] = [];
   /** What each of those portfolios holds, by its id: a purchase of a stock held is added to it. */
   movePositions: Record<string, Record<string, Position>> = {};
@@ -1269,8 +1269,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /**
-   * For the mark's hover of a DIP BUY that is losing money: its own bad case as its details count it, beside the
-   * mark's "1 in 10 lost ..." of all DIP BUYs (a review, 2026-11-28, found the two apart with nothing joining them).
+   * For the mark's hover of a DIP that is losing money: its own bad case as its details count it, beside the
+   * mark's "1 in 10 lost ..." of all DIPs (a review, 2026-11-28, found the two apart with nothing joining them).
    */
   private losingLine(stock: Stock): string {
     const fact = losingMoneyFact(this.casesOf(stock));
@@ -1300,7 +1300,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return heldText(heldIn(this.book, stock.quote?.symbol), this.book.portfolios.length);
   }
 
-  /** What tested DIP BUYs of this volatility did, for a stock that is a DIP BUY now (the sizing works from the bad case). */
+  /** What tested DIPs of this volatility did, for a stock that is a DIP now (the sizing works from the bad case). */
   casesOf(stock: Stock): TestedCases | undefined {
     if (!this.casesCache.has(stock)) {
       this.casesCache.set(stock, casesFor(signalFor(stock)) ?? null);
@@ -1858,7 +1858,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // Kept for a stock's details, which show the holding of the portfolio that holds the stock, whichever is shown.
     this.plansById = new Map(plans.map(it => [it.portfolio.id, it.plan]));
     this.stakes.clear();
-    // The plan's own BUY step stands whenever a stock marked DIP BUY is not held, whatever the cash. On a tab it said
+    // The plan's own BUY step stands whenever a stock marked DIP is not held, whatever the cash. On a tab it said
     // "to do: BUY" with a green dot for a portfolio that has nothing to spend, and the dot went grey once the tab was
     // opened (the portfolio shown says what "This week's buy" buys). A tab says BUY only where there is cash to use.
     const canBuy = (it: typeof plans[number]) => (it.portfolio.cash ?? 0) - (it.plan.view.reserve?.dollars ?? 0) >= 1;
@@ -2263,9 +2263,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   // the Watchlist: "remove the where it fits from the app - it should not be in the watchlist". A size is on the
   // Portfolio view, in the stock's row of "Could add".)
 
-  /** Whether a stock is marked DIP BUY now. */
+  /** Whether a stock is marked DIP now. */
   isMarked(stock: Stock): boolean {
-    return signalFor(stock)?.verdict === 'DIP BUY';
+    return signalFor(stock)?.verdict === 'DIP';
   }
 
   /** Brings "How the plan was tested", at the bottom of the page, into view. */
@@ -2396,15 +2396,15 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         unique.set(stock.quote.symbol, stock);
       }
     }));
-    const counts = {'DIP BUY': 0, 'WATCH': 0, 'PASS': 0, none: 0};
+    const counts = {'DIP': 0, 'WATCH': 0, 'PASS': 0, none: 0};
     const opportunities: Opportunity[] = [];
     const dipBuys: Stock[] = [];
     unique.forEach((stock, symbol) => {
       const signal = signalFor(stock);
       counts[signal?.verdict ?? 'none']++;
-      if (signal?.verdict === 'DIP BUY') {
+      if (signal?.verdict === 'DIP') {
         opportunities.push({
-          // A stock is marked DIP BUY because it dropped, so how far is known.
+          // A stock is marked DIP because it dropped, so how far is known.
           symbol, name: companyName(stock),
           belowHigh: signal.belowHigh ?? DIP_PERCENT, growthText: growthChipText(growthOutlook(stock)),
           isNew: this.becameDipBuyToday(symbol), earningsSoon: signal.earningsSoon, headline: signal.headline,
@@ -2414,7 +2414,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     });
     this.opportunities = opportunities.sort((a, b) => a.symbol.localeCompare(b.symbol));
     this.showDipBuys(dipBuys);
-    this.marks = {dipBuy: counts['DIP BUY'], watch: counts['WATCH'], pass: counts['PASS'], none: counts.none};
+    this.marks = {dipBuy: counts['DIP'], watch: counts['WATCH'], pass: counts['PASS'], none: counts.none};
     this.oneBet = movingTogetherText(dipBuys, 'these', 3);
     this.together = movingTogetherFigures(dipBuys, 3);
     // Which stocks move together, over every stock on the page: one grouping, so that a letter means the same
@@ -2469,7 +2469,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /**
-   * The rows of the table at the top: the stocks marked DIP BUY, A to Z (the page ranks nothing; an order is the
+   * The rows of the table at the top: the stocks marked DIP, A to Z (the page ranks nothing; an order is the
    * reader's own, by a click on a heading). The table is handed new rows only when they changed, and the button
    * that asks the AI a new list only when it changed, so that neither is drawn again on every look at the page.
    */
@@ -2516,7 +2516,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return this.tables?.filter(table => table.dataSource !== this.dipSource) ?? [];
   }
 
-  /** True when the stock's DIP BUY run starts today and the log already knew the stock from an earlier day. */
+  /** True when the stock's DIP run starts today and the log already knew the stock from an earlier day. */
   private becameDipBuyToday(symbol: string): boolean {
     if (dipBuySince(this.log, symbol, this.today)?.day !== this.today) {
       return false;
@@ -2573,7 +2573,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       },
       {
         columnName: 'signal',
-        // "Mark", the word every sentence on the page uses for DIP BUY, WATCH and PASS (this heading said "Signal").
+        // "Mark", the word every sentence on the page uses for DIP, WATCH and PASS (this heading said "Signal").
         // The figure beside the mark (how far the price is below its highest of the past year) had no name in sight,
         // and "Past year" stood in the same row: the heading names both, in the word of "Dip candidates" and "Could add".
         columnDisplayName: 'Mark · dropped',
@@ -2581,7 +2581,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // quoted the pooled tests' average beside a strip that quotes the newest test. What was tested is in the
         // strip of "Dip candidates" and behind its "How to read this". 50 words at most, as every hover (a recount,
         // 2026-11-28, found 64).
-        columnTooltip: 'DIP BUY: ' + DIP_PERCENT + '% or more below its high of the past year, and the business is growing. ' +
+        columnTooltip: 'DIP: ' + DIP_PERCENT + '% or more below its high of the past year, and the business is growing. ' +
           'WATCH: growing, no such drop yet. PASS: not growing enough. NO MARK: a fund, or too little history to judge.' +
           '\n\nThe % beside the mark is that drop. Test results: in "Dip candidates".',
         template: this.signalCellTemplate,
@@ -2610,7 +2610,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         sortStart: 'asc',
       },
       {
-        // The investor checks that passed their tests, on DIP BUY rows only (tested-checks.ts). After Claude's view,
+        // The investor checks that passed their tests, on DIP rows only (tested-checks.ts). After Claude's view,
         // which the owner put right beside the mark; a tested fact of its own, and with no sortValue: the owner's story says nothing is ranked by them.
         columnName: 'testedChecks',
         columnDisplayName: TESTED_CHECKS_COLUMN,
@@ -2672,7 +2672,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         columnTooltip: VOLATILITY_COLUMN_NOTE + ' Worked out from the past year\'s weekly price changes. ' +
           'It measures risk, not which stocks do better.',
         template: this.volatilityCellTemplate,
-        // The word and the colour by the figure alone, on every row: they came with the DIP BUY's tested group only,
+        // The word and the colour by the figure alone, on every row: they came with the DIP's tested group only,
         // and a stock that swung several times as much as any marked one stood as a plain grey number (a review,
         // 2026-11-28). How often such stocks fell further was tested on marked ones; the hover says so.
         templateData: (it: Stock) => ({volatility: volatilityFor(it), tier: swingTier(volatilityFor(it)), jump: jumpWithin(it)}),
@@ -2923,7 +2923,7 @@ function boughtThisWeekOf(portfolio: Portfolio, today: string): { boughtThisWeek
 export type TrackFigure = { label: string, value: string, tip: string };
 
 /**
- * The record as a figure with its name: "Flagged since Nov 26, 2026 · 18 DIP BUYs · first check Dec 24". It was a
+ * The record as a figure with its name: "Flagged since Nov 26, 2026 · 18 DIPs · first check Dec 24". It was a
  * sentence of 22 words around those figures (a review of the page's words, 2026-11-28); the sentence (`trackText`) is
  * at the pointer. From the first check on, how many are up and the market's move.
  */
@@ -2932,7 +2932,7 @@ export function trackFigure(log: SnapshotLog, today: string): TrackFigure | unde
   if (!record.opened || !record.since) {
     return undefined;
   }
-  const flagged = `${record.opened} DIP BUY${record.opened === 1 ? '' : 's'}`;
+  const flagged = `${record.opened} DIP${record.opened === 1 ? '' : 's'}`;
   const since = new Date(`${record.since}T12:00:00`).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
   const tip = trackText(log, today);
   if (record.typicalReturn === undefined) {
@@ -2951,7 +2951,7 @@ export function trackText(log: SnapshotLog, today: string): string {
   if (!record.opened || !record.since) {
     return '';
   }
-  const flagged = `${record.opened} DIP BUY${record.opened === 1 ? '' : 's'}`;
+  const flagged = `${record.opened} DIP${record.opened === 1 ? '' : 's'}`;
   const since = new Date(`${record.since}T12:00:00`).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
   if (record.typicalReturn === undefined) {
     return `Log started ${since}: following ${flagged} from here.`;

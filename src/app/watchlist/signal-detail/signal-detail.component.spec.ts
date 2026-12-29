@@ -26,7 +26,7 @@ function signalOf(below: number, high52: number | undefined = 100) {
 }
 
 describe('verdictFacts (the two facts a mark rests on, as rows)', () => {
-  it('names each fact, gives its figure, and says whether it is enough for DIP BUY', () => {
+  it('names each fact, gives its figure, and says whether it is enough for DIP', () => {
     expect(verdictFacts(signalOf(20))).toEqual([
       {label: 'Growing', value: signalOf(20).growthText, ok: true},
       {label: 'Dropped', value: '20.0% below its highest price of the past year', needs: 'needs 15%', ok: true},
@@ -37,10 +37,10 @@ describe('verdictFacts (the two facts a mark rests on, as rows)', () => {
 });
 
 describe('verdictInputs (the two facts a mark rests on, in everyday words)', () => {
-  it('says how the business is growing and how far the price has dropped, with what DIP BUY needs', () => {
+  it('says how the business is growing and how far the price has dropped, with what DIP needs', () => {
     expect(verdictInputs(signalOf(20))).toEqual([
       'Growing: expected profit per share 0.0%, sales +20.0% on a year ago.',
-      '20.0% below its highest price of the past year (DIP BUY needs 15% or more).',
+      '20.0% below its highest price of the past year (DIP needs 15% or more).',
     ]);
   });
 
@@ -199,7 +199,7 @@ describe('SignalDetailComponent: more about the stock, outside the app', () => {
   });
 });
 
-describe('SignalDetailComponent: DIP BUY, WATCH and PASS are called a mark, as in the legend', () => {
+describe('SignalDetailComponent: DIP, WATCH and PASS are called a mark, as in the legend', () => {
   /** The headings of a stock's details and the sentence they open with. */
   function shown(spec: Parameters<typeof makeStock>[0], noVerdict: 'fund' | 'too-new' | 'no-data' = 'no-data') {
     TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
@@ -289,7 +289,7 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     return new MoreService();
   }};
 
-  // About two thirds of the words under a DIP BUY are the same for every DIP BUY. They used to stand between the
+  // About two thirds of the words under a DIP are the same for every DIP. They used to stand between the
   // few sentences that are about this company and the reader could not tell the two apart.
   it('groups the sections in that order, the rule last', () => {
     TestBed.configureTestingModule({imports: [DetailsWithTheStake], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
@@ -304,7 +304,7 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     // stands above why it dropped in two and three columns and left of it in four (a review, 2026-11-28, found the
     // Tab key going to why it dropped first, then up to the stake).
     expect(groups).toEqual([
-      ['about-stock', ['Why DIP BUY', 'Risk of this stock', 'Context, not part of the mark']],
+      ['about-stock', ['Why DIP', 'Risk of this stock', 'Context, not part of the mark']],
       ['your-stake', ['Where it fits', 'What you own of it']],
       // The investor checklists on one round chart, under why it dropped (check-wheel/), headed as untested.
       ['dropped', ['Why it dropped', 'The investor checklists, by theme · not tested, not part of the mark']],
@@ -316,11 +316,11 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent === 'Risk of this stock')!;
     expect(risk.querySelectorAll('li').length).withContext('its own lines only').toBe(fixture.debugElement.query(By.directive(SignalDetailComponent)).componentInstance.risks.length);
     // The line that opens the rule says what is behind it; that it is the same under every such stock is at the
-    // pointer and the keyboard (it stood in sight under every DIP BUY: a review of the page's words, 2026-11-28).
+    // pointer and the keyboard (it stood in sight under every DIP: a review of the page's words, 2026-11-28).
     expect(el.querySelector('.the-rule .same .rule-title')?.textContent?.trim()).toBe('What the tests say, and what to do after you buy');
     expect(el.querySelector('.the-rule .same')?.textContent).not.toContain('The same under every stock');
     const title = fixture.debugElement.query(By.css('.the-rule .same .rule-title'));
-    expect(title.injector.get(MatTooltip).message).toBe('The same under every stock marked DIP BUY.');
+    expect(title.injector.get(MatTooltip).message).toBe('The same under every stock marked DIP.');
     expect(title.nativeElement.getAttribute('tabindex')).toBe('0');
   });
 
@@ -614,7 +614,7 @@ describe('SignalDetailComponent: a stock whose year of prices did not load', () 
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-    expect(clean(el.querySelector('.about-stock h4'))).toBe('Why DIP BUY');
+    expect(clean(el.querySelector('.about-stock h4'))).toBe('Why DIP');
     expect(NO_HISTORY).toBe('The year of prices did not load today, so its swings and its biggest one-day fall are not known. Reload prices to see them.');
     const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent?.trim() === 'Risk of this stock');
     expect(risk).withContext('the part stays').toBeTruthy();
@@ -664,7 +664,7 @@ describe('SignalDetailComponent: a stock whose price jumped by a share split\'s 
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-    expect(clean(el.querySelector('.about-stock h4'))).toBe('Why DIP BUY');
+    expect(clean(el.querySelector('.about-stock h4'))).toBe('Why DIP');
     const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent?.trim() === 'Risk of this stock')!;
     const inSight = Array.from(risk.querySelectorAll('li')).filter(it => !it.closest('[hidden]')).map(clean);
     expect(inSight).toContain(jumpNote(priceJumpFor(stock)!));
@@ -676,7 +676,7 @@ describe('SignalDetailComponent: a stock whose price jumped by a share split\'s 
 // A review of the page's words (2026-11-28): "Marked: Nov 26, 2 days ago at 406.03: +4.6% since, the market +1.6%"
 // stood in the bold of the tested figures two days in, while "Dip candidates" says it is too early to tell for four
 // weeks. The figures stay, in the quiet ink, with why at the pointer, until the first check.
-describe('SignalDetailComponent: how a DIP BUY did since the page first marked it', () => {
+describe('SignalDetailComponent: how a DIP did since the page first marked it', () => {
   beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
   afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
 

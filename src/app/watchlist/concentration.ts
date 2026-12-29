@@ -62,7 +62,7 @@ export function concentrationOf(stocks: Stock[], lastDays?: number): Concentrati
 }
 
 /**
- * Says in everyday words how far a group of stocks (the DIP BUYs on the page, or the holdings) is a single bet.
+ * Says in everyday words how far a group of stocks (the DIPs on the page, or the holdings) is a single bet.
  * The test results count stocks spread over years; stocks in one sector tend to rise and fall together, which a
  * plain count hides. `whose` is "these" for the stocks on the page and "your" for the holdings.
  */

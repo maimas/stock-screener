@@ -25,7 +25,7 @@ import {BUSINESS_FIGURES, businessOf} from "./business-facts/business";
  * - for the block that sets the ticked stocks side by side, every fact as a row, what was tested apart from the
  *   context and from why the price dropped.
  *
- * None of it ranks the stocks or names one: no order among stocks marked DIP BUY held up in the tests (there the
+ * None of it ranks the stocks or names one: no order among stocks marked DIP held up in the tests (there the
  * riskier ones typically earned more, with a worse bad case). A tested fact and an untested one never share a
  * column or a part, there is no score and no total, and an order by a column is the reader's own.
  */
@@ -56,7 +56,7 @@ export type FactCell = {
 export type StockCase = {
   /** How much the price swings in a year: "85%". Empty without a year of prices. */
   swings: string
-  /** The group that puts a stock marked DIP BUY in; the tests measured those only. */
+  /** The group that puts a stock marked DIP in; the tests measured those only. */
   group?: VolatilityGroup
   /** It dropped further or swings more than 19 in 20 of the tested stocks: the averages fit it less well. */
   beyondTests: boolean
@@ -118,7 +118,7 @@ export function caseOf(stock: Stock | undefined, o: CaseOptions = {}): StockCase
   }
   const now = o.now ?? new Date();
   const volatility = signal.volatility;
-  const group = signal.verdict === 'DIP BUY' && volatility !== undefined ? volatilityGroup(volatility) : undefined;
+  const group = signal.verdict === 'DIP' && volatility !== undefined ? volatilityGroup(volatility) : undefined;
   const said = swingsSaid(signal);
   const change = targetChange(stock, o.log, o.today);
   const against = againstOf(signal, change);
@@ -282,11 +282,11 @@ const ROWS: Record<FactKey, { label: string, help: string }> = {
   swings: {label: CASE_COLUMNS.swings, help: VOLATILITY_COLUMN_NOTE},
   fell: {
     label: 'Fell a further 20%',
-    help: 'How many of the tested stocks that swing like it fell a further 20% within 13 weeks of being marked DIP BUY. ' +
+    help: 'How many of the tested stocks that swing like it fell a further 20% within 13 weeks of being marked DIP. ' +
       'The tests have a figure for volatile stocks and one for calm ones, none for those between.',
   },
-  bad: {label: COLUMNS.bad, help: '1 in 10 of the tested stocks that swing like it lost this much or more in the 6 months after being marked DIP BUY.'},
-  good: {label: COLUMNS.good, help: '1 in 10 of the tested stocks that swing like it gained this much or more in the 6 months after being marked DIP BUY.'},
+  bad: {label: COLUMNS.bad, help: '1 in 10 of the tested stocks that swing like it lost this much or more in the 6 months after being marked DIP.'},
+  good: {label: COLUMNS.good, help: '1 in 10 of the tested stocks that swing like it gained this much or more in the 6 months after being marked DIP.'},
   beyond: {
     label: 'Beyond the tests',
     help: `Only 1 in 20 of the tested stocks was ${TESTED_DEPTH_P95}% or more below its highest price, and only 1 in 20 swung ` +
@@ -333,7 +333,7 @@ export function factName(key: FactKey): { label: string, help: string } {
  * Left out on purpose, by the same choice: the rows where the tests found the plain reading wrong or of no use (a
  * cheaper price for the profit did worse; a deeper drop, the kind of growth, the owners in profit and the 200-day
  * average made no difference), and any count of wins a stock: that would rank the stocks, and no order among the
- * stocks marked DIP BUY held up in the tests. A row's winner is a fact about that row, not a pick.
+ * stocks marked DIP held up in the tests. A row's winner is a fact about that row, not a pick.
  */
 const BEST: Partial<Record<FactKey, { lower: boolean, word: string, tested: boolean }>> = {
   swings: {lower: true, word: 'lowest', tested: true},

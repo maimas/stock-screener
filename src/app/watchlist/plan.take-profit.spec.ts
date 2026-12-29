@@ -14,18 +14,18 @@ const VOLATILE: TestedCases = {group: 'volatile', lossPercent: 41, typicalPercen
 const BUDGET = 1000, PORTFOLIO = 100_000;
 const OWN: Limit = {dollars: BUDGET, percent: 1, own: true};
 
-type Spec = { verdict?: 'DIP BUY' | 'WATCH' | 'PASS', day?: string, shares?: number, paid?: number, boughtAsDipBuy?: boolean, noPrice?: boolean };
+type Spec = { verdict?: 'DIP' | 'WATCH' | 'PASS', day?: string, shares?: number, paid?: number, boughtAsDipBuy?: boolean, noPrice?: boolean };
 
 /** A holding of `shares` (10) bought at `paid` (100) and priced at `price` today. */
 function holding(symbol: string, price: number, o: Spec = {}): Holding {
   const position = {symbol, shares: o.shares ?? 10, price: o.paid ?? 100, ...(o.day ? {day: o.day} : {})};
   const view = viewOf(position, {price: o.noPrice ? undefined : price, portfolioValue: PORTFOLIO, today: TODAY});
-  const cases = o.verdict === 'DIP BUY' ? VOLATILE : undefined;
+  const cases = o.verdict === 'DIP' ? VOLATILE : undefined;
   const row: PositionRow = {symbol, view, verdict: o.verdict, cases, risk: riskOf(view, cases, BUDGET, PORTFOLIO)};
   return {row, boughtAsDipBuy: o.boughtAsDipBuy};
 }
 
-/** Bought as a DIP BUY seven weeks ago, no longer marked: the plan covers it for its 6 months. */
+/** Bought as a DIP seven weeks ago, no longer marked: the plan covers it for its 6 months. */
 const kept = (symbol: string, price: number, o: Spec = {}) => holding(symbol, price, {verdict: 'WATCH', day: '2026-10-01', boughtAsDipBuy: true, ...o});
 
 function steps(input: Partial<PlanInput>, figures = F): PlanStep[] {
@@ -110,16 +110,16 @@ describe('planSteps with a level for taking a profit', () => {
     expect(step(list, 'order').items).toEqual([{symbol: 'BELOW', label: 'at $115.00'}]);
   });
 
-  it('applies to every holding bought as a DIP BUY that is inside its 6 months and has a price, and to no other', () => {
+  it('applies to every holding bought as a DIP that is inside its 6 months and has a price, and to no other', () => {
     const list = steps({
       takeProfit: {percent: 15},
       holdings: [
         kept('UNKNOWN', 130, {boughtAsDipBuy: undefined}),              // cannot be told how it was bought
-        kept('OTHER', 130, {boughtAsDipBuy: false}),                    // not bought as a DIP BUY
+        kept('OTHER', 130, {boughtAsDipBuy: false}),                    // not bought as a DIP
         kept('OLD', 130, {day: '2026-01-10'}),                          // past its 6 months
         kept('NOPRICE', 130, {noPrice: true}),
         kept('UNDATED', 130, {day: undefined}),
-        kept('MARKED', 130, {verdict: 'DIP BUY'}),                      // still marked DIP BUY, bought as one 7 weeks ago
+        kept('MARKED', 130, {verdict: 'DIP'}),                      // still marked DIP, bought as one 7 weeks ago
       ],
     });
     expect(symbols(step(list, 'level'))).toEqual(['MARKED']);
@@ -129,10 +129,10 @@ describe('planSteps with a level for taking a profit', () => {
   // Selling some of a holding that is over the limit and an order for the rest do not contradict each other: the
   // written rule says "every holding the plan covers", so one that SELL SOME names is not left out.
   it('also names a holding that is over the limit, beside SELL SOME', () => {
-    const atLevel = steps({holdings: [kept('HUGE', 130, {verdict: 'DIP BUY', shares: 60})], takeProfit: {percent: 15}});
+    const atLevel = steps({holdings: [kept('HUGE', 130, {verdict: 'DIP', shares: 60})], takeProfit: {percent: 15}});
     expect(kinds(atLevel)).toEqual(['trim', 'level']);
     expect(symbols(step(atLevel, 'level'))).toEqual(['HUGE']);
-    const below = steps({holdings: [kept('HUGE', 105, {verdict: 'DIP BUY', shares: 60})], takeProfit: {percent: 15}});
+    const below = steps({holdings: [kept('HUGE', 105, {verdict: 'DIP', shares: 60})], takeProfit: {percent: 15}});
     expect(kinds(below)).toEqual(['trim', 'order']);
     expect(step(below, 'order').items).toEqual([{symbol: 'HUGE', label: 'at $115.00'}]);
   });
@@ -160,7 +160,7 @@ describe('planSteps with a level for taking a profit', () => {
   it('explains each line with both sides of the test, and says where the level is set and which stocks it counts for', () => {
     const list = steps({holdings: [up, under], takeProfit: {percent: 15}});
     const asSet = 'the level you set in the bar at the top of the Portfolio view, under "Take a profit at". ' +
-      'It counts for a stock you bought as a DIP BUY, in its first 6 months.';
+      'It counts for a stock you bought as a DIP, in its first 6 months.';
     const stillKeep = ' The plan still says KEEP: the level is your own, and so is the decision.';
     // What the test found comes first; then what the line is about and where the level was set.
     expect(step(list, 'level').why).toBe(
@@ -223,15 +223,15 @@ describe('planSteps with a level for taking a profit', () => {
     const list = steps({
       takeProfit: {percent: 15}, fear: {vix: 35.9, high: true}, candidates: [{symbol: 'COHR', cases: VOLATILE}],
       reserve: {percent: 20, dollars: 20_000, cash: 9900, cashPercent: 9.9},
-      holdings: [up, under, kept('HUGE', 100, {verdict: 'DIP BUY', shares: 60}), kept('OLD', 100, {day: '2026-01-10'})],
+      holdings: [up, under, kept('HUGE', 100, {verdict: 'DIP', shares: 60}), kept('OLD', 100, {day: '2026-01-10'})],
     });
     expect(kinds(list)).toEqual(['trim', 'review', 'level', 'reserve', 'timing', 'buy', 'order', 'hold']);
   });
 
   // The written rule adds two lines and takes nothing away: what could be added to a stock that is still marked
-  // DIP BUY is offered as before, in the plan as in "Could add".
+  // DIP is offered as before, in the plan as in "Could add".
   it('leaves what could be bought as it was', () => {
-    const marked = kept('MARKED', 130, {verdict: 'DIP BUY'});
+    const marked = kept('MARKED', 130, {verdict: 'DIP'});
     const before = steps({holdings: [marked], candidates: [{symbol: 'COHR', cases: VOLATILE}]});
     const after = steps({holdings: [marked], candidates: [{symbol: 'COHR', cases: VOLATILE}], takeProfit: {percent: 15}});
     expect(step(after, 'buy')).toEqual(step(before, 'buy'));

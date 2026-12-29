@@ -123,7 +123,7 @@ describe('buildBuyPlan', () => {
     });
 
     it('has nothing to plan without candidates or without cash, and says why', () => {
-      expect(buildBuyPlan(input({candidates: []})).empty).toContain('DIP BUY');
+      expect(buildBuyPlan(input({candidates: []})).empty).toContain('DIP');
       expect(buildBuyPlan(input({cashToUse: 0})).empty).toContain('cash');
     });
   });
@@ -303,7 +303,7 @@ describe('buildBuyPlan', () => {
         candidates: watched({AAA: said('WAIT', 'a'), BBB: said('WAIT', 'b'), CCC: said('AVOID', 'c'), DDD: said('WAIT', 'd'), EEE: said('WAIT', 'e')}),
       }));
       expect(plan.picks).toEqual([]);
-      expect(plan.empty).toContain('The Watchlist\'s AI says buy some of none of the 5 stocks marked DIP BUY');
+      expect(plan.empty).toContain('The Watchlist\'s AI says buy some of none of the 5 stocks marked DIP');
       expect(plan.empty).toContain('wait on 4, avoid 1');
       expect(plan.leftOut.map(l => l.symbol).sort()).toEqual(['AAA', 'BBB', 'CCC', 'DDD', 'EEE']);
       expect(plan.leftOut.every(l => l.reason === 'ai')).toBeTrue();

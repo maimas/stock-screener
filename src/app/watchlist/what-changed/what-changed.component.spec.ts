@@ -11,7 +11,7 @@ describe('WhatChangedComponent ("What changed" at the top of the Watchlist)', ()
   const say = (it: Element | null | undefined) => (it?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const chips = () => Array.from(el().querySelectorAll<HTMLButtonElement>('ul button'));
   const toggle = () => el().querySelector<HTMLButtonElement>('button.link-button');
-  const gained = (symbol: string): StockChange => ({symbol, mark: {gained: true, now: 'DIP BUY'}});
+  const gained = (symbol: string): StockChange => ({symbol, mark: {gained: true, now: 'DIP'}});
   const many = (count: number) => Array.from({length: count}, (_, i) => gained(`S${i + 1}`));
   const show = (stocks: StockChange[], unchecked: string[] = []) => {
     const changes: WhatChanged = {since: '2026-12-24', session: '2026-12-28', prices: 'so far', stocks, unchecked};
@@ -45,7 +45,7 @@ describe('WhatChangedComponent ("What changed" at the top of the Watchlist)', ()
 
   it('makes each stock a button with its changes, which opens it', () => {
     show([{symbol: 'AMD', mark: {gained: false, now: 'WATCH'}, price: {percent: 9, from: '2026-12-24', to: '2026-12-28'}}, gained('MU')]);
-    expect(chips().map(say)).toEqual(['AMD was DIP BUY, now WATCH, price +9%, open details', 'MU now DIP BUY, open details']);
+    expect(chips().map(say)).toEqual(['AMD was DIP, now WATCH, price +9%, open details', 'MU now DIP, open details']);
     expect(chips().every(it => it.type === 'button' && !it.hasAttribute('aria-label'))).toBeTrue();
     expect(fixture.debugElement.query(By.css('ul button')).injector.get(MatTooltip).message).toContain('not a signal to sell');
     const opened: string[] = [];

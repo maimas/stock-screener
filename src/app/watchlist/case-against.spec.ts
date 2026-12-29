@@ -26,7 +26,7 @@ function swingsOver(percent: number): number[] {
   return [up, -up / (1 + up)];
 }
 
-/** A made-up company marked DIP BUY: sales up 20% on a year ago, the price `below` % under its highest of the past year. */
+/** A made-up company marked DIP: sales up 20% on a year ago, the price `below` % under its highest of the past year. */
 function marked(o: { below?: number, swings?: number[] } & StockSpec = {}): Stock {
   const {below = 20, swings, ...rest} = o;
   return makeStock({
@@ -53,7 +53,7 @@ function reportsIn(stock: Stock, days: number): Stock {
 
 describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
   describe('how much the price swings', () => {
-    it('is a whole percent, with the group it puts a stock marked DIP BUY in', () => {
+    it('is a whole percent, with the group it puts a stock marked DIP in', () => {
       const volatile = caseAt(marked({swings: SWINGS_69}));
       expect(volatile.swings).toBe('69%');
       expect(volatile.group).toBe('volatile');
@@ -78,7 +78,7 @@ describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
       expect(caseAt(marked({swings: SWINGS_69})).beyondTests).toBeFalse();
     });
 
-    it('has no group for a stock that is not marked DIP BUY: only those were measured', () => {
+    it('has no group for a stock that is not marked DIP: only those were measured', () => {
       const watch = caseAt(marked({below: 5, swings: SWINGS_69}));
       expect([watch.swings, watch.group, watch.beyondTests]).toEqual(['69%', undefined, false]);
     });

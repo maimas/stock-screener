@@ -62,7 +62,7 @@ describe('whatsNew (what changed since the last day in the log, for the top of t
   });
 
   // A review saw a failed batch of quotes reported as "no longer to buy": the stocks' marks could not be worked out.
-  it('says a stock marked DIP BUY that could not be checked today could not be checked, not that it left', () => {
+  it('says a stock marked DIP that could not be checked today could not be checked, not that it left', () => {
     const log = logOf({
       [YESTERDAY]: reading({BE: 'D', CEG: 'D', CRWD: 'D', KO: 'W'}),
       [TODAY]: reading({BE: '-', CEG: 'W', CRWD: 'W', KO: '-'}),
@@ -122,13 +122,13 @@ describe('whatsNew (what changed since the last day in the log, for the top of t
     expect(step.text).toBe('Since Sep 30. The market turned fearful.');
     [step.text, ...step.items.map(it => it.label ?? '')].forEach(text => {
       expect(text.length).withContext(text).toBeLessThanOrEqual(80);
-      expect(text).withContext(text).not.toMatch(/DIP BUY|VIX|S&P|index|position|backtest/i);
+      expect(text).withContext(text).not.toMatch(/DIP|VIX|S&P|index|position|backtest/i);
     });
     expect(step.verb.length).toBeLessThanOrEqual(10);
     // A reason shows its first sentence, and "more" opens the rest: one sentence of 45 words left nothing to open.
     expect(step.why).toBe(
       'This compares today with Sep 30, the last day before today in the daily log this app keeps. ' +
-      'It looks at which stocks were marked DIP BUY then and are now, which of your stocks passed 6 months of being held, and ' +
+      'It looks at which stocks were marked DIP then and are now, which of your stocks passed 6 months of being held, and ' +
       'whether the VIX crossed 25. These are facts about what changed, not a tested signal.');
   });
 });

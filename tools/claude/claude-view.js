@@ -46,7 +46,7 @@ const days = count => `${count} day${count === 1 ? '' : 's'}`;
  * part of the page's tested rule or of its tested risk measure; the others could not be used in any test.
  */
 const FACT_FIELDS = {
-  mark: word(['DIP BUY', 'WATCH', 'PASS', 'none'], 'Mark of the page\'s rule (DIP BUY = dropped 15% or more while the business grows)', true),
+  mark: word(['DIP', 'DIP BUY', 'WATCH', 'PASS', 'none'], 'Mark of the page\'s rule (DIP = dropped 15% or more while sales or expected profit grow)', true),
   growing: word(['yes', 'no'], 'Business growing, as that rule counts it', true),
   belowHigh: number(0, 100, 'Below its highest price of the past year', percent, true),
   swings: number(0, 500, 'Price swings a year (volatility)', percent),
@@ -93,7 +93,7 @@ const FACT_FIELDS = {
   change3M: number(-100, 100000, 'Price change, past 3 months', signed),
   change6M: number(-100, 100000, 'Price change, past 6 months', signed),
   change1Y: number(-100, 100000, 'Price change, past year', signed),
-  markedDaysAgo: number(0, 4000, 'Marked DIP BUY since', value => value === 0 ? 'today' : `${days(value)} ago`),
+  markedDaysAgo: number(0, 4000, 'Marked DIP since', value => value === 0 ? 'today' : `${days(value)} ago`),
   sinceMarked: number(-100, 100000, 'Price since it was first marked', signed),
   targetChange: number(-100, 1000, 'Analysts\' middle target against 4 weeks ago', signed),
   vix: number(0, 200, 'Market fear index (VIX)', plain),
@@ -241,7 +241,7 @@ const isNumber = value => typeof value === 'number' && Number.isFinite(value);
 const signedOne = value => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`;
 
 /**
- * What the tests say of every stock marked DIP BUY, from the figures the backtests record (quoted_figures.json): the
+ * What the tests say of every stock marked DIP, from the figures the backtests record (quoted_figures.json): the
  * newest test list, as the page's own strip of tested figures quotes it. Nothing when a figure is missing, so a
  * number typed here can never go stale or disagree with the page.
  */
@@ -259,7 +259,7 @@ const yearOf = day => typeof day === 'string' && /^\d{4}-/.test(day) ? Number(da
 const whole = value => String(Math.round(value));
 
 /**
- * What the tests say of stocks marked DIP BUY, in full, from the figures the backtests record: the pooled result, the
+ * What the tests say of stocks marked DIP, in full, from the figures the backtests record: the pooled result, the
  * newest list, how far such a stock traded below its mark, what selling early did, where the rule is not proven, and
  * what a fearful market meant. A sentence is said only when every figure of it is there.
  */
@@ -312,7 +312,7 @@ function promptFor({symbol, name, facts}, headline) {
     `Stock: ${name} (${symbol}).`,
     'Figures:',
     ...lines,
-    ...(headline ? [`Tested, for every stock marked DIP BUY: ${headline}`] : []),
+    ...(headline ? [`Tested, for every stock marked DIP: ${headline}`] : []),
     'Search the recent news about this company, then give your view of this stock for someone deciding whether to buy some of it now.',
   ].join('\n');
 }

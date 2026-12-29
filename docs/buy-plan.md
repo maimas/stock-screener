@@ -1,7 +1,7 @@
 # This week's buy: how it picks, sizes and explains
 
 "This week's buy", the "New additions" of the Portfolio view's one table (a box of its own until 2026-11-29), says
-which of the stocks marked DIP BUY to buy, in which of
+which of the stocks marked DIP to buy, in which of
 the owner's portfolios, how much of each, how much each keeps as cash, how a bad half-year of the purchase looks
 against each portfolio's loss budget, and why, for every number. The owner asked for a box that picks on 2026-11-28
 ("we are looking to revolutionize so that the best decision is made on picking for a buy along with risk mitigation
@@ -22,7 +22,7 @@ figure the box shows says what it rests on. The shadow books judge it forward, a
 
 | Tag | Means |
 |---|---|
-| Tested | From the backtests of stocks marked DIP BUY: a stock's bad and good case by how much it swings. |
+| Tested | From the backtests of stocks marked DIP: a stock's bad and good case by how much it swings. |
 | Estimate | The tested cases combined by the model below, which was not tested. |
 | Context | The owner's own settings (the loss budget, the cash kept), or facts no test used (analysts, debt). |
 | AI | The AI's view, not tested. |
@@ -44,7 +44,7 @@ more: `ρf = ρ' + 0.275 · (1 − ρ')`.
 
 The 0.275 is calibrated on pre-registered #8: three stocks bought together had a 1-in-10 result of −21.7% against
 −32.5% for one (a ratio of 0.67). For three equal volatile positions the model gives that ratio at a correlation of
-about 0.42; stocks marked DIP BUY in the same week moved together at about 0.2, so `(0.42 − 0.2)/(1 − 0.2) ≈ 0.275`.
+about 0.42; stocks marked DIP in the same week moved together at about 0.2, so `(0.42 − 0.2)/(1 − 0.2) ≈ 0.275`.
 `mix-model.spec.ts` holds both numbers.
 
 The mix: centre `Σc`, spread `√(Σᵢⱼ sᵢ sⱼ ρfᵢⱼ)`, bad case `centre − 1.2816 · spread`, good case
@@ -54,7 +54,7 @@ of the risk is `sᵢ (ρf s)ᵢ / spread²`; the shares add up to 1.
 
 ## The engine for one portfolio (`buy-plan.ts`, `scorecard.ts`, `erc.ts`)
 
-**Candidates:** the stocks marked DIP BUY that the portfolio does not hold, and those it holds (what is held counts
+**Candidates:** the stocks marked DIP that the portfolio does not hold, and those it holds (what is held counts
 against the owner's limit for one stock). The owner can leave any of them out.
 
 **From the Watchlist AI's picks** (the owner, 2026-11-29: "this info in the AI column should be factored in the
@@ -180,12 +180,12 @@ The page no longer asks for reviews; the ones kept are what the shadow books' ru
 
 Each week, after the daily recording, the recorder buys on paper what each rule would buy: for a made-up $10,000 in
 cash (the reference book) and for each portfolio with cash to use. The rules: the Buy plan (without the Watchlist's
-AI), the plan from the Watchlist AI's picks (`watch-ai`: once that AI was asked about any stock marked DIP BUY in the
+AI), the plan from the Watchlist AI's picks (`watch-ai`: once that AI was asked about any stock marked DIP in the
 past week; all cash when it says buy some of none), the AI's changes (for a
 portfolio the AI reviewed in the past week, its KEEP, MORE, LESS and DROP applied to that week's plan), the AI's move
 (`ai-move`: for a portfolio a move of the past week counted, that move's amounts there, the rest of its cash kept,
 all cash for "buy nothing", scaled down to the week's cash when asked with more), the app's split
-of every DIP BUY, equal dollars, by own swings, one bet per group, the market fund. They are kept under the store key `shadow-books`, never in the daily log, and each week is judged on
+of every DIP, equal dollars, by own swings, one bet per group, the market fund. They are kept under the store key `shadow-books`, never in the daily log, and each week is judged on
 all its money (cash kept included) at 4 and 13 weeks (too early) and at 26 weeks. The box's "Rule scoreboard" shows
 the reference book's figures from `shadow-status`, "too early" until 8 weeks are judged.
 

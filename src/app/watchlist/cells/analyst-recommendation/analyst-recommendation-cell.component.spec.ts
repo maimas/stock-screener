@@ -16,7 +16,7 @@ describe('AnalystRecommendationCellComponent', () => {
     return fixture.nativeElement.querySelector('.consensus') as HTMLElement;
   }
 
-  // A review (2026-11-27): "STRONG BUY" in green capitals stood in the same row as the page's tested mark (DIP BUY)
+  // A review (2026-11-27): "STRONG BUY" in green capitals stood in the same row as the page's tested mark (DIP)
   // and the AI's word, and read as the page's own. Its colour is the owner's choice; capitals are the marks' own.
   it('says the analysts\' word in sentence case, not in the capitals of the page\'s marks', () => {
     const word = shown('strongBuy');

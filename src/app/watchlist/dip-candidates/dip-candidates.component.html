@@ -10,7 +10,7 @@
       <!-- Each mark as it looks in the lists. What a mark means is said on the mark itself, where the pointer rests
            or the Tab key lands, and stays in the page for a screen reader. The owner: "too much text and not much
            signal": a sentence beside each mark was read once and then stood in the way of the counts. -->
-      <!-- What the counts are of, close before them: the table holds the DIP BUYs alone, and the marks beside them
+      <!-- What the counts are of, close before them: the table holds the DIPs alone, and the marks beside them
            read as filters of it (a review, 2026-11-27). -->
       <div class="legend-line" *ngIf="loaded">
       <span class="legend-scope">In your lists</span>
@@ -20,7 +20,7 @@
            to read this" says all four, with the tags as they look in the rows. -->
       <dl class="legend">
         <div class="mark">
-          <dt [matTooltip]="meanings.dipBuy" matTooltipClass="multiline-tooltip"><span class="mark-name dip">DIP BUY</span><span class="mark-count">{{ marks.dipBuy }}</span></dt>
+          <dt [matTooltip]="meanings.dipBuy" matTooltipClass="multiline-tooltip"><span class="mark-name dip">DIP</span><span class="mark-count">{{ marks.dipBuy }}</span></dt>
           <dd class="visually-hidden">{{ meanings.dipBuy }}</dd>
         </div>
         <div class="mark">
@@ -52,12 +52,12 @@
         <!-- The page's button that asks the AI about these stocks: with the table, and put away with it. -->
         <span class="ask" [hidden]="folded || marks.dipBuy === 0"><ng-content select="app-claude-ask"></ng-content></span>
         <button type="button" class="link-button fold" *ngIf="marks.dipBuy > 0" [attr.aria-expanded]="!folded" (click)="foldedChange.emit(!folded)"
-                [matTooltip]="folded ? 'Show the stocks marked DIP BUY as a table again' : 'Put the table away, so that your lists begin right under these lines'">{{ folded ? 'Show the table' : 'Hide the table' }}</button>
+                [matTooltip]="folded ? 'Show the stocks marked DIP as a table again' : 'Put the table away, so that your lists begin right under these lines'">{{ folded ? 'Show the table' : 'Hide the table' }}</button>
       </span>
     </div>
 
     <!-- A list whose prices did not load has no stock in the table: said here, where the table is read, with "Try
-         again" (a review, 2026-11-28: its DIP BUYs dropped out without a word, and the count beside the title with
+         again" (a review, 2026-11-28: its DIPs dropped out without a word, and the count beside the title with
          them; the one sentence about it stood in that list, a screen further down). -->
     <p class="still-loading" role="status" *ngIf="loaded && stillLoading">{{ stillLoading }}</p>
     <p class="missing" role="status" *ngIf="loaded && missing.length > 0">{{ missingText }}
@@ -84,7 +84,7 @@
       <app-about key="dip.about" label="How to read this">
         <!-- What the marks mean comes first: it is on each mark too, but only for a pointer. -->
         <dl class="meanings">
-          <div><dt><span class="verdict-pill dip">DIP BUY</span></dt><dd>{{ meanings.dipBuy }}</dd></div>
+          <div><dt><span class="verdict-pill dip">DIP</span></dt><dd>{{ meanings.dipBuy }}</dd></div>
           <div><dt><span class="verdict-pill watch">WATCH</span></dt><dd>{{ meanings.watch }}</dd></div>
           <div><dt><span class="verdict-pill pass">PASS</span></dt><dd>{{ meanings.pass }}</dd></div>
           <div><dt><span class="verdict-pill none">NO MARK</span></dt><dd>{{ noMarkMeaning }}</dd></div>
@@ -160,7 +160,7 @@
     </div>
 
     <div class="note empty" *ngIf="loaded && marks.dipBuy === 0">
-      Nothing is marked DIP BUY right now: no growing company in your lists has dropped {{ dipPercent }}% or more from its
+      Nothing is marked DIP right now: no growing company in your lists has dropped {{ dipPercent }}% or more from its
       highest price of the past year.
     </div>
 

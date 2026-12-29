@@ -2,7 +2,7 @@ import {swingTier} from "./signal";
 import {computeSignal, growthChipText, growthOutlook, whyNoVerdict} from "./signal";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "./testing/fixtures";
 
-/** Growing by revenue (+20% vs a year ago) and 20% below its high: a DIP BUY when the history is long enough. */
+/** Growing by revenue (+20% vs a year ago) and 20% below its high: a DIP when the history is long enough. */
 function growingDip(quarters: number, bars: number) {
   return makeStock({
     price: 80, high52: 100,
@@ -12,8 +12,8 @@ function growingDip(quarters: number, bars: number) {
 }
 
 describe('Signal verdict: stays inside what the backtests covered', () => {
-  it('says DIP BUY for a growing company 20% below its high with 8 reported quarters and a year of prices', () => {
-    expect(computeSignal(growingDip(8, 250), NOW)?.verdict).toBe('DIP BUY');
+  it('says DIP for a growing company 20% below its high with 8 reported quarters and a year of prices', () => {
+    expect(computeSignal(growingDip(8, 250), NOW)?.verdict).toBe('DIP');
   });
 
   it('gives no verdict with only 7 reported quarters (the backtests required 8)', () => {
@@ -170,23 +170,23 @@ describe('Signal rank (default sort)', () => {
     quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 100 - below),
   });
 
-  it('does not rank a deeper DIP BUY above a shallower one (no ranking has passed a test)', () => {
+  it('does not rank a deeper DIP above a shallower one (no ranking has passed a test)', () => {
     expect(computeSignal(dip(60), NOW)?.rank).toBe(computeSignal(dip(20), NOW)?.rank);
   });
 
-  it('ranks DIP BUY above WATCH above PASS', () => {
+  it('ranks DIP above WATCH above PASS', () => {
     const buy = computeSignal(dip(20), NOW)!;
     const watch = computeSignal(dip(5), NOW)!;
     const pass = computeSignal(makeStock({
       price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 100}), closes: flatCloses(250, 80),
     }), NOW)!;
-    expect([buy.verdict, watch.verdict, pass.verdict]).toEqual(['DIP BUY', 'WATCH', 'PASS']);
+    expect([buy.verdict, watch.verdict, pass.verdict]).toEqual(['DIP', 'WATCH', 'PASS']);
     expect(buy.rank).toBeGreaterThan(watch.rank);
     expect(watch.rank).toBeGreaterThan(pass.rank);
   });
 });
 
-// A review (2026-11-28): the word "volatile" came with the DIP BUY's tested group only.
+// A review (2026-11-28): the word "volatile" came with the DIP's tested group only.
 describe('swingTier', () => {
   it('puts every stock in a group by its figure alone, marked or not', () => {
     expect([undefined, null, NaN, 20, 34.9, 35, 44.9, 45, 120].map(it => swingTier(it)))

@@ -12,7 +12,7 @@ const fixtures = require('../../src/app/watchlist/testing/fixtures.ts');
 const NOW = fixtures.NOW;
 const DAY = localDay(NOW);
 
-/** A growing company 20% below its high (a DIP BUY), one at its high (a WATCH), and a fund (no verdict). */
+/** A growing company 20% below its high (a DIP), one at its high (a WATCH), and a fund (no verdict). */
 function market() {
   const growing = {quarters: fixtures.reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120})};
   return [
@@ -89,7 +89,7 @@ test('records today\'s price and verdict of every stock in your lists, with the 
   assert.equal(day.vix, 31.2);
   assert.deepEqual(Object.keys(day.s).sort(), ['AMD', 'NVDA', 'SMH']);
   assert.equal(day.s.NVDA.p, 80);
-  assert.equal(day.s.NVDA.v, 'D', 'a growing company 20% below its high is a DIP BUY');
+  assert.equal(day.s.NVDA.v, 'D', 'a growing company 20% below its high is a DIP');
   assert.equal(day.s.NVDA.r, 20, 'with its revenue growth');
   assert.equal(day.s.AMD.v, 'W', 'the same company at its high is a WATCH');
   assert.equal(day.s.SMH.v, '-', 'a fund has no verdict');
@@ -156,7 +156,7 @@ test('says so and writes its outcome when the log cannot be merged into', async 
 });
 
 for (const [what, broken] of [['quotes', '/Finance/QuoteSummary'], ['earnings', '/Finance/Events/Earnings'], ['price history', '/Finance/Charts']]) {
-  test(`records nothing when the ${what} do not come back: a day of half readings would break the log's DIP BUY runs`, async () => {
+  test(`records nothing when the ${what} do not come back: a day of half readings would break the log's DIP runs`, async () => {
     const {fetchJson, asked} = provider(market(), {broken});
     const result = await run({fetchJson});
     assert.equal(result.ok, false);

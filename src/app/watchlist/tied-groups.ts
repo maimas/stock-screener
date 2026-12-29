@@ -2,7 +2,7 @@ import {Stock} from "../api/microsoft-money.service";
 import {LINKED_CORRELATION, pairCorrelation} from "./concentration";
 
 /**
- * Which of a set of stocks have moved together: the stocks marked DIP BUY are said to be "nearer to one big bet",
+ * Which of a set of stocks have moved together: the stocks marked DIP are said to be "nearer to one big bet",
  * and the owner asked which of them are tied, so that the fact can be used ("I don't know what stocks move
  * together"). A group is a set of stocks whose prices moved closely together over the past year; a stock that
  * moved closely with none of the others stands on its own.

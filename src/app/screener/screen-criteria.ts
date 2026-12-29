@@ -69,7 +69,7 @@ export function applyScreenCriteria(stocks: Stock[], criteria: ScreenCriteria): 
     }
 
     // Track mark counts for all loaded stocks (shown as summary in the results header).
-    counts[signal.verdict === 'DIP BUY' ? 'dipBuy' : signal.verdict === 'WATCH' ? 'watch' : 'pass']++;
+    counts[signal.verdict === 'DIP' ? 'dipBuy' : signal.verdict === 'WATCH' ? 'watch' : 'pass']++;
 
     // ---- Apply criteria filters ----
 

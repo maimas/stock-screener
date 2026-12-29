@@ -11,7 +11,7 @@ const {FACT_FIELDS} = require('./claude-view');
 
 const NOW = new Date('2026-11-28T15:10:00.000Z');
 // Made-up stocks and figures only: this repository is public.
-const facts = (more = {}) => ({mark: 'DIP BUY', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, ...more});
+const facts = (more = {}) => ({mark: 'DIP', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, ...more});
 const pick = (symbol, amount, more = {}) => ({
   symbol, name: `${symbol} Corp`, amount, riskShare: 0.33, score: {total: 71, fit: 80, tested: 63, context: 55},
   cases: {bad: 41, typical: 9, good: 60}, swings: 61, group: 'A', facts: facts(), ...more,
@@ -148,7 +148,7 @@ test('a request that is not right is refused, whatever part of it is wrong', () 
   assert.ok(refused({picks: [pick('CCC', 4000, {cases: {bad: -41, typical: 9, good: 60}})]}), 'the bad case is a loss, given as a positive figure');
   assert.ok(refused({picks: [pick('CCC', 4000, {cases: {bad: 41, typical: 9}})]}));
   assert.ok(refused({picks: [pick('CCC', 4000, {swings: 'lots'})]}));
-  assert.ok(refused({picks: [pick('CCC', 4000, {facts: {mark: 'DIP BUY', whatever: 1}})]}));
+  assert.ok(refused({picks: [pick('CCC', 4000, {facts: {mark: 'DIP', whatever: 1}})]}));
   assert.ok(refused({picks: [pick('CCC', 4000, {facts: {swings: 9000}})]}));
   assert.ok(refused({leftOut: undefined}));
   assert.ok(refused({leftOut: Array.from({length: MAX_LEFT_OUT + 1}, (_, i) => leftOut(`L${i}`, 'score'))}));
@@ -214,7 +214,7 @@ test('the question gives the plan in dollars, each pick with its figures, and ne
   assert.match(question, /swings 61% a year, high among marked stocks \(T\)/);
   assert.match(question, /group A/);
   assert.match(question, /EEE Corp \(EEE\)[^\n]*held down by the owner's limit/);
-  assert.match(question, /mark DIP BUY \(T\)/);
+  assert.match(question, /mark DIP \(T\)/);
   assert.match(question, /FFF Inc \(FFF\): score 52 of 100; scored below the last pick/);
   assert.match(question, /GGG Inc \(GGG\)[^\n]*the owner left it out/);
   assert.match(question, /HHH Inc \(HHH\)[^\n]*group/);
@@ -252,7 +252,7 @@ test('the largest plan with every figure still fits one question, every pick wit
     const line = question.split('\n').find(it => it.includes(`(${stock.symbol})`) || it.startsWith(`- ${stock.symbol}:`));
     assert.ok(line, stock.symbol);
     assert.match(line, /buy \$1,000/);
-    assert.match(line, /mark DIP BUY/);
+    assert.match(line, /mark DIP/);
     assert.match(line, /drop \d/);
     assert.match(line, /swings/);
     assert.match(line, /sales/);
@@ -451,6 +451,6 @@ test('the largest plan still fits one question with what the Watchlist\'s AI sai
   for (const stock of picks) {
     const line = question.split('\n').find(it => it.includes(`(${stock.symbol})`) || it.startsWith(`- ${stock.symbol}:`));
     assert.match(line, /the Watchlist's AI says buy some/, stock.symbol);
-    assert.match(line, /mark DIP BUY/);
+    assert.match(line, /mark DIP/);
   }
 });

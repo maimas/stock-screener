@@ -9,7 +9,7 @@ const {FACT_FIELDS} = require('./claude-view');
 
 const NOW = new Date('2026-11-26T15:10:00.000Z');
 // Made-up stocks and figures only: this repository is public.
-const facts = (more = {}) => ({mark: 'DIP BUY', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, ...more});
+const facts = (more = {}) => ({mark: 'DIP', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, ...more});
 const holding = (symbol, share, more = {}) => ({symbol, name: `${symbol} Holdings Inc`, share, gain: 12.5, sector: 'Technology', facts: facts(), ...more});
 const candidate = (symbol, more = {}) => ({symbol, name: `${symbol} Corp`, sector: 'Utilities', group: 'A', movesWith: ['AAA'], facts: facts(), ...more});
 const standsBody = (more = {}) => ({
@@ -64,7 +64,7 @@ test('a request about a portfolio is checked: its id, its holdings, its cash sha
   assert.equal(refused({holdings: [holding('AAA', 140)]}), false);
   assert.equal(refused({holdings: [holding('AAA', 40), holding('AAA', 20)]}), false);
   assert.equal(refused({holdings: [holding('aaa; rm', 40)]}), false);
-  assert.equal(refused({holdings: [holding('AAA', 40, {facts: {mark: 'DIP BUY', whatever: 1}})]}), false);
+  assert.equal(refused({holdings: [holding('AAA', 40, {facts: {mark: 'DIP', whatever: 1}})]}), false);
   assert.equal(refused({holdings: [holding('AAA', 40, {gain: 'lots'})]}), false);
   assert.equal(refused({candidates: []}), true, 'a portfolio that holds stocks can be read with nothing to add');
   assert.equal(refused({holdings: [], bets: undefined, candidates: []}), false, 'nothing held and nothing to add: nothing to read');
@@ -172,7 +172,7 @@ test('a large portfolio with every figure still fits one question, every stock w
   for (const stock of [...holdings, ...candidates]) {
     const line = question.split('\n').find(it => it.includes(`(${stock.symbol})`) || it.startsWith(`- ${stock.symbol}:`));
     assert.ok(line, stock.symbol);
-    assert.match(line, /mark DIP BUY/);
+    assert.match(line, /mark DIP/);
     assert.match(line, /drop \d/);
     assert.match(line, /swings/);
     assert.match(line, /sales/);

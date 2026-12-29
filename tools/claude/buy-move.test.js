@@ -10,7 +10,7 @@ const {standsRecipe} = require('./portfolio-ai');
 
 const NOW = new Date('2026-11-29T15:10:00.000Z');
 // Made-up portfolios, stocks and figures only: this repository is public.
-const facts = (more = {}) => ({mark: 'DIP BUY', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, resultsInDays: 12, ...more});
+const facts = (more = {}) => ({mark: 'DIP', belowHigh: 38, swings: 61, swingGroup: 'high', salesGrowth: 24, resultsInDays: 12, ...more});
 const stock = (symbol, more = {}) => ({
   symbol, name: `${symbol} Corp`, price: 120, cases: {bad: 41, good: 85}, swings: 61, group: 'A',
   score: {total: 71, fit: 80, tested: 63, context: 55}, watch: {word: 'BUY SOME', place: 1}, facts: facts(), ...more,
@@ -150,7 +150,7 @@ test('the question names each portfolio by its id with its cash, budget, limit a
   assert.match(question, /- EEE Corp \(EEE\):.*left out: the Watchlist's AI does not say buy some/);
   assert.match(question, /- GGG Corp \(GGG\):.*the owner left it out, so never buy it/);
   assert.match(question, /results in 12 days/);
-  assert.match(question, /Tested, for every stock marked DIP BUY: such stocks returned \+9\.3% on average\./);
+  assert.match(question, /Tested, for every stock marked DIP: such stocks returned \+9\.3% on average\./);
   assert.match(question, /The engine's move over half a year: bad case -\$1,100/);
   assert.match(question, /Conclude the move/);
 });

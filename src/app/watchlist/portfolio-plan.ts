@@ -13,7 +13,7 @@ import {whatsNew} from "./whats-new";
  * The tested plan for one portfolio, from what the page knows today. The page works it out for every portfolio,
  * not only the one being shown, so that each portfolio's button can name what its plan expects.
  * Nothing is decided here: it gathers what `planSteps` needs (the holdings at today's prices, what each was marked
- * on the day it was bought, the other stocks marked DIP BUY and the limit) and hands it over. The same stocks,
+ * on the day it was bought, the other stocks marked DIP and the limit) and hands it over. The same stocks,
  * each sized for this portfolio, are the recommendations the page lists under "Could add" (recommendations.ts).
  */
 export type PlanContext = {
@@ -41,11 +41,11 @@ export type PortfolioPlan = {
   /** What to look at today, in the plan's order. */
   steps: PlanStep[]
   /**
-   * The stocks marked DIP BUY that this portfolio does not hold, from A to Z, each with its size as a share of
+   * The stocks marked DIP that this portfolio does not hold, from A to Z, each with its size as a share of
    * the portfolio and with what the portfolio already holds that is like it.
    */
   recommendations: Recommendation[]
-  /** What can still be added to the stocks it holds that are marked DIP BUY. */
+  /** What can still be added to the stocks it holds that are marked DIP. */
   additions: Addition[]
   /**
    * What the sizes above were worked out from: "Could add" splits the portfolio's cash between the stocks the user
@@ -53,7 +53,7 @@ export type PortfolioPlan = {
    */
   sizing?: SizingInput
   /**
-   * The stocks it does not hold that were marked DIP BUY when last checked and cannot be checked or sized today, A
+   * The stocks it does not hold that were marked DIP when last checked and cannot be checked or sized today, A
    * to Z: a quote, the price history or the earnings figures did not load. Two reviews saw such stocks leave "Could
    * add" without a word; it names them.
    */
@@ -65,7 +65,7 @@ export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPl
   const view = portfolioView(portfolio, stocks, {
     today: context.today, indexNow: context.indexNow, indexHistory: context.indexHistory, indexHistoryLong: context.indexHistoryLong, now, cases: figures?.cases,
   });
-  // The stocks marked DIP BUY that this portfolio does not own, with what the tests found for their kind. One that
+  // The stocks marked DIP that this portfolio does not own, with what the tests found for their kind. One that
   // another portfolio owns is still offered to this one.
   const candidates: Candidate[] = [];
   const signalOf = (stock: Stock) => now ? computeSignal(stock, now) : signalFor(stock);
@@ -101,11 +101,11 @@ export function planFor(portfolio: Portfolio, context: PlanContext): PortfolioPl
 }
 
 /**
- * The stocks this portfolio does not hold that were marked DIP BUY when last checked and cannot be offered today:
- *  - marked DIP BUY now, but with no tested cases to size it by: its price history did not load;
- *  - no mark now (no price, or no earnings figures), and marked DIP BUY in today's reading of the log or in the
+ * The stocks this portfolio does not hold that were marked DIP when last checked and cannot be offered today:
+ *  - marked DIP now, but with no tested cases to size it by: its price history did not load;
+ *  - no mark now (no price, or no earnings figures), and marked DIP in today's reading of the log or in the
  *    last day's before;
- *  - not on the page at all, and marked DIP BUY in today's reading: it was read earlier today, so it is in a list.
+ *  - not on the page at all, and marked DIP in today's reading: it was read earlier today, so it is in a list.
  * A stock whose mark changed (WATCH, PASS) is not among them: that is news, said as such.
  */
 export function uncheckedOf(portfolio: Portfolio, candidates: Candidate[], context: PlanContext,
@@ -121,7 +121,7 @@ export function uncheckedOf(portfolio: Portfolio, candidates: Candidate[], conte
       return;
     }
     const signal = signalOf(stock);
-    if (signal?.verdict === 'DIP BUY' || (!signal && (now[symbol]?.v === 'D' || before[symbol]?.v === 'D'))) {
+    if (signal?.verdict === 'DIP' || (!signal && (now[symbol]?.v === 'D' || before[symbol]?.v === 'D'))) {
       found.add(symbol);
     }
   });
@@ -131,7 +131,7 @@ export function uncheckedOf(portfolio: Portfolio, candidates: Candidate[], conte
 }
 
 /**
- * Whether a holding was marked DIP BUY on the day it was bought, which is what the plan's 6 months count from.
+ * Whether a holding was marked DIP on the day it was bought, which is what the plan's 6 months count from.
  * The log says so when that day is in it; otherwise it is worked out from the price paid and the growth known then.
  * Undefined when it cannot be told.
  */

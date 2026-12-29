@@ -11,7 +11,7 @@ export type PositionRow = {
   view: PositionView
   /** The stock's verdict now, when it has one. */
   verdict?: SignalVerdict
-  /** What tested DIP BUYs of its volatility did, for a holding that is a DIP BUY now. */
+  /** What tested DIPs of its volatility did, for a holding that is a DIP now. */
   cases?: TestedCases
   /** What those cases would mean for this holding, in dollars. */
   risk?: PositionRisk

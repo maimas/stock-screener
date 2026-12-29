@@ -51,7 +51,7 @@ function onThePage(change: Partial<PageLikeComponent> = {}) {
   return {fixture, host: fixture.componentInstance, el: fixture.nativeElement as HTMLElement};
 }
 
-describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BUY', () => {
+describe('DipCandidatesComponent: the frame of the table of stocks marked DIP', () => {
   beforeEach(() => localStorage.clear());
 
   it('holds the table the page hands in, under its title, and has no table of its own', () => {
@@ -73,7 +73,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
     const legend = Array.from(el.querySelectorAll('.head .legend .mark')).map(mark =>
       [text(mark.querySelector('.mark-name')), text(mark.querySelector('.mark-count')), text(mark.querySelector('dd'))]);
     expect(legend).toEqual([
-      ['DIP BUY', '18', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
+      ['DIP', '18', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
       ['WATCH', '2', 'Growing, but no such drop yet.'],
       ['PASS', '4', 'Not growing enough.'],
     ]);
@@ -86,7 +86,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
   });
 
   // A review (2026-11-27): the counts read as the table's, and the marks beside them as filters; the table holds the
-  // DIP BUYs alone, and WATCH, PASS and NO MARK count stocks of the lists. "no mark" here was "NO MARK" in the rows.
+  // DIPs alone, and WATCH, PASS and NO MARK count stocks of the lists. "no mark" here was "NO MARK" in the rows.
   it('says that it counts the stocks of the lists, before the marks', () => {
     const {el} = shown();
     const head = el.querySelector('.head')!;
@@ -159,10 +159,10 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       expect(text(strip.querySelector('h3'))).toMatch(/^In tests on \d+ new stocks, over 6 months$/);
       expect(strip.querySelector('dl')!.className).withContext('the look of the strip in the plan\'s box').toBe('facts');
       const figures = Array.from(strip.querySelectorAll('dl > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
-      expect(figures.map(it => it[0])).toEqual(['DIP BUY, on average', 'The market', 'Against the market', 'Beat the market',
-        '1 in 10 DIP BUYs lost']);
+      expect(figures.map(it => it[0])).toEqual(['DIP, on average', 'The market', 'Against the market', 'Beat the market',
+        '1 in 10 DIPs lost']);
       expect(figures[2][1]).toMatch(/^[+−]?\d+\.\d points$/);
-      expect(figures[3][1]).toMatch(/^\d+ in 10 DIP BUYs$/);
+      expect(figures[3][1]).toMatch(/^\d+ in 10 DIPs$/);
       expect(figures.slice(0, 2).every(it => /^[+−]\d+\.\d%$/.test(it[1]))).withContext(JSON.stringify(figures)).toBeTrue();
     });
 
@@ -170,7 +170,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
     it('keeps the risk and the reach of the tests in sight with the gains, not behind the control', () => {
       const {el} = shown();
       const strip = el.querySelector('.tested-figures')!;
-      expect(text(strip.querySelector('dl .risk dt'))).toBe('1 in 10 DIP BUYs lost');
+      expect(text(strip.querySelector('dl .risk dt'))).toBe('1 in 10 DIPs lost');
       expect(text(strip.querySelector('dl .risk dd'))).toMatch(/^\d+% or more$/);
       expect(text(strip.querySelector('.tested-limits'))).toMatch(/^Tests cover \d{4}–\d{4} only and leave out companies that failed\.$/);
       expect(strip.closest('app-about')).toBeNull();
@@ -197,7 +197,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       const {el} = shown();
       const meanings = Array.from(el.querySelectorAll('app-about .about-body > dl.meanings > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
       expect(meanings).toEqual([
-        ['DIP BUY', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
+        ['DIP', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
         ['WATCH', 'Growing, but no such drop yet.'],
         ['PASS', 'Not growing enough.'],
         ['NO MARK', 'A fund, or too little history to judge.'],
@@ -273,7 +273,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
       const {el} = shown({folded: true, indexLine: 'at its high'});
       expect(el.querySelector('.head .legend')).not.toBeNull();
       expect(namedFigure(el.querySelector('.market-line dl.market-facts > div')!)).toBe('S&P 500 at its high');
-      expect(text(el.querySelector('.tested-figures dl .risk dt'))).toBe('1 in 10 DIP BUYs lost');
+      expect(text(el.querySelector('.tested-figures dl .risk dt'))).toBe('1 in 10 DIPs lost');
       expect(el.querySelector('app-about')).withContext('and how to read them').not.toBeNull();
     });
 
@@ -291,7 +291,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
   it('says in a sentence that nothing is marked, in place of the table', () => {
     const {el} = onThePage({marks: {dipBuy: 0, watch: 3, pass: 4, none: 0}});
     expect(text(el.querySelector('.empty'))).toBe(
-      'Nothing is marked DIP BUY right now: no growing company in your lists has dropped 15% or more from its highest price of the past year.');
+      'Nothing is marked DIP right now: no growing company in your lists has dropped 15% or more from its highest price of the past year.');
     expect(el.querySelector<HTMLElement>('.stocks')!.hidden).toBeTrue();
   });
 
@@ -319,13 +319,13 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
   // The record was a sentence of 22 words around two figures (a review of the page's words, 2026-11-28): the figures
   // stand with their name, and the sentence is at the pointer and the keyboard.
   it('gives the live record under the table as a figure with its name, with a way to save the daily log as a file', () => {
-    const sentence = 'Since Nov 21, 2026 this page has flagged 19 DIP BUYs. Too early to tell how they did: the first can be checked from Dec 19.';
-    const {fixture, card, el} = shown({track: {label: 'Flagged since Nov 21, 2026', value: '19 DIP BUYs · first check Dec 19', tip: sentence},
+    const sentence = 'Since Nov 21, 2026 this page has flagged 19 DIPs. Too early to tell how they did: the first can be checked from Dec 19.';
+    const {fixture, card, el} = shown({track: {label: 'Flagged since Nov 21, 2026', value: '19 DIPs · first check Dec 19', tip: sentence},
       recorderText: 'Also recorded automatically.'});
     let saved = 0;
     card.exportLog.subscribe(() => saved++);
     expect(text(el.querySelector('.log dt'))).toBe('Flagged since Nov 21, 2026');
-    expect(text(el.querySelector('.log dd'))).toBe('19 DIP BUYs · first check Dec 19');
+    expect(text(el.querySelector('.log dd'))).toBe('19 DIPs · first check Dec 19');
     expect(text(el.querySelector('.log'))).toContain('Also recorded automatically.');
     expect(text(el.querySelector('.log'))).withContext('the sentence is at the pointer').not.toContain('Too early');
     const figure = fixture.debugElement.query(By.css('.log dl.facts > div'));
@@ -442,7 +442,7 @@ describe('DipCandidatesComponent: which of the candidates move together', () => 
   });
 });
 
-// A review (2026-11-28): when one list's prices failed, its DIP BUYs left the table without a word.
+// A review (2026-11-28): when one list's prices failed, its DIPs left the table without a word.
 describe('DipCandidatesComponent: a list whose prices did not load', () => {
   it('names it under the title, says its stocks are not in the table, and offers to try again', () => {
     const {fixture, card, el} = shown({missing: ['ACME LIST']});
@@ -525,18 +525,18 @@ describe('DipCandidatesComponent: the comparisons with the market in the colour 
     const at = (label: string) => figures.find(it => it.querySelector('dt')!.textContent!.trim() === label)!;
     expect(at('Against the market').classList).toContain('loss');
     expect(at('Beat the market').classList).toContain('loss');
-    expect(at('DIP BUY, on average').classList.contains('gain') || at('DIP BUY, on average').classList.contains('loss')).toBeFalse();
+    expect(at('DIP, on average').classList.contains('gain') || at('DIP, on average').classList.contains('loss')).toBeFalse();
   });
 });
 
 // A review (2026-11-28): the strip's figures explained themselves only to a mouse, and the AI's "Wait" on most rows
-// marked DIP BUY was said nowhere as a figure.
+// marked DIP was said nowhere as a figure.
 describe('DipCandidatesComponent: the figures and the AI in words', () => {
   it('says what each figure of the strip is in "How to read this", after the marks', () => {
     const {el} = shown();
     const rows = Array.from(el.querySelectorAll('app-about .about-body > dl.figure-meanings > div'));
     expect(rows.map(it => text(it.querySelector('dt')))).toEqual(
-      ['DIP BUY, on average', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIP BUYs lost']);
+      ['DIP, on average', 'The market', 'Against the market', 'Beat the market', '1 in 10 DIPs lost']);
     expect(text(rows[2].querySelector('dd'))).toContain('percentage points');
     expect(el.querySelector('app-about .about-body')!.firstElementChild!.className).withContext('the marks still first').toBe('meanings');
   });

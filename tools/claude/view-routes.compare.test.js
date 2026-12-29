@@ -13,7 +13,7 @@ const {viewRoutes} = require('./view-routes');
 const NOW = new Date('2026-11-26T15:10:00.000Z');
 const DAY = localDay(NOW);
 const daysAgo = days => localDay(new Date(NOW.getTime() - days * 86_400_000));
-const stock = symbol => ({symbol, name: `${symbol} Corp`, facts: {mark: 'DIP BUY', belowHigh: 41.7}});
+const stock = symbol => ({symbol, name: `${symbol} Corp`, facts: {mark: 'DIP', belowHigh: 41.7}});
 const group = (letter, symbols) => ({letter, members: symbols.map(stock)});
 const answer = (view = 'WAIT') => ({
   ok: true, output: {view, short: 'Results due next week', why: 'It reports its results next week.', sources: []}, links: [],

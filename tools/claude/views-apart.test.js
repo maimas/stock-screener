@@ -16,7 +16,7 @@ const {portfolioRoutes} = require('./portfolio-routes');
 const NOW = new Date('2026-11-26T15:10:00.000Z');
 const FIGURES = {seventh: {stocks: 202, profit: {mean: 9.3, median: 3.6}, market: {sp500: 10.2}}};
 // Made-up stocks and figures only: this repository is public.
-const facts = {mark: 'DIP BUY', belowHigh: 38, swings: 61, salesGrowth: 24};
+const facts = {mark: 'DIP', belowHigh: 38, swings: 61, salesGrowth: 24};
 
 test('the Watchlist AI is told a stock and its figures, never what is owned of it, however much the page sends', () => {
   const owned = {

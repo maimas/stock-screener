@@ -7,7 +7,7 @@ import {Signal, SignalVerdict} from "../../signal";
 export type NoVerdict = 'fund' | 'too-new' | 'no-data';
 
 export const VERDICT_CLASS: Record<SignalVerdict, string> = {
-  'DIP BUY': 'dip',
+  'DIP': 'dip',
   'WATCH': 'watch',
   'PASS': 'pass',
 };
@@ -39,7 +39,7 @@ const NO_VERDICT: Record<NoVerdict, { label: string, text: string }> = {
 export class SignalCellComponent {
   @Input() signal: Signal = null;
   @Input() noVerdict: NoVerdict = 'no-data';
-  /** For a DIP BUY that is losing money, its own bad case as its details count it; empty otherwise. */
+  /** For a DIP that is losing money, its own bad case as its details count it; empty otherwise. */
   @Input() losing = '';
 
   get verdictClass(): string {
@@ -67,9 +67,9 @@ export class SignalCellComponent {
       this.losing,
       // "The company reports its results within 2 weeks: the price may swing and the growth numbers will change." stood
       // here: the row's own "Next results" cell says it in orange with how soon, and its heading what it means for the
-      // price (a review of the page's words, 2026-11-28: 68 words under such a DIP BUY).
+      // price (a review of the page's words, 2026-11-28: 68 words under such a DIP).
       // "Open the row for the evidence, the risks and the context." stood here in every row, where the row's arrow
-      // says as much (a review of the page's words, 2026-11-28, counted 65 to 83 words under every DIP BUY).
+      // says as much (a review of the page's words, 2026-11-28, counted 65 to 83 words under every DIP).
     ].filter(it => !!it).join('\n\n');
   }
 }

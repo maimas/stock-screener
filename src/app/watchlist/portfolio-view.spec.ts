@@ -8,7 +8,7 @@ const TODAY = '2026-11-21';
 /** The tested results by volatility group, as recorded on 2026-11-21. */
 const CASES = FIGURES_2026_11_21.cases;
 
-/** A volatile growing company 20% below its high (a DIP BUY) priced at 80, and a fund priced at 110. */
+/** A volatile growing company 20% below its high (a DIP) priced at 80, and a fund priced at 110. */
 function market(): Map<string, Stock> {
   const nvda = makeStock({
     symbol: 'NVDA', price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}),
@@ -103,8 +103,8 @@ describe('portfolioView', () => {
     expect([fresh.limitPercent, fresh.limitIsDefault]).toEqual([10, true]);
   });
 
-  it('gives a DIP BUY holding its tested bad case and what it would cost', () => {
-    expect(row('NVDA').verdict).toBe('DIP BUY');
+  it('gives a DIP holding its tested bad case and what it would cost', () => {
+    expect(row('NVDA').verdict).toBe('DIP');
     expect(row('NVDA').cases).toEqual({group: 'volatile', lossPercent: 41, typicalPercent: 2.4, gainPercent: 85});
     expect(row('NVDA').risk!.loss).toBeCloseTo(984, 6);        // 2,400 x 41%
     expect(row('NVDA').risk!.overBudget).toBe(false);          // 984 is within the 1,000 budget

@@ -8,7 +8,7 @@ import {GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT, GrowthOutlook, MIN_REPORTED_
 export type GrowthCell = GrowthOutlook & { losing?: boolean };
 
 /** Said in the hover of a company losing money (a net loss in its latest yearly report). */
-const LOSS_LINE = 'Losing money: a net loss in its latest yearly report. In a test, DIP BUYs losing money had a worse bad case; ' +
+const LOSS_LINE = 'Losing money: a net loss in its latest yearly report. In a test, DIPs losing money had a worse bad case; ' +
   'their details count it so.';
 
 /**
@@ -94,7 +94,7 @@ export class GrowthCellComponent {
     // page's words, 2026-11-28).
     const figure = (value?: number) => typeof value === 'number' && Number.isFinite(value)
       ? `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(1)}%` : 'not known';
-    const verdict = this.growth.growing ? 'growing, as DIP BUY and WATCH need' : 'not growing, so the mark is PASS';
+    const verdict = this.growth.growing ? 'growing, as DIP and WATCH need' : 'not growing, so the mark is PASS';
     return [
       `Profit per share ${figure(this.growth.epsOutlook)} (passes at ${GROWTH_EPS_PERCENT}%), ` +
       `sales ${figure(this.growth.revenueGrowth)} (passes at ${GROWTH_REVENUE_PERCENT}%): ${verdict}.`,

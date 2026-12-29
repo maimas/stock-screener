@@ -21,7 +21,7 @@ second audience)
 ## Product Purpose
 
 A stock screener that turns market data into a short plan for today: which stocks dropped while the business keeps
-growing (the app marks them DIP BUY), how much of each fits the reader's own limit for a loss on one stock, what to
+growing (the app marks them DIP), how much of each fits the reader's own limit for a loss on one stock, what to
 keep, and where the plan has no opinion. It succeeds when the reader understands what the page says, and why, without
 knowing the trade's vocabulary. It gives no advice of its own and promises no result.
 
@@ -43,7 +43,7 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
 - Two views of one page. Portfolio (since 2026-11-29, the owner: "a clean view of the portfolio - no noise ... and a
   clean what to buy"): a bar (which portfolio, every setting once, one "Ask the AI"), a head (the AI's conclusion,
   the risks, the portfolio now and after the steps), one box for what there is to do ("What you own" and "This
-  week's buy", which picks and sizes the DIP BUYs and lists the ones left out) and "How the plan was
+  week's buy", which picks and sizes the DIPs and lists the ones left out) and "How the plan was
   tested". Watchlist: "Dip candidates" and "Your lists" (a table for each list; a row opens a
   stock's details).
 - An explanation shows its first sentence, and "more" at its end opens the rest in place; the page remembers what
@@ -59,7 +59,7 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
   leaves the eye's way goes behind the box's control. (inferred: these rules, from the owner's one sentence)
 - Under the "What you own" headline the page says what the same money would have made in the market on the same
   days, and how far the stocks are ahead of it or behind it. It is a fact about what happened, not a tested signal.
-- "This week's buy" picks among the stocks marked DIP BUY and sizes them, and says what the purchase would change
+- "This week's buy" picks among the stocks marked DIP and sizes them, and says what the purchase would change
   (until 2026-11-29 a box "Could add" had the reader tick stocks and split the cash between them; the owner had it
   folded into the buy). The reader can leave a stock out, put one back, or type their own amounts. The owner
   asked for suggestions that reduce risk and chose, with the tests' findings in front of them, that the app
@@ -90,7 +90,7 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
 ## Capabilities and Constraints
 
 - Angular 16 with Angular Material 16 and SCSS. The colour and type tokens are in `src/styles.scss`.
-- The marks (DIP BUY, WATCH, PASS) and the plan's rules change only after a pre-registered out-of-sample test. Data
+- The marks (DIP, WATCH, PASS) and the plan's rules change only after a pre-registered out-of-sample test. Data
   that was not tested (analyst targets, trend, valuation) is shown as context only.
 - No tested number is typed into the app: `npm run evidence` writes `src/app/watchlist/evidence.generated.ts`, and
   `evidence.ts` builds the sentences from it. Wording is fixed by golden-text tests: change the test first.
@@ -105,7 +105,7 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
 - For picking a buy and its risk, a good idea beats an older product rule (the owner, 2026-11-28: "if an idea is
   good and make sense to be in the app, any existing rule does not matter"). Four rules took the place of "no pick,
   no rank, untested stays out" there (docs/buy-plan.md):
-  1. The "Buy plan" box picks among the stocks marked DIP BUY and sizes them for the portfolio shown, with a loss
+  1. The "Buy plan" box picks among the stocks marked DIP and sizes them for the portfolio shown, with a loss
      budget for the whole purchase; the owner can leave a stock out or type their own amounts.
   2. Every figure says what it rests on: Tested (the backtests), Estimate (the tested cases combined by a model),
      Context (the owner's settings, facts no test used) or AI (the AI's view, not tested).
@@ -122,7 +122,7 @@ nothing, the page says so instead of guessing. It says how many stocks to hold, 
 - Name: Stock Screener.
 - Voice: plain words for someone new to investing. "The market" rather than an index's name, "dropped" rather than
   "dip", "keep" and "sell some" rather than "hold" and "trim", "profit" and "sales" rather than "EPS" and "revenue",
-  "1 in 10" rather than "the worst tenth". The marks DIP BUY, WATCH and PASS are the only terms of art, each shown
+  "1 in 10" rather than "the worst tenth". The marks DIP, WATCH and PASS are the only terms of art, each shown
   with a legend; "volatile" and "calm" always come with what they mean. The rules are at the top of
   `src/app/watchlist/evidence.ts`.
 - A label says what is expected, not how many: "to do: BUY", not "1 to look at".

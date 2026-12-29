@@ -63,7 +63,7 @@ describe('what the app says about taking a profit', () => {
 
   it('sets what each way did in a small table, keeping first, and the ways the plan does not offer apart', () => {
     expect(tables(t.takeProfitBlocks)[0]).toEqual({
-      caption: 'Stocks marked DIP BUY: kept for 6 months, or sold early',
+      caption: 'Stocks marked DIP: kept for 6 months, or sold early',
       columns: ['What was done', 'Ended below what was paid', '1 in 10 lost at least', 'On average', 'Sold early'],
       rows: [
         {label: 'Kept for 6 months', cells: ['44%', '30.5%', '+9.1%', '']},
@@ -174,7 +174,7 @@ describe('what the app says about taking a profit', () => {
   it('says only that the test could not decide when its list was too thin', () => {
     const undecided = textsFor({...FIGURES_2026_11_21, eighth: {stocks: 200, decided: false}});
     expect(undecided.takeProfitBlocks).toEqual([{
-      text: 'Selling early for a gain was to be tested on 200 more stocks never used before, but too few of them were marked DIP BUY ' +
+      text: 'Selling early for a gain was to be tested on 200 more stocks never used before, but too few of them were marked DIP ' +
         'to say anything. The plan offers no level for taking a profit.',
     }]);
     expect(takeProfitOffer({...FIGURES_2026_11_21, eighth: {stocks: 200, decided: false}})).toEqual([]);

@@ -5,7 +5,7 @@ import {ViewRequest} from "./claude-view";
 import {POLL_MS} from "./reading.service";
 
 const list: ViewRequest[] = [
-  {symbol: 'ABCD', name: 'Example Corp', facts: {mark: 'DIP BUY', belowHigh: 41.7}},
+  {symbol: 'ABCD', name: 'Example Corp', facts: {mark: 'DIP', belowHigh: 41.7}},
   {symbol: 'EFGH', name: 'Other Corp', facts: {mark: 'none'}},
 ];
 const view = (word: string) => ({view: word, short: 'Results due next week', why: 'It reports its results next week.', sources: [], asked: '2026-11-26T15:00:00.000Z'});

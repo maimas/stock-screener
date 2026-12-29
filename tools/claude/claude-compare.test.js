@@ -7,7 +7,7 @@ const {recipe, groupsFrom, comparePrompt, pickFrom, MAX_GROUPS, MAX_MEMBERS} = r
 const NOW = new Date('2026-11-26T21:10:00.000Z');
 
 /** A stock of a group as the page sends it: made-up figures, nothing about what anybody owns. */
-const member = (symbol, facts = {mark: 'DIP BUY', belowHigh: 41.7, swings: 62, salesGrowth: 31.2, eps: -0.05, resultsInDays: 21}) =>
+const member = (symbol, facts = {mark: 'DIP', belowHigh: 41.7, swings: 62, salesGrowth: 31.2, eps: -0.05, resultsInDays: 21}) =>
   ({symbol, name: `${symbol} Corp`, facts});
 const group = (letter = 'A', symbols = ['ABCD', 'EFGH', 'IJKL']) => ({letter, members: symbols.map(symbol => member(symbol))});
 const views = {
@@ -77,7 +77,7 @@ test('refuses groups that are not letters with two to ten different stocks, each
 test('the question sets the stocks of the group side by side: figures, then the view Claude gave of each', () => {
   const question = comparePrompt('A', groupsFrom({groups: [group()]}).groups[0].members, views);
   assert.match(question, /^These 3 stocks moved closely together over the past year \(group A\)/);
-  assert.match(question, /- ABCD Corp \(ABCD\): mark DIP BUY; 41\.7% below its highest price of the past year; swings 62% a year; sales \+31\.2%; profit per share -0\.05; results due in 21 days\. Your view: BUY SOME \(Cheap for its profit\)/);
+  assert.match(question, /- ABCD Corp \(ABCD\): mark DIP; 41\.7% below its highest price of the past year; swings 62% a year; sales \+31\.2%; profit per share -0\.05; results due in 21 days\. Your view: BUY SOME \(Cheap for its profit\)/);
   assert.match(question, /- IJKL Corp \(IJKL\): .*Your view: AVOID \(Sales shrinking, heavy debt\)/);
   assert.match(question, /in which order would you take them\? Name up to three, best first/);
   assert.doesNotMatch(question, /undefined|NaN|null/);
@@ -92,7 +92,7 @@ test('leaves out a figure a stock does not have, and says so when it has no view
 
 test('ten stocks with every figure and a long name still fit one question', () => {
   const full = {
-    mark: 'DIP BUY', growing: 'yes', belowHigh: 71.7, swings: 112.3, swingGroup: 'high', fellFurther: 4, salesGrowth: 1126.9, eps: -123.45,
+    mark: 'DIP', growing: 'yes', belowHigh: 71.7, swings: 112.3, swingGroup: 'high', fellFurther: 4, salesGrowth: 1126.9, eps: -123.45,
     debtToEquity: 123.45, pe: 1234.5, peLow: 12.3, peHigh: 456.7, targetPercent: 175.3, rating: 1.77, analysts: 22, from200: -52.7,
     rising200: 'yes', ownersInProfit: 17.7, resultsInDays: 187, reportedDaysAgo: 187, beat: 160.7, keepsOfSales: 58.4, industryKeepsOfSales: 51.2,
     earnsOnMoney: 27.3, industryEarnsOnMoney: 12.1, bigDropDay: '2026-07-01', bigDropPercent: -17, dropAbout: 'industry',
@@ -164,7 +164,7 @@ test('compares the stocks also by what they keep of their sales and earn on the 
 
 test('when ten stocks with every figure would not fit one question, the same last figures are left out for all of them', () => {
   const full = {
-    mark: 'DIP BUY', belowHigh: 71.7, swings: 112.3, salesGrowth: 1126.9, eps: -123.45, debtToEquity: 123.45, pe: 1234.5, targetPercent: 175.3,
+    mark: 'DIP', belowHigh: 71.7, swings: 112.3, salesGrowth: 1126.9, eps: -123.45, debtToEquity: 123.45, pe: 1234.5, targetPercent: 175.3,
     resultsInDays: 187, reportedDaysAgo: 187, keepsOfSales: 58.4, earnsOnMoney: 27.3,
   };
   const members = Array.from({length: 10}, (_, i) => ({symbol: `ABCDEFGH${i}`, name: 'A Very Long Company Name Holdings International', facts: full}));
@@ -173,7 +173,7 @@ test('when ten stocks with every figure would not fit one question, the same las
   assert.ok(question.length <= 4000, `${question.length} characters`);
   const lines = question.split('\n').filter(line => line.startsWith('- '));
   assert.equal(lines.length, 10);
-  assert.ok(lines.every(line => line.includes('mark DIP BUY') && line.includes('swings 112.3% a year') && line.includes('Your view: BUY SOME')), 'what matters most stays');
+  assert.ok(lines.every(line => line.includes('mark DIP') && line.includes('swings 112.3% a year') && line.includes('Your view: BUY SOME')), 'what matters most stays');
   const kept = line => ['reported', 'due in', 'analysts'].map(word => line.includes(word)).join();
   assert.ok(lines.every(line => kept(line) === kept(lines[0])), 'every stock is said with the same figures');
   assert.ok(comparePrompt('A', members.slice(0, 3), all).includes('results reported 187 days ago'), 'and three stocks are said in full');

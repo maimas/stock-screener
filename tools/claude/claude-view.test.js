@@ -10,7 +10,7 @@ const NOW = new Date('2026-11-26T21:10:00.000Z');
 const stock = {
   symbol: 'ABCD', name: 'Example Corp',
   facts: {
-    mark: 'DIP BUY', growing: 'yes', belowHigh: 41.7, swings: 62, swingGroup: 'high', fellFurther: 4, salesGrowth: 31.2, eps: -0.05,
+    mark: 'DIP', growing: 'yes', belowHigh: 41.7, swings: 62, swingGroup: 'high', fellFurther: 4, salesGrowth: 31.2, eps: -0.05,
     targetPercent: 55.3, rating: 1.8, analysts: 22, from200: -22.7, rising200: 'yes', ownersInProfit: 17.7, reportedDaysAgo: 14, beat: 16.7,
     bigDropDay: '2026-11-03', bigDropPercent: -17, dropAbout: 'industry',
   },
@@ -55,7 +55,7 @@ test('takes a stock with no figures at all', () => {
 test('refuses what is not a list of 1 to 10 different stocks', () => {
   const eleven = Array.from({length: 11}, (_, i) => ({symbol: `AB${String.fromCharCode(65 + i)}`, name: 'x', facts: {}}));
   for (const bad of [null, [], {}, {list: []}, {list: 'ABCD'}, {list: eleven}, {list: [stock, stock]}, {list: [{...stock, symbol: 'abcd'}]},
-    {list: [{...stock, symbol: 'ABCD; rm'}]}, {list: [null]}, {list: [{...stock, facts: []}]}, {list: [{...stock, facts: 'DIP BUY'}]}]) {
+    {list: [{...stock, symbol: 'ABCD; rm'}]}, {list: [null]}, {list: [{...stock, facts: []}]}, {list: [{...stock, facts: 'DIP'}]}]) {
     assert.equal(listFrom(bad).ok, false, JSON.stringify(bad));
   }
   assert.equal(listFrom({list: eleven.slice(0, 10)}).ok, true);
@@ -111,7 +111,7 @@ test('says nothing as tested when the figures are not there', () => {
 test('the question names the stock, every figure given, and which of them were tested', () => {
   const question = promptFor(listFrom({list: [stock]}).list[0], testedHeadline(FIGURES));
   assert.match(question, /^Stock: Example Corp \(ABCD\)\./);
-  assert.match(question, /\(tested\): DIP BUY/);
+  assert.match(question, /\(tested\): DIP/);
   assert.match(question, /41\.7%/);
   assert.match(question, /4 in 10/);
   assert.match(question, /2026-11-03/);
@@ -266,7 +266,7 @@ test('results that are due and results that were reported are two figures, neith
 
 test('a question with every figure still fits what the reader takes', () => {
   const every = {
-    mark: 'DIP BUY', growing: 'yes', belowHigh: 71.7, swings: 112.3, swingGroup: 'high', fellFurther: 4, salesGrowth: 1126.9, profitGrowth: -123.4,
+    mark: 'DIP', growing: 'yes', belowHigh: 71.7, swings: 112.3, swingGroup: 'high', fellFurther: 4, salesGrowth: 1126.9, profitGrowth: -123.4,
     eps: -123.45, debtToEquity: 123.45, pe: 1234.5, peLow: 12.3, peHigh: 456.7, targetPercent: 175.3, rating: 1.77, analysts: 22, from200: -52.7,
     rising200: 'yes', ownersInProfit: 17.7, ownersPaid: 126.7, resultsInDays: 187, reportedDaysAgo: 187, beat: 160.7, keepsOfSales: 58.4,
     industryKeepsOfSales: 51.2, earnsOnMoney: 27.3, industryEarnsOnMoney: 12.1, bigDropDay: '2026-07-01', bigDropPercent: -17, dropAbout: 'industry',
@@ -302,7 +302,7 @@ test('takes every indicator of the app: the tested cases, the rest of the table,
     'Held by institutions (funds, banks, pensions): 71.5%',
     'Price change, past week: -5.9%',
     'Price change, past year: +11%',
-    'Marked DIP BUY since: 12 days ago',
+    'Marked DIP since: 12 days ago',
     'Price since it was first marked: -4.2%',
     'Analysts\' middle target against 4 weeks ago: -6.5%',
     'Market fear index (VIX): 26.8',
@@ -313,7 +313,7 @@ test('takes every indicator of the app: the tested cases, the rest of the table,
   }
   // A typical case is still taken from the page (an older page sends it) but never told to the AI.
   assert.doesNotMatch(question, /typical|2\.4%/);
-  assert.match(promptFor(listFrom({list: [{symbol: 'ABCD', name: 'x', facts: {markedDaysAgo: 0}}]}).list[0], ''), /Marked DIP BUY since: today/);
+  assert.match(promptFor(listFrom({list: [{symbol: 'ABCD', name: 'x', facts: {markedDaysAgo: 0}}]}).list[0], ''), /Marked DIP since: today/);
 });
 
 test('says what the tests say in full, from the figures the backtests record, and nothing where a figure is missing', () => {

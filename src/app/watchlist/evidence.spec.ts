@@ -31,7 +31,7 @@ describe('how tested shares and dates are worded', () => {
 
 /**
  * The wording is for someone new to investing: "the market" rather than an index's name, "dropped" rather than
- * "dip", "1 in 10" rather than "the worst tenth". The app's own marks (DIP BUY, WATCH, PASS) are the only terms kept.
+ * "dip", "1 in 10" rather than "the worst tenth". The app's own marks (DIP, WATCH, PASS) are the only terms kept.
  */
 describe('the texts built from the figures recorded on 2026-11-21', () => {
   const t = textsFor(FIGURES_2026_11_21);
@@ -41,25 +41,25 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
     expect(t.years).toBe('2023–2026');
   });
 
-  // A review (2026-11-27): the hover of every DIP BUY badge quoted all the tested lists pooled ("+13.1% over 994
+  // A review (2026-11-27): the hover of every DIP badge quoted all the tested lists pooled ("+13.1% over 994
   // stocks", "1 in 3 fell a further 20%") beside the strip's newest test (+9.3% against the market's +10.2%), and a
   // reader who hovered the badge took away the opposite of the strip. The owner chose the newest test for the strip;
   // the badge says the strip's four figures, with the strip's names.
   const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
-  // A review of the page's words (2026-11-28) counted 65 to 83 words under the pointer on every DIP BUY mark. The
-  // same four figures, in fewer words: at most 50 with the mark's name in front ("DIP BUY: …").
-  it('gives a DIP BUY its headline, with the figures and names of the strip of tested figures, in 50 words or fewer', () => {
+  // A review of the page's words (2026-11-28) counted 65 to 83 words under the pointer on every DIP mark. The
+  // same four figures, in fewer words: at most 50 with the mark's name in front ("DIP: …").
+  it('gives a DIP its headline, with the figures and names of the strip of tested figures, in 50 words or fewer', () => {
     const headline = t.dipBuyHeadline('36.2% below its highest price of the past year');
     expect(headline).toBe(
       'A growing company, 36.2% below its highest price of the past year. In the newest test, on 202 stocks not used before, ' +
       'such stocks gained +9.3% on average in 6 months, no more than the market (+10.2%); 1 in 10 lost 31% or more.');
     expect(headline).not.toMatch(/typical/i);
-    expect(words(`DIP BUY: ${headline}`)).toBeLessThanOrEqual(50);
+    expect(words(`DIP: ${headline}`)).toBeLessThanOrEqual(50);
   });
 
   // The same review: under a PASS the hover gave the pooled +13.1% of all the tests for growing ones, beside a strip
-  // that says +9.3% for the newest (the two answers fixed in the DIP BUY's hover on 2026-11-27). The gap in points
+  // that says +9.3% for the newest (the two answers fixed in the DIP's hover on 2026-11-27). The gap in points
   // says what the pooled tests found about growing against not growing, without a second level for the mark.
   it('gives a PASS its headline: how far behind growing ones, in points, not the pooled level of the mark', () => {
     const headline = t.passHeadline(10, 15);
@@ -80,7 +80,7 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
 
   // Review 24 (2026-11-28): the pooled figures read as a second answer beside the strip's newest test. The newest
   // test leads, as the strip; the pooled ones are labelled "Other tests" and say what differs.
-  it('says what the tests found for DIP BUYs, caveats included, the newest test first and the others labelled as such', () => {
+  it('says what the tests found for DIPs, caveats included, the newest test first and the others labelled as such', () => {
     expect(t.dipBuyTestNotes).toEqual([
       'In the newest test (202 stocks never used before) such stocks gained +9.3% on average over 6 months, no more than the ' +
       'market (+10.2%).',
@@ -94,7 +94,7 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
     ]);
   });
 
-  it('says what the tests found about keeping a DIP BUY', () => {
+  it('says what the tests found about keeping a DIP', () => {
     expect(t.afterBuyingNotes).toEqual([
       'Half of them traded 13% or more below the purchase price at some point in the next 13 weeks.',
       'Selling after a 20% drop (a "stop-loss") lowered the average 6-month result in one test (+7.1% against +12.0% for keeping), ' +
@@ -110,30 +110,30 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
   it('describes the two tested volatility groups, and what the figure measures', () => {
     // What the figure measures stays with it (review 24); the rest said shorter (a review of the page's words, 2026-11-28).
     expect(t.volatilityNote('high', 62.4)).toBe(
-      'Volatile: 62% a year, how far its price typically moves up or down. In one test, 4 in 10 such DIP BUYs fell ' +
+      'Volatile: 62% a year, how far its price typically moves up or down. In one test, 4 in 10 such DIPs fell ' +
       'a further 20% within 13 weeks, against 2 in 10 calm ones (under 35%).');
     expect(t.volatilityNote('low', 28)).toBe(
-      'Calm: 28% a year, how far its price typically moves up or down. In one test, 2 in 10 such DIP BUYs fell ' +
+      'Calm: 28% a year, how far its price typically moves up or down. In one test, 2 in 10 such DIPs fell ' +
       'a further 20% within 13 weeks, against 4 in 10 volatile ones (45% or more).');
     expect(t.volatilityGroupsNote).toBe(
-      'In one test, 4 in 10 of the stocks marked DIP BUY whose price swings 45% or more a year fell a further 20% within 13 weeks, ' +
+      'In one test, 4 in 10 of the stocks marked DIP whose price swings 45% or more a year fell a further 20% within 13 weeks, ' +
       'against 2 in 10 of those under 35%.');
     // At a column's heading with a sentence after it: 81 words there (a review of the page's words, 2026-11-28).
     expect(t.volatilityColumnNote).toBe(
-      'How far the price typically moves up or down in a year: the one risk measure that passed a test. Of 234 DIP BUYs, ' +
+      'How far the price typically moves up or down in a year: the one risk measure that passed a test. Of 234 DIPs, ' +
       '4 in 10 volatile ones (45%+) fell a further 20% within 13 weeks; 2 in 10 calm ones (under 35%).');
     for (const note of [t.volatilityNote('high', 62.4), t.volatilityNote('low', 28), t.volatilityColumnNote]) {
       expect(note.split(/\s+/).length).withContext(note).toBeLessThanOrEqual(45);
     }
   });
 
-  it('gives the whole tested range of a kind of DIP BUY, not only its bad case', () => {
+  it('gives the whole tested range of a kind of DIP, not only its bad case', () => {
     expect(t.casesNote('volatile')).toBe(
-      'In tests, 1 in 10 volatile stocks like this lost 41% or more 6 months after being marked DIP BUY, ' +
+      'In tests, 1 in 10 volatile stocks like this lost 41% or more 6 months after being marked DIP, ' +
       'and 1 in 10 gained 85% or more (one test, 234 stocks). ' +
       'Those tests cover mid-2023 to May 2026, when the market was rising; in a falling market it can be worse.');
     expect(t.casesNote('middle')).toContain(
-      '1 in 10 stocks with middling swings like this lost 31% or more 6 months after being marked DIP BUY, and 1 in 10 gained 56% or more');
+      '1 in 10 stocks with middling swings like this lost 31% or more 6 months after being marked DIP, and 1 in 10 gained 56% or more');
     expect(t.casesNote('calm')).toContain('1 in 10 calm stocks like this lost 24% or more');
     expect(t.casesNote('calm')).toContain('1 in 10 gained 41% or more');
   });
@@ -153,7 +153,7 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
   // Behind "How to read this", under the label that says these are the other tests (`testedStrip().bridge`).
   it('sums the other tests up in one line for the Dip candidates card, naming the mark it is about', () => {
     expect(t.cardNote).toBe(
-      'On 636 stocks bought from mid-2023 to May 2026, stocks marked DIP BUY gained +12.1% on average over 6 months; ' +
+      'On 636 stocks bought from mid-2023 to May 2026, stocks marked DIP gained +12.1% on average over 6 months; ' +
       'any stock that dropped +10.0%, the market +10.8%. Most of it came from a few big winners, and 1 in 3 fell a further 20% first. ' +
       'Not proven outside 2023–2026.');
   });
@@ -163,7 +163,7 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
 
   it('says in plain words what the plan is and whether it made money, next to the market', () => {
     expect(t.planNote).toBe(
-      'The plan: buy stocks that dropped 15% or more while the business keeps growing (the app marks them DIP BUY), ' +
+      'The plan: buy stocks that dropped 15% or more while the business keeps growing (the app marks them DIP), ' +
       'three or more rather than one; put no more into each than fits your limit; keep each for 6 months and do not sell early. ' +
       'Does that make money? On 202 stocks never used before, such stocks gained +9.3% on average over 6 months and 56% of them ' +
       'were up; 1 in 10 lost 31% or more. The market gained +10.2% over the same weeks, ' +
@@ -257,7 +257,7 @@ describe('the app and the backtests use the same rule', () => {
     expect(VIX_HIGH).toBe(EVIDENCE.fear.vixHigh);
   });
 
-  it('takes how far the tested DIP BUYs reach from the backtests', () => {
+  it('takes how far the tested DIPs reach from the backtests', () => {
     expect(TESTED_DEPTH_P95).toBe(EVIDENCE.reach.depthP95);
     expect(TESTED_VOL_P95).toBe(EVIDENCE.reach.volatilityP95);
   });

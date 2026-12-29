@@ -76,7 +76,7 @@ export const FIGURE_LABELS = {
 
 /** What each tag means, for the pointer on a tag. */
 export const TAG_HELP: Record<Tag, string> = {
-  Tested: 'Tested: from the backtests of stocks marked DIP BUY.',
+  Tested: 'Tested: from the backtests of stocks marked DIP.',
   Estimate: 'Estimate: the tested cases combined by a model of how the stocks moved together over the past year; the model itself was not tested.',
   Context: 'Context: your own settings, or facts no test used.',
   AI: 'AI: the view of the AI, not tested.',
@@ -224,9 +224,9 @@ function watchRank(p: Pick): number {
   return word * 10 + (p.watch?.place && p.watch.place > 0 ? p.watch.place : 5);
 }
 
-/** "18 DIP BUYs", "1 DIP BUY". */
+/** "18 DIPs", "1 DIP". */
 function dipBuys(count: number): string {
-  return `${count} DIP BUY${count === 1 ? '' : 's'}`;
+  return `${count} DIP${count === 1 ? '' : 's'}`;
 }
 
 /**
@@ -245,7 +245,7 @@ function fromLine(plan: BuyPlan): HeadLine {
     };
   }
   // The owner, 2026-11-29, found "From the Watchlist's AI: the 5 of 18 marked DIP BUY it says buy some of" hard to
-  // read: the source first, then the count; "DIP BUYs" and "Watchlist AI" as the strip and the column say them.
+  // read: the source first, then the count; "DIPs" and "Watchlist AI" as the strip and the column say them.
   const back = s.putBack ? `${s.putBack} you put back` : '';
   const text = s.buySome
     ? `Picked from the Watchlist AI's "buy some": ${s.buySome} of ${dipBuys(s.candidates)}${back ? `, plus ${back}` : ''}`
@@ -286,7 +286,7 @@ function briefOf(score: Score, mean: Record<Part, number>): string {
   const fact = part === 'tested' ? notes.find(it => it.startsWith('tested bad case')) ?? notes[0]
     : part === 'context' && notes[0] ? `${notes[0]} (not tested)`
       : notes[0];
-  const said = fact ?? 'scored best of the stocks marked DIP BUY';
+  const said = fact ?? 'scored best of the stocks marked DIP';
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
 

@@ -205,7 +205,7 @@ type Scored = { c: PlanCandidate, score: Score, adjusted: number, ownCorrelation
 export function buildBuyPlan(input: BuyPlanInput): BuyPlan {
   const config: PlanConfig = {...DEFAULT_CONFIG, ...input.config};
   if (input.candidates.length === 0) {
-    return emptyPlan(input, 'No stock is marked DIP BUY that this portfolio could add: the plan has nothing to pick from.');
+    return emptyPlan(input, 'No stock is marked DIP that this portfolio could add: the plan has nothing to pick from.');
   }
   if (!(input.cashToUse > 0)) {
     return emptyPlan(input, input.keep
@@ -393,7 +393,7 @@ function noneToBuyWhy(s: Shortlist, ownerLeftOut: boolean): string {
     ...(s.unasked ? [`${s.unasked} not asked in the past week`] : []),
   ].join(', ');
   const which = s.buySome && ownerLeftOut ? 'of none you did not leave out' : 'of none';
-  return `The Watchlist's AI says buy some ${which} of the ${s.candidates} stocks marked DIP BUY (${rest}): the cash stays ` +
+  return `The Watchlist's AI says buy some ${which} of the ${s.candidates} stocks marked DIP (${rest}): the cash stays ` +
     'cash. Put one back to plan with it anyway.';
 }
 

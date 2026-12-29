@@ -138,9 +138,9 @@ test('check names the replay of the plan when its figures are missing', () => {
 
 // Each entry breaks exactly one statement the app makes in words.
 const BROKEN_CLAIMS = [
-  ['DIP BUYs no longer beat every dip on average', {'summary.dipBuy.mean': 9.5}, /every dip/i],
-  ['DIP BUYs no longer beat dips in companies that are not growing', {'summary.notGrowing.mean': 12.6}, /not growing/i],
-  ['the typical DIP BUY lost money', {'summary.dipBuy.median': -0.4, 'summary.notGrowing.median': -0.6}, /typical DIP BUY gained/i],
+  ['DIPs no longer beat every dip on average', {'summary.dipBuy.mean': 9.5}, /every dip/i],
+  ['DIPs no longer beat dips in companies that are not growing', {'summary.notGrowing.mean': 12.6}, /not growing/i],
+  ['the typical DIP lost money', {'summary.dipBuy.median': -0.4, 'summary.notGrowing.median': -0.6}, /typical DIP gained/i],
   ['the typical results are no longer about the same', {'summary.notGrowing.median': 1.2}, /about the same/i],
   ['the test window was not a rising market', {'summary.sp500.mean': 1.4}, /rising market/i],
   ['the volatility risk note no longer passes', {'fresh.verdicts.H2': 'FAIL'}, /On the fresh list H2/],
@@ -157,7 +157,7 @@ const BROKEN_CLAIMS = [
   ['selling after a drop no longer paid less on the seventh list', {'seventh.verdicts.G5b': 'FAIL'}, /G5/],
   ['the pooled average no longer comes from a few big winners', {'summary.dipBuy.median': 9, 'summary.notGrowing.median': 8.6}, /few/i],
   ['the fast fallers were ahead in most weeks after all', {'sixth.buyFirst.aheadWeeks': 0.68}, /no dependable/i],
-  ['too few weeks had both kinds of DIP BUY to say how often the fast fallers were ahead', {'sixth.buyFirst.weeksCompared': 6}, /6 weeks/],
+  ['too few weeks had both kinds of DIP to say how often the fast fallers were ahead', {'sixth.buyFirst.weeksCompared': 6}, /6 weeks/],
   ['the plan was replayed on too few months to say anything', {'plan.months': 9}, /9 monthly/],
   ['three together no longer soften a bad half-year', {'several.verdicts.S1': 'FAIL'}, /S1/],
   ['three together no longer typically end higher than one alone', {'several.verdicts.S2': 'FAIL'}, /S2/],
@@ -499,7 +499,7 @@ test('toFigures leaves the loss-risk test out of figures recorded before it was 
   assert.equal('lossRisk' in toFigures(recorded()), false);
 });
 
-test('toFigures gives the ratio a loss-making DIP BUY\'s bad case is multiplied by, and how much worse it was', () => {
+test('toFigures gives the ratio a loss-making DIP\'s bad case is multiplied by, and how much worse it was', () => {
   assert.deepEqual(toFigures(withLossRisk()).lossRisk,
     {passed: true, stocks: 183, fromYear: 1994, toYear: 2019, worsePoints: 5.9, ratio: 1.15});
 });

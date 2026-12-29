@@ -1,7 +1,7 @@
 /**
  * A daily log of what the screener showed. It is kept in the browser and, when the store is answering, in the
  * database, where the daily recorder (tools/recorder) adds the days on which the page was not opened. It gives the
- * page a memory: when a stock became a DIP BUY and what has happened since, whether analysts have cut their targets, and, over time, a live track
+ * page a memory: when a stock became a DIP and what has happened since, whether analysts have cut their targets, and, over time, a live track
  * record of the verdict. It also builds the history that analyst data needs before it can ever be tested.
  *
  * One entry per calendar day (the last reading of the day wins). Kept compact: short keys, about 100 bytes per
@@ -12,7 +12,7 @@ import {Stock} from "../api/microsoft-money.service";
 import {computeSignal, growthOutlook, revenueConsensusMillions, SignalVerdict} from "./signal";
 
 /**
- * p price; v verdict (D = DIP BUY, W = WATCH, P = PASS, - = none); t median analyst target; c consensus score
+ * p price; v verdict (D = DIP, W = WATCH, P = PASS, - = none); t median analyst target; c consensus score
  * (1 = Strong Buy .. 5 = Sell); e EPS outlook %; r revenue growth %; f analysts' mean EPS estimate;
  * y analysts' revenue consensus for the nearest forecast fiscal year, in $ millions.
  */
@@ -27,7 +27,7 @@ export function emptyLog(): SnapshotLog {
   return {v: 1, days: {}};
 }
 
-const VERDICT_CODE: Record<SignalVerdict, Snap['v']> = {'DIP BUY': 'D', 'WATCH': 'W', 'PASS': 'P'};
+const VERDICT_CODE: Record<SignalVerdict, Snap['v']> = {'DIP': 'D', 'WATCH': 'W', 'PASS': 'P'};
 
 /** Today's reading of one stock, or undefined when it has no price. */
 export function snapshotOf(stock: Stock, now: Date = new Date()): Snap | undefined {
@@ -73,7 +73,7 @@ export function record(log: SnapshotLog, day: string, entry: DayLog, maxDays = 8
 /**
  * The day's readings without those that would put "no mark" over a mark recorded earlier that day. A stock's mark
  * may change within a day, but it does not go: a reading with none is one whose forecasts did not load (a batch that
- * failed), and over the morning's DIP BUY it had "What's new" say the stock was no longer one (found 2026-11-28).
+ * failed), and over the morning's DIP it had "What's new" say the stock was no longer one (found 2026-11-28).
  */
 export function keepingMarks(log: SnapshotLog, day: string, entry: DayLog): DayLog {
   const before = log.days[day]?.s ?? {};
@@ -81,7 +81,7 @@ export function keepingMarks(log: SnapshotLog, day: string, entry: DayLog): DayL
       .filter(([symbol, snap]) => snap.v !== '-' || (before[symbol]?.v ?? '-') === '-'))};
 }
 
-/** The start of the stock's current unbroken run as a DIP BUY, or undefined if it is not one today. */
+/** The start of the stock's current unbroken run as a DIP, or undefined if it is not one today. */
 export function dipBuySince(log: SnapshotLog, symbol: string, today: string): { day: string, price: number, spy?: number } | undefined {
   let start: { day: string, price: number, spy?: number } | undefined;
   for (const day of daysUpTo(log, today)) {
@@ -126,7 +126,7 @@ export type TrackRecord = {
 };
 
 /**
- * The live track record: every time a stock began a run as a DIP BUY, how it has done from that day's price to
+ * The live track record: every time a stock began a run as a DIP, how it has done from that day's price to
  * its latest recorded price, next to the S&P 500 over the same days. Runs that began on the latest day are
  * counted but not averaged: nothing has happened to them yet.
  */

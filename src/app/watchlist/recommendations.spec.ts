@@ -81,8 +81,8 @@ describe('sizeOfNew (the size the plan gives a stock the portfolio does not hold
   });
 });
 
-describe('additions (what can still be added to the stocks held that are marked DIP BUY)', () => {
-  /** AAA beside two stocks in between that are above their share. `cases: 'none'`: AAA is not marked DIP BUY now. */
+describe('additions (what can still be added to the stocks held that are marked DIP)', () => {
+  /** AAA beside two stocks in between that are above their share. `cases: 'none'`: AAA is not marked DIP now. */
   const held = (aaa: number, o: { cases?: TestedCases | 'none', limitPercent?: number } = {}) => worth10000([
     {symbol: 'AAA', value: aaa, cases: o.cases === 'none' ? undefined : o.cases ?? CALM},
     {symbol: 'BBB', value: 4500, cases: MIDDLE}, {symbol: 'CCC', value: 4500, cases: MIDDLE},
@@ -103,7 +103,7 @@ describe('additions (what can still be added to the stocks held that are marked 
     expect(additions(held(3500), F).map(it => it.symbol)).toEqual(['AAA']);
   });
 
-  it('offers nothing for a stock that is not marked DIP BUY now: the tests say nothing about its bad case', () => {
+  it('offers nothing for a stock that is not marked DIP now: the tests say nothing about its bad case', () => {
     expect(additions(held(1000, {cases: 'none'}), F)).toEqual([]);
   });
 
@@ -115,7 +115,7 @@ describe('additions (what can still be added to the stocks held that are marked 
   });
 });
 
-describe('recommend (every stock marked DIP BUY that the portfolio does not hold, each with its size)', () => {
+describe('recommend (every stock marked DIP that the portfolio does not hold, each with its size)', () => {
   it('lists them from A to Z, which is no order of merit', () => {
     const result = recommend([{symbol: 'ZED', cases: MIDDLE}, {symbol: 'ACME', cases: VOLATILE}], worth10000([]), F);
     expect(result.map(it => it.symbol)).toEqual(['ACME', 'ZED']);

@@ -367,7 +367,7 @@ const FIGURES = [
 /** However long the question, a stock is said with at least its mark, its drop, its swings and its sales. */
 const LEAST_FIGURES = 4;
 
-const LEGEND = 'How to read the figures: mark = the page\'s tested mark (DIP BUY: dropped 15% or more from its high of the past year ' +
+const LEGEND = 'How to read the figures: mark = the page\'s tested mark (DIP: dropped 15% or more from its high of the past year ' +
   'while the business grows); drop = below its highest price of the past year; swings = price swings a year, with how they compare ' +
   'among marked stocks; sales = latest quarter against a year earlier; 6-month cases = in tests, 1 in 10 marked stocks with ' +
   'such swings did as badly as the bad case or worse, and 1 in 10 as well as the good case or better; group = stocks with the same letter moved closely together over the past year; (T) = from the page\'s tests.';
@@ -445,7 +445,7 @@ function fitted(request, others, othersTitle, ask, headline, today) {
     ...(today ? [`Today is ${today}.`] : []),
     LEGEND,
     ...(market ? [market] : []),
-    ...(headline ? [`Tested, for every stock marked DIP BUY: ${headline}`] : []),
+    ...(headline ? [`Tested, for every stock marked DIP: ${headline}`] : []),
     request.holdings.length
       ? 'The portfolio holds (each holding\'s share of what the portfolio is worth today):'
       : 'The portfolio holds no stocks yet.',
@@ -473,7 +473,7 @@ function fitted(request, others, othersTitle, ask, headline, today) {
 /** The question about a portfolio as it stands, each stock it holds and each stock it could add. */
 function standsPrompt(request, headline, today) {
   return fitted(request, request.candidates, request.candidates.length
-      ? 'Stocks the page could add (each marked DIP BUY by its tested rule):' : 'Stocks the page could add: none today.',
+      ? 'Stocks the page could add (each marked DIP by its tested rule):' : 'Stocks the page could add: none today.',
     'Search the recent news where it could change your judgment, then judge each stock to add against this portfolio, each stock ' +
     'it holds, and the portfolio as it stands.', headline, DAY.test(today ?? '') ? today : undefined);
 }

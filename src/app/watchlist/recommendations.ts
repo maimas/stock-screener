@@ -6,7 +6,7 @@ import {PortfolioView} from "./portfolio-view";
 import {LIMIT_SLACK, TestedCases} from "./sizing";
 
 /**
- * A recommendation: one stock marked DIP BUY, sized for one portfolio. The watchlist finds the stock (the mark is
+ * A recommendation: one stock marked DIP, sized for one portfolio. The watchlist finds the stock (the mark is
  * the tested part); this file says how much of one portfolio it would take, and what the portfolio already holds
  * that is like it. It never says which stock: every marked stock is listed, from A to Z, because the tests found
  * no dependable way to tell which will do best.
@@ -118,7 +118,7 @@ export type ToSell = { symbol: string, keep: number, free: number };
  * The holdings the plan says to sell some of. The plan has one reason to sell and this is it again, worked out
  * from what the sizes are worked out from: a stock whose tested bad half-year would cost more than the limit, by
  * more than the tenth the plan lets pass (SELL SOME on the plan card, plan.ts; a test holds the two together).
- * Only a stock marked DIP BUY has a tested bad case, so no other holding is ever named, however big it is.
+ * Only a stock marked DIP has a tested bad case, so no other holding is ever named, however big it is.
  * Nothing while the portfolio is worth nothing.
  */
 export function toSell(input: SizingInput | undefined): ToSell[] {
@@ -142,10 +142,10 @@ export function toSell(input: SizingInput | undefined): ToSell[] {
 export const LOSING_MONEY_TIP = 'More than others with the same swings: losing money in its latest yearly report made a bad ' +
   'half-year worse in tests.';
 
-/** A stock marked DIP BUY, with what the tests found for stocks of its kind. */
+/** A stock marked DIP, with what the tests found for stocks of its kind. */
 export type Marked = { symbol: string, cases: TestedCases };
 
-/** A stock the portfolio holds that has a price: what is held of it, and its tested cases when it is marked DIP BUY now. */
+/** A stock the portfolio holds that has a price: what is held of it, and its tested cases when it is marked DIP now. */
 export type Held = { symbol: string, value: number, cases?: TestedCases };
 
 /** What a size is worked out from. */
@@ -231,7 +231,7 @@ export function sizeOfNew(cases: TestedCases, input: SizingInput, f: Figures = E
 }
 
 /**
- * What can still be added to the stocks held: for each one that is marked DIP BUY now, what it is short of its
+ * What can still be added to the stocks held: for each one that is marked DIP now, what it is short of its
  * equal share of the risk. One that is at or near its share is left out ("add $12" is noise), and so is a stock
  * with no mark: the tests say nothing about its bad case.
  */
@@ -252,7 +252,7 @@ export function additions(input: SizingInput, f: Figures = EVIDENCE): Addition[]
 }
 
 /**
- * Every stock marked DIP BUY that the portfolio does not hold, from A to Z (which is no order of merit), each
+ * Every stock marked DIP that the portfolio does not hold, from A to Z (which is no order of merit), each
  * with its size. Without a size while the portfolio is worth nothing: there is nothing to take a share of.
  */
 export function recommend(marked: Marked[], input: SizingInput | undefined, f: Figures = EVIDENCE): Recommendation[] {
@@ -301,7 +301,7 @@ export function addLabel(size: Sized): string {
   return `add ${sizeLabel(size)}`;
 }
 
-/** The bad case counted for a stock held: its own when it is marked DIP BUY, the one of a stock in between when not. */
+/** The bad case counted for a stock held: its own when it is marked DIP, the one of a stock in between when not. */
 function lossOf(held: Held, f: Figures): number {
   return held.cases?.lossPercent ?? f.cases.middle.bad;
 }

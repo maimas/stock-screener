@@ -75,7 +75,7 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
     start({AAA: 'W', BBB: 'D', CCC: 'W'});
     expect(block()).withContext('a list is still loading').toBeNull();
     finishSecond();
-    expect(chips().map(say)).toEqual(['AAA now DIP BUY, open details', 'BBB was DIP BUY, now WATCH, open details']);
+    expect(chips().map(say)).toEqual(['AAA now DIP, open details', 'BBB was DIP, now WATCH, open details']);
     const dips = fixture.nativeElement.querySelector('app-dip-candidates') as HTMLElement;
     expect(block()!.compareDocumentPosition(dips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(say(dips)).not.toContain('New today');
@@ -91,13 +91,13 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
     expect(block()).toBeNull();
   });
 
-  it('says it too when the last list to answer failed, and names its lost DIP BUY as not checked', () => {
+  it('says it too when the last list to answer failed, and names its lost DIP as not checked', () => {
     start({AAA: 'W', BBB: 'W', CCC: 'D'});
     spyOn(TestBed.inject(MicrosoftMoneyService), 'getStocks').and.returnValue(throwError(() => new Error('no answer')));
     spyOn(console, 'warn');
     page().loadList(page().shownLists[1]);
     fixture.detectChanges();
-    expect(chips().map(say)).toEqual(['AAA now DIP BUY, open details']);
+    expect(chips().map(say)).toEqual(['AAA now DIP, open details']);
     expect(say(block())).toContain('CCC could not be checked today.');
   });
 
@@ -106,7 +106,7 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
     spyOn(TestBed.inject(MicrosoftMoneyService), 'getStocks').and.returnValue(of([]));
     page().loadList(page().shownLists[1]);
     fixture.detectChanges();
-    expect(chips().map(say)).toEqual(['AAA now DIP BUY, open details']);
+    expect(chips().map(say)).toEqual(['AAA now DIP, open details']);
   });
 
   it('stays while a list loads again, without a stock that has left the lists', () => {
@@ -120,7 +120,7 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
     one.symbols = ['BBB'];
     one.dataSource.data = one.dataSource.data.filter(it => it.quote.symbol === 'BBB');
     refresh();
-    expect(chips().map(say)).toEqual(['BBB was DIP BUY, now WATCH, open details']);
+    expect(chips().map(say)).toEqual(['BBB was DIP, now WATCH, open details']);
   });
 
   it('opens a stock\'s details in its own list', () => {
@@ -214,7 +214,7 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
       inside.listBook = {...inside.listBook, lists: [{...first, symbols: ['AAA']} as never]};
       inside.applyLists();
       fixture.detectChanges();
-      expect(chips().map(say)).toEqual(['AAA now DIP BUY, price −20%, open details']);
+      expect(chips().map(say)).toEqual(['AAA now DIP, price −20%, open details']);
       expect(say(block())).toContain('prices so far today');
       flush();
     }));
@@ -230,7 +230,7 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
       load1();
       answer('CCC', 'fails');
       expect(chips().map(say)).toEqual([
-        'AAA now DIP BUY, price −20%, open details', 'BBB now DIP BUY, price −20%, open details',
+        'AAA now DIP, price −20%, open details', 'BBB now DIP, price −20%, open details',
       ]);
       flush();
     }));
@@ -245,7 +245,7 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
       load();
       answer('BBB', 'fails');
       second();
-      expect(chips().map(say)).toEqual(['AAA now DIP BUY, price −20%, open details']);
+      expect(chips().map(say)).toEqual(['AAA now DIP, price −20%, open details']);
       flush();
     }));
 
