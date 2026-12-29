@@ -119,15 +119,6 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP BU
     expect(shown({marks: {dipBuy: 1, watch: 0, pass: 0, none: 0}}).el.querySelector('.unmarked')).toBeNull();
   });
 
-  // The box's own small table had a tag "new" on a stock that became a DIP BUY today; the lists' table has no such
-  // tag. The stocks are named once, on the line of the title.
-  it('names the stocks that were marked DIP BUY today, and says nothing on a day without any', () => {
-    const {el} = shown({fresh: ['AMD', 'ARM']});
-    expect(text(el.querySelector('.head .new-today'))).toBe('New today: AMD, ARM');
-    TestBed.resetTestingModule();
-    expect(shown({fresh: []}).el.querySelector('.new-today')).toBeNull();
-  });
-
   // Figures with names under a name of their own, as the tested figures above (a review, 2026-11-28: the market's
   // sentence was the largest text in the box's head).
   it('says where the market stands, and what a fearful market has meant for stocks that dropped, in one line', () => {

@@ -25,7 +25,7 @@ Status: done ([PR 17](https://github.com/maimas/stock-screener/pull/17))
 ### 2. What changed on the Watchlist
 Why: the Portfolio view says what is new since the last logged day, the Watchlist does not. A daily look should take ten seconds.
 Done when: the top of the Watchlist lists new and lost marks, unusual moves and cut or raised analyst targets since the last logged day, each a jump to its stock, and nothing on a quiet day.
-Status: todo
+Status: done ([PR 20](https://github.com/maimas/stock-screener/pull/20))
 
 ### 3. Sold positions are kept, with their result
 Why: a sold stock leaves the portfolio and its gain or loss is forgotten, so nobody can tell how the decisions did.
