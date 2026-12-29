@@ -746,7 +746,7 @@ describe('SignalDetailComponent: the case against, the overlap and the dollars a
   });
 
   it('says what $1,000 could become in a bad quarter, as an estimate', () => {
-    expect(rowsOf(details()).find(it => it[0] === '$1,000 in a bad quarter')![1]).toMatch(/^about \$\d{3} · estimate, 1 in 10 quarters$/);
+    expect(rowsOf(details()).find(it => it[0] === '$1,000 in a bad quarter')![1]).toMatch(/^about \$\d{3} · estimate: 1 quarter in 10 ends lower$/);
   });
 
   it('names a company that passes on its sales alone for what it is', () => {

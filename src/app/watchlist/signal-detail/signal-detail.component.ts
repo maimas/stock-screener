@@ -284,7 +284,7 @@ export class SignalDetailComponent implements OnChanges {
     // In dollars, from its swings: not where a jump in its prices makes those swings untrue.
     const quarter = jump ? undefined : badQuarterOf(signal?.volatility);
     if (quarter !== undefined) {
-      this.riskFacts = [...this.riskFacts, {label: BAD_QUARTER_COLUMN, value: `about $${quarter}`, needs: 'estimate, 1 in 10 quarters', tip: BAD_QUARTER_HELP}];
+      this.riskFacts = [...this.riskFacts, {label: BAD_QUARTER_COLUMN, value: `about $${quarter}`, needs: 'estimate: 1 quarter in 10 ends lower', tip: BAD_QUARTER_HELP}];
     }
     if (this.overlap) {
       const it = this.overlap;

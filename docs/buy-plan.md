@@ -88,7 +88,8 @@ The cash, the loss budget and the limit for one stock stay this portfolio's own.
   every point of the portfolio over 5% already in the stock, directly and through funds (look-through below).
 - Context, from 50: up to +20 for analysts' middle target (at +60%), up to +15 for their rating (at least 3
   analysts), −15 for results within 7 days, −10 for high debt (over twice the owners' equity), −10 for losing money,
-  +5 for gross margins above the industry's.
+  +5 for gross margins above the industry's. The Watchlist stopped counting analysts for a stock on 2026-12-29; here they
+  count still, because this scoring is under a pre-registered forward test and a change would end it.
 
 **Selection:** the best score first, ties A to Z, at most 8 stocks (`DEFAULT_CONFIG` in `buy-plan.ts`); each stock
 already picked from a tied group takes 15 points off the next one from that group. The box shows the score after

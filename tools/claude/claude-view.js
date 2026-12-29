@@ -45,13 +45,13 @@ const percent = value => `${value}%`;
 const plain = value => String(value);
 const days = count => `${count} day${count === 1 ? '' : 's'}`;
 
+/** What a page opened before 2026-12-29 still sends for the mark: its name then. */
+const OLD_MARK = 'DIP BUY';
+
 /**
  * Every figure a request may carry: what it may be, and how the question names it. A figure marked as tested is
  * part of the page's tested rule or of its tested risk measure; the others could not be used in any test.
  */
-/** What a page opened before 2026-12-29 still sends for the mark: its name then. */
-const OLD_MARK = 'DIP BUY';
-
 const FACT_FIELDS = {
   mark: word(['DIP', 'WATCH', 'PASS', 'none'], 'Mark of the page\'s rule (DIP = dropped 15% or more while sales or expected profit grow)', true),
   growing: word(['yes', 'no'], 'Business growing, as that rule counts it', true),

@@ -464,7 +464,7 @@ The page is made for a browser window that fills a large monitor, and still work
 | 2500px and wider | "Your plan today" on the left with "How the plan was tested" under it; "Could add" down the right side of both, the two sharing the window evenly | "Dip candidates" across the top, as wide as the window; under it "Your lists", one under the other, each as wide as the window (the owner asked for them stacked, 2026-11-27) |
 | 2300px to 2499px | One column; in "Could add" the table stands on the left and what is said about it on the right | The same as above |
 | 1800px to 2299px | The same one column | One column: "Dip candidates", then the lists one under the other |
-| Narrower | One column; "Could add" as above while its box is at least 1620px wide, and under its table in a narrower one | The same one column; the table of "Dip candidates" leaves out "List" in a box under 1340px and "Past year" under 1100px, as a list does |
+| Narrower | One column; "Could add" as above while its box is at least 1620px wide, and under its table in a narrower one | The same one column; the table of "Dip candidates" leaves out "List" in a box under 1340px and "Group" under 1200px, as a list does |
 
 - **The answer comes first.** In "Your plan today" the portfolio being shown is the filled button, and the line "To do
   today: ..." is the largest line in the box, right under the portfolio's names. In a box of 1200px or more the plan's
@@ -532,7 +532,7 @@ The page is made for a browser window that fills a large monitor, and still work
 - **A list shows what a mark rests on, a line a stock**: Stock, Group, Mark · dropped, "AI · not tested" (beside
   the mark at the owner's word, its word set small and quiet so that it does not read as a second mark), Tested
   checks (on DIP rows only, as in "Could add"; it cannot order the rows), Price,
-  Growing, Next results, Swings, Past year. (One fact has one name on the page: "Dropped",
+  Growing, Next results, Swings, Moves with yours. (One fact has one name on the page: "Dropped",
   "Growing" and "Swings" are the headings of "Dip candidates" and "Could add" too, and the rows of a stock's
   details; a stock without a mark is "NO MARK" in its row, in the legend and in its details, with the reason
   beside it.) A cell says its fact in few words (the owner, 2026-11-26: "reduce some of the verbosity to condense
@@ -543,9 +543,10 @@ The page is made for a browser window that fills a large monitor, and still work
   in "Could add". What a cell leaves out is in the explanation under the pointer.
   Every list has those columns at the same places, so a column can be read down the page. The nine
   shares are measured so that no cell is cut where two lists stand side by side on a 2560px monitor, also once
-  the window's own scroll bar has taken its 15px; in a window of about 1100px the lists show eight of them:
-  "Past year", the one that is context, gives way there and stays under "All columns". "All columns"
-  adds the rest (the analysts' target, the range of the past year, valuation and the other context) and, over each
+  the window's own scroll bar has taken its 15px; in a window under about 1250px the lists show one fewer:
+  "Group" gives way there and stays behind "Groups" and under "All columns". "All columns"
+  adds the rest (the past year's change, what speaks against a stock, $1,000 in a bad quarter, the investor checks,
+  the analysts' target, the range of the past year, valuation and the other context) and, over each
   list, its typical price changes (the middle stock of the list for each period, which one stock with an extreme
   year does not pull). In the key columns colour is for the mark and what it rests on (the mark itself, growth
   that passes, results that are due soon, a price that swings a lot). With "All columns" the owner asked for the
@@ -565,6 +566,30 @@ The page is made for a browser window that fills a large monitor, and still work
   on a side casts a shadow only while columns are out of sight on that side. The two small charts of that view
   (the split of analysts' ratings, where a stock's owners bought) tell their parts apart by how dark they are, in
   the page's grey, not in green, red and orange.
+- **What the owner asked for after comparing six stocks** (2026-12-28, on the page since 2026-12-29).
+  - **The mark is called DIP**; it was DIP BUY, which sounds like advice while the stocks so marked trailed the market
+    in the newest test. The rule behind it is the one that was tested. Records keep a letter for the mark, so older
+    ones still read.
+  - **"Moves with yours"** in every row: with how many of the stocks and funds you hold, over all portfolios, a stock
+    moved closely over the past year ("5 of 6"; closely is a correlation of 0.5 or more; the stock itself is not
+    counted). The names are at the pointer and in the details. It took the place of "Past year" in the key columns.
+  - **"The case against"** in a stock's details: one line from its figures (a loss, profit falling while sales grow, high
+    debt, big swings), then the AI's main risk, tagged "AI · not tested", once it was asked.
+  - **"Coming up"** in the AI's view: up to three dated events other than results (a law, a tariff decision, a ruling),
+    each with a page the AI's search returned. An event without such a page is dropped, and one whose day is over is not shown. A view
+    asked before 2026-12-29 says that it did not look. The app has no other source for these.
+  - **The investor checks as one total** ("35 of 50 pass, 1 could not be checked"), beside the wheel and under "All
+    columns". It is a count, not a grade: no test used it.
+  - **"$1,000 in a bad quarter"**: what $1,000 could become in three months that 1 quarter in 10 ends below, worked out
+    from how much the price swings, with no gain assumed. Tagged as an estimate; the tested bad case, over 6 months, is on the
+    Portfolio.
+  - **A company that passes on its sales alone while its expected profit falls** (5% or more) is said to have "Sales
+    growing, profit falling", not to be growing. It keeps its mark: the tested rule asks for one of the two.
+  - **"Why it dropped" shows only headlines that name the company**, and says so when there are none.
+  - **Analysts' targets and ratings count neither for nor against a stock** on the Watchlist: no test could use them.
+    They stay as context. "This week's buy" still counts them (docs/buy-plan.md), because its rules are being
+    tested as they stand.
+  - **What the tests say of every DIP is said once**, under "How to read this", not in each stock's details.
 - **A stock is found by typing.** "Find a stock", at the top of the Watchlist beside "Key columns / All columns"
   (the owner, 2026-11-28: "this should probably go on the top of the page"; both stood in the line of "Your lists",
   under "Dip candidates", and the choice sets the columns of both tables), takes a symbol or a part of a company's
@@ -675,7 +700,7 @@ The page is made for a browser window that fills a large monitor, and still work
 - **What review 21 of the Watchlist found** (2026-11-28, 29 of 40). The top table and the lists stand on one grid
   of key columns: each column starts at the same place in every table (they were 80 to 200px apart), the top
   table's "List" stands last from a box of 1,780px and a list's last column takes its share. "Growing" has the room
-  for "losing money", which was cut by up to 74px in both. "Past year" gives way under a box of 1,200px. The AI's
+  for "losing money", which was cut by up to 74px in both. "Past year" gave way under a box of 1,200px (since 2026-12-29 "Group" does). The AI's
   cell is one way in both tables: its place, and its few words of why where the box is wide. In a stock's details
   the risk rows say what they are at the pointer ("Bad case" read as a forecast), and the context's counts ("Facts
   for it") show the lines they count. The lists' order line ends "back to the mark order".
@@ -853,8 +878,8 @@ The page is made for a browser window that fills a large monitor, and still work
   more"), so a WATCH or a PASS shows at a glance which of the two it is short of; a third row says since when the
   stock has the mark. The sentence that says the same in words is behind "more" at the heading, and each line
   about risk shows its first sentence. The rule (what the tests say, and what they found about selling after you
-  buy) reads the same under every stock with that mark: it is one line across the foot of the details, closed
-  until asked for. The context is said in everyday words ("the price is 38 times the yearly profit per share
+  buy) reads the same for every stock with that mark: since 2026-12-29 it stands once, under "How to read this" of
+  "Dip candidates", and not in the details. The context is said in everyday words ("the price is 38 times the yearly profit per share
   (P/E)", "cannot be tested", "made no difference in tests"), and its "+" and "−" markers have no green or red:
   they are not points awarded by a test.
 - **"The business" is in a stock's details, as context.** Under "Why it dropped", in the column that is about
