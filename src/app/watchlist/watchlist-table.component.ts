@@ -85,7 +85,7 @@ import {CostDistributionCellComponent} from "./cells/cost-distribution/cost-dist
 import {TrendCellComponent} from "./cells/trend/trend-cell.component";
 import {EarningsDateCellComponent} from "./cells/earnings-date/earnings-date-cell.component";
 import {DebtEquityCellComponent} from "./cells/debt-equity/debt-equity-cell.component";
-import {addDays, biggestDropSinceHigh, DROP_WORDS, DropNews, isoDay, newsQuery, parseHeadlines} from "./drop-news";
+import {addDays, biggestDropSinceHigh, DROP_WORDS, DropNews, isoDay, namesCompany, newsQuery, parseHeadlines} from "./drop-news";
 import {movingTogetherFigures, movingTogetherText, oneBetFacts, oneBetText, TogetherFigure} from "./concentration";
 import {GROUP_HELP, groupBySymbol, groupsAmong, groupTip, keepGroups, keepLetters, KeptGroup, keptGroups, NO_GROUPS, TiedGroup, TiedGroups, tiedGroups} from "./tied-groups";
 import {heldIn, heldText} from "./held-in";
@@ -2376,6 +2376,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.newsRequested.add(symbol);
     const drop = biggestDropSinceHigh(stock);
     const query = newsQuery(stock);
+    const about = (title: string) => namesCompany(title, stock);
     if (!drop || !query) {
       this.dropNews.set(symbol, {drop, headlines: []});
       return;
@@ -2383,9 +2384,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // Ask for articles about the fall first (Google ranks by relevance, not by what moved the price); fall back to any news.
     const from = isoDay(addDays(drop.date, -2)), to = isoDay(addDays(drop.date, 2));
     this.microsoftMoneyService.getNewsRss(`${query} ${DROP_WORDS}`, from, to).pipe(
-      map(xml => xml ? parseHeadlines(xml) : []),
+      map(xml => xml ? parseHeadlines(xml, 3, about) : []),
       switchMap(headlines => headlines.length ? of(headlines) :
-        this.microsoftMoneyService.getNewsRss(query, from, to).pipe(map(xml => xml ? parseHeadlines(xml) : [])))
+        this.microsoftMoneyService.getNewsRss(query, from, to).pipe(map(xml => xml ? parseHeadlines(xml, 3, about) : [])))
     ).subscribe(headlines => this.dropNews.set(symbol, {drop, headlines}));
   }
 

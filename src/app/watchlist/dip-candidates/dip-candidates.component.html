@@ -102,6 +102,10 @@
         <p class="note one-bet" *ngIf="oneBet">{{ oneBet }}</p>
         <p class="note tied-note" *ngIf="tied.groups.length > 0">{{ tiedNote }}</p>
         <p class="note order-note" *ngIf="marks.dipBuy > 1">{{ orderNote }}</p>
+        <section class="rule-part" *ngFor="let part of ruleParts">
+          <h3>{{ part.title }}</h3>
+          <ul><li *ngFor="let line of part.lines">{{ line }}</li></ul>
+        </section>
       </app-about>
       <button type="button" class="groups-toggle" *ngIf="tied.groups.length > 0 && !folded"
               [attr.aria-expanded]="groupsOpen" [attr.aria-controls]="groupsId" (click)="toggleGroups()">Groups</button>

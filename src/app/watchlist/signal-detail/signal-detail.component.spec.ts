@@ -13,6 +13,7 @@ import {FakeReadings} from "../testing/fake-readings";
 import {flatCloses, makeStock, NOW, reportedQuarters} from "../testing/fixtures";
 import {MORE_STORAGE_KEY, MoreService} from "../more/more.service";
 import {MatTooltip} from "@angular/material/tooltip";
+import {AFTER_BUYING_NOTES, DIP_BUY_TEST_NOTES} from "../evidence";
 import {jumpNote, priceJumpFor} from "../price-jump";
 import {emptyLog, record} from "../snapshot-log";
 
@@ -93,7 +94,7 @@ describe('"Why it dropped" (the fall on the chart, the headlines of that week, a
 
     it('lead into the headlines, or say that none were found', () => {
       expect(headlinesLine(news)).toBe('Headlines from that week:');
-      expect(headlinesLine({drop: fall, headlines: []})).toBe('No headlines found for that week.');
+      expect(headlinesLine({drop: fall, headlines: []})).toBe('No headlines about this company found for that week.');
       expect(headlinesLine({headlines: []})).toBe('');
     });
   });
@@ -291,7 +292,7 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
 
   // About two thirds of the words under a DIP are the same for every DIP. They used to stand between the
   // few sentences that are about this company and the reader could not tell the two apart.
-  it('groups the sections in that order, the rule last', () => {
+  it('groups the sections in that order', () => {
     TestBed.configureTestingModule({imports: [DetailsWithTheStake], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
     const fixture = TestBed.createComponent(DetailsWithTheStake);
     fixture.detectChanges();
@@ -311,17 +312,14 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
       // The AI's own view (not tested, and headed so) in a column of its own: the owner, 2026-11-26, "AI view needs
       // to be in a new column so that it's cleaner UX".
       ['ai-view', ['AI view · not tested · on this stock alone']],
-      ['the-rule', ['What the tests say', 'After you buy']],
     ]);
     const risk = Array.from(el.querySelectorAll('.about-stock section')).find(it => it.querySelector('h4')?.textContent === 'Risk of this stock')!;
     expect(risk.querySelectorAll('li').length).withContext('its own lines only').toBe(fixture.debugElement.query(By.directive(SignalDetailComponent)).componentInstance.risks.length);
-    // The line that opens the rule says what is behind it; that it is the same under every such stock is at the
-    // pointer and the keyboard (it stood in sight under every DIP: a review of the page's words, 2026-11-28).
-    expect(el.querySelector('.the-rule .same .rule-title')?.textContent?.trim()).toBe('What the tests say, and what to do after you buy');
-    expect(el.querySelector('.the-rule .same')?.textContent).not.toContain('The same under every stock');
-    const title = fixture.debugElement.query(By.css('.the-rule .same .rule-title'));
-    expect(title.injector.get(MatTooltip).message).toBe('The same under every stock marked DIP.');
-    expect(title.nativeElement.getAttribute('tabindex')).toBe('0');
+    // The owner, 2026-12-28: "The same test paragraphs repeat in every DIP BUY row. Show them once." They stand in
+    // "Dip candidates", behind "How to read this".
+    for (const line of [...DIP_BUY_TEST_NOTES, ...AFTER_BUYING_NOTES]) {
+      expect(el.textContent).withContext(line).not.toContain(line);
+    }
   });
 
   // The owner, of these details: "too much text and not much signal". They opened with a sentence and two bullets
@@ -376,15 +374,6 @@ describe('SignalDetailComponent: what is about this stock, what is about you, an
     expect(figures[0][1]).toMatch(/^\d+% a year · (calm|volatile)$/);
     expect(figures[1][1]).toMatch(/^.+ such stocks, within 13 weeks of the mark · (calm|volatile) ones: .+$/);
     expect((risk.querySelector('ul') as HTMLElement).hidden).withContext('the sentence is one "more" away').toBeTrue();
-  });
-
-  it('has no group for the rule where no rule applies: a stock without a mark', () => {
-    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
-    const fixture = TestBed.createComponent(SignalDetailComponent);
-    fixture.componentRef.setInput('stock', makeStock({symbol: 'ABCD'}));
-    fixture.componentRef.setInput('noVerdict', 'fund');
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.the-rule')).toBeNull();
   });
 });
 

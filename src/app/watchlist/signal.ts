@@ -77,6 +77,8 @@ export type SignalResult = {
    * to go by. A loss makes the tested bad case count worse, and so the size smaller (pre-registered #10, loss-risk.ts).
    */
   losingMoney?: boolean
+  /** It passes as growing on its sales alone while its expected profit falls: it is not called "a growing company". */
+  salesOnly?: boolean
   /** The next earnings report is within two weeks: the price may swing and the growth inputs will change. */
   earningsSoon: boolean
   /** Days until that report (0 = today); set only when it is within two weeks. */
@@ -119,6 +121,8 @@ export const TESTED_DEPTH_P95 = EVIDENCE.reach.depthP95;
 export const TESTED_VOL_P95 = EVIDENCE.reach.volatilityP95;
 const HIGH_DEBT_TO_EQUITY = 2;
 const LOW_PROFIT_RATIO = 10;
+/** From this change of the expected profit per share down, a company's profit is called falling. */
+const PROFIT_FALLING_PERCENT = -5;
 const EARNINGS_WARNING_DAYS = 14;
 /**
  * How the context line about analysts' price target begins, and the words the line about a stock's owners holds.
@@ -189,12 +193,13 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
     const age = updated ? `last updated ${updated.toLocaleDateString(undefined, {month: 'short', day: 'numeric'})}; ` : '';
     // In everyday words, as every line of the context is: read by someone deciding about one stock who does not
     // know the trade's words ("upside", "median", "untestable").
-    factors.push({points: upside >= 8 ? 1 : upside <= -5 ? -1 : 0,
+    // No point for or against, here and for the rating below: neither can be tested (the owner, 2026-12-28).
+    factors.push({points: 0,
       reason: `${TARGET_CONTEXT}${median.toFixed(2)} (${signed(upside)}% from here; ${age}cannot be tested: no history of targets)`});
   }
   const rate = estimate?.recommendationRate;
   if (isNum(rate) && rate > 0 && (estimate?.numberOfAnalysts ?? 0) >= MIN_ANALYSTS) {
-    factors.push({points: rate <= 1.8 ? 1 : rate >= 3 ? -1 : 0,
+    factors.push({points: 0,
       reason: `Analysts rate it ${rate.toFixed(2)} on average, where 1 is the strongest "buy" (${estimate!.numberOfAnalysts} analysts; cannot be tested)`});
   }
   const peRange = peFiveYearRange(stock);
@@ -204,6 +209,11 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
     factors.push({points: where === 'above' ? -1 : 0,
       reason: `The price is ${pe.toFixed(1)} times the yearly profit per share (P/E): ${where} its range of the past 5 years, ` +
         `${peRange.low.toFixed(1)}–${peRange.high.toFixed(1)} (made no difference in tests)`});
+  }
+  const onSalesOnly = salesOnly(growth);
+  if (onSalesOnly) {
+    factors.push({points: -1, reason: `Profit falling: expected profit per share ${signed(growth.epsOutlook!)}%; ` +
+      `its sales alone (${signed(growth.revenueGrowth!)}%) make it pass as growing`});
   }
   const eps = stock.equity?.analysis?.keyMetrics?.eps;
   if (isNum(eps) && eps <= 0) {
@@ -244,12 +254,13 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
   const dipText = belowHigh === undefined ? '' : `${belowHigh.toFixed(1)}% below its highest price of the past year`;
   let verdict: SignalVerdict;
   let headline: string;
+  const who = onSalesOnly ? SALES_ONLY : undefined;
   if (growing && dipped) {
     verdict = 'DIP';
-    headline = dipBuyHeadline(dipText);
+    headline = dipBuyHeadline(dipText, who);
   } else if (growing) {
     verdict = 'WATCH';
-    headline = watchHeadline(dipText, DIP_PERCENT);
+    headline = watchHeadline(dipText, DIP_PERCENT, who);
   } else {
     verdict = 'PASS';
     headline = passHeadline(GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT);
@@ -278,6 +289,7 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
   return {
     verdict, growing, growthText, belowHigh, factors, notes, headline, volatility, volatilityTier, rareInTests,
     ...(losing === undefined ? {} : {losingMoney: losing}),
+    ...(onSalesOnly ? {salesOnly: true} : {}),
     earningsSoon, earningsInDays: earningsSoon ? next : undefined,
     rank: VERDICT_RANK[verdict],
   };
@@ -289,6 +301,18 @@ export function computeSignal(stock: Stock, now: Date = new Date()): Signal {
  * as context only (for a very young company they come from the data provider's own metrics) and give no verdict.
  */
 export type GrowthOutlook = { epsOutlook?: number, revenueGrowth?: number, growing: boolean, shrinking: boolean, tested: boolean }
+
+/** What a company that passes on its sales alone while its profit falls is called, where others are "a growing company". */
+export const SALES_ONLY = 'Sales growing, profit falling';
+
+/**
+ * Whether a company passes the tested growth rule on its sales alone while its expected profit per share falls. The
+ * rule stays as it was tested (one of the two is enough); the page says so where the two disagree (the owner,
+ * 2026-12-28, of a miner marked as growing with its expected profit per share down 100.8%).
+ */
+export function salesOnly(growth: GrowthOutlook | undefined): boolean {
+  return !!growth?.tested && growth.growing && growth.epsOutlook !== undefined && growth.epsOutlook <= PROFIT_FALLING_PERCENT;
+}
 
 export function growthOutlook(stock: Stock, now: Date = new Date()): GrowthOutlook | undefined {
   return growthFrom(stock, now, stock.forecast?.EpsForecast);

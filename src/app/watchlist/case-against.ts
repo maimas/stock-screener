@@ -3,7 +3,7 @@ import {biggestDropSinceHigh} from "./drop-news";
 import {EVIDENCE, inTen, VOLATILITY_COLUMN_NOTE, VOLATILITY_GROUPS_NOTE, volatilityNote} from "./evidence";
 import {signedWholePercent} from "./format";
 import {trendFor} from "./market-math";
-import {daysUntilEarnings, debtToEquity, peFiveYearRange, Signal, signalFor, SignalResult, TARGET_CONTEXT, TESTED_DEPTH_P95, TESTED_VOL_P95} from "./signal";
+import {daysUntilEarnings, debtToEquity, peFiveYearRange, Signal, signalFor, SignalResult, TESTED_DEPTH_P95, TESTED_VOL_P95} from "./signal";
 import {COLUMNS} from "./recommendations";
 import {earningsWhen, resultsSoonLine} from "./results-soon";
 import {casesFor, VolatilityGroup, volatilityGroup} from "./sizing";
@@ -64,7 +64,7 @@ export type StockCase = {
   swingsTip: string
   /** The swing as a number, for an order by the column. */
   volatility?: number
-  /** What speaks against it: the company first, then the analysts, then the calendar. Empty for most stocks. */
+  /** What speaks against it: the company first, then the calendar. Empty for most stocks. */
   against: Against[]
   /** Under the pointer: the sentence of each of those, a line each. */
   againstTip: string
@@ -87,7 +87,7 @@ export const CASE_HELP: { swings: string, against: string } = {
   // and that the averages fit it less well, is the sign's own tip.
   swings: `${VOLATILITY_COLUMN_NOTE} ⚠ beyond 19 in 20 tested.`,
   against: 'Facts against the stock that no test could use or found to matter: it makes no profit, owes a ' +
-    'lot, is priced high for its profit, analysts are not keen or cut their target, or its results are due. ' +
+    'lot, is priced high for its profit, its profit is falling while its sales grow, or its results are due. ' +
     'Context, not a tested reason to leave one out.',
 };
 
@@ -97,14 +97,14 @@ const CHANGE_DAYS = 20;
 
 /**
  * The lines of a stock's context that its details mark against it, by how each begins, and the tag for it. In the
- * order the tags are shown: the company, then the analysts. A line no rule knows keeps its own first words.
+ * order the tags are shown. A line no rule knows keeps its own first words. What analysts think is not among them:
+ * no test could use it, so it counts neither for nor against a stock (the owner, 2026-12-28).
  */
 const TAGS: { is: (reason: string) => boolean, tag: string, fact: FactKey }[] = [
   {is: reason => reason.startsWith('Not profitable'), tag: 'no profit', fact: 'profit'},
+  {is: reason => reason.startsWith('Profit falling'), tag: 'profit falling', fact: 'growing'},
   {is: reason => reason.startsWith('High debt'), tag: 'high debt', fact: 'debt'},
   {is: reason => reason.includes('(P/E)'), tag: 'high P/E', fact: 'pe'},
-  {is: reason => reason.startsWith('Analysts rate it'), tag: 'weak rating', fact: 'rating'},
-  {is: reason => reason.startsWith(TARGET_CONTEXT), tag: 'low target', fact: 'target'},
 ];
 
 /**
@@ -121,7 +121,7 @@ export function caseOf(stock: Stock | undefined, o: CaseOptions = {}): StockCase
   const group = signal.verdict === 'DIP' && volatility !== undefined ? volatilityGroup(volatility) : undefined;
   const said = swingsSaid(signal);
   const change = targetChange(stock, o.log, o.today);
-  const against = againstOf(signal, change);
+  const against = againstOf(signal);
   return {
     swings: volatility === undefined ? '' : `${volatility.toFixed(0)}%`,
     group,
@@ -167,17 +167,15 @@ function targetChange(stock: Stock, log: SnapshotLog | undefined, today: string 
   return {percent, when: new Date(`${before.day}T12:00:00`).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})};
 }
 
-function againstOf(signal: SignalResult, change: TargetChange | undefined): Against[] {
+export function againstOf(signal: SignalResult): Against[] {
   const minus = signal.factors.filter(it => it.points < 0).map(it => it.reason);
   const known = TAGS.flatMap(rule => minus.filter(rule.is).map(reason => ({tag: rule.tag, text: `${reason}.`})));
   const others = minus.filter(reason => !TAGS.some(rule => rule.is(reason)))
     .map(reason => ({tag: reason.split(/[:(]/)[0].trim().toLowerCase(), text: `${reason}.`}));
-  const cut = change && change.percent < 0
-    ? [{tag: 'target cut', text: `Analysts cut their middle price target by ${Math.abs(change.percent).toFixed(0)}% since ${change.when}.`}] : [];
   const days = signal.earningsInDays;
   const due = days === undefined ? []
     : [{tag: days === 0 ? 'results today' : days === 1 ? 'results tomorrow' : `results in ${days}d`, text: resultsSoonLine(days)}];
-  return [...known, ...others, ...cut, ...due];
+  return [...known, ...others, ...due];
 }
 
 function factsFor(stock: Stock, signal: SignalResult, group: VolatilityGroup | undefined, swingsSays: string,
@@ -187,7 +185,6 @@ function factsFor(stock: Stock, signal: SignalResult, group: VolatilityGroup | u
   const minus = signal.factors.filter(it => it.points < 0).map(it => it.reason);
   const against = new Set<FactKey>([
     ...TAGS.filter(rule => minus.some(rule.is)).map(rule => rule.fact),
-    ...(change && change.percent < 0 ? ['targetChange' as const] : []),
     ...(signal.earningsInDays !== undefined ? ['results' as const] : []),
   ]);
   /** @param n the figure as printed, in a row that has a best value among the ticked stocks (`BEST`) */
@@ -327,8 +324,9 @@ export function factName(key: FactKey): { label: string, help: string } {
  *
  * The owner, of the block: "highlight the winers so that it's easy to pick". Asked which rows, with what the tests
  * found for each, they chose these: the rows where the tests say which way is better (all follow from how
- * much the price swings, so stocks of one group differ in "Swings" only), and three of the context where the
- * reading is plain though no test backs it (the least debt, the highest target, the strongest rating).
+ * much the price swings, so stocks of one group differ in "Swings" only), and of the context the least debt, where
+ * the reading is plain though no test backs it. The highest target and the strongest rating were among them until
+ * the owner found that analysts should count for nothing (2026-12-28).
  *
  * Left out on purpose, by the same choice: the rows where the tests found the plain reading wrong or of no use (a
  * cheaper price for the profit did worse; a deeper drop, the kind of growth, the owners in profit and the 200-day
@@ -341,8 +339,6 @@ const BEST: Partial<Record<FactKey, { lower: boolean, word: string, tested: bool
   bad: {lower: true, word: 'mildest', tested: true},
   good: {lower: false, word: 'highest', tested: true},
   debt: {lower: true, word: 'least', tested: false},
-  target: {lower: false, word: 'highest', tested: false},
-  rating: {lower: true, word: 'strongest', tested: false},
 };
 
 function isNum(value: unknown): value is number {

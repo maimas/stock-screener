@@ -2,7 +2,7 @@ import {Component, Input} from "@angular/core";
 import {NgIf} from "@angular/common";
 import {MatIconModule} from "@angular/material/icon";
 import {MatTooltipModule} from "@angular/material/tooltip";
-import {GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT, GrowthOutlook, MIN_REPORTED_QUARTERS} from "../../signal";
+import {GROWTH_EPS_PERCENT, GROWTH_REVENUE_PERCENT, GrowthOutlook, MIN_REPORTED_QUARTERS, salesOnly} from "../../signal";
 
 /** "Growing" as the cell shows it: the two figures, and whether the company is losing money. */
 export type GrowthCell = GrowthOutlook & { losing?: boolean };
@@ -94,7 +94,8 @@ export class GrowthCellComponent {
     // page's words, 2026-11-28).
     const figure = (value?: number) => typeof value === 'number' && Number.isFinite(value)
       ? `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(1)}%` : 'not known';
-    const verdict = this.growth.growing ? 'growing, as DIP and WATCH need' : 'not growing, so the mark is PASS';
+    const verdict = salesOnly(this.growth) ? 'its sales grow and its profit falls; one of the two is enough for DIP and WATCH'
+      : this.growth.growing ? 'growing, as DIP and WATCH need' : 'not growing, so the mark is PASS';
     return [
       `Profit per share ${figure(this.growth.epsOutlook)} (passes at ${GROWTH_EPS_PERCENT}%), ` +
       `sales ${figure(this.growth.revenueGrowth)} (passes at ${GROWTH_REVENUE_PERCENT}%): ${verdict}.`,

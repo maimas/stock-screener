@@ -23,6 +23,12 @@ describe('GrowthCellComponent (the two numbers a mark rests on)', () => {
       .toBe('Profit per share not known (passes at 10%), sales +20.0% (passes at 15%): growing, as DIP and WATCH need.');
   });
 
+  // The owner, 2026-12-28: a company whose expected profit per share fell by 100.8% was called growing.
+  it('says that the sales alone pass where the profit falls', () => {
+    expect(cell(growth(-100.8, 44)).tooltip)
+      .toBe('Profit per share −100.8% (passes at 10%), sales +44.0% (passes at 15%): its sales grow and its profit falls; one of the two is enough for DIP and WATCH.');
+  });
+
   it('gives no tick to a company too young for the tested rule, and says its numbers are context only', () => {
     const young = cell(growth(43, 377.9, {tested: false}));
     expect([young.epsPass, young.revPass]).toEqual([false, false]);

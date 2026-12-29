@@ -80,6 +80,16 @@ describe('Analyst context', () => {
     expect(upside.reason).toMatch(/last updated .*3/);
   });
 
+  // The owner, 2026-12-28: analysts' ratings and targets "should not count as points for a stock, since the app says
+  // they cannot be tested".
+  it('gives no point for or against to a target or a rating, however strong or weak', () => {
+    const points = (o: {medianTarget: number, recommendationRate: number}) => computeSignal(makeStock({
+      price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 80), ...o,
+    }), NOW)!.factors.map(it => it.points);
+    expect(points({medianTarget: 150, recommendationRate: 1.1})).toEqual([0, 0]);
+    expect(points({medianTarget: 40, recommendationRate: 4.5})).toEqual([0, 0]);
+  });
+
   it('says nothing about the update date when the provider gives none', () => {
     const stock = makeStock({
       price: 80, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, 80),
@@ -191,5 +201,35 @@ describe('swingTier', () => {
   it('puts every stock in a group by its figure alone, marked or not', () => {
     expect([undefined, null, NaN, 20, 34.9, 35, 44.9, 45, 120].map(it => swingTier(it)))
       .toEqual([undefined, undefined, undefined, 'low', 'low', undefined, undefined, 'high', 'high']);
+  });
+});
+
+// The owner, 2026-12-28: a miner was called "a growing company" with its expected profit per share down 100.8%. The
+// tested rule passes a company on its sales alone and stays as tested; the page says so where that happens.
+describe('A company whose sales grow while its profit falls', () => {
+  const stockWith = (nextEps: number, below = 20) => makeStock({
+    price: 100 - below, high52: 100, nextEps,
+    quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 144}), closes: flatCloses(250, 100 - below),
+  });
+
+  it('keeps the tested mark, and is not called a growing company', () => {
+    const dip = computeSignal(stockWith(-3), NOW)!;
+    expect([dip.verdict, dip.salesOnly]).toEqual(['DIP', true]);
+    expect(dip.headline).toMatch(/^Sales growing, profit falling, 20\.0% below its highest price of the past year\./);
+    expect(dip.headline).not.toMatch(/growing company/i);
+    const watch = computeSignal(stockWith(-3, 5), NOW)!;
+    expect([watch.verdict, watch.headline.startsWith('Sales growing, profit falling, ')]).toEqual(['WATCH', true]);
+  });
+
+  it('counts the falling profit against it, with both figures', () => {
+    const against = computeSignal(stockWith(-3), NOW)!.factors.filter(it => it.points < 0).map(it => it.reason);
+    expect(against).toEqual(['Profit falling: expected profit per share −100.0%; its sales alone (+44.0%) make it pass as growing']);
+  });
+
+  it('says nothing of the kind for a company whose profit holds or grows', () => {
+    const steady = computeSignal(stockWith(1), NOW)!;
+    expect(steady.salesOnly).toBeUndefined();
+    expect(steady.headline).toMatch(/^A growing company, /);
+    expect(steady.factors).toEqual([]);
   });
 });

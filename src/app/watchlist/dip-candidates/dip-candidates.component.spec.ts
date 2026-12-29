@@ -1,3 +1,4 @@
+import {AFTER_BUYING_NOTES, DIP_BUY_TEST_NOTES} from "../evidence";
 import {Component, CUSTOM_ELEMENTS_SCHEMA} from "@angular/core";
 import {TestBed} from "@angular/core/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
@@ -73,7 +74,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP', 
     const legend = Array.from(el.querySelectorAll('.head .legend .mark')).map(mark =>
       [text(mark.querySelector('.mark-name')), text(mark.querySelector('.mark-count')), text(mark.querySelector('dd'))]);
     expect(legend).toEqual([
-      ['DIP', '18', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
+      ['DIP', '18', 'The price dropped 15% or more from its highest of the past year while its sales or profit keep growing.'],
       ['WATCH', '2', 'Growing, but no such drop yet.'],
       ['PASS', '4', 'Not growing enough.'],
     ]);
@@ -99,7 +100,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP', 
     const {fixture, el} = shown();
     const marks = fixture.debugElement.queryAll(By.css('.legend dt'));
     expect(marks.map(it => it.injector.get(MatTooltip).message)).toEqual([
-      'The price dropped 15% or more from its highest of the past year while the business keeps growing.',
+      'The price dropped 15% or more from its highest of the past year while its sales or profit keep growing.',
       'Growing, but no such drop yet.',
       'Not growing enough.',
       '6 more have no mark: funds, and companies with too little history to judge.',
@@ -197,7 +198,7 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP', 
       const {el} = shown();
       const meanings = Array.from(el.querySelectorAll('app-about .about-body > dl.meanings > div')).map(it => [text(it.querySelector('dt')), text(it.querySelector('dd'))]);
       expect(meanings).toEqual([
-        ['DIP', 'The price dropped 15% or more from its highest of the past year while the business keeps growing.'],
+        ['DIP', 'The price dropped 15% or more from its highest of the past year while its sales or profit keep growing.'],
         ['WATCH', 'Growing, but no such drop yet.'],
         ['PASS', 'Not growing enough.'],
         ['NO MARK', 'A fund, or too little history to judge.'],
@@ -213,6 +214,17 @@ describe('DipCandidatesComponent: the frame of the table of stocks marked DIP', 
       const lead = behind.findIndex(it => it.startsWith('Other tests: all the lists together'));
       expect(lead).toBeGreaterThanOrEqual(0);
       expect(behind[lead + 1]).withContext('right after its label').toMatch(/^On \d+ stocks bought from /);
+    });
+
+    // The owner, 2026-12-28: "The same test paragraphs repeat in every DIP BUY row. Show them once." This is the once.
+    it('says what else the tests found and what they say about after you buy, each under its heading', () => {
+      const {el} = shown();
+      const parts = Array.from(el.querySelectorAll('app-about .about-body .rule-part')).map(it =>
+        [text(it.querySelector('h3')), Array.from(it.querySelectorAll('li')).map(text)]);
+      expect(parts).toEqual([
+        ['What else the tests say', [...DIP_BUY_TEST_NOTES]],
+        ['After you buy', [...AFTER_BUYING_NOTES]],
+      ]);
     });
 
     // Found by a review: the sentence was behind "Groups" and a second "more", and gone on a day the stocks fell

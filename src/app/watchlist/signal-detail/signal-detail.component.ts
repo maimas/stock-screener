@@ -11,8 +11,8 @@ import {MoreRestDirective} from "../more/more-rest.directive";
 import {Component, EventEmitter, HostListener, Input, OnChanges, Output} from "@angular/core";
 import {NgForOf, NgIf} from "@angular/common";
 import {Stock} from "../../api/microsoft-money.service";
-import {DIP_PERCENT, OWNERS_CONTEXT, revenueConsensusMillions, signalFor, SignalResult, swingTier, TARGET_CONTEXT} from "../signal";
-import {AFTER_BUYING_NOTES, DIP_BUY_TEST_NOTES, EVIDENCE, inTen, VOLATILITY_GROUPS_NOTE, volatilityNote} from "../evidence";
+import {DIP_PERCENT, OWNERS_CONTEXT, revenueConsensusMillions, SALES_ONLY, signalFor, SignalResult, swingTier, TARGET_CONTEXT} from "../signal";
+import {EVIDENCE, inTen, VOLATILITY_GROUPS_NOTE, volatilityNote} from "../evidence";
 import {BIG_DROP_PERCENT, DropNews, Headline} from "../drop-news";
 import {dipBuySince, SnapshotLog, valueBefore} from "../snapshot-log";
 import {NoVerdict} from "../cells/signal/signal-cell.component";
@@ -49,6 +49,7 @@ export function contextName(text: string): string {
     [text.startsWith('Analysts rate it'), 'Analyst rating'],
     [text.includes('(P/E)'), 'P/E'],
     [text.startsWith('Not profitable'), 'Losing money'],
+    [text.startsWith('Profit falling'), 'Profit falling'],
     [text.startsWith('High debt'), 'Debt'],
     [text.includes('from its average of the past 200 days'), 'vs 200D'],
     [text.includes(OWNERS_CONTEXT), 'Holders in profit'],
@@ -178,7 +179,6 @@ export class SignalDetailComponent implements OnChanges {
   lead = '';
   /** What the mark rests on, a row a fact; then, for a DIP, since when it has the mark. */
   facts: MarkFact[] = [];
-  tests: readonly string[] = [];
   risks: string[] = [];
   /** The risk of this one stock as figures: how much its price swings, and how often such stocks fell further in the tests. */
   riskFacts: MarkFact[] = [];
@@ -188,7 +188,6 @@ export class SignalDetailComponent implements OnChanges {
   swings = '';
   /** The other lines about its risk (unlike most tested stocks; results due): each shows its first sentence. */
   otherRisks: string[] = [];
-  afterBuying: readonly string[] = [];
   context: ContextLine[] = [];
   /** The context's lines by name and figure, by whether they speak for the stock, against it, or neither: in sight while folded. */
   contextNames: { label: string, items: { name: string, figure: string }[] }[] = [];
@@ -205,8 +204,6 @@ export class SignalDetailComponent implements OnChanges {
   /** Whether that line starts with the name (set stronger), or the name is not known and it starts with the sector. */
   named = false;
   /** What the chart shows: the biggest one-day fall since the high, or that there was none. */
-  /** At the rule's title: what stood beside it in sight. */
-  readonly ruleSame = 'The same under every stock marked DIP.';
   fall = '';
   /** The fall as a figure with its name, in sight; `fall` says it in a sentence, with the details' other sentences. */
   fallFact?: MarkFact;
@@ -244,8 +241,6 @@ export class SignalDetailComponent implements OnChanges {
     this.testedChecks = this.hasWheel ? testedChecksOf(stock, signal) : undefined;
     const since = isDipBuy ? this.sinceFact(symbol, stock.quote?.price) : undefined;
     this.facts = signal ? [...verdictFacts(signal), ...(since ? [since] : [])] : [];
-    this.tests = isDipBuy ? DIP_BUY_TEST_NOTES : [];
-    this.afterBuying = isDipBuy ? AFTER_BUYING_NOTES : [];
     // Every stock marked DIP gets the two figures, also one that is neither calm nor volatile: a review found
     // "Risk of this stock" under one DIP and not under the next.
     const swings = isDipBuy && signal?.volatility !== undefined;
@@ -350,7 +345,8 @@ export class SignalDetailComponent implements OnChanges {
       }
       const change = (now / before.value - 1) * 100;
       lines.push({
-        mark: change > 0 ? 'plus' : 'minus',
+        // A target counts neither way: it cannot be tested (the owner, 2026-12-28).
+        mark: field === 't' ? 'neutral' : change > 0 ? 'plus' : 'minus',
         text: `${label} ${change > 0 ? 'raised' : 'cut'} to ${format(now)} from ${format(before.value)} on ${logDay(before.day)} (${signed(change)}%)`,
       });
     };
@@ -422,7 +418,7 @@ export function headlinesLine(news: DropNews | undefined): string {
   if (!news?.drop) {
     return '';
   }
-  return news.headlines.length ? 'Headlines from that week:' : 'No headlines found for that week.';
+  return news.headlines.length ? 'Headlines from that week:' : 'No headlines about this company found for that week.';
 }
 
 /** The two facts a mark rests on: how the business is growing, and how far the price is below its highest of the past year. */
@@ -440,7 +436,7 @@ export function verdictInputs(signal: SignalResult): string[] {
  */
 export function verdictFacts(signal: SignalResult): MarkFact[] {
   return [
-    {label: signal.growing ? 'Growing' : 'Not growing', value: signal.growthText, ok: signal.growing},
+    {label: signal.salesOnly ? SALES_ONLY : signal.growing ? 'Growing' : 'Not growing', value: signal.growthText, ok: signal.growing},
     signal.belowHigh === undefined
       ? {label: 'Dropped', value: 'its highest price of the past year is not known'}
       : {

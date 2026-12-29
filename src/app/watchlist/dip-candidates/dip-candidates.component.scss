@@ -681,3 +681,23 @@ app-about .figure-meanings dd {
 app-about .note.bridge {
   break-after: avoid;
 }
+
+// What holds for every stock marked DIP, under the notes: as quiet as they are, a heading and its lines a part.
+.rule-part {
+  max-width: 80ch;
+  margin-top: 12px;
+  font-size: var(--text-data);
+  color: var(--ink-2);
+
+  h3 {
+    margin: 0 0 4px;
+    font-size: var(--text-data);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+}

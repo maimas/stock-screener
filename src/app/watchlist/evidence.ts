@@ -477,7 +477,7 @@ export function textsFor(f: Figures) {
     /** "2023–2026" */
     years,
 
-    dipBuyHeadline: (dipText: string): string =>
+    dipBuyHeadline: (dipText: string, who = 'A growing company'): string =>
       // The four figures of the strip on both views, with its names (the newest test: the owner's choice). It quoted
       // all the tested lists pooled ("+13.1% over 994 stocks", "1 in 3 fell a further 20%"), and a reader who
       // hovered a DIP badge took away that the mark beat the market while the strip beside it said it did not
@@ -486,7 +486,7 @@ export function textsFor(f: Figures) {
       // (2026-11-28) found the comparison last but one, under a mark that reads "buy". No typical one since the owner
       // found it made no sense (2026-11-29), as on the strip.
       // At most 50 words with the mark's name in front: a review of the page's words (2026-11-28) counted 65 to 83.
-      `A growing company, ${dipText}. In the newest test, on ${newest.stocks} stocks not used before, such stocks ` +
+      `${who}, ${dipText}. In the newest test, on ${newest.stocks} stocks not used before, such stocks ` +
       `gained ${pct(newest.profit.mean)} on average in 6 months, ${newest.market.beats ? 'more than' : 'no more than'} the market ` +
       `(${pct(newest.market.sp500)}); 1 in 10 lost ${newest.profit.worstTenth}% or more.`,
 
@@ -500,20 +500,13 @@ export function textsFor(f: Figures) {
       `Over all ${f.stocks} test stocks, such drops gained ${(Math.round((f.dipBuy.mean - f.notGrowing.mean) * 10) / 10).toFixed(1)} points ` +
       'less on average in 6 months than growing ones, a gap that comes from a few big winners.',
 
-    /** What the tests found for DIPs, strongest caveats included. Shown in the row details. */
-    // The newest test first, as the strip and the mark's hover say it; all the tests together after it (a review,
-    // 2026-11-28: the reader who opened "more" met the rosier pooled figure first).
+    /**
+     * What else the tests found for DIPs: what neither the strip's newest test nor the account of all the lists
+     * (`cardNote`) says. Shown once, in "Dip candidates" behind "How to read this" (the owner, 2026-12-28: the same
+     * paragraphs stood under every DIP).
+     */
     dipBuyTestNotes: [
-      `In the newest test (${newest.stocks} stocks never used before) such stocks gained ${pct(newest.profit.mean)} on average over 6 months, ` +
-      `${newest.market.beats ? 'more than' : 'no more than'} the market (${pct(newest.market.sp500)}).`,
-      // Labelled as the other tests, with what differs: review 24 (2026-11-28) read the pooled figures as a second
-      // answer beside the strip's newest test.
-      `Other tests, all the lists together, the older ones as well as the newest: on ${f.stocks} stocks never used to build the rule ` +
-      `(bought from ${window}), stocks that dropped while the business kept growing ` +
-      `gained ${pct(f.dipBuy.mean)} on average over 6 months. Any stock that dropped gained ${pct(f.everyDip.mean)}, and the market ` +
-      `(the S&P 500) ${pct(f.sp500.mean)} over the same weeks.`,
-      `In those, the gain comes from a few big winners: ${f.dipBuy.upPercent}% were up, ${f.sp500.beatPercent}% beat the market, ` +
-      `and ${fellFirst}.`,
+      `Over all those tests ${f.dipBuy.upPercent}% of the stocks marked DIP were up after 6 months, and ${f.sp500.beatPercent}% beat the market.`,
       `Not proven outside ${years}. A simpler version of "growing" (yearly sales only), tested on ${f.regime.stocks} stocks over ` +
       `${f.regime.fromYear}–${f.regime.toYear}, showed no advantage: ${pct(f.regime.growing)} against ` +
       `${pct(f.regime.others)} for the other stocks that dropped, and about ${f.regime.worseIn2020to2022} points worse in 2020–22.`,
@@ -670,10 +663,10 @@ export const takeProfitBrief = TEXTS.takeProfitBrief;
 export const takeProfitFigures = TEXTS.takeProfitFigures;
 
 /** Quotes no tested number: a WATCH is outside what the tests measured. */
-export function watchHeadline(dipText: string, dipPercent: number): string {
+export function watchHeadline(dipText: string, dipPercent: number, who = 'A growing company'): string {
   return dipText
-    ? `A growing company, ${dipText}. That is not a drop of ${dipPercent}% or more, so the tests do not apply yet.`
-    : 'A growing company, but its highest price of the past year is not known, so there is no drop to measure and the tests do not apply yet.';
+    ? `${who}, ${dipText}. That is not a drop of ${dipPercent}% or more, so the tests do not apply yet.`
+    : `${who}, but its highest price of the past year is not known, so there is no drop to measure and the tests do not apply yet.`;
 }
 
 function pct(value: number): string {

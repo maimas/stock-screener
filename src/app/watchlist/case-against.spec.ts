@@ -104,10 +104,16 @@ describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
       expect(tags(stock)).toEqual(['high debt', 'high P/E']);
     });
 
-    it('tags a weak rating by analysts and a target under today\'s price', () => {
-      expect(tags(marked({recommendationRate: 3.2}))).toEqual(['weak rating']);
-      expect(tags(marked({medianTarget: 70}))).toEqual(['low target']);
-      expect(tags(marked({recommendationRate: 1.4, medianTarget: 120}))).withContext('a strong rating, a target above').toEqual([]);
+    // The owner, 2026-12-28: analysts' ratings and targets count for nothing, since they cannot be tested.
+    it('tags nothing for what analysts think, weak or strong', () => {
+      expect(tags(marked({recommendationRate: 3.2, medianTarget: 70}))).toEqual([]);
+      expect(tags(marked({recommendationRate: 1.4, medianTarget: 120}))).toEqual([]);
+    });
+
+    it('tags a company whose sales grow while its profit falls', () => {
+      const falling = marked({nextEps: -3});
+      expect(tags(falling)).toEqual(['profit falling']);
+      expect(caseAt(falling).facts.growing?.against).toBeTrue();
     });
 
     it('tags results that are due within two weeks, in the words of the details', () => {
@@ -117,13 +123,11 @@ describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
       expect(tags(reportsIn(marked(), 30))).withContext('a month away').toEqual([]);
     });
 
-    it('tags a target that analysts cut since the daily log\'s reading of three weeks ago', () => {
+    it('does not tag a target that analysts cut, and keeps the cut among the facts', () => {
       const log: SnapshotLog = {v: 1, days: {'2026-10-31': {s: {ACME: {p: 80, v: 'D', t: 120}}}}};
-      const when = new Date('2026-10-31T12:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
       const cut = caseAt(marked({medianTarget: 96}), {log, today: '2026-11-21'});
-      expect(cut.against).toEqual([{tag: 'target cut', text: `Analysts cut their middle price target by 20% since ${when}.`}]);
-      expect(caseAt(marked({medianTarget: 132}), {log, today: '2026-11-21'}).against).withContext('raised').toEqual([]);
-      expect(caseAt(marked({medianTarget: 96}), {log, today: '2026-11-05'}).against).withContext('a reading of last week').toEqual([]);
+      expect(cut.against).toEqual([]);
+      expect(cut.facts.targetChange?.value).toMatch(/^cut −20% since /);
     });
 
     it('tags a line it has no word for with that line\'s own first words, so that none is dropped', () => {
@@ -137,11 +141,11 @@ describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
       ]);
     });
 
-    it('puts the company first, then the analysts, then the calendar, and says every sentence under the pointer', () => {
+    it('puts the company first, then the calendar, and says every sentence under the pointer', () => {
       const stock = reportsIn(marked({providerEpsTtm: -2, recommendationRate: 3.2, medianTarget: 70}), 5);
       Object.assign(stock.equity!.analysis!.companyMetrics!, {debtEquityRatio: 3});
       const all = caseAt(stock);
-      expect(all.against.map(it => it.tag)).toEqual(['no profit', 'high debt', 'weak rating', 'low target', 'results in 5d']);
+      expect(all.against.map(it => it.tag)).toEqual(['no profit', 'high debt', 'results in 5d']);
       expect(all.againstTip).toBe(all.against.map(it => it.text).join('\n'));
     });
   });
@@ -160,7 +164,7 @@ describe('caseOf (a stock\'s risk, for a row of "This week\'s buy")', () => {
     // A review of the page's words (2026-11-28): 70 and 55 words under the two headings.
     expect(CASE_HELP.swings).toBe(`${VOLATILITY_COLUMN_NOTE} ⚠ beyond 19 in 20 tested.`);
     expect(CASE_HELP.against).toBe('Facts against the stock that no test could use or found to matter: it makes no profit, owes a ' +
-      'lot, is priced high for its profit, analysts are not keen or cut their target, or its results are due. ' +
+      'lot, is priced high for its profit, its profit is falling while its sales grow, or its results are due. ' +
       'Context, not a tested reason to leave one out.');
     for (const help of [CASE_HELP.swings, CASE_HELP.against]) {
       expect(help.split(/\s+/).length).withContext(help).toBeLessThanOrEqual(50);
@@ -257,14 +261,14 @@ describe('the facts of a stock, for the block that sets stocks side by side', ()
     Object.assign(stock.quote!, {peRatio: 40});
     Object.assign(stock.equity!.analysis!.companyMetrics!, {pE5YearLowRatio: 10, pE5YearHighRatio: 30, debtEquityRatio: 3});
     const found = caseAt(stock);
-    expect(found.against.map(it => it.tag)).toEqual(['no profit', 'high debt', 'high P/E', 'weak rating', 'low target', 'results in 5d']);
+    expect(found.against.map(it => it.tag)).toEqual(['no profit', 'high debt', 'high P/E', 'results in 5d']);
     const flagged = (Object.keys(found.facts) as FactKey[]).filter(key => found.facts[key]!.against);
-    expect(flagged.sort()).toEqual(['debt', 'pe', 'profit', 'rating', 'results', 'target']);
+    expect(flagged.sort()).toEqual(['debt', 'pe', 'profit', 'results']);
   });
 
-  it('flags a target that analysts cut, and not one they raised', () => {
+  it('flags no change of the analysts\' target, cut or raised', () => {
     const log: SnapshotLog = {v: 1, days: {'2026-10-31': {s: {ACME: {p: 80, v: 'D', t: 120}}}}};
-    expect(caseAt(marked({medianTarget: 96}), {log, today: '2026-11-21'}).facts.targetChange?.against).toBeTrue();
+    expect(caseAt(marked({medianTarget: 96}), {log, today: '2026-11-21'}).facts.targetChange?.against).toBeUndefined();
     expect(caseAt(marked({medianTarget: 132}), {log, today: '2026-11-21'}).facts.targetChange?.against).toBeUndefined();
   });
 

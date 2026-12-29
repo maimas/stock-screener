@@ -9,7 +9,7 @@ import {Subscription} from "rxjs";
 import {MatCardModule} from "@angular/material/card";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {DIP_PERCENT, MarketFear} from "../signal";
-import {CARD_NOTE, FEAR_HIGH_SHORT} from "../evidence";
+import {AFTER_BUYING_NOTES, CARD_NOTE, DIP_BUY_TEST_NOTES, FEAR_HIGH_SHORT} from "../evidence";
 import {testedStrip} from "../tested-strip";
 import {VIEW_WORDS} from "../claude-view";
 import type {TrackFigure} from "../watchlist-table.component";
@@ -183,12 +183,17 @@ export class DipCandidatesComponent implements OnDestroy {
   readonly fearHighShort = FEAR_HIGH_SHORT;
   /** What each of the three marks means, a sentence each: on the mark, and first behind "How to read this". */
   readonly meanings = {
-    dipBuy: `The price dropped ${DIP_PERCENT}% or more from its highest of the past year while the business keeps growing.`,
+    dipBuy: `The price dropped ${DIP_PERCENT}% or more from its highest of the past year while its sales or profit keep growing.`,
     watch: 'Growing, but no such drop yet.',
     pass: 'Not growing enough.',
   } as const;
   /** How stocks marked DIP did in tests, in one paragraph: behind "How to read this". */
   readonly cardNote = CARD_NOTE;
+  /** What holds for every stock marked DIP: said here once, not under each of them (the owner, 2026-12-28). */
+  readonly ruleParts: readonly { title: string, lines: readonly string[] }[] = [
+    {title: 'What else the tests say', lines: DIP_BUY_TEST_NOTES},
+    {title: 'After you buy', lines: AFTER_BUYING_NOTES},
+  ];
   /**
    * The tested result as figures, the risk among them (`testedStrip`, shared with any other view that shows them).
    * The same numbers as the sentence (`cardNote`), which keeps the full account behind "How to read this".

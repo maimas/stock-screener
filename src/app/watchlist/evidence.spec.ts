@@ -50,6 +50,8 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
   // A review of the page's words (2026-11-28) counted 65 to 83 words under the pointer on every DIP mark. The
   // same four figures, in fewer words: at most 50 with the mark's name in front ("DIP: …").
   it('gives a DIP its headline, with the figures and names of the strip of tested figures, in 50 words or fewer', () => {
+    expect(t.dipBuyHeadline('36.2% below its highest price of the past year', 'Sales growing, profit falling').split(/\s+/).length + 1)
+      .withContext('with the mark\'s name in front, at most 50 words').toBeLessThanOrEqual(50);
     const headline = t.dipBuyHeadline('36.2% below its highest price of the past year');
     expect(headline).toBe(
       'A growing company, 36.2% below its highest price of the past year. In the newest test, on 202 stocks not used before, ' +
@@ -78,16 +80,11 @@ describe('the texts built from the figures recorded on 2026-11-21', () => {
       'A growing company, but its highest price of the past year is not known, so there is no drop to measure and the tests do not apply yet.');
   });
 
-  // Review 24 (2026-11-28): the pooled figures read as a second answer beside the strip's newest test. The newest
-  // test leads, as the strip; the pooled ones are labelled "Other tests" and say what differs.
-  it('says what the tests found for DIPs, caveats included, the newest test first and the others labelled as such', () => {
+  // Shown once, in "Dip candidates" behind "How to read this" (the owner, 2026-12-28), under the strip's newest test
+  // and the account of all the lists: so these lines hold what those two do not say.
+  it('says what else the tests found for DIPs: how many were up, and where the mark made no difference', () => {
     expect(t.dipBuyTestNotes).toEqual([
-      'In the newest test (202 stocks never used before) such stocks gained +9.3% on average over 6 months, no more than the ' +
-      'market (+10.2%).',
-      'Other tests, all the lists together, the older ones as well as the newest: on 636 stocks never used to build the rule ' +
-      '(bought from mid-2023 to May 2026), stocks that dropped while the business kept growing ' +
-      'gained +12.1% on average over 6 months. Any stock that dropped gained +10.0%, and the market (the S&P 500) +10.8% over the same weeks.',
-      'In those, the gain comes from a few big winners: 56% were up, 42% beat the market, and 1 in 3 fell a further 20% first.',
+      'Over all those tests 56% of the stocks marked DIP were up after 6 months, and 42% beat the market.',
       'Not proven outside 2023–2026. A simpler version of "growing" (yearly sales only), tested on 424 stocks over 1994–2022, ' +
       'showed no advantage: +11.0% against +13.5% for the other stocks that dropped, and about 11 points worse in 2020–22.',
       'In one of the tests (234 faster-growing stocks) growing made no difference: +12.0% against +12.2% for any stock that dropped.',
