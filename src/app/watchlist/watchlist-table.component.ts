@@ -96,6 +96,8 @@ import {
 } from "./snapshot-log";
 import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
+import {WhatChangedComponent} from "./what-changed/what-changed.component";
+import {ReadStock, WhatChanged, whatChanged} from "./what-changed/changes";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {MoveSettings, MoveShown} from "./buy-move/buy-move.component";
 import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
@@ -198,6 +200,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanCardComponent,
     PlanEvidenceComponent,
     DipCandidatesComponent,
+    WhatChangedComponent,
     PortfolioTableComponent,
     PortfolioHeadComponent,
     EarningsDateCellComponent,
@@ -295,8 +298,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * is only among those held outside every list is on the page because it is owned, and nothing owned is sent.
    */
   dipAskable: Stock[] = [];
-  /** The stocks that became a DIP BUY today, A to Z: named on the line of the box's title. */
-  freshToday: string[] = [];
+  /** What changed since the last logged day, at the top of the Watchlist; none until every list has answered once. */
+  changes?: WhatChanged;
   /** How many stocks on the page carry each mark, and how many have none (funds, companies too new to judge). */
   marks = {dipBuy: 0, watch: 0, pass: 0, none: 0};
   loaded = false;
@@ -316,6 +319,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         // The rows are there now: the stock the address names can be opened (once they are drawn).
         setTimeout(() => this.openFromAddress());
       }
+    }
+    if (count === 0) {
+      this.refreshChanges();   // the last answer is in, whatever it was: also a failure, or one that was dropped
     }
     this.tellBar();
   }
@@ -786,6 +792,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         }
         this.failedLists.delete(list.id);
         list.dataSource = new MatTableDataSource<Stock>(stocks);
+        list.readAt = new Date();
         list.state = 'ready';
         this.recordSnapshot(stocks);
         this.refreshSummary();
@@ -1420,6 +1427,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       // Rows already loaded stay on screen for the stocks that remain; the list is fetched again only when one was added.
       const kept = (current?.dataSource.data ?? []).filter(stock => def.symbols.includes(stock.quote?.symbol));
       list.dataSource = new MatTableDataSource<Stock>(kept);
+      list.readAt = current?.readAt;
       list.state = def.symbols.length === 0 ? 'empty' : kept.length ? 'ready' : undefined;
       if (kept.length < def.symbols.length) {
         toLoad.push(list);
@@ -2432,6 +2440,32 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.refreshPositions();
     this.track = trackFigure(this.log, this.today);
     this.loaded = unique.size > 0;
+    this.refreshChanges();
+  }
+
+  /**
+   * "What changed" at the top of the Watchlist, once every list has answered: stocks still on their way would read as
+   * ones that could not be checked. While any list loads (again) what was said stays, without the stocks that have
+   * left the lists; the last answer works it out anew (`pending`).
+   */
+  private refreshChanges(): void {
+    const symbols = this.shownLists.flatMap(list => list.symbols);
+    if (this.pending > 0 || this.shownLists.some(list => (list.state ?? 'loading') === 'loading')) {
+      const listed = new Set(symbols);
+      this.changes = this.changes && {
+        ...this.changes, stocks: this.changes.stocks.filter(it => listed.has(it.symbol)), unchecked: this.changes.unchecked.filter(it => listed.has(it)),
+      };
+      return;
+    }
+    // A stock of two lists is taken from the one read last: the other may have failed to load again.
+    const stocks = new Map<string, ReadStock>();
+    this.shownLists.forEach(({readAt, dataSource}) => dataSource.data.forEach(stock => {
+      const symbol = stock.quote?.symbol, other = symbol && stocks.get(symbol);
+      if (symbol && readAt && (!other || other.read < readAt)) {
+        stocks.set(symbol, {stock, read: readAt});
+      }
+    }));
+    this.changes = whatChanged({log: this.log, stocks, symbols, today: this.today, now: new Date()});
   }
 
   /**
@@ -2449,10 +2483,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const askable = rows.filter(row => listed.has(this.symbolOf(row)));
     if (!same(askable, this.dipAskable)) {
       this.dipAskable = askable;
-    }
-    const fresh = this.opportunities.filter(it => it.isNew).map(it => it.symbol);
-    if (fresh.join() !== this.freshToday.join()) {
-      this.freshToday = fresh;
     }
   }
 
@@ -3003,4 +3033,6 @@ export type Watchlist = {
   dataSource: MatTableDataSource<Stock>
   /** Undefined until the first load starts; treated as loading. */
   state?: ListState
+  /** When its last load that brought stocks arrived: the moment its rows are from. */
+  readAt?: Date
 }

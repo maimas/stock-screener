@@ -64,7 +64,7 @@ const GROUPS_KEY = 'dip.groups';
  * prose". So the table is the lists' own table, handed in by the page (the same columns, order, AI column and
  * details as any list), and this box is its frame, three short lines:
  *
- *  - the title, with the three marks and how many stocks carry each, and which stocks were marked today;
+ *  - the title, with the three marks and how many stocks carry each;
  *  - where the market stands and how fearful it is;
  *  - what the mark was worth in the tests, as figures, the risk among them.
  *
@@ -85,8 +85,6 @@ const GROUPS_KEY = 'dip.groups';
 export class DipCandidatesComponent implements OnDestroy {
   /** How many stocks carry each mark: `dipBuy` is how many rows the table has. */
   @Input() marks: MarkCounts = {dipBuy: 0, watch: 0, pass: 0, none: 0};
-  /** The stocks that became a DIP BUY today (their symbols), on stocks the daily log already knew. */
-  @Input() fresh: string[] = [];
   /** What is said in place of the loading bars when no price arrived at all; empty otherwise. */
   @Input() instead = '';
   /** "Try again" under that sentence. */

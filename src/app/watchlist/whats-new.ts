@@ -147,7 +147,7 @@ export function whatsNew(log: SnapshotLog, today: string, rows: PositionRow[], u
 }
 
 /** "Nov 18" for a day written YYYY-MM-DD. */
-function shortDate(day: string): string {
+export function shortDate(day: string): string {
   const [, month, date] = day.split('-').map(Number);
   return `${MONTHS[month - 1]} ${date}`;
 }

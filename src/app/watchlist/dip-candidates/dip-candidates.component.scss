@@ -15,7 +15,7 @@ mat-card-content {
   container-type: inline-size;
 }
 
-// ---- The first line: the title, the marks with their counts, the stocks marked today, the controls ----
+// ---- The first line: the title, the marks with their counts, the controls ----
 .head {
   display: flex;
   align-items: center;
@@ -94,17 +94,6 @@ mat-card-content {
 
 .legend dd {
   margin: 0;
-}
-
-.new-today {
-  font-size: var(--text-meta);
-  color: var(--ink-2);
-}
-
-.new-today b {
-  font-size: var(--text-data);
-  font-weight: 600;
-  color: var(--ink);
 }
 
 // At the end of the line, as "Edit list" and "Ask AI about these" stand in a list's heading.
