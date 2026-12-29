@@ -235,6 +235,20 @@ describe('WatchlistTableComponent: "What changed" at the top of the Watchlist', 
       flush();
     }));
 
+    it('does so too when it is the first of the two that failed to load again', fakeAsync(() => {
+      at('2026-12-28T16:00:00Z');
+      open(['AAA', 'BBB'], ['AAA', 'CCC'], {AAA: 'W', BBB: 'W', CCC: 'W'});
+      answer('BBB', [priced('AAA', 99, [99, 99]), priced('BBB', 99, [99, 99])]);
+      const second = () => answer('CCC', [priced('AAA', 80, [100, 80]), priced('CCC', 99, [99, 99])]);
+      second();
+      at('2026-12-28T17:00:00Z');
+      load();
+      answer('BBB', 'fails');
+      second();
+      expect(chips().map(say)).toEqual(['AAA now DIP BUY, price −20%, open details']);
+      flush();
+    }));
+
     it('keeps what it said while lists load again, until the last answer, whatever that is', fakeAsync(() => {
       const first = () => answer('AAA', [priced('AAA', 80, [100, 80])]), second = () => answer('BBB', [priced('BBB', 80, [100, 80])]);
       at('2026-12-28T16:00:00Z');
