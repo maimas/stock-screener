@@ -1,0 +1,18 @@
+<section *ngIf="chips.length > 0" aria-labelledby="what-changed-title">
+  <div class="head">
+    <h2 class="title" id="what-changed-title">What changed</h2>
+    <span class="days" tabindex="0" [matTooltip]="daysTip" matTooltipClass="multiline-tooltip">{{ days }}</span>
+    <span class="unchecked" *ngIf="unchecked">{{ unchecked }}</span>
+    <button type="button" class="link-button" *ngIf="canFold" [attr.aria-expanded]="all" aria-controls="what-changed-list"
+            (click)="all = !all">{{ all ? 'Show fewer' : 'Show all ' + chips.length }}</button>
+  </div>
+  <!-- The role is said: without its bullets a list is no list to VoiceOver. The space after the symbol is kept
+       (&ngsp;), so that the two are read apart. -->
+  <ul role="list" id="what-changed-list">
+    <li *ngFor="let chip of shown; trackBy: trackBySymbol">
+      <button type="button" class="item" [matTooltip]="chip.tip" matTooltipClass="multiline-tooltip" (click)="open.emit(chip.symbol)">
+        <span class="symbol">{{ chip.symbol }}</span>&ngsp;<span class="label">{{ chip.words }}<span class="visually-hidden">, open details</span></span>
+      </button>
+    </li>
+  </ul>
+</section>

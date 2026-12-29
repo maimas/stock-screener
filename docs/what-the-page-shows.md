@@ -9,7 +9,7 @@ The app has two views, with a link to each in the bar at the top.
 | View | Address | Its question | What it holds |
 |---|---|---|---|
 | Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), and "How the plan was tested" |
-| Watchlist | `/watchlist` | What is on sale? | "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP BUY as a table) and "Your lists" under it, with each stock's details |
+| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP BUY as a table) and "Your lists" under it, with each stock's details |
 
 The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP BUY on the Watchlist
 shows on the Portfolio view in "This week's buy", as a pick with its amount or among the stocks left out. (Its
@@ -421,6 +421,33 @@ What became of it:
 | Ticks, the cash split, "Your mix", "Add the N ticked", the side-by-side of the ticked | Gone, with the owner's yes (2026-11-29) |
 | The Portfolio AI's word on each stock to add, and on a ticked set | Gone: what to buy is the buy's own AI. The Portfolio AI still says a word on each stock held |
 | The stocks that could not be checked today | A line of the buy: "Not checked today: …" |
+
+## What changed, at the top of the Watchlist
+
+"What changed" stands between the page's tools and "Dip candidates" on a day something did: one button for each stock
+that changed, with all of its changes, and a click opens the stock in its own list. On a day without a change, without
+an earlier day in the daily log, or while the first prices are still coming in, there is nothing: no heading and no gap.
+(`src/app/watchlist/what-changed/`; the rules are in `changes.ts`.) It is context: facts, not a tested signal.
+
+- **The days.** The stocks as they stand on the page are compared with the latest logged day before the newest session,
+  and the title line names that day and says of when the prices are ("since Dec 24, prices so far today"). Before the
+  market opens (09:30 in New York) the newest session is the one before: the daily recorder writes a day's row after its
+  close, so the prices would be compared with themselves.
+- **DIP BUY gained or lost**: "now DIP BUY", or "was DIP BUY, now WATCH". Changes between WATCH and PASS are not said.
+- **An unusual price move**, between two closes of the stock's chart: 2.5 times the stock's own daily swing or more (3% a
+  day where its history is too short), widened by the square root of the sessions between, and never under 4%. Dividends are
+  not counted. A day that moved the price by a share split's ratio is worded as that: "price ×0.50, a share split or a
+  real move".
+- **The analysts' target cut or raised** by 3% or more, when at least 3 analysts gave one now. It is not compared
+  when the logged price shows that the shares were split since.
+- **What is missing is never news.** A figure that is missing on either day is not compared, nor is a stock whose last close
+  is older than the newest session (its row may be from an earlier load). A stock marked DIP BUY that day which could
+  not be checked now is named in a sentence beside the changes, and only when there are any.
+- Marks come first, then prices, then targets, the largest first. Of 8 or more stocks 6 are shown, and "Show all" the rest.
+
+Two limits. Who opens the page at noon each day does not see what changed between noon and the close: the recorder's
+row of 16:30 replaces the one of noon. And one analyst can move the middle target: the log does not hold how many
+analysts there were.
 
 ## How the page is laid out
 
@@ -1091,7 +1118,7 @@ The page is made for a browser window that fills a large monitor, and still work
   box as a pane beside the lists with a small table of its own and paragraphs about it: "maybe that can be a table
   on the top where it becomes a table like the other ones but more polished in terms of prose"). The box
   (`src/app/watchlist/dip-candidates/`) is the table's frame, three short lines: the title with the marks' counts
-  and the stocks marked today ("New today: AMD, ARM"); the market; the tested figures. Under them the page hands
+  (the stocks marked today are in "What changed", above the box); the market; the tested figures. Under them the page hands
   in the lists' own table with the stocks marked DIP BUY, A to Z: the lists' columns (key or all, by the one
   choice above the lists), the AI's column with "Ask AI about these" on the title's line, a stock's details opened
   where its row stands, and one more column, "List", that says which of the reader's lists the stock is in (both,

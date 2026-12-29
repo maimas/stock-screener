@@ -3,8 +3,8 @@
     <!-- A way past the box for the Tab key (every row of its table is a stop): out of sight until it has the keyboard. -->
     <a class="skip-over" href="" (click)="skip($event)">Skip to your lists</a>
 
-    <!-- The first line: the title, the three marks with how many stocks on the page carry each, the stocks marked
-         today, and at its end what can be done with the table (ask the AI about its stocks, put it away). -->
+    <!-- The first line: the title, the three marks with how many stocks on the page carry each,
+         and at its end what can be done with the table (ask the AI about its stocks, put it away). -->
     <div class="head">
       <h2 class="title">Dip candidates</h2>
       <!-- Each mark as it looks in the lists. What a mark means is said on the mark itself, where the pointer rests
@@ -41,9 +41,6 @@
       <!-- Once the reader has ordered the table: by what, with the way back to how it starts (a review, 2026-11-28:
            the lists said so, the table at the top showed only the numbers on its headings). -->
       <span class="order-says" *ngIf="orderSays" role="status">{{ orderSays }} · <button type="button" class="link-button" (click)="orderBack.emit()">back to A to Z</button></span>
-      <!-- The stocks that became a DIP BUY today, by name: the lists' table has no tag for it. -->
-      <span class="new-today" *ngIf="loaded && fresh.length > 0"
-            matTooltip="Marked DIP BUY today, on a stock the daily log already knew.">New today: <b>{{ fresh.join(', ') }}</b></span>
       <span class="controls" *ngIf="loaded">
         <!-- What the AI said of the table's stocks, as counts beside the button that asks it: quiet, as its words are
              in the rows, and no Tab stop. The spaces between the parts are kept (&ngsp;), so that the words are read

@@ -96,6 +96,8 @@ import {
 } from "./snapshot-log";
 import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
+import {WhatChangedComponent} from "./what-changed/what-changed.component";
+import {WhatChanged, whatChanged} from "./what-changed/changes";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {MoveSettings, MoveShown} from "./buy-move/buy-move.component";
 import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
@@ -198,6 +200,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanCardComponent,
     PlanEvidenceComponent,
     DipCandidatesComponent,
+    WhatChangedComponent,
     PortfolioTableComponent,
     PortfolioHeadComponent,
     EarningsDateCellComponent,
@@ -295,8 +298,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * is only among those held outside every list is on the page because it is owned, and nothing owned is sent.
    */
   dipAskable: Stock[] = [];
-  /** The stocks that became a DIP BUY today, A to Z: named on the line of the box's title. */
-  freshToday: string[] = [];
+  /** What changed since the last logged day, at the top of the Watchlist; none until every list has answered once. */
+  changes?: WhatChanged;
   /** How many stocks on the page carry each mark, and how many have none (funds, companies too new to judge). */
   marks = {dipBuy: 0, watch: 0, pass: 0, none: 0};
   loaded = false;
@@ -782,6 +785,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
           if (list.dataSource.data.length === 0) {
             list.state = 'error';
           }
+          this.refreshChanges();
           return;
         }
         this.failedLists.delete(list.id);
@@ -806,6 +810,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
         if (list.dataSource.data.length === 0 && !outdated()) {
           list.state = 'error';
         }
+        this.refreshChanges();
       },
     });
   }
@@ -2432,6 +2437,24 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.refreshPositions();
     this.track = trackFigure(this.log, this.today);
     this.loaded = unique.size > 0;
+    this.refreshChanges();
+  }
+
+  /**
+   * "What changed" at the top of the Watchlist, once every list has answered: a list still on its way would read as
+   * stocks that could not be checked. While one loads again (after "Try again", or a new list) what was said stays,
+   * without the stocks that have left the lists. A failed list is an answer too, and it may be the last one.
+   */
+  private refreshChanges(): void {
+    const symbols = this.shownLists.flatMap(list => list.symbols);
+    if (this.shownLists.some(list => (list.state ?? 'loading') === 'loading')) {
+      const listed = new Set(symbols);
+      this.changes = this.changes && {
+        ...this.changes, stocks: this.changes.stocks.filter(it => listed.has(it.symbol)), unchecked: this.changes.unchecked.filter(it => listed.has(it)),
+      };
+      return;
+    }
+    this.changes = whatChanged({log: this.log, stocks: this.stocksBySymbol, symbols, today: this.today, now: new Date()});
   }
 
   /**
@@ -2449,10 +2472,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const askable = rows.filter(row => listed.has(this.symbolOf(row)));
     if (!same(askable, this.dipAskable)) {
       this.dipAskable = askable;
-    }
-    const fresh = this.opportunities.filter(it => it.isNew).map(it => it.symbol);
-    if (fresh.join() !== this.freshToday.join()) {
-      this.freshToday = fresh;
     }
   }
 
