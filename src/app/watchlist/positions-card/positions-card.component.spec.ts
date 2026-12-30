@@ -1539,6 +1539,16 @@ describe('PositionsCardComponent: deleting a portfolio', () => {
     expect(card({}).deleteQuestion).toBe('Delete "Savings"? It holds no stocks.');
   });
 
+  // A review of roadmap 3: with every stock sold the question read "It holds no stocks", and took the record of the sales.
+  it('names the record of its sales too: it goes with the portfolio', () => {
+    const sales = [{symbol: 'ACME', shares: 1, price: 60, paid: 50, day: '2026-11-10'}];
+    const none = card({}), held = card(two);
+    none.portfolio = {...none.portfolio, sales};
+    held.portfolio = {...held.portfolio, sales: [...sales, ...sales]};
+    expect(none.deleteQuestion).toBe('Delete "Savings" with the record of its 1 sale? It holds no stocks.');
+    expect(held.deleteQuestion).toBe('Delete "Savings" with its 2 stocks and the record of its 2 sales?');
+  });
+
   it('deletes nothing when "Delete" is clicked, and only on the answer "Delete it"', () => {
     const it = card(two);
     let removed = 0;

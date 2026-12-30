@@ -875,6 +875,26 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.sales).toEqual([sale]);
   });
 
+  it('keeps a sale in the portfolio it was recorded in, also when another one is shown', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    page.savePosition({symbol: 'ACME', shares: 10, price: 100});
+    const first = page.book.active;
+    page.addPortfolio('Second');
+    const second = page.book.active;
+    page.recordTrade({symbol: 'ACME', cashChange: 0, sale: {symbol: 'ACME', shares: 10, price: 95, paid: 100, day: '2026-11-10'}, text: 'Sold.'}, false, first);
+    expect(page.book.active).toBe(second);
+    expect(page.book.portfolios.map(it => it.sales?.length ?? 0)).toEqual([1, 0]);
+  });
+
+  it('does not call a portfolio of which everything was sold an empty one when the database does not answer', () => {
+    const page = create().componentInstance;
+    page.savedIn = 'browser';
+    expect(page.portfoliosUnread).toBeTrue();
+    page.recordTrade({symbol: 'ACME', cashChange: 0, sale: {symbol: 'ACME', shares: 10, price: 95, paid: 100, day: '2026-11-10'}, text: 'Sold.'});
+    page.savedIn = 'browser';
+    expect(page.portfoliosUnread).toBeFalse();
+  });
+
   // "Edit" in a stock's details replaces what is recorded. It was the one overwrite without a way back, beside
   // three forms that have one.
   it('says a correction of a holding in a sentence and lets it be taken back', () => {

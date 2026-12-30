@@ -207,6 +207,9 @@ describe('PositionPanelComponent: a purchase or a sale of a stock that is held',
     expect(p.saleSlip).toContain('900% above today');
     p.soldDay = '2026-10-10';
     expect(p.saleSlip).toBe('');
+    // The form starts from today's price: left in for an earlier day, the result would be wrong without a word.
+    p.soldPrice = 90;
+    expect(p.saleSlip).toBe("90.00 is today's price. Enter the price you sold at on that day.");
   });
 
   it('gives up the entry on Cancel, and when another stock is shown', () => {

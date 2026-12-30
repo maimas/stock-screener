@@ -172,6 +172,9 @@ export class PositionPanelComponent implements OnChanges {
    * earlier day the price may well have been another.
    */
   get saleSlip(): string {
+    if (this.recording === 'sold' && this.soldDay !== this.today && this.soldPrice === this.boughtPrice && !this.saleProblem) {
+      return `${this.soldPrice!.toFixed(2)} is today's price. Enter the price you sold at on that day.`;
+    }
     return this.recording !== 'sold' || this.soldDay !== this.today || this.saleProblem ? ''
       : saleCaution(this.soldPrice ?? undefined, this.stock.quote?.price);
   }

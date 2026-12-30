@@ -247,9 +247,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return !this.loaded && this.pending === 0 && this.failedLists.size > 0;
   }
 
-  /** The database did not answer and this browser has no holding of its own: what is shown is not the reader's book. */
+  /** The database did not answer and this browser has no holding and no sale of its own: what is shown is not the reader's book. */
   get portfoliosUnread(): boolean {
-    return this.savedIn === 'browser' && !this.book.portfolios.some(it => Object.keys(it.positions).length > 0);
+    return this.savedIn === 'browser' && !this.book.portfolios.some(it => Object.keys(it.positions).length > 0 || !!it.sales?.length);
   }
 
   /** What the plan box says in place of the plan when it cannot be worked out; empty when it can. */
