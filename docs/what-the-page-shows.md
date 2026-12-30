@@ -875,8 +875,12 @@ The page is made for a browser window that fills a large monitor, and still work
   sentences"), and stay open under every stock once asked for; a row opened near the foot of the window brings
   its details into the window. What the mark rests on is a row a fact: its name, its figure, and a tick where
   it is enough for DIP ("Dropped  20.0% below its highest price of the past year · DIP needs 15% or
-  more"), so a WATCH or a PASS shows at a glance which of the two it is short of; a third row says since when the
-  stock has the mark. The sentence that says the same in words is behind "more" at the heading, and each line
+  more"), so a WATCH or a PASS shows at a glance which of the two it is short of; for a DIP a third row says since when the
+  stock has the mark. For a WATCH the third row says what it waits for (roadmap 4, 2026-12-29): "a price of $85.00 or
+  less · 7.6% under today's, if it keeps growing". A WATCH meets the growth and misses the drop, so there is one such
+  price; it is asked of the mark's own rule (`src/app/watchlist/waiting-for.ts`), to the cent. No price is given when
+  the year's highest is not known, or when a jump in the prices may have made it wrong. A PASS has no such row: no
+  price alone changes it. The sentence that says the same in words is behind "more" at the heading, and each line
   about risk shows its first sentence. The rule (what the tests say, and what they found about selling after you
   buy) reads the same for every stock with that mark: since 2026-12-29 it stands once, under "How to read this" of
   "Dip candidates", and not in the details. The context is said in everyday words ("the price is 38 times the yearly profit per share

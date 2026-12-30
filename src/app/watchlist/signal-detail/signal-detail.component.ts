@@ -21,6 +21,8 @@ import {FigTextComponent} from "../fig-text/fig-text.component";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {losingMoneyFact} from "../loss-risk";
 import {casesFor} from "../sizing";
+import {priceText} from "../format";
+import {waitingFor} from "../waiting-for";
 import {JUMP_NOTE, jumpNote, jumpWithin} from "../price-jump";
 import {CHECK_AFTER_DAYS, dayAfter} from "../claude-view-record";
 import {shortDay} from "../claude-view";
@@ -259,7 +261,8 @@ export class SignalDetailComponent implements OnChanges {
     this.wheelCount = wheel ? wheelTotalText(wheelTotal(wheel)) : '';
     this.testedChecks = this.hasWheel ? testedChecksOf(stock, signal) : undefined;
     const since = isDipBuy ? this.sinceFact(symbol, stock.quote?.price) : undefined;
-    this.facts = signal ? [...verdictFacts(signal), ...(since ? [since] : [])] : [];
+    const waits = waitFact(stock, signal);
+    this.facts = signal ? [...verdictFacts(signal), ...(waits ? [waits] : []), ...(since ? [since] : [])] : [];
     // Every stock marked DIP gets the two figures, also one that is neither calm nor volatile: a review found
     // "Risk of this stock" under one DIP and not under the next.
     const swings = isDipBuy && signal?.volatility !== undefined;
@@ -475,6 +478,30 @@ export function verdictFacts(signal: SignalResult): MarkFact[] {
       },
   ];
 }
+
+/** What a WATCH waits for, as a row under the two facts: the price that would make it a DIP. Nothing for another mark. */
+export function waitFact(stock: Stock, signal: SignalResult | null): MarkFact | undefined {
+  const waits = waitingFor(stock, signal);
+  if (!waits) {
+    return undefined;
+  }
+  const label = 'Waiting for';
+  if (waits.kind === 'no-high') {
+    return {label, value: 'its highest price of the past year, to measure a drop from'};
+  }
+  // A day that looks like a share split can leave the year's highest price wrong, and the price here with it.
+  return jumpWithin(stock) ? {label, value: `a drop of ${DIP_PERCENT}%`, needs: 'no price given: its prices jumped in a day'}
+    : {label, value: `a price of ${priceBelow(waits.price)} or less`, needs: `${waits.fallPercent.toFixed(1)}% under today's, if it keeps growing`, tip: WAITING_TIP};
+}
+
+/** "$85.00"; under a dollar with the four decimals such prices are quoted in. */
+function priceBelow(price: number): string {
+  return price < 1 ? `$${price.toFixed(4)}` : priceText(price);
+}
+
+const WAITING_TIP = `The price at which it is ${DIP_PERCENT}% below its highest of the past year and the mark becomes DIP. ` +
+  'It moves up with a new high, down when an old high is more than a year ago, and new results can end the growth. ' +
+  'It says when the mark changes, not that the price will fall, nor what to pay.';
 
 /**
  * How much the price swings and what that meant in the tests, as two rows: the stock's own figure with the group
