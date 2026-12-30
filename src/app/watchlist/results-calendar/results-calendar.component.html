@@ -1,0 +1,28 @@
+<section *ngIf="some" aria-labelledby="results-calendar-title">
+  <div class="head">
+    <h2 class="title" id="results-calendar-title">Results in the next 4 weeks</h2>
+    <span class="quiet" *ngIf="checking">Checking your stocks…</span>
+    <span class="tag" *ngIf="anyRead" [matTooltip]="tagTip">Context</span>
+    <span class="days" *ngIf="chips.length > 0" tabindex="0" [matTooltip]="datesTip" matTooltipClass="multiline-tooltip">expected dates, can move</span>
+    <span class="quiet" *ngIf="canFold">{{ holdingsUnread ? chips.length + ' stocks' : count }}</span>
+    <span class="quiet" *ngIf="none">{{ none }}</span>
+    <!-- A note that does not name every stock says the rest at the pointer and the keyboard, and shows that it does. -->
+    <span class="quiet note" *ngFor="let note of notes" [class.days]="note.tip" [attr.tabindex]="note.tip ? 0 : null"
+          [matTooltip]="note.tip" matTooltipClass="multiline-tooltip">{{ note.text }}</span>
+    <button type="button" class="link-button" *ngIf="canFold" [attr.aria-expanded]="all" aria-controls="results-calendar-list"
+            (click)="all = !all">{{ all ? 'Show fewer' : 'Show all ' + chips.length }}</button>
+  </div>
+  <!-- The role is said: without its bullets a list is no list to VoiceOver. The spaces between the parts are kept
+       (&ngsp;), so that they are read apart; the dot is for the eye, and a comma is read in its place. -->
+  <ul role="list" id="results-calendar-list" *ngIf="chips.length > 0">
+    <li *ngFor="let chip of shown; trackBy: trackBySymbol">
+      <button type="button" class="item" [matTooltip]="chip.tip" matTooltipClass="multiline-tooltip" (click)="open.emit(chip.symbol)">
+        <span class="symbol">{{ chip.symbol }}</span>&ngsp;<span class="label">{{ chip.when }}<span class="visually-hidden">,</span>&ngsp;<span
+          aria-hidden="true">·&ngsp;</span><span class="held"><ng-container *ngFor="let share of chip.shares; let last = last"><span
+          class="part" [class.share]="share.known">{{ share.text }}{{ last ? '' : ',' }}</span><ng-container *ngIf="!last">&ngsp;</ng-container></ng-container><ng-container
+          *ngIf="chip.shares.length === 0">{{ holdingsUnread ? 'your holdings could not be read' : 'not held' }}</ng-container></span><span
+          class="visually-hidden">, open details</span></span>
+      </button>
+    </li>
+  </ul>
+</section>

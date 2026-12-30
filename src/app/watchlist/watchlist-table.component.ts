@@ -101,6 +101,9 @@ import {copyLine, evidenceLine, joinNotes, recorderLine} from "./status-lines";
 import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-candidates/dip-candidates.component";
 import {WhatChangedComponent} from "./what-changed/what-changed.component";
 import {ReadStock, WhatChanged, whatChanged} from "./what-changed/changes";
+import {ResultsCalendarComponent} from "./results-calendar/results-calendar.component";
+import {resultsCalendar, ResultsCalendar, withOnly} from "./results-calendar/calendar";
+import {isFund} from "./fund";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {MoveSettings, MoveShown} from "./buy-move/buy-move.component";
 import {PortfolioTableComponent} from "./portfolio-table/portfolio-table.component";
@@ -212,6 +215,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     PlanEvidenceComponent,
     DipCandidatesComponent,
     WhatChangedComponent,
+    ResultsCalendarComponent,
     PortfolioTableComponent,
     PortfolioHeadComponent,
     EarningsDateCellComponent,
@@ -311,6 +315,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   dipAskable: Stock[] = [];
   /** What changed since the last logged day, at the top of the Watchlist; none until every list has answered once. */
   changes?: WhatChanged;
+  /** Which stocks report their results in the next four weeks; none until every list has answered once. */
+  calendar?: ResultsCalendar;
   /** How many stocks on the page carry each mark, and how many have none (funds, companies too new to judge). */
   marks = {dipBuy: 0, watch: 0, pass: 0, none: 0};
   loaded = false;
@@ -332,7 +338,9 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       }
     }
     if (count === 0) {
-      this.refreshChanges();   // the last answer is in, whatever it was: also a failure, or one that was dropped
+      // The last answer is in, whatever it was: also a failure, or one that was dropped.
+      this.refreshChanges();
+      this.refreshCalendar();
     }
     this.tellBar();
   }
@@ -2003,6 +2011,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.newlyMarked = new Set(this.opportunities.filter(it => it.isNew).map(it => it.symbol));
     this.refreshHead();
     this.refreshAsk();
+    this.refreshCalendar();
   }
 
   /**
@@ -2556,22 +2565,50 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    */
   private refreshChanges(): void {
     const symbols = this.shownLists.flatMap(list => list.symbols);
-    if (this.pending > 0 || this.shownLists.some(list => (list.state ?? 'loading') === 'loading')) {
+    if (this.stillLoading) {
       const listed = new Set(symbols);
       this.changes = this.changes && {
         ...this.changes, stocks: this.changes.stocks.filter(it => listed.has(it.symbol)), unchecked: this.changes.unchecked.filter(it => listed.has(it)),
       };
       return;
     }
-    // A stock of two lists is taken from the one read last: the other may have failed to load again.
+    this.changes = whatChanged({log: this.log, stocks: this.lastRead(), symbols, today: this.today, now: new Date()});
+  }
+
+  /** Whether a list is still on its way, for the first time or again. */
+  private get stillLoading(): boolean {
+    return this.pending > 0 || this.shownLists.some(list => (list.state ?? 'loading') === 'loading');
+  }
+
+  /** The stocks of every list by symbol. One of two lists is taken from the one read last: the other may have failed to load again. */
+  private lastRead(counts: (stock: Stock) => boolean = () => true): Map<string, ReadStock> {
     const stocks = new Map<string, ReadStock>();
-    this.shownLists.forEach(({readAt, dataSource}) => dataSource.data.forEach(stock => {
+    this.shownLists.forEach(({readAt, dataSource}) => dataSource.data.filter(counts).forEach(stock => {
       const symbol = stock.quote?.symbol, other = symbol && stocks.get(symbol);
       if (symbol && readAt && (!other || other.read < readAt)) {
         stocks.set(symbol, {stock, read: readAt});
       }
     }));
-    this.changes = whatChanged({log: this.log, stocks, symbols, today: this.today, now: new Date()});
+    return stocks;
+  }
+
+  /**
+   * "Results in the next 4 weeks", under "What changed" and by the same rule: worked out once every list has answered,
+   * and while one loads again what was said stays, without the stocks that have left the lists. The shares are those of
+   * the portfolios' plans, so this runs whenever they are worked out anew.
+   */
+  private refreshCalendar(): void {
+    const symbols = this.shownLists.flatMap(list => list.symbols);
+    if (this.stillLoading) {
+      this.calendar = this.calendar && withOnly(this.calendar, symbols);
+      return;
+    }
+    // Of a stock of two lists, a copy with earnings data comes before a newer one whose earnings call failed.
+    const read = [...this.lastRead(), ...this.lastRead(stock => !!stock.forecast)];
+    this.calendar = resultsCalendar({
+      symbols, stocks: new Map(read.map(([symbol, it]) => [symbol, it.stock])), now: new Date(),
+      portfolios: this.book.portfolios.map(it => ({name: it.name, practice: isKeptByBroker(it), rows: this.plansById.get(it.id)?.view.rows ?? []})),
+    });
   }
 
   /**
@@ -3109,16 +3146,6 @@ export function trackText(log: SnapshotLog, today: string): string {
     : `; the market moved ${signedPercent(record.typicalSpyReturn)} over the same days`;
   return `Since ${since} this page has flagged ${flagged}: ${record.up} of ${record.counted} ${record.counted === 1 ? 'is' : 'are'} up so ` +
     `far${index}. Recorded day by day, not worked out from past prices.`;
-}
-
-/**
- * ETFs and other funds have no earnings of their own, so the Signal can't judge them. The provider also tags some
- * partnerships as "etf" (e.g. Energy Transfer LP), so the name must look like a fund too; those show "NO DATA" instead.
- */
-function isFund(stock: Stock): boolean {
-  const type = `${stock.quote?.securityType ?? ''} ${stock.equity?.analysis?.assetCategory ?? ''}`;
-  const name = `${stock.quote?.displayName ?? ''} ${stock.quote?.shortName ?? ''}`;
-  return /etf|fund/i.test(type) && /\b(etf|fund|trust|index|portfolio)\b/i.test(name);
 }
 
 /** How far the stronger growth number is past its threshold (1 = exactly at it), for sorting. */
