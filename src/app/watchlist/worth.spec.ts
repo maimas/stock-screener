@@ -1,6 +1,6 @@
 import {correctedTo, movedByTrade, settled, withPutIn, worthOn} from "./worth";
 import {parsePortfolio, Portfolio} from "./positions";
-import {activeOf, addPortfolio, emptyBook, keepingIds, parseBook, reconcile, removePortfolio, withActive} from "./portfolio-book";
+import {activeOf, addPortfolio, emptyBook, keepingIds, parseBook, reconcile, removePortfolio, stamped, withActive} from "./portfolio-book";
 
 const TODAY = '2026-11-20';
 const PRICES: Record<string, number> = {ACME: 120, CORE: 50};
@@ -131,6 +131,27 @@ describe('the running total in the saved book', () => {
     const deleted = removePortfolio(emptyBook(), 'p1');
     expect(reconcile(emptyBook(), deleted).book.lastId).toBe(1);
     expect(reconcile(emptyBook(), emptyBook()).writeFile).withContext('a fresh one is still empty').toBeFalse();
+  });
+
+  // The database did not answer, a portfolio was added and deleted in an empty browser, and the database came back.
+  it('never puts a book without content over one with holdings, however late it was saved', () => {
+    const saved = stamped(withActive(emptyBook(), portfolio()), new Date('2026-11-01T10:00:00Z'));
+    const late = new Date('2026-11-20T10:00:00Z');
+    const deleted = stamped(removePortfolio(addPortfolio(emptyBook(), 'Second'), 'p2'), late);
+    const emptied = stamped(withActive(emptyBook(), {v: 1, positions: {}, putIn: -5}), late);
+    for (const local of [deleted, emptied, stamped(removePortfolio(emptyBook(), 'p1'), late)]) {
+      const {book, writeFile, writeBrowser} = reconcile(local, saved);
+      expect([activeOf(book).positions, writeFile, writeBrowser]).toEqual([portfolio().positions, false, true]);
+      expect(reconcile(saved, local)).withContext('and the other way round').toEqual({book: saved, writeFile: true, writeBrowser: false});
+    }
+    expect(activeOf(addPortfolio(reconcile(deleted, saved).book, 'New')).id).withContext('its ids stay used').toBe('p3');
+  });
+
+  it('takes the later of two emptied books', () => {
+    const at = (putIn: number, day: string) => stamped(withActive(emptyBook(), {v: 1, positions: {}, putIn}), new Date(day));
+    const early = at(-1, '2026-11-01'), late = at(-2, '2026-11-20');
+    expect(reconcile(early, late)).toEqual({book: late, writeFile: false, writeBrowser: true});
+    expect(reconcile(late, early)).toEqual({book: late, writeFile: true, writeBrowser: false});
   });
 
   it('keeps the ids of a book that is replaced as used', () => {

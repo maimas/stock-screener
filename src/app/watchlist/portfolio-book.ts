@@ -264,13 +264,20 @@ export function reconcile(local: PortfolioBook, file: PortfolioBook | undefined,
   if (damaged) {
     return keepLocal(false);
   }
+  const localTime = savedTime(local), fileTime = file ? savedTime(file) : 0;
   if (!file || isEmpty(file)) {
-    return keepLocal(!isEmpty(local));
+    if (!isEmpty(local)) {
+      return keepLocal(true);
+    }
+    // Neither holds anything: one that was used once still says what was put in and which ids are taken.
+    if (file && wasUsed(file) && (!wasUsed(local) || fileTime > localTime)) {
+      return {book: file, writeFile: false, writeBrowser: true};
+    }
+    return keepLocal(wasUsed(local) && (!file || !wasUsed(file) || localTime > fileTime));
   }
   if (isEmpty(local)) {
-    return {book: file, writeFile: false, writeBrowser: true};
+    return {book: keepingIds(file, local), writeFile: false, writeBrowser: true};
   }
-  const localTime = savedTime(local), fileTime = savedTime(file);
   if (localTime === fileTime) {
     return keepLocal(false);
   }
@@ -294,13 +301,17 @@ export function saveBook(book: PortfolioBook, storage: BookStorage = localStorag
   }
 }
 
-/** Nothing recorded in any portfolio, now or before: no positions, sales or settings, no money counted, none deleted. */
+/** Nothing recorded in any portfolio: no positions, no sales and no settings. What it once held does not count here. */
 function isEmpty(book: PortfolioBook): boolean {
-  return !book.lastId && book.portfolios.every(it =>
-    it.putIn === undefined && it.toPrice === undefined &&
+  return book.portfolios.every(it =>
     Object.keys(it.positions).length === 0 && it.cash === undefined && it.lossBudgetPercent === undefined
     && it.reservePercent === undefined && it.takeProfitPercent === undefined
     && it.planBudgetPercent === undefined && !it.countWith?.length && !it.sales?.length);
+}
+
+/** Something was recorded once: money counted, or a portfolio deleted. */
+function wasUsed(book: PortfolioBook): boolean {
+  return !!book.lastId || book.portfolios.some(it => it.putIn !== undefined || it.toPrice !== undefined);
 }
 
 /** When the copy was saved, as a number; 0 for a copy without a save time. */

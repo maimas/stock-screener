@@ -1094,7 +1094,9 @@ The page is made for a browser window that fills a large monitor, and still work
   - Known limits: a dividend, interest or a fee entered by correcting "Cash" counts as money put in or taken out, not
     as a gain or a loss. For the practice account at Alpaca the worth and the cash are kept, and not what was put in:
     Alpaca knows that. The money moves within a day are one sum. A deleted portfolio brought back from a file goes on
-    with that file's own total: what changed between the export and the deletion is not in it.
+    with that file's own total: what changed between the export and the deletion is not in it. While shares wait for a
+    price the page has not seen (normally a second), what they gain from day to day is not counted as a gain; and a stock
+    that never had a price in the app is taken out at nothing.
 - **A trade is recorded with its money.** When the portfolio has cash recorded, the form has a box "Paid from this
   portfolio's cash" (for a sale: "The money went to this portfolio's cash"), ticked to
   start with, and says before saving what the cash would then be. Without it the money of a purchase would be
