@@ -1,6 +1,6 @@
-import {correctedTo, movedByTrade, withPutIn, worthOn} from "./worth";
+import {correctedTo, movedByTrade, settled, withPutIn, worthOn} from "./worth";
 import {parsePortfolio, Portfolio} from "./positions";
-import {activeOf, addPortfolio, emptyBook, parseBook, removePortfolio, withActive} from "./portfolio-book";
+import {activeOf, addPortfolio, emptyBook, keepingIds, parseBook, reconcile, removePortfolio, withActive} from "./portfolio-book";
 
 const TODAY = '2026-11-20';
 const PRICES: Record<string, number> = {ACME: 120, CORE: 50};
@@ -39,20 +39,20 @@ describe('movedByTrade (money a trade puts in or takes out)', () => {
   const sale = {symbol: 'ACME', shares: 4, price: 110, paid: 100, day: TODAY};
 
   it('is nothing when the portfolio\'s own cash paid for it or took the money', () => {
-    expect(movedByTrade({...buy, cashChange: -575}, -575, priceOf, TODAY)).toBe(0);
-    expect(movedByTrade({symbol: 'ACME', cashChange: 440, sale}, 440, priceOf, TODAY)).toBe(0);
+    expect(movedByTrade({...buy, cashChange: -575}, -575, priceOf, TODAY)).toEqual({dollars: 0});
+    expect(movedByTrade({symbol: 'ACME', cashChange: 440, sale}, 440, priceOf, TODAY)).toEqual({dollars: 0});
   });
 
   it('is the cost of a purchase of today paid from elsewhere, and what a sale brought when it went elsewhere', () => {
-    expect(movedByTrade(buy, 0, priceOf, TODAY)).toBe(575);
-    expect(movedByTrade({symbol: 'ACME', cashChange: 0, sale}, 0, priceOf, TODAY)).toBe(-440);
+    expect(movedByTrade(buy, 0, priceOf, TODAY)).toEqual({dollars: 575});
+    expect(movedByTrade({symbol: 'ACME', cashChange: 0, sale}, 0, priceOf, TODAY)).toEqual({dollars: -440});
   });
 
   // A stock bought long ago and entered now: its gain until today was not made in the days recorded.
   it('counts a purchase of an earlier day, or of no known day, at today\'s price', () => {
-    expect(movedByTrade({...buy, bought: {...buy.bought, day: '2026-03-02'}}, 0, priceOf, TODAY)).toBe(600);
-    expect(movedByTrade({...buy, bought: {shares: 5, price: 115}}, 0, priceOf, TODAY)).toBe(600);
-    expect(movedByTrade({...buy, bought: {shares: 5, price: 115}}, 0, () => undefined, TODAY)).withContext('without a price, what was paid').toBe(575);
+    expect(movedByTrade({...buy, bought: {...buy.bought, day: '2026-03-02'}}, 0, priceOf, TODAY)).toEqual({dollars: 600});
+    expect(movedByTrade({...buy, bought: {shares: 5, price: 115}}, 0, priceOf, TODAY)).toEqual({dollars: 600});
+    expect(movedByTrade({...buy, bought: {shares: 5, price: 115}}, 0, () => undefined, TODAY)).withContext('without a price, its shares wait for one').toEqual({dollars: 0, waiting: {ACME: 5}});
   });
 });
 
@@ -79,6 +79,41 @@ describe('correctedTo (a change that is no trade)', () => {
   });
 });
 
+// A guess at the price would stay in the total for good: 10 shares paid 100 and worth 300 read as 2,000 gained in a day.
+describe('shares that came in while their price was not known', () => {
+  const none = () => undefined;
+  const imported = correctedTo(portfolio(), portfolio({positions: {...portfolio().positions, NEWS: {symbol: 'NEWS', shares: 10, price: 100}}}), none);
+  const at300 = (symbol: string) => symbol === 'NEWS' ? 300 : PRICES[symbol];
+
+  it('wait for a price, and are counted at the first one', () => {
+    expect([imported.putIn, imported.toPrice]).toEqual([undefined, {NEWS: 10}]);
+    const later = settled(imported, at300);
+    expect([later.putIn, 'toPrice' in later]).toEqual([3000, false]);
+    expect(settled(imported, priceOf)).withContext('still none: left as it is').toBe(imported);
+  });
+
+  it('are in the day\'s total at the day\'s price, so that they read as no gain meanwhile', () => {
+    expect(worthOn(imported, at300)).toEqual({w: 1000 + 1200 + 3000, c: 1000, in: 3000});
+  });
+
+  it('come out again as they went in when they are removed before a price was known', () => {
+    const removed = correctedTo(imported, portfolio(), none);
+    expect([removed.putIn, 'toPrice' in removed]).toEqual([undefined, false]);
+  });
+
+  it('a stock removed without a price today counts at the last one recorded, which its worth was last kept at', () => {
+    const removed = correctedTo(portfolio(), portfolio({positions: {}}), none, () => 110);
+    expect(removed.putIn).toBe(-1100);
+    expect(correctedTo(portfolio(), portfolio({positions: {}}), none).putIn).withContext('never recorded: nothing to take out').toBeUndefined();
+  });
+
+  it('are kept through the book and a file, and odd ones are read as none', () => {
+    const book = withActive(emptyBook(), imported);
+    expect(activeOf(parseBook(JSON.stringify(book))!).toPrice).toEqual({NEWS: 10});
+    expect('toPrice' in parsePortfolio('{"v":1,"positions":{},"toPrice":{"A":"x","B":-1}}')!).toBeFalse();
+  });
+});
+
 describe('the running total in the saved book', () => {
   it('is kept to the cent, through the book and a file, and an odd one is read as none', () => {
     const p = withPutIn(portfolio(), 0.1 + 0.2);
@@ -87,6 +122,21 @@ describe('the running total in the saved book', () => {
     expect(activeOf(parseBook(JSON.stringify(book))!).putIn).toBe(0.3);
     expect('putIn' in parsePortfolio('{"v":1,"positions":{},"putIn":"x"}')!).toBeFalse();
     expect('putIn' in withPutIn(p, -0.3)).withContext('back at nothing').toBeFalse();
+  });
+
+  // The browser's own fresh book used to win over it, and the next change wrote that over the total and the ids.
+  it('is not taken for an empty book when everything was taken out', () => {
+    const emptied = withActive(emptyBook(), {v: 1, positions: {}, putIn: -1200});
+    expect(activeOf(reconcile(emptyBook(), emptied).book).putIn).toBe(-1200);
+    const deleted = removePortfolio(emptyBook(), 'p1');
+    expect(reconcile(emptyBook(), deleted).book.lastId).toBe(1);
+    expect(reconcile(emptyBook(), emptyBook()).writeFile).withContext('a fresh one is still empty').toBeFalse();
+  });
+
+  it('keeps the ids of a book that is replaced as used', () => {
+    const two = addPortfolio(emptyBook(), 'Second');
+    expect(activeOf(addPortfolio(keepingIds(emptyBook(), two), 'New')).id).toBe('p3');
+    expect(keepingIds(two, emptyBook())).withContext('nothing to keep').toBe(two);
   });
 
   // The days are kept by a portfolio's id: a new portfolio under a deleted one's id would go on with its history.

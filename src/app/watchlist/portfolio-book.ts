@@ -110,6 +110,9 @@ export function withActive(book: PortfolioBook, portfolio: Portfolio): Portfolio
   if (portfolio.putIn) {
     updated.putIn = portfolio.putIn;
   }
+  if (portfolio.toPrice) {
+    updated.toPrice = portfolio.toPrice;
+  }
   if (portfolio.sales?.length) {
     updated.sales = portfolio.sales;
   }
@@ -156,6 +159,12 @@ export function addPortfolio(book: PortfolioBook, name: string): PortfolioBook {
 /** The highest number of an id in use or used by a portfolio deleted since. */
 function highestId(book: PortfolioBook): number {
   return Math.max(book.lastId ?? 0, ...book.portfolios.map(it => Number(/^p(\d+)$/.exec(it.id)?.[1] ?? 0)));
+}
+
+/** `book` in place of `replaced` (an import, an Undo): the ids of the portfolios it takes away stay used. */
+export function keepingIds(book: PortfolioBook, replaced: PortfolioBook): PortfolioBook {
+  const used = highestId(replaced);
+  return highestId(book) >= used ? book : {...book, lastId: used};
 }
 
 export function renamePortfolio(book: PortfolioBook, id: string, name: string): PortfolioBook {
@@ -285,9 +294,10 @@ export function saveBook(book: PortfolioBook, storage: BookStorage = localStorag
   }
 }
 
-/** Nothing recorded in any portfolio: no positions, no sales and no settings. */
+/** Nothing recorded in any portfolio, now or before: no positions, sales or settings, no money counted, none deleted. */
 function isEmpty(book: PortfolioBook): boolean {
-  return book.portfolios.every(it =>
+  return !book.lastId && book.portfolios.every(it =>
+    it.putIn === undefined && it.toPrice === undefined &&
     Object.keys(it.positions).length === 0 && it.cash === undefined && it.lossBudgetPercent === undefined
     && it.reservePercent === undefined && it.takeProfitPercent === undefined
     && it.planBudgetPercent === undefined && !it.countWith?.length && !it.sales?.length);

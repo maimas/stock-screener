@@ -16,6 +16,9 @@ export function recorderLine(status: unknown, today: string): string {
     return '';
   }
   const day = shortDay(s.day);
+  if (!s.ok && typeof s.recorded === 'number') {
+    return `The automatic recording of ${day} is in the log, but ${s.message ?? 'not all of it was kept'}. It is tried again within the hour.`;
+  }
   if (!s.ok) {
     return `The automatic recording failed on ${day}: ${s.message ?? 'no reason was given'}. ` +
       'That day is in the log only if this page was opened.';

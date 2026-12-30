@@ -1085,12 +1085,16 @@ The page is made for a browser window that fills a large monitor, and still work
     with the recorded cash moves nothing. An Undo takes it back with the change.
   - A purchase entered with an earlier day, or none, counts at today's price: what the stock did before it was entered
     is no gain of the days recorded.
+  - Shares that come in while no price is known (a file with a stock of none of the lists, prices not loaded yet) wait
+    (`toPrice`) and are counted at the first price; until then the daily line counts them at the day's price. Shares
+    taken out without a price count at the last one in the log.
   - A portfolio with a stock that has no price that day is left out that day, and the recording says how many were. When
     the worth cannot be kept, the recording counts as failed, the page says so, and it is tried again.
-  - A new portfolio never gets the id of a deleted one, so it does not go on with that one's days.
+  - A new portfolio never gets the id of one that was deleted or replaced by an import, so it does not go on with that one's days.
   - Known limits: a dividend, interest or a fee entered by correcting "Cash" counts as money put in or taken out, not
     as a gain or a loss. For the practice account at Alpaca the worth and the cash are kept, and not what was put in:
-    Alpaca knows that. The money moves within a day are one sum.
+    Alpaca knows that. The money moves within a day are one sum. A deleted portfolio brought back from a file goes on
+    with that file's own total: what changed between the export and the deletion is not in it.
 - **A trade is recorded with its money.** When the portfolio has cash recorded, the form has a box "Paid from this
   portfolio's cash" (for a sale: "The money went to this portfolio's cash"), ticked to
   start with, and says before saving what the cash would then be. Without it the money of a purchase would be

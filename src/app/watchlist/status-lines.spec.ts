@@ -17,6 +17,11 @@ describe('recorderLine (what the page says about the daily recorder)', () => {
       .toBe('The automatic recording failed on Nov 23: the data source did not answer. That day is in the log only if this page was opened.');
   });
 
+  it('says that the day is in the log when only the portfolios\' worth was not kept', () => {
+    expect(recorderLine({ranAt: '2026-11-23T21:30:05.000Z', ok: false, day: '2026-11-23', recorded: 31, message: 'the portfolios\' worth could not be kept'}, TODAY))
+      .toBe('The automatic recording of Nov 23 is in the log, but the portfolios\' worth could not be kept. It is tried again within the hour.');
+  });
+
   it('says to check that Docker is started when it has not recorded for more than four days', () => {
     expect(recorderLine({ranAt: '2026-11-17T21:30:05.000Z', ok: true, day: '2026-11-17', recorded: 31}, TODAY))
       .toBe('The automatic recording last ran on Nov 17. It runs every weekday while the app is running: check that Docker is started.');

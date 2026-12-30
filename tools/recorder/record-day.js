@@ -53,8 +53,8 @@ async function symbolsToRecord(app, storage) {
   const savedLists = (await storage.read('watchlists')).value;
   const lists = (savedLists && app.parseWatchlists(JSON.stringify(savedLists))) || app.defaultBook();
   const savedBook = (await storage.read('portfolios')).value;
-  const book = savedBook && app.parseBook(JSON.stringify(savedBook));
-  return {symbols: [...new Set([...app.allSymbols(lists), ...(book ? app.symbolsHeld(book) : [])])], book};
+  const book = savedBook ? app.parseBook(JSON.stringify(savedBook)) : undefined;
+  return {symbols: [...new Set([...app.allSymbols(lists), ...(book ? app.symbolsHeld(book) : [])])], book, unreadable: !!savedBook && !book};
 }
 
 /** Quotes with earnings and a year of prices attached, as the page loads them. Any request that fails, fails the lot. */
@@ -115,7 +115,7 @@ async function recordDay({
   let result;
   try {
     const app = loadApp();
-    const {symbols, book} = await symbolsToRecord(app, storage);
+    const {symbols, book, unreadable} = await symbolsToRecord(app, storage);
     let reading, lastError;
     for (let attempt = 1; attempt <= ATTEMPTS && !reading; attempt++) {
       try {
@@ -134,6 +134,9 @@ async function recordDay({
     if (!dryRun) {
       await writeDay(app.dayChange(day, reading.entry), storage);
       try {
+        if (unreadable) {
+          throw new Error('the saved portfolios could not be read');
+        }
         worth = await recordWorth({storage, app, book, day, readings: reading.entry.s});
       } catch (error) {
         worthError = error;   // said below, once the rest of the day is kept
@@ -151,12 +154,14 @@ async function recordDay({
     if (worthError) {
       // Unlike the weekly records this fails the run: a day of worth not kept cannot be read again later, so the run is
       // tried again within the hour (everything it writes is merged, so a second time does no harm) and the page says it.
-      throw worthError;
+      result = {ok: false, day, recorded: Object.keys(reading.entry.s).length, message: "the portfolios' worth could not be kept"};
+      log(`Recorded ${result.recorded} stocks for ${day}, but ${result.message} (${worthError.message}).`);
+    } else {
+      result = {ok: true, day, recorded: Object.keys(reading.entry.s).length, missing: reading.missing, ...(worth?.withoutPrice ? {worthLeftOut: worth.withoutPrice} : {})};
+      log(`${dryRun ? 'Would record' : 'Recorded'} ${result.recorded} stocks for ${day}` +
+        (result.missing.length ? `; no quote for ${result.missing.join(', ')}` : '') + (worth?.withoutPrice ? `; the worth of ${worth.withoutPrice} portfolio${worth.withoutPrice === 1 ? '' : 's'} left out, a stock had no price` : '') +
+        (dryRun ? ' (dry run: nothing written)' : '') + '.');
     }
-    result = {ok: true, day, recorded: Object.keys(reading.entry.s).length, missing: reading.missing, ...(worth?.withoutPrice ? {worthLeftOut: worth.withoutPrice} : {})};
-    log(`${dryRun ? 'Would record' : 'Recorded'} ${result.recorded} stocks for ${day}` +
-      (result.missing.length ? `; no quote for ${result.missing.join(', ')}` : '') + (worth?.withoutPrice ? `; the worth of ${worth.withoutPrice} portfolio${worth.withoutPrice === 1 ? '' : 's'} left out, a stock had no price` : '') +
-      (dryRun ? ' (dry run: nothing written)' : '') + '.');
   } catch (error) {
     result = {ok: false, day, message: error.message};
     log(`Nothing recorded for ${day}: ${error.message}.`);

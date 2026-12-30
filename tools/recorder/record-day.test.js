@@ -219,13 +219,23 @@ test('says how many portfolios were left out for a stock without a price, and wh
 test('fails the run when the worth could not be kept, so that it is tried again, with the rest of the day kept', async () => {
   await writeJson('portfolios', SAVINGS);
   const failing = {...storage, merge: async (key, change) => key === 'worth' ? {saved: false} : storage.merge(key, change)};
-  const result = await run({storage: failing});
+  const said = [];
+  const result = await run({storage: failing, log: line => said.push(line)});
   assert.equal(result.ok, false);
-  assert.match((await readJson('recorder-status')).message, /worth could not be read/);
+  assert.deepEqual({...(await readJson('recorder-status')), ranAt: ''}, {ranAt: '', ok: false, day: DAY, recorded: 4, message: "the portfolios' worth could not be kept"});
+  assert.match(said.join(), /^Recorded 4 stocks for .*, but the portfolios' worth could not be kept \(/);
   assert.ok((await readJson('log')).days[DAY]);
   assert.equal((await readJson('shadow-status')).ok, true);
   assert.equal((await run()).ok, true, 'and the next try keeps it');
   assert.equal((await readJson('worth')).days[DAY].p1.w, 620);
+});
+
+test('a saved book that cannot be read is said, not taken for one without portfolios', async () => {
+  await writeJson('portfolios', {v: 2, portfolios: 'broken'});
+  const result = await run();
+  assert.equal(result.ok, false);
+  assert.match(result.message, /worth could not be kept/);
+  assert.ok((await readJson('log')).days[DAY]);
 });
 
 test('after a day is recorded, records the week\'s shadow purchase under keys of its own', async () => {

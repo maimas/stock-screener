@@ -905,6 +905,47 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(putIn()).withContext('taken out at today\'s price').toBe(5700 - 16 * 120);
   });
 
+  it('never gives the id of a portfolio an import or its Undo took away to a new one', () => {
+    const page = create().componentInstance;
+    page.addPortfolio('Second');
+    page.importBook(JSON.stringify({v: 2, active: 'p1', portfolios: [{v: 1, id: 'p1', name: 'Old backup', positions: {}}, {v: 1, id: 'p7', name: 'Other', positions: {}}]}));
+    page.undoChange();
+    page.addPortfolio('New');
+    expect(page.book.portfolios.map(it => it.id)).toEqual(['p1', 'p2', 'p8']);
+  });
+
+  it('counts what the recorded cash could not pay as put in', () => {
+    const page = create().componentInstance;
+    page.saveSettings({cash: 100, lossBudgetPercent: 10});
+    page.recordTrade({symbol: 'ACME', holding: {symbol: 'ACME', shares: 5, price: 50}, cashChange: -250,
+      bought: {shares: 5, price: 50, day: page.today}, text: 'Bought.'});
+    expect([page.portfolio.cash, page.portfolio.putIn]).toEqual([0, 250]);
+  });
+
+  it('counts several purchases recorded together', () => {
+    const page = create().componentInstance;
+    const buy = (symbol: string, cashChange: number) => ({symbol, holding: {symbol, shares: 2, price: 50}, cashChange,
+      bought: {shares: 2, price: 50, day: page.today}, text: ''});
+    page.saveSettings({cash: 1000, lossBudgetPercent: 10});
+    page.recordTrades([buy('ACME', -100), buy('CORE', 0)]);
+    expect([page.portfolio.cash, page.portfolio.putIn]).toEqual([900, 1100]);
+  });
+
+  it('counts shares imported without a price once their price arrives, unless another window saved since', () => {
+    const page = create().componentInstance;
+    const store = TestBed.inject(PortfolioStoreService);
+    page.importBook(JSON.stringify({v: 2, active: 'p1', portfolios: [{v: 1, id: 'p1', name: 'P', positions: {ACME: {symbol: 'ACME', shares: 10, price: 100}}}]}));
+    expect(page.portfolio.toPrice).toEqual({ACME: 10});
+    page.stocksBySymbol = new Map([['ACME', makeStock({symbol: 'ACME', price: 300})]]);
+    const load = spyOn(store, 'load').and.returnValue(of({available: true, damaged: false, book: {...page.book, savedAt: '2099-01-01T00:00:00.000Z'}}));
+    page.countWaiting();
+    expect(page.portfolio.toPrice).withContext('a newer copy is there: left alone').toEqual({ACME: 10});
+    load.and.returnValue(of({available: true, damaged: false, book: page.book}));
+    page.countWaiting();
+    expect([page.portfolio.putIn, page.portfolio.toPrice]).toEqual([3000, undefined]);
+    expect(page.notice?.undo).withContext('the Undo of the import stays').toBeTruthy();
+  });
+
   it('goes on counting from what stood here when a file is imported', () => {
     const page = create().componentInstance;
     page.saveSettings({cash: 5000, lossBudgetPercent: 10});

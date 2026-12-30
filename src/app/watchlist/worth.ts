@@ -33,39 +33,60 @@ export function worthOn(portfolio: Portfolio, priceOf: PriceOf): WorthDay | 'no-
   return {
     w: cents(worth), ...(portfolio.cash === undefined ? {} : {c: cents(portfolio.cash)}),
     // What was put into the practice account is Alpaca's to know: no total, rather than one that says nothing was.
-    ...(portfolio.broker ? {} : {in: portfolio.putIn ?? 0}),
+    // Shares still waiting for a price count at the day's, so that they are no gain of that day.
+    ...(portfolio.broker ? {} : {in: settled(portfolio, priceOf).putIn ?? 0}),
   };
 }
 
 /** The part of a trade that is needed here (position-panel's `Trade`). */
 type Traded = { symbol: string, cashChange: number, sale?: Sale, bought?: { shares: number, price: number, day?: string } };
+/** Money put in (above 0) or taken out, and shares that came in and have no price yet. */
+type Moved = { dollars: number, waiting?: Record<string, number> };
 
 /**
- * The money one trade put in (above 0) or took out. Nothing when it was settled with the portfolio's own cash. A
- * purchase paid from elsewhere counts at its cost when it was made today, and otherwise at today's price: what the stock
- * did before it was entered here is no gain of the days recorded.
+ * The money one trade put in or took out. Nothing when it was settled with the portfolio's own cash. A purchase paid
+ * from elsewhere counts at its cost when it was made today, and otherwise at today's price: what the stock did before
+ * it was entered here is no gain of the days recorded.
  *
  * @param cashMoved what the trade did to the recorded cash
  */
-export function movedByTrade(trade: Traded, cashMoved: number, priceOf: PriceOf, today: string): number {
-  const bought = trade.bought;
-  const shares = !bought ? 0 : trade.cashChange !== 0 || bought.day === today ? bought.shares * bought.price
-    : bought.shares * (priceOf(trade.symbol) ?? bought.price);
-  return cents(cashMoved + shares - (trade.sale ? trade.sale.shares * trade.sale.price : 0));
+export function movedByTrade(trade: Traded, cashMoved: number, priceOf: PriceOf, today: string): Moved {
+  const {bought, sale, symbol} = trade;
+  const rest = cashMoved - (sale ? sale.shares * sale.price : 0);
+  if (!bought) {
+    return {dollars: cents(rest)};
+  }
+  const price = trade.cashChange !== 0 || bought.day === today ? bought.price : priceOf(symbol);
+  return price === undefined ? {dollars: cents(rest), waiting: {[symbol]: bought.shares}} : {dollars: cents(rest + bought.shares * price)};
 }
 
 /**
  * The portfolio after a change that is no trade (the cash typed in, a holding corrected or removed, a file imported),
- * with its running total: the change of the cash, and of the shares at today's price (what was paid, without one).
+ * with its running total: the change of the cash, and of the shares at today's price. Shares that come in without a
+ * price wait for one. Shares that go out without one take back what waited, and the rest counts at the last price
+ * recorded, which is what the portfolio's worth was last kept at; one never recorded was never in a worth.
  */
-export function correctedTo<T extends Portfolio>(before: Portfolio, after: T, priceOf: PriceOf): T {
+export function correctedTo<T extends Portfolio>(before: Portfolio, after: T, priceOf: PriceOf, lastPriceOf: PriceOf = () => undefined): T {
+  const from = settled(before, priceOf);
+  const waiting = {...from.toPrice};
   let moved = (after.cash ?? 0) - (before.cash ?? 0);
   new Set([...Object.keys(before.positions), ...Object.keys(after.positions)]).forEach(symbol => {
-    const was = before.positions[symbol], is = after.positions[symbol];
-    const shares = (is?.shares ?? 0) - (was?.shares ?? 0);
-    moved += shares === 0 ? 0 : shares * (priceOf(symbol) ?? (is ?? was).price);
+    const shares = (after.positions[symbol]?.shares ?? 0) - (before.positions[symbol]?.shares ?? 0);
+    const price = priceOf(symbol);
+    if (shares === 0) {
+      return;
+    }
+    if (price !== undefined) {
+      moved += shares * price;
+    } else if (shares > 0) {
+      waiting[symbol] = (waiting[symbol] ?? 0) + shares;
+    } else {
+      const back = Math.min(waiting[symbol] ?? 0, -shares);
+      waiting[symbol] = (waiting[symbol] ?? 0) - back;
+      moved += (shares + back) * (lastPriceOf(symbol) ?? 0);
+    }
   });
-  return withPutIn({...after, putIn: before.putIn}, moved);
+  return withPutIn(withWaiting({...after, putIn: from.putIn}, waiting), moved);
 }
 
 /** The portfolio with that much more put in (less than 0: taken out). A total of nothing is not kept. */
@@ -73,4 +94,32 @@ export function withPutIn<T extends Portfolio>(portfolio: T, moved: number): T {
   const {putIn, ...rest} = portfolio;
   const total = cents((putIn ?? 0) + moved);
   return (total === 0 ? rest : {...rest, putIn: total}) as T;
+}
+
+/** The portfolio after a trade's money, the shares without a price put with those that wait. */
+export function withMoved<T extends Portfolio>(portfolio: T, moved: Moved): T {
+  const waiting = {...portfolio.toPrice};
+  Object.entries(moved.waiting ?? {}).forEach(([symbol, shares]) => waiting[symbol] = (waiting[symbol] ?? 0) + shares);
+  return withPutIn(withWaiting(portfolio, waiting), moved.dollars);
+}
+
+/** The shares that waited for a price, counted at the one there is now. The same portfolio when none of them has one. */
+export function settled<T extends Portfolio>(portfolio: T, priceOf: PriceOf): T {
+  const waiting = {...portfolio.toPrice};
+  let moved = 0, any = false;
+  Object.entries(waiting).forEach(([symbol, shares]) => {
+    const price = priceOf(symbol);
+    if (price !== undefined) {
+      moved += shares * price;
+      any = true;
+      delete waiting[symbol];
+    }
+  });
+  return any ? withPutIn(withWaiting(portfolio, waiting), moved) : portfolio;
+}
+
+function withWaiting<T extends Portfolio>(portfolio: T, waiting: Record<string, number>): T {
+  const {toPrice, ...rest} = portfolio;
+  const left = Object.entries(waiting).filter(([, shares]) => shares > 0);
+  return (left.length ? {...rest, toPrice: Object.fromEntries(left)} : rest) as T;
 }
