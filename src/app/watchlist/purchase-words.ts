@@ -30,6 +30,7 @@ export function purchaseTrade(symbol: string, held: Position | undefined, purcha
     symbol,
     holding: held ? withPurchase(held, purchase) : first,
     cashChange: viaCash ? -purchase.shares * purchase.price : 0,
+    bought: {shares: purchase.shares, price: purchase.price, ...(purchase.day ? {day: purchase.day} : {})},
     text: `${held ? 'Bought' : 'Added'} ${count} of ${symbol} at ${purchase.price.toFixed(2)}.`,
   };
 }

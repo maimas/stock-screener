@@ -40,7 +40,7 @@ Status: done ([PR 23](https://github.com/maimas/stock-screener/pull/23))
 ### 5. The portfolio's worth, day by day
 Why: there is no history of what a portfolio was worth, so no chart or honest return is possible. Every day not recorded is lost.
 Done when: the daily recording keeps each portfolio's worth, cash and money put in or taken out, in the database only.
-Status: todo
+Status: done ([PR 24](https://github.com/maimas/stock-screener/pull/24))
 
 ### 6. Results calendar
 Why: results are the biggest planned risk to a stock, and today they are seen one stock at a time.
@@ -57,6 +57,7 @@ Status: todo
 ### 8. Performance against the market, over time
 Why: the reader's first question about a portfolio is whether it is worth the effort.
 Done when: a chart shows the portfolio's return with money put in or taken out removed from it, beside the market's.
+Know first: the worth and the money put in are kept since 2026-12-29 (item 5). A dividend or interest entered as more cash counts there as money put in, so the return leaves it out unless this item changes that.
 Needs: 5
 Status: todo
 

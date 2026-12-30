@@ -51,6 +51,11 @@ export type PortfolioBook = {
   v: 2
   /** When this copy was last saved (ISO time): decides between the browser copy and the one in the database. */
   savedAt?: string
+  /**
+   * The highest number a deleted portfolio's id had ("p3": 3). The daily worth is kept by id, so a new portfolio never
+   * gets a deleted one's: it would go on with that one's history. None until a portfolio is deleted.
+   */
+  lastId?: number
   /** Id of the portfolio being shown. */
   active: string
   portfolios: NamedPortfolio[]
@@ -102,6 +107,12 @@ export function withActive(book: PortfolioBook, portfolio: Portfolio): Portfolio
   if (portfolio.weekBuys?.length) {
     updated.weekBuys = portfolio.weekBuys;
   }
+  if (portfolio.putIn) {
+    updated.putIn = portfolio.putIn;
+  }
+  if (portfolio.toPrice) {
+    updated.toPrice = portfolio.toPrice;
+  }
   if (portfolio.sales?.length) {
     updated.sales = portfolio.sales;
   }
@@ -141,9 +152,19 @@ export function addPortfolio(book: PortfolioBook, name: string): PortfolioBook {
   if (!trimmed) {
     return book;
   }
-  const highest = Math.max(0, ...book.portfolios.map(it => Number(/^p(\d+)$/.exec(it.id)?.[1] ?? 0)));
-  const id = `p${highest + 1}`;
+  const id = `p${highestId(book) + 1}`;
   return {...book, active: id, portfolios: [...book.portfolios, {...emptyPortfolio(), id, name: trimmed}]};
+}
+
+/** The highest number of an id in use or used by a portfolio deleted since. */
+function highestId(book: PortfolioBook): number {
+  return Math.max(book.lastId ?? 0, ...book.portfolios.map(it => Number(/^p(\d+)$/.exec(it.id)?.[1] ?? 0)));
+}
+
+/** `book` in place of `replaced` (an import, an Undo): the ids of the portfolios it takes away stay used. */
+export function keepingIds(book: PortfolioBook, replaced: PortfolioBook): PortfolioBook {
+  const used = highestId(replaced);
+  return highestId(book) >= used ? book : {...book, lastId: used};
 }
 
 export function renamePortfolio(book: PortfolioBook, id: string, name: string): PortfolioBook {
@@ -157,10 +178,15 @@ export function renamePortfolio(book: PortfolioBook, id: string, name: string): 
 /** Removes a portfolio. The book never ends up without one: removing the last leaves a fresh empty portfolio. */
 export function removePortfolio(book: PortfolioBook, id: string): PortfolioBook {
   const portfolios = book.portfolios.filter(it => it.id !== id);
-  if (portfolios.length === 0) {
-    return {...emptyBook(), savedAt: book.savedAt};
+  if (portfolios.length === book.portfolios.length) {
+    return book;
   }
-  return {...book, portfolios, active: portfolios.some(it => it.id === book.active) ? book.active : portfolios[0].id};
+  const lastId = highestId(book);
+  if (portfolios.length === 0) {
+    const [fresh] = emptyBook().portfolios, next = `p${lastId + 1}`;
+    return {v: 2, savedAt: book.savedAt, lastId, active: next, portfolios: [{...fresh, id: next}]};
+  }
+  return {...book, lastId, portfolios, active: portfolios.some(it => it.id === book.active) ? book.active : portfolios[0].id};
 }
 
 /** Every symbol held in any portfolio, once, A to Z. */
@@ -216,6 +242,9 @@ export function parseBook(text: string): PortfolioBook | undefined {
     active: portfolios.some(it => it.id === raw.active) ? raw.active : portfolios[0].id,
     portfolios,
   };
+  if (Number.isSafeInteger(raw.lastId) && raw.lastId > 0) {
+    book.lastId = raw.lastId;
+  }
   if (typeof raw.savedAt === 'string' && !isNaN(Date.parse(raw.savedAt))) {
     book.savedAt = raw.savedAt;
   }
@@ -235,13 +264,20 @@ export function reconcile(local: PortfolioBook, file: PortfolioBook | undefined,
   if (damaged) {
     return keepLocal(false);
   }
+  const localTime = savedTime(local), fileTime = file ? savedTime(file) : 0;
   if (!file || isEmpty(file)) {
-    return keepLocal(!isEmpty(local));
+    if (!isEmpty(local)) {
+      return keepLocal(true);
+    }
+    // Neither holds anything: one that was used once still says what was put in and which ids are taken.
+    if (file && wasUsed(file) && (!wasUsed(local) || fileTime > localTime)) {
+      return {book: file, writeFile: false, writeBrowser: true};
+    }
+    return keepLocal(wasUsed(local) && (!file || !wasUsed(file) || localTime > fileTime));
   }
   if (isEmpty(local)) {
-    return {book: file, writeFile: false, writeBrowser: true};
+    return {book: keepingIds(file, local), writeFile: false, writeBrowser: true};
   }
-  const localTime = savedTime(local), fileTime = savedTime(file);
   if (localTime === fileTime) {
     return keepLocal(false);
   }
@@ -265,12 +301,17 @@ export function saveBook(book: PortfolioBook, storage: BookStorage = localStorag
   }
 }
 
-/** Nothing recorded in any portfolio: no positions, no sales and no settings. */
+/** Nothing recorded in any portfolio: no positions, no sales and no settings. What it once held does not count here. */
 function isEmpty(book: PortfolioBook): boolean {
   return book.portfolios.every(it =>
     Object.keys(it.positions).length === 0 && it.cash === undefined && it.lossBudgetPercent === undefined
     && it.reservePercent === undefined && it.takeProfitPercent === undefined
     && it.planBudgetPercent === undefined && !it.countWith?.length && !it.sales?.length);
+}
+
+/** Something was recorded once: money counted, or a portfolio deleted. */
+function wasUsed(book: PortfolioBook): boolean {
+  return !!book.lastId || book.portfolios.some(it => it.putIn !== undefined || it.toPrice !== undefined);
 }
 
 /** When the copy was saved, as a number; 0 for a copy without a save time. */

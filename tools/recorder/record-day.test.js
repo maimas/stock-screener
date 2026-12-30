@@ -197,6 +197,47 @@ test('loads the app\'s verdict code without loading Angular', () => {
   assert.deepEqual(loaded.filter(file => file.includes('@angular') || file.includes('microsoft-money.service')), []);
 });
 
+const SAVINGS = {v: 2, active: 'p1', portfolios: [{v: 1, id: 'p1', name: 'Savings', cash: 500, putIn: 1200, positions: {COHR: {symbol: 'COHR', shares: 2, price: 180}}}]};
+
+test('keeps what each portfolio is worth that day, at the prices just recorded, apart from the log', async () => {
+  await writeJson('portfolios', SAVINGS);
+  assert.equal((await run()).ok, true);
+  assert.deepEqual((await readJson('worth')).days, {[DAY]: {p1: {w: 620, c: 500, in: 1200}}});
+  assert.ok(!('p1' in (await readJson('log')).days[DAY]), 'the log can be exported; the worth is not in it');
+});
+
+test('says how many portfolios were left out for a stock without a price, and which stock, without an amount', async () => {
+  await writeJson('portfolios', {...SAVINGS, portfolios: [{...SAVINGS.portfolios[0], positions: {ZZZQ: {symbol: 'ZZZQ', shares: 2, price: 180}}}]});
+  const said = [];
+  const result = await run({log: line => said.push(line)});
+  assert.equal(result.ok, true);
+  assert.equal(result.worthLeftOut, 1);
+  assert.equal(await readJson('worth'), null);
+  assert.match(said.join(), /no quote for ZZZQ; the worth of 1 portfolio left out, a stock had no price/);
+});
+
+test('fails the run when the worth could not be kept, so that it is tried again, with the rest of the day kept', async () => {
+  await writeJson('portfolios', SAVINGS);
+  const failing = {...storage, merge: async (key, change) => key === 'worth' ? {saved: false} : storage.merge(key, change)};
+  const said = [];
+  const result = await run({storage: failing, log: line => said.push(line)});
+  assert.equal(result.ok, false);
+  assert.deepEqual({...(await readJson('recorder-status')), ranAt: ''}, {ranAt: '', ok: false, day: DAY, recorded: 4, message: "the portfolios' worth could not be kept"});
+  assert.match(said.join(), /^Recorded 4 stocks for .*, but the portfolios' worth could not be kept \(/);
+  assert.ok((await readJson('log')).days[DAY]);
+  assert.equal((await readJson('shadow-status')).ok, true);
+  assert.equal((await run()).ok, true, 'and the next try keeps it');
+  assert.equal((await readJson('worth')).days[DAY].p1.w, 620);
+});
+
+test('a saved book that cannot be read is said, not taken for one without portfolios', async () => {
+  await writeJson('portfolios', {v: 2, portfolios: 'broken'});
+  const result = await run();
+  assert.equal(result.ok, false);
+  assert.match(result.message, /worth could not be kept/);
+  assert.ok((await readJson('log')).days[DAY]);
+});
+
 test('after a day is recorded, records the week\'s shadow purchase under keys of its own', async () => {
   const result = await run();
   assert.equal(result.ok, true);

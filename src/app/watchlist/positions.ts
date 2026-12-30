@@ -102,6 +102,12 @@ export type Portfolio = {
   weekBuys?: WeekBuy[]
   /** What was sold out of this portfolio, in the order it was recorded. None until a sale is recorded. */
   sales?: Sale[]
+  /**
+   * Money put in less money taken out, in dollars, since the app began to count it (worth.ts). None while it is nothing.
+   */
+  putIn?: number
+  /** Shares that came in while their price was not known, by symbol: they are counted into `putIn` at the first price. */
+  toPrice?: Record<string, number>
   /** Only in files written before portfolios had names; the save time now belongs to the whole book. */
   savedAt?: string
   positions: Record<string, Position>
@@ -311,6 +317,15 @@ export function parsePortfolio(text: string): Portfolio | undefined {
     const buys: WeekBuy[] = raw.weekBuys.filter(isWeekBuy).map((b: WeekBuy) => ({symbol: b.symbol, dollars: b.dollars, day: b.day}));
     if (buys.length) {
       portfolio.weekBuys = buys;
+    }
+  }
+  if (typeof raw.putIn === 'number' && Number.isFinite(raw.putIn) && raw.putIn !== 0) {
+    portfolio.putIn = raw.putIn;
+  }
+  if (typeof raw.toPrice === 'object' && raw.toPrice !== null) {
+    const waiting = Object.entries(raw.toPrice).filter(([, shares]) => typeof shares === 'number' && Number.isFinite(shares) && shares > 0);
+    if (waiting.length) {
+      portfolio.toPrice = Object.fromEntries(waiting) as Record<string, number>;
     }
   }
   if (raw.sales !== undefined && raw.sales !== null) {
