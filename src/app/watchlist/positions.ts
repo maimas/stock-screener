@@ -102,6 +102,10 @@ export type Portfolio = {
   weekBuys?: WeekBuy[]
   /** What was sold out of this portfolio, in the order it was recorded. None until a sale is recorded. */
   sales?: Sale[]
+  /**
+   * Money put in less money taken out, in dollars, since the app began to count it (worth.ts). None while it is nothing.
+   */
+  putIn?: number
   /** Only in files written before portfolios had names; the save time now belongs to the whole book. */
   savedAt?: string
   positions: Record<string, Position>
@@ -312,6 +316,9 @@ export function parsePortfolio(text: string): Portfolio | undefined {
     if (buys.length) {
       portfolio.weekBuys = buys;
     }
+  }
+  if (typeof raw.putIn === 'number' && Number.isFinite(raw.putIn) && raw.putIn !== 0) {
+    portfolio.putIn = raw.putIn;
   }
   if (raw.sales !== undefined && raw.sales !== null) {
     const sales = parseSales(raw.sales);

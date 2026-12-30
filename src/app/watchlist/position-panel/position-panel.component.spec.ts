@@ -132,7 +132,7 @@ describe('PositionPanelComponent: a purchase or a sale of a stock that is held',
     p.submitPurchase();
     expect(saved).toEqual([{
       symbol: 'NVDA', holding: {symbol: 'NVDA', shares: 40, price: 100, day: '2026-10-18'}, cashChange: 0,
-      text: 'Bought 30 more shares of NVDA at 100.00.',
+      bought: {shares: 30, price: 100, day: '2026-10-23'}, text: 'Bought 30 more shares of NVDA at 100.00.',
     }]);
     expect(p.recording).withContext('the form closes').toBeUndefined();
   });

@@ -4,7 +4,7 @@ import {FormsModule} from "@angular/forms";
 import {MatButtonModule} from "@angular/material/button";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Stock} from "../../api/microsoft-money.service";
-import {afterSale, Position, positionProblem, purchaseProblem, saleProblem, withPurchase} from "../positions";
+import {afterSale, Position, positionProblem, Purchase, purchaseProblem, saleProblem, withPurchase} from "../positions";
 import {Sale, saleEntryProblem, saleOf} from "../sales";
 import {PositionRow} from "../portfolio-view";
 import {OWN_TABLE, sizeForBudget, TestedCases, VolatilityGroup} from "../sizing";
@@ -47,6 +47,8 @@ export type Trade = {
   holding?: Position
   /** What the trade does to the cash: less than zero for a purchase paid from it, more for a sale, 0 to leave it. */
   cashChange: number
+  /** The purchase itself (its shares, price and day when known); none for a sale. */
+  bought?: Purchase
   /** The record of a sale, kept with the portfolio; none for a purchase. */
   sale?: Sale
   /** What was done, for the notice: "Bought 30 more shares of ACME at 60.00." */
@@ -457,6 +459,7 @@ export class PositionPanelComponent implements OnChanges {
       symbol: this.symbol,
       holding: withPurchase(held, {shares: p.shares, price: p.price, day: p.day}),
       cashChange: this.viaCash ? -p.shares * p.price : 0,
+      bought: {shares: p.shares, price: p.price, ...(p.day ? {day: p.day} : {})},
       text: `Bought ${shareCount(p.shares)} more share${p.shares === 1 ? '' : 's'} of ${this.symbol} at ${p.price.toFixed(2)}.`,
     });
     this.opener = undefined;   // saved, not cancelled: the page says what was recorded

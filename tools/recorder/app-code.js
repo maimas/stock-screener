@@ -32,11 +32,12 @@ function loadApp() {
   const log = require(path.join(APP, 'watchlist', 'snapshot-log.ts'));
   const lists = require(path.join(APP, 'watchlist', 'watchlists.ts'));
   const book = require(path.join(APP, 'watchlist', 'portfolio-book.ts'));
+  const worth = require(path.join(APP, 'watchlist', 'worth.ts'));
   const requests = require(path.join(APP, 'api', 'msn-requests.ts'));
   return {
     snapshotOf: log.snapshotOf, dayChange: log.dayChange, parseLog: log.parseLog, emptyLog: log.emptyLog,
     parseWatchlists: lists.parseWatchlists, defaultBook: lists.defaultBook, allSymbols: lists.allSymbols,
-    parseBook: book.parseBook, symbolsHeld: book.symbolsHeld,
+    parseBook: book.parseBook, symbolsHeld: book.symbolsHeld, worthOn: worth.worthOn,
     requests,
   };
 }

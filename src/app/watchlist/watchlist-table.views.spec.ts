@@ -875,6 +875,45 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.sales).toEqual([sale]);
   });
 
+  // Roadmap 5: a return can be told from money added only when both are kept (worth.ts).
+  it('counts the money put in or taken out with every change of the record, and an Undo takes it back', () => {
+    const page = create().componentInstance;
+    const putIn = () => page.portfolio.putIn ?? 0;
+    page.stocksBySymbol = new Map([['ACME', makeStock({symbol: 'ACME', price: 120})]]);
+    page.saveSettings({cash: 5000, lossBudgetPercent: 10});
+    expect(putIn()).withContext('cash typed in').toBe(5000);
+    page.saveSettings({cash: 5000, lossBudgetPercent: 12});
+    expect(putIn()).withContext('a limit is no money').toBe(5000);
+    page.savePosition({symbol: 'ACME', shares: 10, price: 100});
+    expect(putIn()).withContext('a holding entered by hand, at today\'s price').toBe(6200);
+
+    page.recordTrade({symbol: 'ACME', holding: {symbol: 'ACME', shares: 20, price: 110}, cashChange: -1200,
+      bought: {shares: 10, price: 120, day: page.today}, text: 'Bought.'});
+    expect(putIn()).withContext('paid from the cash').toBe(6200);
+    page.recordTrade({symbol: 'ACME', holding: {symbol: 'ACME', shares: 25, price: 111}, cashChange: 0,
+      bought: {shares: 5, price: 115, day: page.today}, text: 'Bought.'});
+    expect(putIn()).withContext('paid from elsewhere').toBe(6775);
+    page.undoChange();
+    expect(putIn()).withContext('taken back').toBe(6200);
+
+    page.recordTrade({symbol: 'ACME', holding: {symbol: 'ACME', shares: 16, price: 110}, cashChange: 0,
+      sale: {symbol: 'ACME', shares: 4, price: 125, paid: 110, day: page.today}, text: 'Sold.'});
+    expect(putIn()).withContext('the money of a sale went elsewhere').toBe(5700);
+    page.removeSale(0);
+    expect(putIn()).withContext('a record removed moves no money').toBe(5700);
+    page.removePosition('ACME');
+    expect(putIn()).withContext('taken out at today\'s price').toBe(5700 - 16 * 120);
+  });
+
+  it('goes on counting from what stood here when a file is imported', () => {
+    const page = create().componentInstance;
+    page.saveSettings({cash: 5000, lossBudgetPercent: 10});
+    const {id} = page.portfolio as NamedPortfolio;
+    page.importBook(JSON.stringify({v: 2, active: id, portfolios: [
+      {v: 1, id, name: 'From a file', cash: 7000, putIn: 1, positions: {}}, {v: 1, id: 'p9', name: 'New here', cash: 10, positions: {}}]}));
+    expect(page.book.portfolios.map(it => it.putIn)).toEqual([7000, undefined]);
+  });
+
   it('keeps a sale in the portfolio it was recorded in, also when another one is shown', () => {
     const fixture = create(), page = fixture.componentInstance;
     page.savePosition({symbol: 'ACME', shares: 10, price: 100});

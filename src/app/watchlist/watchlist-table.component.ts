@@ -1,5 +1,6 @@
 import {SoldListComponent} from "./sold-list/sold-list.component";
 import {withoutSale, withSale} from "./sales";
+import {correctedTo, movedByTrade, withPutIn} from "./worth";
 import {NO_PRICES, NO_PRICES_SHORT, PORTFOLIOS_UNREAD} from "./plan-trouble";
 import {
   Component, EventEmitter, HostBinding, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, TemplateRef, ViewChild,
@@ -1489,7 +1490,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    */
   savePosition(position: Position, id = activeOf(this.book).id): void {
     const shares = `${shareCount(position.shares)} share${position.shares === 1 ? '' : 's'}`;
-    this.changeWithUndo(this.withIn(id, withPosition(this.portfolioById(id), position)),
+    this.changeWithUndo(this.withIn(id, correctedTo(this.portfolioById(id), withPosition(this.portfolioById(id), position), this.priceNow)),
       `${position.symbol} is now recorded as ${shares} at ${position.price.toFixed(2)}${this.inName(id)}.`, this.book);
   }
 
@@ -1529,16 +1530,26 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     trades.forEach(trade => portfolio = trade.sale ? withSale(portfolio, trade.sale) : portfolio);
     // What was sold again is no longer one of the week's buys.
     portfolio = weekBuysHeld(portfolio);
-    const change = trades.reduce((sum, trade) => sum + trade.cashChange, 0);
+    const change = trades.reduce((sum, trade) => sum + trade.cashChange, 0), had = portfolio.cash ?? 0;
     let cashText = portfolio.cash === undefined ? '' : ' Cash was left as it was.';
     if (change !== 0) {
       const cash = Math.max(0, Math.round(((portfolio.cash ?? 0) + change) * 100) / 100);
       portfolio = {...portfolio, cash};
       cashText = ` Cash is now ${money(cash)}.`;
     }
+    // The money that came from outside or went there (worth.ts); what the recorded cash paid moved nothing. A cash that
+    // could not cover all of it stops at zero: the rest came from outside.
+    const outside = trades.reduce((sum, trade) => sum + movedByTrade(trade, trade.cashChange, this.priceNow, this.today), 0);
+    portfolio = withPutIn(portfolio, outside + (change === 0 ? 0 : (portfolio.cash ?? 0) - had - change));
     const where = this.inName(id) ? ` Recorded${this.inName(id)}.` : '';
     this.changeWithUndo(this.withIn(id, portfolio), text + where + cashText, before, away && !this.planBoxOnScreen());
   }
+
+  /** Today's price of a stock, for the money its shares stand for. */
+  private readonly priceNow = (symbol: string): number | undefined => {
+    const price = this.stocksBySymbol.get(symbol)?.quote?.price;
+    return typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : undefined;
+  };
 
   /** Whether the top of the plan box, where the notice of a change stands, is in the window now. */
   private planBoxOnScreen(): boolean {
@@ -1559,7 +1570,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     // The button pressed in a stock's details goes with the holding it stood under, and the keyboard fell to the page
     // (a review, 2026-11-28): it is put back on the row's own button, where Esc and Enter go on from.
     const details = (document.activeElement as HTMLElement | null)?.closest('tr.detail-row');
-    this.changeWithUndo(this.withIn(id, weekBuysHeld(withoutPosition(this.portfolioById(id), symbol))),
+    this.changeWithUndo(this.withIn(id, correctedTo(this.portfolioById(id), weekBuysHeld(withoutPosition(this.portfolioById(id), symbol)), this.priceNow)),
       `Removed ${symbol} from what you own${this.inName(id)}.`, this.book);
     if (details) {
       setTimeout(() => {
@@ -1587,10 +1598,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   saveSettings(settings: PortfolioSettings): void {
-    this.updateBook(withActive(this.book, {
+    this.updateBook(withActive(this.book, correctedTo(this.portfolio, {
       ...this.portfolio, cash: settings.cash, lossBudgetPercent: settings.lossBudgetPercent, reservePercent: settings.reservePercent,
       takeProfitPercent: settings.takeProfitPercent,
-    }));
+    }, this.priceNow)));
   }
 
   /** The ticks of the other portfolios "This week's buy" counts and spends from: kept with the shown portfolio. */
@@ -1746,11 +1757,19 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   /** Replaces every portfolio with the ones in an exported file, after checking the whole file is sound. */
   importBook(text: string): void {
-    const imported = parseBook(text);
-    if (!imported) {
+    const read = parseBook(text);
+    if (!read) {
       this.notice = {text: 'That file is not a portfolios export from this app, so nothing was changed.'};
       return;
     }
+    // Where a portfolio here is replaced, the money counted into it goes on from what stood here: the file is a change
+    // of the record, not a gain or a loss. Deleted ids stay used.
+    const here = new Map(this.book.portfolios.map(it => [it.id, it]));
+    const lastId = Math.max(read.lastId ?? 0, this.book.lastId ?? 0);
+    const imported: PortfolioBook = {
+      ...read, ...(lastId ? {lastId} : {}),
+      portfolios: read.portfolios.map(it => here.has(it.id) ? correctedTo(here.get(it.id)!, it, this.priceNow) : it),
+    };
     const count = imported.portfolios.length;
     this.updateBook(imported, {text: `Imported ${count} portfolio${count === 1 ? '' : 's'}, replacing what was here.`, undo: this.book});
   }

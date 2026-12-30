@@ -6,7 +6,7 @@ describe('purchaseTrade (a purchase as it is handed to the page)', () => {
   it('makes a new holding of a stock that is not held, and takes its cost out of the cash when asked to', () => {
     expect(purchaseTrade('ACME', undefined, {shares: 10, price: 50, day: '2026-11-21'}, true)).toEqual({
       symbol: 'ACME', holding: {symbol: 'ACME', shares: 10, price: 50, day: '2026-11-21'}, cashChange: -500,
-      text: 'Added 10 shares of ACME at 50.00.',
+      bought: {shares: 10, price: 50, day: '2026-11-21'}, text: 'Added 10 shares of ACME at 50.00.',
     });
   });
 

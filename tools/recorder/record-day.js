@@ -13,6 +13,8 @@
  * the starting lists) plus the stocks you hold (your saved portfolios). The day is merged into the log in the
  * database.
  *
+ * With the same prices it keeps what each of your portfolios is worth that day (worth.js), under a key of its own.
+ *
  * Once a week it also reads a fixed broad list the same way, under keys of its own (broad.js), for testing new
  * rules forward.
  *
@@ -26,6 +28,7 @@ const {localDay} = require('../store/day');
 const {providerUrl} = require('../server/provider-url');
 const {recordShadow} = require('../shadow/job');
 const {recordBroad} = require('./broad');
+const {recordWorth} = require('./worth');
 
 const ATTEMPTS = 3;
 /** Symbols looked up at the same time, and ids asked for in one request: about what one list on the page does. */
@@ -45,13 +48,13 @@ async function fetchFromProvider(appPath) {
 
 const chunks = (items, size) => Array.from({length: Math.ceil(items.length / size)}, (_, i) => items.slice(i * size, (i + 1) * size));
 
-/** Every symbol the page would show: your lists (the starting ones until lists are saved) and your holdings. */
+/** Every symbol the page would show: your lists (the starting ones until lists are saved) and your holdings; and the saved portfolios. */
 async function symbolsToRecord(app, storage) {
   const savedLists = (await storage.read('watchlists')).value;
   const lists = (savedLists && app.parseWatchlists(JSON.stringify(savedLists))) || app.defaultBook();
   const savedBook = (await storage.read('portfolios')).value;
   const book = savedBook && app.parseBook(JSON.stringify(savedBook));
-  return [...new Set([...app.allSymbols(lists), ...(book ? app.symbolsHeld(book) : [])])];
+  return {symbols: [...new Set([...app.allSymbols(lists), ...(book ? app.symbolsHeld(book) : [])])], book};
 }
 
 /** Quotes with earnings and a year of prices attached, as the page loads them. Any request that fails, fails the lot. */
@@ -112,7 +115,7 @@ async function recordDay({
   let result;
   try {
     const app = loadApp();
-    const symbols = await symbolsToRecord(app, storage);
+    const {symbols, book} = await symbolsToRecord(app, storage);
     let reading, lastError;
     for (let attempt = 1; attempt <= ATTEMPTS && !reading; attempt++) {
       try {
@@ -127,8 +130,14 @@ async function recordDay({
     if (!reading) {
       throw new Error(`the data source did not answer (${lastError.message})`);
     }
+    let worth, worthError;
     if (!dryRun) {
       await writeDay(app.dayChange(day, reading.entry), storage);
+      try {
+        worth = await recordWorth({storage, app, book, day, readings: reading.entry.s});
+      } catch (error) {
+        worthError = error;   // said below, once the rest of the day is kept
+      }
       // Once a week, what each way of buying would buy at today's prices (tools/shadow/): it keeps its own keys
       // and its own status, and never fails the day.
       await recordShadow({storage, day, stocks: reading.stocks, spy: reading.entry.spy, now});
@@ -139,9 +148,15 @@ async function recordDay({
         read: symbols => readDay(app, symbols, fetchJson, now),
       });
     }
-    result = {ok: true, day, recorded: Object.keys(reading.entry.s).length, missing: reading.missing};
+    if (worthError) {
+      // Unlike the weekly records this fails the run: a day of worth not kept cannot be read again later, so the run is
+      // tried again within the hour (everything it writes is merged, so a second time does no harm) and the page says it.
+      throw worthError;
+    }
+    result = {ok: true, day, recorded: Object.keys(reading.entry.s).length, missing: reading.missing, ...(worth?.withoutPrice ? {worthLeftOut: worth.withoutPrice} : {})};
     log(`${dryRun ? 'Would record' : 'Recorded'} ${result.recorded} stocks for ${day}` +
-      (result.missing.length ? `; no quote for ${result.missing.join(', ')}` : '') + (dryRun ? ' (dry run: nothing written)' : '') + '.');
+      (result.missing.length ? `; no quote for ${result.missing.join(', ')}` : '') + (worth?.withoutPrice ? `; the worth of ${worth.withoutPrice} portfolio${worth.withoutPrice === 1 ? '' : 's'} left out, a stock had no price` : '') +
+      (dryRun ? ' (dry run: nothing written)' : '') + '.');
   } catch (error) {
     result = {ok: false, day, message: error.message};
     log(`Nothing recorded for ${day}: ${error.message}.`);
