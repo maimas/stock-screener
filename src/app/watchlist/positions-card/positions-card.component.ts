@@ -702,8 +702,10 @@ export class PositionsCardComponent implements OnInit, OnChanges, OnDestroy {
   /** Asked once before a portfolio is deleted: its name, and what goes with it. */
   get deleteQuestion(): string {
     const stocks = Object.keys(this.portfolio.positions).length;
-    return stocks === 0 ? `Delete "${this.activeName}"? It holds no stocks.`
-      : `Delete "${this.activeName}" with its ${stocks} stock${stocks === 1 ? '' : 's'}?`;
+    const sales = this.portfolio.sales?.length ?? 0;
+    const record = sales ? `the record of its ${sales} sale${sales === 1 ? '' : 's'}` : '';
+    return stocks === 0 ? `Delete "${this.activeName}"${record && ` with ${record}`}? It holds no stocks.`
+      : `Delete "${this.activeName}" with its ${stocks} stock${stocks === 1 ? '' : 's'}${record && ` and ${record}`}?`;
   }
 
   /** The holding whose removal is being asked about, in a row under its own. */

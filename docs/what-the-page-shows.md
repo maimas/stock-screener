@@ -8,7 +8,7 @@ The app has two views, with a link to each in the bar at the top.
 
 | View | Address | Its question | What it holds |
 |---|---|---|---|
-| Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), and "How the plan was tested" |
+| Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), "What you sold" once a sale is recorded, and "How the plan was tested" |
 | Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP as a table) and "Your lists" under it, with each stock's details |
 
 The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP on the Watchlist
@@ -1058,12 +1058,20 @@ The page is made for a browser window that fills a large monitor, and still work
   your cash would be $1,200: $800 under the $2,000 you keep outside stocks."): your own number, said before you
   save, and nothing is refused.
 - **A purchase or a sale is recorded as it happened.** For a stock that is held, "What you own of it" offers
-  "Bought more" (this purchase only: shares, price, day) and "Sold some" (the shares sold) before "Edit" and
+  "Bought more" (this purchase only: shares, price, day) and "Sold some" (the shares sold, the price, the day) before "Edit" and
   "Remove". The page says what the holding would then be before anything is saved, and works out the new number of
   shares and the new average price (`withPurchase` and `afterSale` in `src/app/watchlist/positions.ts`). Selling
   every share takes the stock out. "Edit" is for correcting what is recorded.
+- **A sale is kept with its result** (roadmap 3, 2026-12-29; until then a sold stock left the portfolio and its gain or
+  loss was forgotten). "Sold some" always asks the price and the day. The sale is kept in its portfolio (`sales`,
+  `src/app/watchlist/sales.ts`), so its Undo, an export and an import carry it. "What you sold", under the box of
+  what there is to do, lists the sales of the portfolio shown: closed, one line with the result of all of them;
+  opened, a row a sale (day, days held, shares, both prices, result), the newest first. "Remove" takes out a record
+  entered by mistake and leaves shares and cash alone. Fees, taxes and dividends are not in a result. Sales made
+  before this day are not known, "Remove this holding" records no sale, and sales on the practice account at Alpaca
+  are not listed: Alpaca keeps that record.
 - **A trade is recorded with its money.** When the portfolio has cash recorded, the form has a box "Paid from this
-  portfolio's cash" (for a sale: "The money went to this portfolio's cash", with the price sold at), ticked to
+  portfolio's cash" (for a sale: "The money went to this portfolio's cash"), ticked to
   start with, and says before saving what the cash would then be. Without it the money of a purchase would be
   counted twice, as the stock and as cash, and every size in the plan would be too large. A purchase that cost
   more than the cash recorded is refused with the two ways on (untick the box, or correct "Cash" first). The holding

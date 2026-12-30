@@ -65,6 +65,9 @@
                  (open)="showStock($event)" (tests)="showPlanTests()"></app-plan-card>
 </section>
 
+<!-- What was sold out of the portfolio shown, with its result. Not in the page until a sale is recorded. -->
+<app-sold-list *ngIf="portfolio.sales?.length" [sales]="portfolio.sales" [names]="tableNames" (remove)="removeSale($event)"></app-sold-list>
+
 <!-- Not shown while the first prices arrive: the boxes over it are still growing then, and it stood in the first
      screen for a few seconds and dropped hundreds of pixels when they were done. -->
 <app-plan-evidence [steps]="plan" [loading]="working" [class.arriving]="working"></app-plan-evidence>

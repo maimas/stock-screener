@@ -30,7 +30,7 @@ Status: done ([PR 20](https://github.com/maimas/stock-screener/pull/20))
 ### 3. Sold positions are kept, with their result
 Why: a sold stock leaves the portfolio and its gain or loss is forgotten, so nobody can tell how the decisions did.
 Done when: a recorded sale is kept with its day, shares, price and result; a list shows them; undo and import/export carry them.
-Status: todo
+Status: done ([PR 22](https://github.com/maimas/stock-screener/pull/22))
 
 ### 4. What a WATCH stock is waiting for
 Why: a mark says "not yet"; the reader wants to know what would change it.

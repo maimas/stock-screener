@@ -5,6 +5,7 @@ import {MatButtonModule} from "@angular/material/button";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {Stock} from "../../api/microsoft-money.service";
 import {afterSale, Position, positionProblem, purchaseProblem, saleProblem, withPurchase} from "../positions";
+import {Sale, saleEntryProblem, saleOf} from "../sales";
 import {PositionRow} from "../portfolio-view";
 import {OWN_TABLE, sizeForBudget, TestedCases, VolatilityGroup} from "../sizing";
 import {casesNote} from "../evidence";
@@ -46,6 +47,8 @@ export type Trade = {
   holding?: Position
   /** What the trade does to the cash: less than zero for a purchase paid from it, more for a sale, 0 to leave it. */
   cashChange: number
+  /** The record of a sale, kept with the portfolio; none for a purchase. */
+  sale?: Sale
   /** What was done, for the notice: "Bought 30 more shares of ACME at 60.00." */
   text: string
 };
@@ -111,9 +114,10 @@ export class PositionPanelComponent implements OnChanges {
   boughtShares: number | null = null;
   boughtPrice: number | null = null;
   boughtDay = '';
-  /** How many shares were sold, in the sale being entered, and at what price (needed only for the cash). */
+  /** How many shares were sold, in the sale being entered, at what price, and on which day. */
   soldShares: number | null = null;
   soldPrice: number | null = null;
+  soldDay = '';
   /** The purchase or the sale being entered is settled against the portfolio's cash (the box in the form). */
   viaCash = false;
   /** The reader set that box themself: from then on it no longer follows the numbers. */
@@ -164,11 +168,14 @@ export class PositionPanelComponent implements OnChanges {
   }
 
   /**
-   * The question a purchase is asked, for a sale whose price is far from today's. Only while the money goes to the
-   * cash: that is all the price of a sale is used for.
+   * The question a purchase is asked, for a sale whose price is far from today's. Only for a sale of today: on an
+   * earlier day the price may well have been another.
    */
   get saleSlip(): string {
-    return this.recording !== 'sold' || !this.viaCash || this.saleProblem ? ''
+    if (this.recording === 'sold' && this.soldDay !== this.today && this.soldPrice === this.boughtPrice && !this.saleProblem) {
+      return `${this.soldPrice!.toFixed(2)} is today's price. Enter the price you sold at on that day.`;
+    }
+    return this.recording !== 'sold' || this.soldDay !== this.today || this.saleProblem ? ''
       : saleCaution(this.soldPrice ?? undefined, this.stock.quote?.price);
   }
 
@@ -339,6 +346,7 @@ export class PositionPanelComponent implements OnChanges {
     this.boughtDay = this.today;
     this.soldShares = what === 'sold' ? this.sharesOverLimit() : null;
     this.soldPrice = this.boughtPrice;
+    this.soldDay = this.today;
     // A purchase is taken out of the cash while the cash recorded covers it; what a sale brings goes to it.
     this.cashChosen = false;
     this.viaCash = what === 'bought' ? coveredByCash(0, this.cash) : this.cash !== undefined;
@@ -460,18 +468,18 @@ export class PositionPanelComponent implements OnChanges {
     if (!held) {
       return undefined;
     }
-    return saleProblem(held, this.soldShares ?? undefined) ?? (this.viaCash && !(typeof this.soldPrice === 'number' && this.soldPrice > 0)
-      ? 'Enter the price you sold at, or untick the box to leave your cash as it is.' : undefined);
+    return saleProblem(held, this.soldShares ?? undefined) ?? saleEntryProblem(this.soldPrice ?? undefined, this.soldDay, this.today);
   }
 
   /** What would be left after the sale being entered. Empty until it can be worked out. */
   get saleResult(): string {
     const held = this.row?.view.position;
-    if (!held || this.saleProblem || this.soldShares === null) {
+    if (!held || this.saleProblem || this.soldShares === null || this.soldPrice === null) {
       return '';
     }
     const after = afterSale(held, this.soldShares);
-    return (after ? `You would then hold ${shareCount(after.shares)} share${after.shares === 1 ? '' : 's'}, at the same price paid.`
+    const result = (this.soldPrice - held.price) * this.soldShares;
+    return `That is ${money(this.soldShares * this.soldPrice)}, ${signedMoney(result)} against what you paid. ` + (after ? `You would then hold ${shareCount(after.shares)} share${after.shares === 1 ? '' : 's'}, at the same price paid.`
       : `That is all you hold of it: ${this.symbol} would be taken out of what you own.`) + this.cashAfter(this.soldShares * (this.soldPrice ?? 0));
   }
 
@@ -479,17 +487,18 @@ export class PositionPanelComponent implements OnChanges {
   submitSale(): void {
     this.attempted = true;
     const held = this.row?.view.position;
-    if (!held || this.saleProblem || this.soldShares === null) {
+    if (!held || this.saleProblem || this.soldShares === null || this.soldPrice === null) {
       return;
     }
-    const shares = this.soldShares, price = this.viaCash ? this.soldPrice ?? 0 : 0;
+    const shares = this.soldShares, price = this.soldPrice;
     const after = afterSale(held, shares);
     const sold = after ? `Sold ${shareCount(shares)} share${shares === 1 ? '' : 's'} of ${this.symbol}` : `Sold all you held of ${this.symbol}`;
     this.trade.emit({
       symbol: this.symbol,
       holding: after,
-      cashChange: shares * price,
-      text: price > 0 ? `${sold} at ${price.toFixed(2)}.` : `${sold}.`,
+      cashChange: this.viaCash ? shares * price : 0,
+      sale: saleOf(held, shares, price, this.soldDay),
+      text: `${sold} at ${price.toFixed(2)}.`,
     });
     this.opener = undefined;
     this.stopRecording();

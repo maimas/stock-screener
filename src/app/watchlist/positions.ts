@@ -4,6 +4,8 @@
  * computer and are separate from the snapshot log, so exporting the log does not export your holdings.
  */
 
+import {parseSales, Sale} from "./sales";
+
 export type Position = {
   symbol: string
   shares: number
@@ -98,6 +100,8 @@ export type Portfolio = {
    * spends their part of the loss budget twice (a review, 2026-11-29). None until one is recorded.
    */
   weekBuys?: WeekBuy[]
+  /** What was sold out of this portfolio, in the order it was recorded. None until a sale is recorded. */
+  sales?: Sale[]
   /** Only in files written before portfolios had names; the save time now belongs to the whole book. */
   savedAt?: string
   positions: Record<string, Position>
@@ -307,6 +311,15 @@ export function parsePortfolio(text: string): Portfolio | undefined {
     const buys: WeekBuy[] = raw.weekBuys.filter(isWeekBuy).map((b: WeekBuy) => ({symbol: b.symbol, dollars: b.dollars, day: b.day}));
     if (buys.length) {
       portfolio.weekBuys = buys;
+    }
+  }
+  if (raw.sales !== undefined && raw.sales !== null) {
+    const sales = parseSales(raw.sales);
+    if (!sales) {
+      return undefined;
+    }
+    if (sales.length) {
+      portfolio.sales = sales;
     }
   }
   if (typeof raw.savedAt === 'string' && !isNaN(Date.parse(raw.savedAt))) {
