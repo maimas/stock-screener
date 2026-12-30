@@ -34,6 +34,16 @@ describe('waitingFor (what would make a WATCH stock a DIP)', () => {
     expect(waits(92, {high52: 0})).toEqual({kind: 'no-high'});
   });
 
+  // The past year's highest is then at least today's price: a price worked out from the older one is too low.
+  it('gives no price where today\'s price is above the highest the data source gives', () => {
+    expect(waits(120)).toEqual({kind: 'old-high'});
+    expect(waits(100)).withContext('at the high itself').toEqual(jasmine.objectContaining({kind: 'price', price: 85}));
+  });
+
+  it('comes to an end on a price no stock has', () => {
+    expect(waits(1e18, {high52: 1e18})?.kind).toBe('price');
+  });
+
   it('is for a WATCH only: a DIP waits for nothing, and no price alone makes a PASS a DIP', () => {
     expect(waits(80)).toBeUndefined();
     expect(waits(92, {quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 100})})).toBeUndefined();

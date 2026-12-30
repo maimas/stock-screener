@@ -489,9 +489,13 @@ export function waitFact(stock: Stock, signal: SignalResult | null): MarkFact | 
   if (waits.kind === 'no-high') {
     return {label, value: 'its highest price of the past year, to measure a drop from'};
   }
+  if (waits.kind === 'old-high') {
+    return {label, value: `a drop of ${DIP_PERCENT}%`, needs: "no price given: today's is above the year's highest known here"};
+  }
+  const under = waits.fallPercent < 0.05 ? 'less than 0.1' : waits.fallPercent.toFixed(1);
   // A day that looks like a share split can leave the year's highest price wrong, and the price here with it.
   return jumpWithin(stock) ? {label, value: `a drop of ${DIP_PERCENT}%`, needs: 'no price given: its prices jumped in a day'}
-    : {label, value: `a price of ${priceBelow(waits.price)} or less`, needs: `${waits.fallPercent.toFixed(1)}% under today's, if it keeps growing`, tip: WAITING_TIP};
+    : {label, value: `a price of ${priceBelow(waits.price)} or less`, needs: `${under}% under today's, if it keeps growing`, tip: WAITING_TIP};
 }
 
 /** "$85.00"; under a dollar with the four decimals such prices are quoted in. */
