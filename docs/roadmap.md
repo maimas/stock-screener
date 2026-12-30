@@ -45,7 +45,7 @@ Status: done ([PR 24](https://github.com/maimas/stock-screener/pull/24))
 ### 6. Results calendar
 Why: results are the biggest planned risk to a stock, and today they are seen one stock at a time.
 Done when: one view lists the next four weeks of results for watched and held stocks, with the share of the portfolio each one puts at stake.
-Status: todo
+Status: done ([PR 25](https://github.com/maimas/stock-screener/pull/25))
 
 ### 7. How good the AI's views have been
 Why: the AI says BUY SOME, WAIT or AVOID; its record over all stocks is not added up.
