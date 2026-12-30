@@ -102,6 +102,9 @@ export function withActive(book: PortfolioBook, portfolio: Portfolio): Portfolio
   if (portfolio.weekBuys?.length) {
     updated.weekBuys = portfolio.weekBuys;
   }
+  if (portfolio.sales?.length) {
+    updated.sales = portfolio.sales;
+  }
   return {...book, portfolios: book.portfolios.map(it => it.id === current.id ? updated : it)};
 }
 
@@ -262,12 +265,12 @@ export function saveBook(book: PortfolioBook, storage: BookStorage = localStorag
   }
 }
 
-/** Nothing recorded in any portfolio: no positions and no settings. */
+/** Nothing recorded in any portfolio: no positions, no sales and no settings. */
 function isEmpty(book: PortfolioBook): boolean {
   return book.portfolios.every(it =>
     Object.keys(it.positions).length === 0 && it.cash === undefined && it.lossBudgetPercent === undefined
     && it.reservePercent === undefined && it.takeProfitPercent === undefined
-    && it.planBudgetPercent === undefined && !it.countWith?.length);
+    && it.planBudgetPercent === undefined && !it.countWith?.length && !it.sales?.length);
 }
 
 /** When the copy was saved, as a number; 0 for a copy without a save time. */

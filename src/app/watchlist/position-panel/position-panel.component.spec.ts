@@ -155,9 +155,9 @@ describe('PositionPanelComponent: a purchase or a sale of a stock that is held',
     p.startRecording('sold');
     expect(p.saleResult).toBe('');
     p.soldShares = 4;
-    expect(p.saleResult).toBe('You would then hold 6 shares, at the same price paid.');
+    expect(p.saleResult).toBe('That is $360, −$40 against what you paid. You would then hold 6 shares, at the same price paid.');
     p.soldShares = 10;
-    expect(p.saleResult).toBe('That is all you hold of it: NVDA would be taken out of what you own.');
+    expect(p.saleResult).toBe('That is $900, −$100 against what you paid. That is all you hold of it: NVDA would be taken out of what you own.');
     p.soldShares = 12;
     expect(p.saleResult).toBe('');
     expect(p.saleProblem).toBe('You hold 10 shares: enter that many or fewer.');
@@ -174,10 +174,39 @@ describe('PositionPanelComponent: a purchase or a sale of a stock that is held',
     p.soldShares = 10;
     p.submitSale();
     expect(saved).toEqual([
-      {symbol: 'NVDA', holding: {symbol: 'NVDA', shares: 6, price: 100, day: '2026-10-01'}, cashChange: 0, text: 'Sold 4 shares of NVDA.'},
+      {symbol: 'NVDA', holding: {symbol: 'NVDA', shares: 6, price: 100, day: '2026-10-01'}, cashChange: 0,
+        sale: {symbol: 'NVDA', shares: 4, price: 90, paid: 100, day: TODAY, bought: '2026-10-01'}, text: 'Sold 4 shares of NVDA at 90.00.'},
       // No holding is left: the page takes the stock out of what is owned.
-      {symbol: 'NVDA', holding: undefined, cashChange: 0, text: 'Sold all you held of NVDA.'},
+      {symbol: 'NVDA', holding: undefined, cashChange: 0,
+        sale: {symbol: 'NVDA', shares: 10, price: 90, paid: 100, day: TODAY, bought: '2026-10-01'}, text: 'Sold all you held of NVDA at 90.00.'},
     ]);
+  });
+
+  // Roadmap 3: the price and the day are kept with the sale, so that its result is not forgotten.
+  it('needs the price and the day of a sale, also where no cash is recorded', () => {
+    const p = held();
+    const saved: Array<{ sale?: { day: string } }> = [];
+    p.trade.subscribe(trade => saved.push(trade));
+    p.startRecording('sold');
+    Object.assign(p, {soldShares: 4, soldPrice: null});
+    expect(p.saleProblem).toBe('Enter the price you sold at.');
+    p.submitSale();
+    Object.assign(p, {soldPrice: 95, soldDay: '2099-01-01'});
+    expect(p.saleProblem).toBe('The day you sold cannot be in the future.');
+    p.submitSale();
+    expect(saved).toEqual([]);
+    p.soldDay = '2026-11-10';
+    p.submitSale();
+    expect(saved.map(trade => trade.sale?.day)).toEqual(['2026-11-10']);
+  });
+
+  it('questions a price far from today\'s for a sale of today, and not for one of an earlier day', () => {
+    const p = held();
+    p.startRecording('sold');
+    Object.assign(p, {soldShares: 4, soldPrice: 900});
+    expect(p.saleSlip).toContain('900% above today');
+    p.soldDay = '2026-10-10';
+    expect(p.saleSlip).toBe('');
   });
 
   it('gives up the entry on Cancel, and when another stock is shown', () => {
@@ -246,13 +275,14 @@ describe('PositionPanelComponent: a purchase or a sale and the cash of the portf
     p.startRecording('sold');
     expect([p.viaCash, p.soldPrice]).withContext('starts from today\'s price').toEqual([true, 90]);
     p.soldShares = 4;
-    expect(p.saleResult).toBe('You would then hold 6 shares, at the same price paid. Cash would go from $5,000 to $5,360.');
+    expect(p.saleResult).toBe('That is $360, −$40 against what you paid. You would then hold 6 shares, at the same price paid. Cash would go from $5,000 to $5,360.');
     p.soldPrice = null;
-    expect(p.saleProblem).toBe('Enter the price you sold at, or untick the box to leave your cash as it is.');
+    expect(p.saleProblem).toBe('Enter the price you sold at.');
     p.soldPrice = 95;
     p.submitSale();
     expect(saved).toEqual([{
-      symbol: 'NVDA', holding: {symbol: 'NVDA', shares: 6, price: 100, day: '2026-10-01'}, cashChange: 380, text: 'Sold 4 shares of NVDA at 95.00.',
+      symbol: 'NVDA', holding: {symbol: 'NVDA', shares: 6, price: 100, day: '2026-10-01'}, cashChange: 380,
+      sale: {symbol: 'NVDA', shares: 4, price: 95, paid: 100, day: TODAY, bought: '2026-10-01'}, text: 'Sold 4 shares of NVDA at 95.00.',
     }]);
   });
 
@@ -314,10 +344,10 @@ describe('PositionPanelComponent, as shown: what can be done with a holding', ()
     expect(document.activeElement).withContext('ready to type the shares').toBe(el.querySelector('input[name="boughtShares"]'));
   });
 
-  it('asks for the shares sold, and nothing else', () => {
+  it('asks for the shares sold, the price and the day', () => {
     const {el, buttons, press} = shown({shares: 10});
     press('Sold some');
-    expect(Array.from(el.querySelectorAll('label > span')).map(it => it.textContent?.trim())).toEqual(['Shares sold']);
+    expect(Array.from(el.querySelectorAll('label > span')).map(it => it.textContent?.trim())).toEqual(['Shares sold', 'Price sold at', 'Sold on']);
     // The line the purchase forms have over their fields: what to enter and what the page does with it.
     expect(el.querySelector('.intro')?.textContent?.trim()).toBe(
       'Enter this sale only. The page takes the shares from what you hold; the price you paid for the rest stays as it is.');

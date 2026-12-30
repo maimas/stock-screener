@@ -1,0 +1,36 @@
+<details *ngIf="rows.length">
+  <summary>
+    <h2 class="title">What you sold</h2>&ngsp;
+    <span class="total" [class.gain]="total > 0" [class.loss]="total < 0">{{ result }}</span>&ngsp;
+    <span class="counted">{{ counted }}</span>
+  </summary>
+  <div class="scroll" tabindex="0" role="region" aria-label="What you sold">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Stock</th>
+          <th scope="col">Sold on</th>
+          <th scope="col" class="figure">Held</th>
+          <th scope="col" class="figure">Sold</th>
+          <th scope="col" class="figure">Paid a share</th>
+          <th scope="col" class="figure">Sold at</th>
+          <th scope="col" class="figure">Result</th>
+          <th scope="col"><span class="unseen">Remove the record</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows; trackBy: trackByIndex">
+          <th scope="row" [title]="names[row.sale.symbol] || ''">{{ row.sale.symbol }}</th>
+          <td>{{ day(row.sale.day) }}</td>
+          <td class="figure">{{ held(row) }}</td>
+          <td class="figure">{{ shares(row) }}</td>
+          <td class="figure">{{ price(row.sale.paid) }}</td>
+          <td class="figure">{{ price(row.sale.price) }}</td>
+          <td class="figure" [class.gain]="row.result > 0" [class.loss]="row.result < 0">{{ dollars(row.result) }} ({{ percent(row.resultPercent) }})</td>
+          <td class="figure"><button type="button" (click)="remove.emit(row.index)" [attr.aria-label]="'Remove the record of ' + row.sale.symbol + ' sold on ' + day(row.sale.day)">Remove</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Each result is the price sold at against the average price paid. Fees, taxes and dividends are not in it. "Remove" takes out a record entered by mistake; your shares and cash stay as they are.</p>
+</details>

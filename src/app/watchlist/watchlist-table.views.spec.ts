@@ -849,6 +849,32 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
     expect(page.portfolio.cash).toBe(5570.5);
   });
 
+  // Roadmap 3: a sold stock left the portfolio and its result was forgotten.
+  it('keeps a sale with its result when the stock is gone, takes it back with the one Undo, and lets a record be removed', () => {
+    const fixture = create(), page = fixture.componentInstance;
+    page.saveSettings({cash: 5000, lossBudgetPercent: 10});
+    page.savePosition({symbol: 'ACME', shares: 10, price: 100});
+    fixture.detectChanges();
+    expect(part(fixture, 'app-sold-list')).withContext('no box before the first sale').toBeNull();
+    const sale = {symbol: 'ACME', shares: 10, price: 95, paid: 100, day: '2026-11-10'};
+    const sell = () => page.recordTrade({symbol: 'ACME', cashChange: 950, sale, text: 'Sold all you held of ACME at 95.00.'});
+
+    sell();
+    fixture.detectChanges();
+    expect(page.portfolio.positions['ACME']).toBeUndefined();
+    expect(say(part(fixture, 'app-sold-list summary'))).toContain('−$50 (−5.0%) 1 sale');
+    page.undoChange();
+    fixture.detectChanges();
+    expect([page.portfolio.sales, page.portfolio.cash, page.portfolio.positions['ACME']?.shares]).toEqual([undefined, 5000, 10]);
+    expect(part(fixture, 'app-sold-list')).toBeNull();
+
+    sell();
+    page.removeSale(0);
+    expect([page.portfolio.sales, page.portfolio.cash]).withContext('the record goes, the money stays').toEqual([undefined, 5950]);
+    page.undoChange();
+    expect(page.portfolio.sales).toEqual([sale]);
+  });
+
   // "Edit" in a stock's details replaces what is recorded. It was the one overwrite without a way back, beside
   // three forms that have one.
   it('says a correction of a holding in a sentence and lets it be taken back', () => {

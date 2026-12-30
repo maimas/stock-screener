@@ -1,3 +1,5 @@
+import {SoldListComponent} from "./sold-list/sold-list.component";
+import {withoutSale, withSale} from "./sales";
 import {NO_PRICES, NO_PRICES_SHORT, PORTFOLIOS_UNREAD} from "./plan-trouble";
 import {
   Component, EventEmitter, HostBinding, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, QueryList, SimpleChanges, TemplateRef, ViewChild,
@@ -180,6 +182,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
   selector: "app-watchlist-table",
   standalone: true,
   imports: [
+    SoldListComponent,
     SmartTableComponent,
     MatAutocompleteModule,
     SymbolSuggestComponent,
@@ -1523,6 +1526,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     const before = this.book;
     let portfolio: Portfolio = also(this.portfolioById(id));
     trades.forEach(trade => portfolio = trade.holding ? withPosition(portfolio, trade.holding) : withoutPosition(portfolio, trade.symbol));
+    trades.forEach(trade => portfolio = trade.sale ? withSale(portfolio, trade.sale) : portfolio);
     // What was sold again is no longer one of the week's buys.
     portfolio = weekBuysHeld(portfolio);
     const change = trades.reduce((sum, trade) => sum + trade.cashChange, 0);
@@ -1540,6 +1544,15 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   private planBoxOnScreen(): boolean {
     const box = document.querySelector('app-positions-card')?.getBoundingClientRect();
     return !!box && box.top >= 0 && box.top < window.innerHeight - 160;
+  }
+
+  /** Takes the record of a sale out of the portfolio shown (one entered by mistake), with an Undo. Nothing else changes. */
+  removeSale(index: number): void {
+    const sale = this.portfolio.sales?.[index];
+    if (sale) {
+      this.changeWithUndo(withActive(this.book, withoutSale(this.portfolio, index)),
+        `Removed the record of ${sale.symbol} sold on ${sale.day}. Your shares and cash stay as they are.`, this.book, !this.planBoxOnScreen());
+    }
   }
 
   removePosition(symbol: string, id = activeOf(this.book).id): void {
