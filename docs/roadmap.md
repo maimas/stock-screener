@@ -57,6 +57,7 @@ Status: todo
 ### 8. Performance against the market, over time
 Why: the reader's first question about a portfolio is whether it is worth the effort.
 Done when: a chart shows the portfolio's return with money put in or taken out removed from it, beside the market's.
+Know first: the worth and the money put in are kept since 2026-12-29 (item 5). A dividend or interest entered as more cash counts there as money put in, so the return leaves it out unless this item changes that.
 Needs: 5
 Status: todo
 

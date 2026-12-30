@@ -1074,6 +1074,23 @@ The page is made for a browser window that fills a large monitor, and still work
   entered by mistake and leaves shares and cash alone. Fees, taxes and dividends are not in a result. Sales made
   before this day are not known, "Remove this holding" records no sale, and sales on the practice account at Alpaca
   are not listed: Alpaca keeps that record.
+- **What each portfolio is worth is kept, a line a day** (roadmap 5, 2026-12-29). Nothing on the page shows it yet: it
+  is the ground for a chart and an honest return (roadmap 8), and a day not recorded cannot be read again later. The
+  app's daily recording writes it, with the prices it has just read, under the key `worth` of the database: by the
+  portfolio's id, its worth, its cash, and the running total of money put in less money taken out
+  (`tools/recorder/worth.js`, `src/app/watchlist/worth.ts`). It is not in the browser and not in an exported file.
+  - The running total stands in the portfolio itself (`putIn`), starts at nothing on the day this came in, and moves with
+    every change: cash typed in under "Settings"; a purchase not paid from the recorded cash, and a sale whose money
+    did not go there; a holding added, corrected or removed by hand or by an import, at today's price. A trade settled
+    with the recorded cash moves nothing. An Undo takes it back with the change.
+  - A purchase entered with an earlier day, or none, counts at today's price: what the stock did before it was entered
+    is no gain of the days recorded.
+  - A portfolio with a stock that has no price that day is left out that day, and the recording says how many were. When
+    the worth cannot be kept, the recording counts as failed, the page says so, and it is tried again.
+  - A new portfolio never gets the id of a deleted one, so it does not go on with that one's days.
+  - Known limits: a dividend, interest or a fee entered by correcting "Cash" counts as money put in or taken out, not
+    as a gain or a loss. For the practice account at Alpaca the worth and the cash are kept, and not what was put in:
+    Alpaca knows that. The money moves within a day are one sum.
 - **A trade is recorded with its money.** When the portfolio has cash recorded, the form has a box "Paid from this
   portfolio's cash" (for a sale: "The money went to this portfolio's cash"), ticked to
   start with, and says before saving what the cash would then be. Without it the money of a purchase would be
