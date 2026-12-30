@@ -40,7 +40,7 @@ Status: done ([PR 23](https://github.com/maimas/stock-screener/pull/23))
 ### 5. The portfolio's worth, day by day
 Why: there is no history of what a portfolio was worth, so no chart or honest return is possible. Every day not recorded is lost.
 Done when: the daily recording keeps each portfolio's worth, cash and money put in or taken out, in the database only.
-Status: todo
+Status: done ([PR 24](https://github.com/maimas/stock-screener/pull/24))
 
 ### 6. Results calendar
 Why: results are the biggest planned risk to a stock, and today they are seen one stock at a time.
