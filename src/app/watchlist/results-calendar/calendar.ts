@@ -35,6 +35,9 @@ export type ResultsCalendar = {
   unchecked: string[]
 };
 
+/** Whether the reader's saved portfolios are known: only then is a stock none of them holds "not held". */
+export type Holdings = 'read' | 'checking' | 'unread';
+
 /** A portfolio with its holdings at today's prices. `practice`: the broker's practice account, not real money. */
 export type CalendarPortfolio = { name: string, practice: boolean, rows: readonly Pick<PositionRow, 'symbol' | 'view'>[] };
 
@@ -59,21 +62,24 @@ export function resultsCalendar(o: {
     } else if (days > AHEAD_DAYS) {
       calendar.later.push(symbol);
     } else {
-      calendar.due.push({symbol, day: localDay(date), days, shares: o.portfolios.flatMap(it => shareOf(symbol, it))});
+      calendar.due.push({symbol, day: localDay(date), days, shares: sharesOf(symbol, o.portfolios)});
     }
   });
   calendar.due.sort((a, b) => a.days - b.days);
   return calendar;
 }
 
-/** The same without the stocks that have left the page. */
-export function withOnly(calendar: ResultsCalendar, symbols: readonly string[]): ResultsCalendar {
+/** The same stocks and days without the stocks that have left the page, with the shares as the portfolios are now. */
+export function withOnly(calendar: ResultsCalendar, symbols: readonly string[], portfolios: readonly CalendarPortfolio[]): ResultsCalendar {
   const listed = new Set(symbols), still = (symbol: string) => listed.has(symbol);
   return {
-    due: calendar.due.filter(it => still(it.symbol)), later: calendar.later.filter(still),
+    due: calendar.due.filter(it => still(it.symbol)).map(it => ({...it, shares: sharesOf(it.symbol, portfolios)})),
+    later: calendar.later.filter(still),
     undated: calendar.undated.filter(still), unchecked: calendar.unchecked.filter(still),
   };
 }
+
+const sharesOf = (symbol: string, portfolios: readonly CalendarPortfolio[]) => portfolios.flatMap(it => shareOf(symbol, it));
 
 function shareOf(symbol: string, {name, practice, rows}: CalendarPortfolio): Share[] {
   const holds = rows.filter(it => it.view.position.shares > 0);

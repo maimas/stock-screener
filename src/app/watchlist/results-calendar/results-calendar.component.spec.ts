@@ -115,12 +115,12 @@ describe('ResultsCalendarComponent ("Results in the next 4 weeks" on the Watchli
   });
 
   it('does not call a stock not held while the portfolios could not be read', () => {
-    fixture.componentRef.setInput('holdingsUnread', true);
+    fixture.componentRef.setInput('holdings', 'unread');
     show({due: many(8)});
     expect(say(chips()[0])).toContain('your holdings could not be read');
     expect(say(el())).not.toContain('not held');
     expect(head()).toContain('8 stocks Show all 8');
-    fixture.componentRef.setInput('holdingsUnread', false);
+    fixture.componentRef.setInput('holdings', 'read');
     fixture.detectChanges();
     expect(say(chips()[0])).toContain('not held');
   });

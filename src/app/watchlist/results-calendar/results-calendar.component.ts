@@ -3,7 +3,7 @@ import {NgForOf, NgIf} from "@angular/common";
 import {MatTooltipModule} from "@angular/material/tooltip";
 import {TAG_HELP} from "../buy-plan/buy-plan-view";
 import {uncheckedSentence} from "../whats-new";
-import {countText, NAMED, namesNote, ResultsCalendar, shareText, tipOf, whenOf} from "./calendar";
+import {countText, Holdings, NAMED, namesNote, ResultsCalendar, shareText, tipOf, whenOf} from "./calendar";
 
 /** A stock as the block shows it: one button. */
 type Chip = { symbol: string, when: string, tip: string, shares: { text: string, known: boolean }[] };
@@ -27,8 +27,8 @@ const SHOWN = 6;
 export class ResultsCalendarComponent {
   /** The stock whose details were asked for. */
   @Output() open = new EventEmitter<string>();
-  /** The saved portfolios could not be read: a stock nobody seems to hold may well be held. */
-  @Input() holdingsUnread = false;
+  /** Until the saved portfolios are read, a stock nobody seems to hold may well be held. */
+  @Input() holdings: Holdings = 'read';
 
   /** None until every list has answered once: "Checking your stocks…". */
   @Input() set calendar(calendar: ResultsCalendar | undefined) {
@@ -60,6 +60,8 @@ export class ResultsCalendarComponent {
   /** "Show all" was chosen: for as long as the page is open. */
   all = false;
 
+  /** What is said of a stock in none of the portfolios. */
+  readonly notHeld: Record<Holdings, string> = {read: 'not held', checking: 'checking your holdings…', unread: 'your holdings could not be read'};
   readonly tagTip = TAG_HELP.Context;
   readonly datesTip = 'The day each company is expected to report its quarterly results. The source does not say which dates are confirmed. ' +
     'A share is how much of that portfolio is in the stock, not what you could lose. Funds are not included; companies inside them report too.';

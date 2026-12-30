@@ -102,7 +102,7 @@ import {AiCount, aiTallyOf, DipCandidate, DipCandidatesComponent} from "./dip-ca
 import {WhatChangedComponent} from "./what-changed/what-changed.component";
 import {ReadStock, WhatChanged, whatChanged} from "./what-changed/changes";
 import {ResultsCalendarComponent} from "./results-calendar/results-calendar.component";
-import {resultsCalendar, ResultsCalendar, withOnly} from "./results-calendar/calendar";
+import {Holdings, resultsCalendar, ResultsCalendar, withOnly} from "./results-calendar/calendar";
 import {isFund} from "./fund";
 import {latestQuoteTime, PriceStatusService} from "./price-status.service";
 import {MoveSettings, MoveShown} from "./buy-move/buy-move.component";
@@ -255,6 +255,17 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** The database did not answer and this browser has no holding and no sale of its own: what is shown is not the reader's book. */
   get portfoliosUnread(): boolean {
     return this.savedIn === 'browser' && !this.book.portfolios.some(it => Object.keys(it.positions).length > 0 || !!it.sales?.length);
+  }
+
+  /**
+   * Whether "not held" can be said of a stock. Not while this browser has no holding of the reader's own and the saved
+   * portfolios are still on their way, did not come or are damaged. With holdings of its own this browser's copy is
+   * what the whole page goes by, and so does this. The practice account is copied from the broker: it says nothing
+   * about the reader's own portfolios.
+   */
+  get holdings(): Holdings {
+    const own = this.book.portfolios.some(it => !isKeptByBroker(it) && (Object.keys(it.positions).length > 0 || !!it.sales?.length));
+    return own ? 'read' : this.bookRead;
   }
 
   /** What the plan box says in place of the plan when it cannot be worked out; empty when it can. */
@@ -483,6 +494,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    * own end), or this browser only while the database is not answering.
    */
   savedIn: SavedIn = 'checking';
+  /** Whether the saved portfolios were read, or replaced by a save from here. */
+  private bookRead: Holdings = 'checking';
   /** What the last change did, with the book as it was before when the change can be taken back. */
   notice?: BookNotice;
   /** The holdings joined with today's prices, verdicts and tested bad cases. */
@@ -1870,7 +1883,12 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private writeFile(): void {
-    this.portfolioStore.save(this.book).subscribe(saved => this.savedIn = saved ? (this.portfolioStore.lasting ? 'database' : 'memory') : 'browser');
+    this.portfolioStore.save(this.book).subscribe(saved => {
+      this.savedIn = saved ? (this.portfolioStore.lasting ? 'database' : 'memory') : 'browser';
+      if (saved) {
+        this.bookRead = 'read';
+      }
+    });
   }
 
   /**
@@ -1881,9 +1899,12 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.portfolioStore.load().subscribe(stored => {
       if (!stored.available) {
         this.savedIn = 'browser';
+        // A book that was read before is still the one shown.
+        this.bookRead = this.bookRead === 'read' ? 'read' : 'unread';
         return;
       }
       this.savedIn = this.portfolioStore.lasting ? 'database' : 'memory';
+      this.bookRead = stored.damaged ? 'unread' : 'read';
       if (stored.damaged) {
         this.notice = {
           text: 'The portfolios saved in the database could not be read, so the copy kept in this browser is shown. ' +
@@ -2594,20 +2615,20 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
 
   /**
    * "Results in the next 4 weeks", under "What changed" and by the same rule: worked out once every list has answered,
-   * and while one loads again what was said stays, without the stocks that have left the lists. The shares are those of
-   * the portfolios' plans, so this runs whenever they are worked out anew.
+   * and while one loads again its stocks and days stay, without those that have left the lists. The shares are those of
+   * the portfolios' plans, so this runs whenever they are worked out anew, and they follow a change also while a list loads.
    */
   private refreshCalendar(): void {
     const symbols = this.shownLists.flatMap(list => list.symbols);
+    const portfolios = this.book.portfolios.map(it => ({name: it.name, practice: isKeptByBroker(it), rows: this.plansById.get(it.id)?.view.rows ?? []}));
     if (this.stillLoading) {
-      this.calendar = this.calendar && withOnly(this.calendar, symbols);
+      this.calendar = this.calendar && withOnly(this.calendar, symbols, portfolios);
       return;
     }
     // Of a stock of two lists, a copy with earnings data comes before a newer one whose earnings call failed.
     const read = [...this.lastRead(), ...this.lastRead(stock => !!stock.forecast)];
     this.calendar = resultsCalendar({
-      symbols, stocks: new Map(read.map(([symbol, it]) => [symbol, it.stock])), now: new Date(),
-      portfolios: this.book.portfolios.map(it => ({name: it.name, practice: isKeptByBroker(it), rows: this.plansById.get(it.id)?.view.rows ?? []})),
+      symbols, stocks: new Map(read.map(([symbol, it]) => [symbol, it.stock])), portfolios, now: new Date(),
     });
   }
 

@@ -135,7 +135,7 @@ describe('resultsCalendar', () => {
     const calendar: ResultsCalendar = {
       due: ['A', 'B'].map(symbol => ({symbol, day: '2027-01-12', days: 13, shares: []})), later: ['C', 'D'], undated: ['E', 'F'], unchecked: ['G', 'H'],
     };
-    const left = withOnly(calendar, ['B', 'D', 'F', 'H']);
+    const left = withOnly(calendar, ['B', 'D', 'F', 'H'], []);
     expect([left.due.map(it => it.symbol), left.later, left.undated, left.unchecked]).toEqual([['B'], ['D'], ['F'], ['H']]);
   });
 

@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from "@angular/core/testing";
-import {HttpClientTestingModule} from "@angular/common/http/testing";
+import {HttpClientTestingModule, HttpTestingController} from "@angular/common/http/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {Subject} from "rxjs";
 import {MicrosoftMoneyService, Stock} from "../api/microsoft-money.service";
@@ -54,8 +54,21 @@ describe('WatchlistTableComponent: "Results in the next 4 weeks" on the Watchlis
     fixture.detectChanges();
   };
 
-  /** The page with these lists of the reader's, all on their way. */
+  /** What the store of the portfolios answers: this, or that it is not there. */
+  const store = (says: object | 'fails') => {
+    TestBed.inject(HttpTestingController).match(it => it.url === '/store/portfolios' && it.method === 'GET')
+      .forEach(it => says === 'fails' ? it.error(new ProgressEvent('error')) : it.flush({store: 'watchlist', ...says}));
+    fixture.detectChanges();
+  };
+
+  /** The page with these lists of the reader's, all on their way, and a store that answered: nothing is saved yet. */
   function open(...lists: string[][]): void {
+    start(...lists);
+    store({value: null});
+  }
+
+  /** The same while the store of the portfolios has not answered. */
+  function start(...lists: string[][]): void {
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [WatchlistTableComponent, HttpClientTestingModule, NoopAnimationsModule],
@@ -167,6 +180,90 @@ describe('WatchlistTableComponent: "Results in the next 4 weeks" on the Watchlis
     answer('AAA', 'fails');
     answer('BBB', 'fails');
     expect(head()).toBe('Results in the next 4 weeks AAA and BBB could not be checked today.');
+  });
+
+  it('follows a change of the portfolios while the lists load again', () => {
+    open(['AAA'], ['BBB']);
+    answer('AAA', [stock('AAA', 100, 9)]);
+    answer('BBB', [stock('BBB', 100, 12)]);
+    hold(portfolio('p1', 'Savings', 900, {AAA: 1}));
+    load();
+    expect(held()).toEqual(['AAA: 10.0% of Savings', 'BBB: not held']);
+    page().removePosition('AAA');
+    fixture.detectChanges();
+    expect(held()).withContext('sold').toEqual(['AAA: not held', 'BBB: not held']);
+    page().savePosition({symbol: 'BBB', shares: 1, price: 50});
+    fixture.detectChanges();
+    expect(held()).withContext('bought').toEqual(['AAA: not held', 'BBB: 10.0% of Savings']);
+  });
+
+  describe('before the holdings are known', () => {
+    const SYMBOLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    /** Every stock is due and nothing in this browser says who holds it. */
+    const priced = () => {
+      start(SYMBOLS);
+      answer('A', SYMBOLS.map(symbol => stock(symbol, 100, 9)));
+    };
+    const expectUnknown = (words: string) => {
+      expect(held()[0]).toBe(`A: ${words}`);
+      expect(say(block())).not.toContain('not held');
+      expect(say(block())).not.toContain('you hold');
+      expect(head()).toContain('8 stocks');
+    };
+    const saved = () => ({v: 2, active: 'p1', savedAt: '2026-11-20T12:00:00.000Z', portfolios: [portfolio('p1', 'Savings', 900, {A: 1})]});
+
+    it('says that it is checking them until the store answers, then who holds what', () => {
+      priced();
+      expectUnknown('checking your holdings…');
+      store({value: saved()});
+      expect(held().slice(0, 2)).toEqual(['A: 10.0% of Savings', 'B: not held']);
+      expect(head()).toContain('8 stocks, 1 you hold');
+    });
+
+    it('says "not held" once the store answered that nothing is saved', () => {
+      priced();
+      store({value: null});
+      expect(held()[0]).toBe('A: not held');
+      expect(head()).toContain('none you hold');
+    });
+
+    it('says that they could not be read when the store does not answer, until it does', () => {
+      priced();
+      store('fails');
+      expectUnknown('your holdings could not be read');
+      page().recheckStoredBook();
+      store({value: saved()});
+      expect(held()[0]).toBe('A: 10.0% of Savings');
+      page().recheckStoredBook();
+      store('fails');
+      expect(held()[1]).withContext('they were read before').toBe('B: not held');
+    });
+
+    it('says so when their record is damaged, whichever way the store tells', () => {
+      priced();
+      store({value: null, damaged: true});
+      expectUnknown('your holdings could not be read');
+      page().recheckStoredBook();
+      store({value: {v: 2, portfolios: 'none'}});
+      expectUnknown('your holdings could not be read');
+    });
+
+    it('does not take the practice account, copied from the broker, for the reader\'s own holdings', () => {
+      priced();
+      store('fails');
+      hold(portfolio('p1', 'Savings', 0, {}), portfolio('alpaca-paper', 'Alpaca (practice)', 100, {A: 1}, {
+        broker: {name: 'alpaca-paper', syncedAt: '2026-11-20T20:05:00.000Z'},
+      } as Partial<NamedPortfolio>));
+      expect(held().slice(0, 2)).toEqual(['A: 50.0% of Alpaca (practice)', 'B: your holdings could not be read']);
+      expect(head()).not.toContain('you hold');
+    });
+
+    it('goes by the holdings this browser has when the store does not answer, as the whole page does', () => {
+      priced();
+      store('fails');
+      hold(portfolio('p1', 'Savings', 900, {A: 1}));
+      expect(held().slice(0, 2)).toEqual(['A: 10.0% of Savings', 'B: not held']);
+    });
   });
 
   it('opens a stock\'s details in its own list', () => {

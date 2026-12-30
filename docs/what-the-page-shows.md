@@ -468,11 +468,13 @@ context: facts, no test behind them, and nothing about which way a price will go
   because the others would look larger than they are. The other portfolios keep theirs.
 - **What is missing never passes for "no results".** A stock whose quote or earnings data did not load is named as not
   checked, and one without a next day as "No next date known" (after a report the source can keep the old day for a
-  while). "None expected." is said only when neither is the case. When the saved portfolios could not be read, a button says
-  so in place of "not held".
+  while). "None expected." is said only when neither is the case. "Not held" is said only once
+  the saved portfolios are read: before that a button says "checking your holdings…", and "your holdings could not be read"
+  when the database does not answer or their record is damaged. A browser with holdings of its own goes by its own copy
+  then, as the rest of the page does.
 - Funds are left out: they report no results of their own, though the companies in them do.
-- While the first prices come in it says "Checking your stocks…"; while the lists load again, what was said stays until the
-  last of them has answered. Of 8 or more stocks 6 are shown, with how many there are, and "Show all" the rest.
+- While the first prices come in it says "Checking your stocks…"; while the lists load again, the stocks and days stay until the
+  last of them has answered, and the shares follow what you change meanwhile. Of 8 or more stocks 6 are shown, with how many there are, and "Show all" the rest.
 
 ## How the page is laid out
 
