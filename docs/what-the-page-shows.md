@@ -9,7 +9,7 @@ The app has two views, with a link to each in the bar at the top.
 | View | Address | Its question | What it holds |
 |---|---|---|---|
 | Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), "What you sold" once a sale is recorded, and "How the plan was tested" |
-| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP as a table) and "Your lists" under it, with each stock's details |
+| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Results in the next 4 weeks"; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP as a table) and "Your lists" under it, with each stock's details |
 
 The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP on the Watchlist
 shows on the Portfolio view in "This week's buy", as a pick with its amount or among the stocks left out. (Its
@@ -424,7 +424,7 @@ What became of it:
 
 ## What changed, at the top of the Watchlist
 
-"What changed" stands between the page's tools and "Dip candidates" on a day something did: one button for each stock
+"What changed" stands right under the page's tools on a day something did: one button for each stock
 that changed, with all of its changes, and a click opens the stock in its own list. On a day without a change, without
 an earlier day in the daily log, or while the first prices are still coming in, there is nothing: no heading and no gap.
 (`src/app/watchlist/what-changed/`; the rules are in `changes.ts`.) It is context: facts, not a tested signal.
@@ -450,6 +450,29 @@ an earlier day in the daily log, or while the first prices are still coming in, 
 Two limits. Who opens the page at noon each day does not see what changed between noon and the close: the recorder's
 row of 16:30 replaces the one of noon. And one analyst can move the middle target: the log does not hold how many
 analysts there were.
+
+## Results in the next 4 weeks
+
+Under "What changed" and above "Dip candidates", every day: one button for each stock in your lists or in a portfolio
+that is expected to report its results today or in the next 28 days, soonest first. A button says the day, how far away it
+is and how much of each portfolio is in the stock ("STZ Jan 6, in 7 days · 6.2% of Savings, 3.0% of Brokerage", or "not
+held"), and a click opens the stock's details. (`src/app/watchlist/results-calendar/`; the rules are in `calendar.ts`.) It is
+context: facts, no test behind them, and nothing about which way a price will go.
+
+- **The day** is the one in the column "Next results". The source does not say which days are confirmed, and they can move.
+  No time of day is shown, because the source's is unreliable.
+- **The share** is the "% of total" of the Portfolio view: what the holding is worth now against the portfolio's stocks and
+  cash. It is not what could be lost. Each portfolio has its own, and they are never added up. The practice account is named
+  as one, and a stock only it holds is counted apart ("12 stocks, 3 you hold, 1 in practice only").
+- **"Share not known"**: when any holding of a portfolio has no price, a fund too, the shares of that portfolio are not said,
+  because the others would look larger than they are. The other portfolios keep theirs.
+- **What is missing never passes for "no results".** A stock whose quote or earnings data did not load is named as not
+  checked, and one without a next day as "No next date known" (after a report the source can keep the old day for a
+  while). "None expected." is said only when neither is the case. When the saved portfolios could not be read, a button says
+  so in place of "not held".
+- Funds are left out: they report no results of their own, though the companies in them do.
+- While the first prices come in it says "Checking your stocks…"; while the lists load again, what was said stays until the
+  last of them has answered. Of 8 or more stocks 6 are shown, with how many there are, and "Show all" the rest.
 
 ## How the page is laid out
 

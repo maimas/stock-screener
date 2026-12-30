@@ -101,6 +101,13 @@ Why: a free, public signal (SEC Form 4) with published evidence, missing from th
 Done when: purchases on the open market by insiders in the past 90 days show in a stock's details, tagged Context.
 Status: todo
 
+### 26. How much a stock usually moves on its results day
+Why: the results calendar says when a stock reports and how much of a portfolio is in it, not how far such a day has moved it before.
+Done when: a stock in the results calendar, and its details, say the typical size of its move on past results days, up or down, tagged Estimate, with how many reports it rests on, and "not known" when they are too few.
+Know first: a report before the market opens moves that day's price and one after the close the next day's, and the source's time of day is unreliable, so the rule for which day counts comes first.
+Needs: 6
+Status: todo
+
 ## After that: AI that works for the reader
 
 ### 17. The morning brief
