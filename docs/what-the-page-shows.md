@@ -879,7 +879,7 @@ The page is made for a browser window that fills a large monitor, and still work
   stock has the mark. For a WATCH the third row says what it waits for (roadmap 4, 2026-12-29): "a price of $85.00 or
   less · 7.6% under today's, if it keeps growing". A WATCH meets the growth and misses the drop, so there is one such
   price; it is asked of the mark's own rule (`src/app/watchlist/waiting-for.ts`), to the cent. No price is given when
-  the year's highest is not known, or when a jump in the prices may have made it wrong. A PASS has no such row: no
+  the year's highest is not known, when today's price is above it (it is then out of date), or when a jump in the prices may have made it wrong. A PASS has no such row: no
   price alone changes it. The sentence that says the same in words is behind "more" at the heading, and each line
   about risk shows its first sentence. The rule (what the tests say, and what they found about selling after you
   buy) reads the same for every stock with that mark: since 2026-12-29 it stands once, under "How to read this" of

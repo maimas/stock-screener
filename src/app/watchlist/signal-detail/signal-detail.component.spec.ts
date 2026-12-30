@@ -670,6 +670,18 @@ describe('SignalDetailComponent: what a WATCH stock is waiting for', () => {
     expect(rows[2]).toEqual(['Waiting for', `a drop of 15% · no price given: its prices jumped in a day`]);
   });
 
+  it('gives no price where today\'s is above the year\'s highest that is known', () => {
+    expect(rowsOf(120)[2]).toEqual(['Waiting for', 'a drop of 15% · no price given: today\'s is above the year\'s highest known here']);
+  });
+
+  it('never says 0.0% under today\'s, which reads as met', () => {
+    expect(rowsOf(85.04)[2][1]).toBe('a price of $85.00 or less · less than 0.1% under today\'s, if it keeps growing');
+  });
+
+  it('prints a price under a dollar with the decimals the rule needs', () => {
+    expect(rowsOf(0.42, {high52: 0.4321})[2][1]).toContain('a price of $0.3672 or less');
+  });
+
   it('has no such row for a DIP', () => {
     expect(rowsOf(80).map(row => row[0])).not.toContain('Waiting for');
   });
