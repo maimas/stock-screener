@@ -45,7 +45,7 @@ Status: done ([PR 24](https://github.com/maimas/stock-screener/pull/24))
 ### 6. Results calendar
 Why: results are the biggest planned risk to a stock, and today they are seen one stock at a time.
 Done when: one view lists the next four weeks of results for watched and held stocks, with the share of the portfolio each one puts at stake.
-Status: todo
+Status: done ([PR 25](https://github.com/maimas/stock-screener/pull/25))
 
 ### 7. How good the AI's views have been
 Why: the AI says BUY SOME, WAIT or AVOID; its record over all stocks is not added up.
@@ -99,6 +99,13 @@ Status: todo
 ### 16. Insiders buying their own stock
 Why: a free, public signal (SEC Form 4) with published evidence, missing from the Signals page.
 Done when: purchases on the open market by insiders in the past 90 days show in a stock's details, tagged Context.
+Status: todo
+
+### 26. How much a stock usually moves on its results day
+Why: the results calendar says when a stock reports and how much of a portfolio is in it, not how far such a day has moved it before.
+Done when: a stock in the results calendar, and its details, say the typical size of its move on past results days, up or down, tagged Estimate, with how many reports it rests on, and "not known" when they are too few.
+Know first: a report before the market opens moves that day's price and one after the close the next day's, and the source's time of day is unreliable, so the rule for which day counts comes first.
+Needs: 6
 Status: todo
 
 ## After that: AI that works for the reader

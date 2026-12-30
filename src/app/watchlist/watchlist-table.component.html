@@ -100,6 +100,9 @@
 <!-- What changed since the last logged day, a button a stock; nothing at all on a day without a change. -->
 <app-what-changed [changes]="changes" (open)="showStock($event)"></app-what-changed>
 
+<!-- Which stocks report their results in the next four weeks, and the share of each portfolio in them. -->
+<app-results-calendar [calendar]="calendar" [holdings]="holdings" (open)="showStock($event)"></app-results-calendar>
+
 <!-- "Dip candidates": a box across the top of the Watchlist. Its three lines say how many stocks carry each mark,
      where the market stands and what the mark was worth in the tests; under them is the table of the stocks marked
      DIP, the lists' own table (the owner: "a table on the top where it becomes a table like the other ones"):
