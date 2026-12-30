@@ -640,6 +640,53 @@ describe('SignalDetailComponent: the names of the context line', () => {
   });
 });
 
+// Roadmap 4: a mark said "not yet"; the reader wants to know what would change it.
+describe('SignalDetailComponent: what a WATCH stock is waiting for', () => {
+  const rowsOf = (price: number, o: Parameters<typeof makeStock>[0] = {}) => {
+    TestBed.configureTestingModule({imports: [SignalDetailComponent], providers: [provideHttpClient(), provideHttpClientTesting(), {provide: ReadingService, useValue: new FakeReadings()}]});
+    const fixture = TestBed.createComponent(SignalDetailComponent);
+    fixture.componentRef.setInput('stock', makeStock({
+      symbol: 'ABCD', price, high52: 100, quarters: reportedQuarters(8, {baseRevenue: 100, latestRevenue: 120}), closes: flatCloses(250, price), ...o,
+    }));
+    fixture.componentRef.setInput('today', '2026-11-21');
+    fixture.detectChanges();
+    const clean = (it: Element | null) => it?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    return Array.from((fixture.nativeElement as HTMLElement).querySelector('dl.mark-facts')!.children)
+      .map(row => [clean(row.querySelector('dt')), clean(row.querySelector('dd'))]);
+  };
+
+  it('names the price that would make it a DIP, after the two facts', () => {
+    const rows = rowsOf(92);
+    expect(rows.map(row => row[0])).toEqual(['Growing (enough for the mark)', 'Dropped (not enough for the mark)', 'Waiting for']);
+    expect(rows[2][1]).toBe('a price of $85.00 or less · 7.6% under today\'s, if it keeps growing');
+  });
+
+  it('says why there is no such price where the year\'s highest is not known', () => {
+    expect(rowsOf(92, {high52: 0})[2]).toEqual(['Waiting for', 'its highest price of the past year, to measure a drop from']);
+  });
+
+  it('gives no price where a jump in the prices may make the year\'s highest wrong', () => {
+    const rows = rowsOf(92, {closes: [...flatCloses(200, 184), ...flatCloses(50, 92)]});
+    expect(rows[2]).toEqual(['Waiting for', `a drop of 15% · no price given: its prices jumped in a day`]);
+  });
+
+  it('gives no price where today\'s is above the year\'s highest that is known', () => {
+    expect(rowsOf(120)[2]).toEqual(['Waiting for', 'a drop of 15% · no price given: today\'s is above the year\'s highest known here']);
+  });
+
+  it('never says 0.0% under today\'s, which reads as met', () => {
+    expect(rowsOf(85.04)[2][1]).toBe('a price of $85.00 or less · less than 0.1% under today\'s, if it keeps growing');
+  });
+
+  it('prints a price under a dollar with the decimals the rule needs', () => {
+    expect(rowsOf(0.42, {high52: 0.4321})[2][1]).toContain('a price of $0.3672 or less');
+  });
+
+  it('has no such row for a DIP', () => {
+    expect(rowsOf(80).map(row => row[0])).not.toContain('Waiting for');
+  });
+});
+
 describe('SignalDetailComponent: a stock whose price jumped by a share split\'s ratio in a day', () => {
   beforeEach(() => localStorage.removeItem(MORE_STORAGE_KEY));
   afterEach(() => localStorage.removeItem(MORE_STORAGE_KEY));

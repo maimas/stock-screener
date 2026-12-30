@@ -35,7 +35,7 @@ Status: done ([PR 22](https://github.com/maimas/stock-screener/pull/22))
 ### 4. What a WATCH stock is waiting for
 Why: a mark says "not yet"; the reader wants to know what would change it.
 Done when: a WATCH stock's details name each condition it misses and, where price alone decides, the price at which it would be met, taken from the mark's own rules.
-Status: todo
+Status: done ([PR 23](https://github.com/maimas/stock-screener/pull/23))
 
 ### 5. The portfolio's worth, day by day
 Why: there is no history of what a portfolio was worth, so no chart or honest return is possible. Every day not recorded is lost.
