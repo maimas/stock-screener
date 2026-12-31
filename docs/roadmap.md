@@ -52,6 +52,31 @@ Why: the AI says BUY SOME, WAIT or AVOID; its record over all stocks is not adde
 Done when: a small table sets the typical result after each word beside the market over the same days, with the number of views, and says "too early" while they are few or young.
 Status: todo
 
+### 21. A test plan for the Signals score
+Why: the page shows a score of 0 to 100 that nobody has tested here, and a reader may already lean on it. The question: did stocks with a high score go on to beat the S&P 500, and the low-scored ones?
+Done when: the question, the data as it was known at the time, the period, the costs left out and the pass marks are written in `tools/signal-backtest/README.md` before any result is seen, with a list of which parts of the score are in the test and which are not.
+Know first:
+- *Looks testable now:* momentum (prices), and the parts of quality, value and capital that come from yearly statements, each used only from its filing date (`investors_common.mjs` does this from 1995 on). Check each figure's history before counting on it. The backdrop's FRED series go back as well, but some were revised later.
+- *Has to wait:* the Expectations part (forecast changes, insider buying), free cash flow and days to cover have no data in the score today. Gross margin was not rebuilt in the earlier tests, and the score takes it, price-to-cash-flow and company value from today's figures. Analysts' figures are only kept since the daily log and the weekly broad record (2026-11-29) began.
+- So the test is of a reduced score, and the page must say so. Today's figures never stand in for past ones: that would look into the future.
+- The stock lists hold companies that exist today, which flatters every result, and the README says which lists were already used for which question. A test on used stocks is said to be weaker, or waits for new data.
+Status: todo
+
+### 22. Run that test, and act on it
+Why: this decides whether the score may inform a decision.
+Done when: the result is recorded, pass or fail, and the Signals page says in plain words what was tested, what was not, and how high scores did against the S&P 500. The score's weights are not fitted to the result.
+Needs: 21
+Status: todo
+
+### 27. Do dips work better while the longer trend is up?
+Why: DIP looks for a growing company whose price fell, almost the opposite of buying winners. If dips in a falling longer trend do worse, the reader should be warned.
+Done when: a test with its pass marks written first compares DIP stocks with the longer trend up and down, against each other and the S&P 500, and its result is recorded, pass or fail. Only if it passes, a DIP stock with a weak longer trend carries a warning in its details that quotes the test. The DIP mark itself does not change.
+Know first:
+- Part of this was tested: a price above its 200-day average added nothing on new stocks (+0.5 points, "What the app's verdict uses" in the README). This item needs a different measure of the trend, chosen once and in advance, such as the 12-month change without the last month. It is not a second try at the 200-day rule.
+- The README says no unused stocks are left for questions on weekly prices. Used ones can only suggest an answer; the warning waits for data not looked at yet, such as the broad record as it grows. If that is what it comes to, write the test down, mark this item `blocked` with the date it can run, and go on.
+- A split that does not fit a day: the written test first, the run second, the warning third.
+Status: todo
+
 ## Then: decide better
 
 ### 8. Performance against the market, over time
@@ -130,17 +155,6 @@ Status: todo
 ### 20. Ask about my portfolio
 Why: some questions have no box on the page.
 Done when: a question in plain words is answered from figures the app worked out, each one named; the AI computes none of its own, and says so when the app has no answer.
-Status: todo
-
-### 21. A test plan for the Signals score
-Why: the score has not been tested in this app, so it cannot stand beside the plan. Today's company figures cannot test it: that would look into the future.
-Done when: the hypotheses, the data as it was known at the time and the pass marks are written in `tools/signal-backtest/README.md` before any result is seen, or the parts that cannot be tested are named.
-Status: todo
-
-### 22. Run that test, and act on it
-Why: this decides whether the score may inform a decision.
-Done when: the result is recorded, pass or fail, and the page says it.
-Needs: 21
 Status: todo
 
 ### 23. How the decisions did
