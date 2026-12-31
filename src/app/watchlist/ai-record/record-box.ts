@@ -14,8 +14,8 @@ export type RecordRow = {
 
 /** "How the AI's views turned out" in words: one line, or the table once a word has a result. */
 export type RecordBox = {
-  /** The views could not be read, or are being read again after that. */
-  unread?: 'failed' | 'retrying',
+  /** The views or the daily log could not be read, or are being read again after that. */
+  unread?: { text: string, trying: boolean },
   state?: Said,
   table?: { rows: RecordRow[], notes: string[], about: string[] },
   leftOut?: Said,
@@ -23,8 +23,12 @@ export type RecordBox = {
 
 const NEEDED = `A word needs ${ENOUGH_VIEWS} judged views, from ${ENOUGH_PERIODS} separate four-week periods, before its result is shown.`;
 export const EARLY_TIP = `Each view is judged once, 4 weeks after it was given, beside the S&P 500 over the same days. ${NEEDED}`;
+const UNREAD = {
+  views: {failed: 'The AI\'s past views could not be read.', retrying: 'Reading the AI\'s past views again…'},
+  log: {failed: 'The daily price log could not be read, so no view can be judged.', retrying: 'Reading the daily price log again…'},
+};
 const LOG_EMPTY = 'The daily price log is empty, so no view can be judged.';
-const LOOK_BACK = 'A look back, not a test: only stocks on your lists, about 4 weeks each.';
+const LOOK_BACK = 'A look back, not a test: only stocks from your lists, about 4 weeks each.';
 const AVOID_NOTE = 'For Avoid, few beating the market is what the word expects.';
 const LEFT_OUT = 'No price: the daily log lacks one near the day of the view or 4 weeks later. Price jump: a share split, or a real move of that size.';
 
@@ -83,15 +87,19 @@ const aboutOf = (repeats: number): string[] => [
 ];
 
 /**
- * What the box says, or nothing while the views are not read and when none is kept.
- * @param known whether the views were read, whether any is kept, and whether the daily log has any day
+ * What the box says, or nothing while the views or the daily log are not read and when no view is kept.
+ * @param known whether the views and the daily log were read, whether any view is kept, and whether the log has any day
  */
-export function recordBox(known: { read: ViewsRead, kept: boolean, logged: boolean }, record: ViewRecord): RecordBox | undefined {
-  if (known.read === 'failed' || known.read === 'retrying') {
-    return {unread: known.read};
+export function recordBox(known: { read: ViewsRead, logRead: ViewsRead, kept: boolean, logged: boolean }, record: ViewRecord): RecordBox | undefined {
+  const {read, logRead} = known;
+  if (read === 'failed' || read === 'retrying') {
+    return {unread: {text: UNREAD.views[read], trying: read === 'retrying'}};
   }
-  if (known.read !== 'read' || !known.kept) {
+  if (read !== 'read' || !known.kept || logRead === 'reading') {
     return undefined;
+  }
+  if (logRead !== 'read') {
+    return {unread: {text: UNREAD.log[logRead], trying: logRead === 'retrying'}};
   }
   if (record.firstCheck) {
     return {state: {text: `Too early: the first view can be judged from ${shortDay(record.firstCheck)}`, tip: EARLY_TIP}};

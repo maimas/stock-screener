@@ -1,22 +1,34 @@
 import {ViewRecord, WordRecord} from "../claude-view-record";
+import {ViewsRead} from "../claude-view.service";
 import {EARLY_TIP, recordBox, RecordBox} from "./record-box";
 
 const word = (of: Partial<WordRecord> = {}): WordRecord => ({calls: 0, up: 0, ahead: 0, periods: 0, enough: false, noPrice: 0, jump: 0, ...of});
 const full = (of: Partial<WordRecord> = {}) => word({calls: 12, up: 7, ahead: 5, typical: 1.84, sp500: 2, periods: 3, enough: true, ...of});
 const made = (byWord: Partial<ViewRecord['byWord']> = {}, of: Partial<ViewRecord> = {}): ViewRecord =>
   ({byWord: {'BUY SOME': word(), 'WAIT': word(), 'AVOID': word(), ...byWord}, old: 1, repeats: 0, ...of});
-const box = (record: ViewRecord, of: { read?: 'reading' | 'read' | 'failed' | 'retrying', kept?: boolean, logged?: boolean } = {}): RecordBox | undefined =>
-  recordBox({read: 'read', kept: true, logged: true, ...of}, record);
+const box = (record: ViewRecord, of: { read?: ViewsRead, logRead?: ViewsRead, kept?: boolean, logged?: boolean } = {}): RecordBox | undefined =>
+  recordBox({read: 'read', logRead: 'read', kept: true, logged: true, ...of}, record);
 
 describe('recordBox (what "How the AI\'s views turned out" says)', () => {
   it('is nothing before the views are read, and when none are kept', () => {
     expect(box(made(), {read: 'reading', kept: false})).toBeUndefined();
+    expect(box(made(), {read: 'reading', kept: true})).withContext('a list was taken before what is kept was read').toBeUndefined();
     expect(box(made(), {kept: false})).toBeUndefined();
   });
 
   it('says that the views could not be read, and stays while they are read again', () => {
-    expect(box(made(), {read: 'failed', kept: false})).toEqual({unread: 'failed'});
-    expect(box(made(), {read: 'retrying', kept: false})).toEqual({unread: 'retrying'});
+    expect(box(made(), {read: 'failed', kept: false})).toEqual({unread: {text: "The AI's past views could not be read.", trying: false}});
+    expect(box(made(), {read: 'retrying', kept: false})).toEqual({unread: {text: "Reading the AI's past views again…", trying: true}});
+  });
+
+  it('judges nothing until the daily log is read, and says when it could not be', () => {
+    const early = made({}, {old: 0, firstCheck: '2026-12-25'});
+    expect(box(early, {logRead: 'reading'})).toBeUndefined();
+    expect(box(early, {logRead: 'failed'})).toEqual({unread: {text: 'The daily price log could not be read, so no view can be judged.', trying: false}});
+    expect(box(early, {logRead: 'retrying'})).toEqual({unread: {text: 'Reading the daily price log again…', trying: true}});
+    expect(box(early, {logRead: 'failed', kept: false})).toBeUndefined();
+    expect(box(early, {logRead: 'failed', read: 'reading'})).toBeUndefined();
+    expect(box(early, {logRead: 'failed', read: 'failed'})!.unread!.text).toContain('past views');
   });
 
   it('gives the day the first view can be judged, and what a result needs', () => {
@@ -43,7 +55,7 @@ describe('recordBox (what "How the AI\'s views turned out" says)', () => {
       {word: 'Wait', judged: '11', early: 'too early: 11 views from 2 of 3 four-week periods'},
       {word: 'Avoid', judged: '4', early: 'too early: 4 of 10 views'},
     ]);
-    expect(it.table!.notes).toEqual(['A look back, not a test: only stocks on your lists, about 4 weeks each.']);
+    expect(it.table!.notes).toEqual(['A look back, not a test: only stocks from your lists, about 4 weeks each.']);
   });
 
   it('says how to read Avoid only when it has a result', () => {

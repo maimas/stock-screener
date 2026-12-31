@@ -486,7 +486,8 @@ stood only in the hover of the column "AI · not tested", which judged each view
 says where the table is.
 
 - **Each view is judged once, over four weeks**: from the first logged price on its day or the 3 days after it, to the last
-  one 25 to 28 days after it. Nothing logged later is read, so a result does not change afterwards. A view is judged from its 29th day.
+  one 25 to 28 days after it. Nothing logged later is read, so a later price does not change a result. (The log keeps 800 days; a view older than that
+  has no price any more and counts as one that could not be judged.) A view is judged from its 29th day.
 - **The same word on the same stock** counts again only four weeks after the last one that counted.
 - **"Too early"** stands in place of a word's result until it has 10 judged views from 3 separate four-week periods: views of one
   day share one market. Until a word has a result there is one line instead of the table: how many views each word has, or
@@ -494,7 +495,7 @@ says where the table is.
 - **"4 could not be judged"** is said in sight, with the reasons at the pointer and the keyboard: no price of the stock or of the S&P 500 near
   the start or the end, or a price that jumped between them as in a share split.
 - The two middle changes are never set against each other: "Beat the market" compares view by view. Dividends are left out on both sides.
-- When the views cannot be read it says so, with "Try again"; with an empty daily log it says that no view can be judged.
+- When the views or the daily log cannot be read it says so, with "Try again", and judges nothing; with an empty daily log it says that no view can be judged.
 
 ## How the page is laid out
 

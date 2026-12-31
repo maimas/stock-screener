@@ -20,7 +20,7 @@ import {RecordBox, RecordRow} from "./record-box";
 })
 export class AiRecordComponent {
   @Input() box?: RecordBox;
-  /** "Try again", after the views could not be read. */
+  /** "Try again", after the views or the daily log could not be read. */
   @Output() retry = new EventEmitter<void>();
 
   readonly title = RECORD_TITLE;
@@ -29,7 +29,7 @@ export class AiRecordComponent {
 
   /** The button stays while they are read again, so that the keyboard is not lost; a press then does nothing. */
   tryAgain(): void {
-    if (this.box?.unread === 'failed') {
+    if (this.box?.unread && !this.box.unread.trying) {
       this.retry.emit();
     }
   }

@@ -121,6 +121,13 @@ describe("viewRecord (how Claude's past views turned out)", () => {
     });
   });
 
+  it('counts the periods by the days of the views, whatever order their stocks are in', () => {
+    const days: Days = {};
+    ['2026-10-01', '2026-10-29', '2026-11-26', '2026-12-24'].forEach(day => days[day] = {spy: 100, s: {LATE: 50, MID: 50, SOON: 50}});
+    const made = viewRecord(said({LATE: {'2026-11-26': 'WAIT'}, SOON: {'2026-10-01': 'WAIT'}, MID: {'2026-10-29': 'WAIT'}}), logOf(days), TODAY);
+    expect([made.byWord['WAIT'].calls, made.byWord['WAIT'].periods]).toEqual([3, 3]);
+  });
+
   // The analyst's example C: a view of Dec 2.
   describe('judges a view once, on the 29th day', () => {
     const view = said({ABCD: {'2026-12-02': 'WAIT'}});
@@ -139,6 +146,22 @@ describe("viewRecord (how Claude's past views turned out)", () => {
       // +20% both: the stock's division ends 2e-14 above the market's.
       const level = waited({'2026-12-02': {spy: 100, s: {ABCD: 31}}, '2026-12-27': {spy: 120, s: {ABCD: 37.2}}}).byWord['WAIT'];
       expect([level.calls, level.up, level.ahead]).toEqual([1, 1, 0]);
+    });
+
+    it('as better than the market by however little, and as risen only when it stands higher', () => {
+      const of = (spy: number, stock: number) => {
+        const word = waited({'2026-12-02': {spy: 100, s: {ABCD: 100}}, '2026-12-27': {spy, s: {ABCD: stock}}}).byWord['WAIT'];
+        return [word.up, word.ahead];
+      };
+      expect(of(101, 101.01)).toEqual([1, 1]);
+      expect(of(99, 100)).withContext('a price that did not move').toEqual([0, 1]);
+    });
+
+    // The page joins the database's log with the browser's (mergeLogs): their days follow in no order.
+    it('whatever order the days of the log are in', () => {
+      const days = logOf({...START, '2026-12-05': {spy: 100, s: {ABCD: 60}}, '2026-12-26': {spy: 100, s: {ABCD: 70}}, '2026-12-30': {spy: 100, s: {ABCD: 55}}}).days;
+      const mixed: SnapshotLog = {v: 1, days: Object.fromEntries(Object.entries(days).reverse())};
+      expect(viewRecord(view, mixed, TODAY).byWord['WAIT'].typical).toBeCloseTo(10, 6);
     });
 
     it('never by an older or a later price: it stays one that could not be judged', () => {

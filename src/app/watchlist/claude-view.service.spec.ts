@@ -273,6 +273,15 @@ describe('ClaudeViewService: what the page knows, kept for all its parts', () =>
     expect(seen).toEqual(['reading', 'failed', 'retrying', 'failed', 'retrying', 'read']);
   }));
 
+  it('stays read when a look fails that no poll made: a list that was refused as busy', () => {
+    service.start();
+    kept({views: {ABCD: {'2026-11-20': view('AVOID')}}, failed: {}});
+    service.askAbout(list).subscribe();
+    http.expectOne('/claude/views').flush(server({state: 'busy'}), {status: 429, statusText: 'Too Many Requests'});
+    down();
+    expect(service.read$.value).toBe('read');
+  });
+
   it('has read what is kept too when a list that was asked about is followed after a first look that failed', fakeAsync(() => {
     service.start();
     down();

@@ -89,12 +89,12 @@ describe('AiRecordComponent ("How the AI\'s views turned out" on the Watchlist)'
   it('asks again when the views could not be read, once at a time', () => {
     let asked = 0;
     fixture.componentInstance.retry.subscribe(() => asked++);
-    show({unread: 'failed'});
+    show({unread: {text: "The AI's past views could not be read.", trying: false}});
     const button = el().querySelector<HTMLButtonElement>('button')!;
     expect(head()).toBe("How the AI's views turned out | AI · not tested | The AI's past views could not be read. | Try again");
     button.click();
     expect(asked).toBe(1);
-    show({unread: 'retrying'});
+    show({unread: {text: "Reading the AI's past views again…", trying: true}});
     expect(el().querySelector('button')).withContext('the keyboard stays on it').toBe(button);
     expect(say(el().querySelector('[role=status]'))).toBe("Reading the AI's past views again…");
     button.click();

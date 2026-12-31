@@ -20,7 +20,7 @@ export class FakeClaudeViews {
   retried = 0;
 
   retry(): void {
-    this.retried++;
+    this.retried += this.read$.value === 'failed' ? 1 : 0;   // as the service: only what could not be read
   }
 
   available(): Observable<boolean> {

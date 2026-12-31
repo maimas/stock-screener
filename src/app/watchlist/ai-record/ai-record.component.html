@@ -3,8 +3,8 @@
     <h2 class="title" id="ai-record-title">{{ title }}</h2>
     <span class="tag" [matTooltip]="tagTip">{{ tag }}</span>
     <ng-container *ngIf="box.unread">
-      <span class="quiet" role="status">{{ box.unread === 'failed' ? "The AI's past views could not be read." : "Reading the AI's past views again…" }}</span>
-      <button type="button" class="link-button" [attr.aria-disabled]="box.unread === 'retrying' ? true : null" (click)="tryAgain()">Try again</button>
+      <span class="quiet" role="status">{{ box.unread.text }}</span>
+      <button type="button" class="link-button" [attr.aria-disabled]="box.unread.trying ? true : null" (click)="tryAgain()">Try again</button>
     </ng-container>
     <!-- What says more at the pointer says it to the keyboard too, and shows that it does. -->
     <ng-container *ngIf="box.state">

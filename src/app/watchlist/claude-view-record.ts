@@ -10,7 +10,8 @@ import {SnapshotLog} from "./snapshot-log";
  * is a look, not a test: the stocks are the reader's own lists, the weeks are few, and nothing on the page acts on
  * it. Both prices come from the page's daily log, the stock's and the market's alike, so the two are read the same
  * way. Every view is judged once, over the same length of time: nothing logged after its four weeks is read, so a
- * result never changes with a later price. (Until roadmap 7 the end was the latest day of the log, and a view of
+ * result never changes with a later price. The log keeps 800 days: a view older than that has no price any more, and
+ * goes from judged to not judgeable. (Until roadmap 7 the end was the latest day of the log, and a view of
  * ten weeks ago stood beside one of four.)
  */
 
