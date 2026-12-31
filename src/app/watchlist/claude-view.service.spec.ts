@@ -252,6 +252,47 @@ describe('ClaudeViewService: what the page knows, kept for all its parts', () =>
     expect(service.state$.value).toEqual({views: {}, history: {}, failed: {}});
   });
 
+  // "No views" and "not read" look the same in `state$`; the record of past views has to tell them apart.
+  it('says whether what is kept was read, tries again when asked, and stays read when a later look fails', fakeAsync(() => {
+    const seen: string[] = [];
+    service.read$.subscribe(it => seen.push(it));
+    service.start();
+    service.retry();
+    down();
+    expect(seen).withContext('nothing to try again before the first answer').toEqual(['reading', 'failed']);
+    service.retry();
+    service.retry();
+    down();
+    service.retry();
+    kept({views: {}, queue: queue([]), failed: {}});
+    tick(POLL_MS);
+    down();
+    tick(POLL_MS);
+    kept({views: {}, failed: {}});
+    service.retry();
+    expect(seen).toEqual(['reading', 'failed', 'retrying', 'failed', 'retrying', 'read']);
+  }));
+
+  it('stays read when a look fails that no poll made: a list that was refused as busy', () => {
+    service.start();
+    kept({views: {ABCD: {'2026-11-20': view('AVOID')}}, failed: {}});
+    service.askAbout(list).subscribe();
+    http.expectOne('/claude/views').flush(server({state: 'busy'}), {status: 429, statusText: 'Too Many Requests'});
+    down();
+    expect(service.read$.value).toBe('read');
+  });
+
+  it('has read what is kept too when a list that was asked about is followed after a first look that failed', fakeAsync(() => {
+    service.start();
+    down();
+    service.askAbout(list).subscribe();
+    taken();
+    expect(service.read$.value).withContext('the list was taken; what is kept is not known yet').toBe('failed');
+    tick(POLL_MS);
+    kept({views: {}, failed: {}});
+    expect(service.read$.value).toBe('read');
+  }));
+
   it('stops following a server that stays silent, and frees the buttons: the views it knew stay', fakeAsync(() => {
     service.start();
     kept({views: {ABCD: {'2026-11-20': view('AVOID')}}, queue: queue([]), failed: {}});

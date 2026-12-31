@@ -251,10 +251,13 @@ export const VIEW_HEADING = 'AI · not tested';
 export const PICK_HELP = '"1st of A": its first buy of group A\'s stocks it compared (they moved closely together ' +
   'over the past year), not tested: the page\'s marks rank no stock.';
 /**
- * Under the pointer on the column's heading: at most 50 words with the record's line under it (review 22, 2026-11-28,
+ * Under the pointer on the column's heading: at most 50 words with the line on its past results under it (review 22, 2026-11-28,
  * found some 95, a wall; a review of the page's words the same day counted 69 with that line).
  */
 export const VIEW_HELP = 'The AI\'s view; it changes nothing else. ' + PICK_HELP;
+/** The table of how the AI's past views turned out (ai-record), and the line of the column's heading that leads to it. */
+export const RECORD_TITLE = 'How the AI\'s views turned out';
+export const RECORD_POINTER = `Its past results: "${RECORD_TITLE}", above "Your lists".`;
 export const COMPARING = (letter: string): string => `Comparing group ${letter}`;
 /** "Group A could not be compared: The AI took too long and was stopped. Ask again." */
 export function compareFailureText(letter: string, reason: string): string {

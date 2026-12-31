@@ -50,7 +50,7 @@ Status: done ([PR 25](https://github.com/maimas/stock-screener/pull/25))
 ### 7. How good the AI's views have been
 Why: the AI says BUY SOME, WAIT or AVOID; its record over all stocks is not added up.
 Done when: a small table sets the typical result after each word beside the market over the same days, with the number of views, and says "too early" while they are few or young.
-Status: todo
+Status: done ([PR 27](https://github.com/maimas/stock-screener/pull/27))
 
 ### 21. A test plan for the Signals score
 Why: the page shows a score of 0 to 100 that nobody has tested here, and a reader may already lean on it. The question: did stocks with a high score go on to beat the S&P 500, and the low-scored ones?

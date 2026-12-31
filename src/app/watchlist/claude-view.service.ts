@@ -30,6 +30,12 @@ export function isRefusal(step: ViewStep): step is ViewRefusal {
   return 'refused' in step;
 }
 
+/**
+ * Whether what is kept was read: not yet, yes, or not (the server or its database did not answer), and then being tried
+ * again. Read once, it stays read: a later look that fails takes nothing away.
+ */
+export type ViewsRead = 'reading' | 'read' | 'failed' | 'retrying';
+
 const STORE = 'watchlist';
 const NOTHING: ViewsState = {views: {}, history: {}, failed: {}};
 
@@ -50,6 +56,8 @@ export class ClaudeViewService {
    * the lists): a row then fills in everywhere at once. Nothing until `start` or `askAbout`.
    */
   readonly state$ = new BehaviorSubject<ViewsState>({...NOTHING});
+  /** Whether `state$` is what is kept: "no views" may as well be "not read". */
+  readonly read$ = new BehaviorSubject<ViewsRead>('reading');
   private started = false;
   private following?: Subscription;
   /** The stocks of each of the reader's own lists, as the list's button names them: never the stocks held outside every list. */
@@ -72,6 +80,14 @@ export class ClaudeViewService {
     }
     this.started = true;
     this.lookAgain();
+  }
+
+  /** Reads what is kept again, after it could not be read. */
+  retry(): void {
+    if (this.read$.value === 'failed') {
+      this.read$.next('retrying');
+      this.lookAgain();
+    }
   }
 
   /**
@@ -198,12 +214,21 @@ export class ClaudeViewService {
   private lookAgain(): void {
     this.look().subscribe(state => {
       if (state) {
-        this.state$.next(state);
+        this.take(state);
         if (state.queue) {
           this.followOn();
         }
+      } else if (this.read$.value !== 'read') {
+        this.read$.next('failed');
       }
     });
+  }
+
+  private take(state: ViewsState): void {
+    this.state$.next(state);
+    if (this.read$.value !== 'read') {
+      this.read$.next('read');
+    }
   }
 
   /** Follows the list being asked about into `state$`: one following at a time, whoever started it. */
@@ -212,7 +237,7 @@ export class ClaudeViewService {
       return;
     }
     this.following = this.follow().subscribe({
-      next: state => this.state$.next(state),
+      next: state => this.take(state),
       complete: () => {
         // The end of the list was not seen (twenty minutes, or a server that stayed silent): nobody is told
         // "Asking Claude…" for ever. If the list is still running, the next press says "busy" and it is followed again.

@@ -34,9 +34,11 @@ import {inject} from "@angular/core";
 import {FocusMonitor} from "@angular/cdk/a11y";
 import {ClaudeViewCellComponent} from "./cells/claude-view/claude-view-cell.component";
 import {ClaudeAskComponent} from "./claude-ask/claude-ask.component";
-import {pickIn, shortDay, VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
-import {CHECK_AFTER_DAYS, dayAfter, recordTip, viewRecord} from "./claude-view-record";
-import {ClaudeViewService} from "./claude-view.service";
+import {pickIn, RECORD_POINTER, shortDay, VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
+import {CHECK_AFTER_DAYS, dayAfter, viewRecord} from "./claude-view-record";
+import {ClaudeViewService, ViewsRead} from "./claude-view.service";
+import {AiRecordComponent} from "./ai-record/ai-record.component";
+import {recordBox, RecordBox} from "./ai-record/record-box";
 import {SignalDetailComponent} from "./signal-detail/signal-detail.component";
 import {BookNotice, PortfolioSettings, PositionsCardComponent, SavedIn} from "./positions-card/positions-card.component";
 import {PositionPanelComponent, Trade} from "./position-panel/position-panel.component";
@@ -224,7 +226,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     TrendCellComponent,
     GrowthCellComponent,
     VolatilityCellComponent,
-    ClaudeViewCellComponent, ClaudeAskComponent,
+    ClaudeViewCellComponent, ClaudeAskComponent, AiRecordComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatTooltipModule,
@@ -629,8 +631,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** Claude's views of the stocks, asked for with the button above a list (the column "Claude · not tested"). */
   private readonly claudeViews = inject(ClaudeViewService);
   private readonly focusMonitor = inject(FocusMonitor);
-  /** What the heading of that column says, kept while neither the views nor the daily log changed. */
-  private viewHelp?: { of: ViewsState, log: SnapshotLog, text: string };
+  /** How the AI's past views turned out, kept while neither the views nor the daily log changed. */
+  private recorded?: { of: ViewsState, read: ViewsRead, logRead: ViewsRead, log: SnapshotLog, today: string, box: RecordBox | undefined };
+  /** Whether the database's daily log was read, once: until then this browser's copy may lack its days. As with the views, a later failure takes nothing away. */
+  private logRead: ViewsRead = 'reading';
   @ViewChild('earningsDateCellTemplate', {static: true}) earningsDateCellTemplate!: TemplateRef<any>;
   @ViewChild('debtEquityCellTemplate', {static: true}) debtEquityCellTemplate!: TemplateRef<any>;
   @ViewChild('costDistributionCellTemplate', {static: true}) costDistributionCellTemplate!: TemplateRef<any>;
@@ -704,6 +708,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   ngOnInit(): void {
     this.tableDefinition = this.getTableDefinition()
     this.dipDefinition = this.withListColumn(this.tableDefinition);
+    // For "How the AI's views turned out", which needs no price of today: no row may be there to load the views.
+    this.claudeViews.start();
   }
 
   /** The address changed to the other view: it starts at its top, or at the stock that was asked for. */
@@ -2460,20 +2466,34 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     this.store.merge(LOG_KEY, dayChange(this.today, entry)).subscribe();
   }
 
+  /** Reads the daily log, and what the recorder, the last re-run of the backtests and the daily copy of the records reported. */
+  private loadStoredLog(): void {
+    this.readStoredLog();
+    this.store.load(RECORDER_STATUS_KEY).subscribe(stored =>
+      this.recorderText = stored.available ? recorderLine(stored.value, this.today) : '');
+    this.store.load(EVIDENCE_STATUS_KEY).subscribe(stored => {
+      this.evidenceNote = stored.available ? evidenceLine(stored.value) : '';
+      this.evidenceText = joinNotes([this.evidenceNote, this.copyNote]);
+    });
+    this.store.load(COPY_STATUS_KEY).subscribe(stored => {
+      this.copyNote = stored.available ? copyLine(stored.value) : '';
+      this.evidenceText = joinNotes([this.evidenceNote, this.copyNote]);
+    });
+  }
+
   /**
    * Joins the log in the database with the copy in this browser: the days the recorder added appear here, and what
-   * this browser recorded while the store was not answering is sent to the database. Also reads what the recorder,
-   * the last re-run of the backtests and the daily copy of the records reported.
+   * this browser recorded while the store was not answering is sent to the database.
    */
-  private loadStoredLog(): void {
+  private readStoredLog(): void {
     this.store.load(LOG_KEY).subscribe(stored => {
-      if (!stored.available || stored.damaged) {
+      const read = stored.available && !stored.damaged, inFile = read ? parseLog(stored.value) : undefined;
+      // Something else in that place is left alone, like a record that is damaged.
+      if (!read || (stored.value !== undefined && !inFile)) {
+        this.logRead = this.logRead === 'read' ? 'read' : 'failed';
         return;
       }
-      const inFile = parseLog(stored.value);
-      if (stored.value !== undefined && !inFile) {
-        return;   // something else is in that file: leave it alone
-      }
+      this.logRead = 'read';
       const unsent = missingIn(inFile, this.log);
       if (inFile) {
         this.log = mergeLogs(inFile, this.log);
@@ -2487,16 +2507,6 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       if (tooOld) {
         this.store.merge(LOG_KEY, tooOld).subscribe();
       }
-    });
-    this.store.load(RECORDER_STATUS_KEY).subscribe(stored =>
-      this.recorderText = stored.available ? recorderLine(stored.value, this.today) : '');
-    this.store.load(EVIDENCE_STATUS_KEY).subscribe(stored => {
-      this.evidenceNote = stored.available ? evidenceLine(stored.value) : '';
-      this.evidenceText = joinNotes([this.evidenceNote, this.copyNote]);
-    });
-    this.store.load(COPY_STATUS_KEY).subscribe(stored => {
-      this.copyNote = stored.available ? copyLine(stored.value) : '';
-      this.evidenceText = joinNotes([this.evidenceNote, this.copyNote]);
     });
   }
 
@@ -2688,14 +2698,28 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return Object.keys(this.log.days).some(day => day < this.today && !!this.log.days[day].s[symbol]);
   }
 
-  /** What the heading of "Claude · not tested" says: what the column is, then how Claude's past views turned out. */
-  claudeViewHelp(): string {
-    const of = this.claudeViews.state$.value;
-    if (this.viewHelp?.of !== of || this.viewHelp.log !== this.log) {
-      const record = recordTip(viewRecord(of.history, this.log, this.today));
-      this.viewHelp = {of, log: this.log, text: record ? `${VIEW_HELP}\n\n${record}` : VIEW_HELP};
+  /** "How the AI's views turned out", over the lists: nothing until the views and the daily log were read, and with no view kept. */
+  get aiRecord(): RecordBox | undefined {
+    const of = this.claudeViews.state$.value, read = this.claudeViews.read$.value, {logRead, log, today, recorded} = this;
+    if (recorded?.of !== of || recorded.read !== read || recorded.logRead !== logRead || recorded.log !== log || recorded.today !== today) {
+      const known = {read, logRead, kept: Object.keys(of.history).length > 0, logged: Object.keys(log.days).length > 0};
+      this.recorded = {of, read, logRead, log, today, box: recordBox(known, viewRecord(of.history, log, today))};
     }
-    return this.viewHelp.text;
+    return this.recorded?.box;
+  }
+
+  /** Reads again what "How the AI's views turned out" could not be made from: the views, the daily log, or both. */
+  readRecordAgain(): void {
+    this.claudeViews.retry();
+    if (this.logRead === 'failed') {
+      this.logRead = 'retrying';
+      this.readStoredLog();
+    }
+  }
+
+  /** What the heading of "AI · not tested" says: what the column is, then where its past results are, when they are on the page. */
+  claudeViewHelp(): string {
+    return this.aiRecord ? `${VIEW_HELP}\n\n${RECORD_POINTER}` : VIEW_HELP;
   }
 
   /**
@@ -2757,8 +2781,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
       {
         // Claude's own view of the stock, asked for by the owner of the page. Not a tested mark, and said so in its
         // name. It stands beside the mark at the owner's word ("as a column next to Mark · dropped"); its word is set
-        // small and quiet in its cell, so that it does not read as a second mark. Its heading also says how its past
-        // views turned out.
+        // small and quiet in its cell, so that it does not read as a second mark. Its heading also says where
+        // its past results are.
         columnName: 'claudeView',
         columnDisplayName: VIEW_HEADING,
         get columnTooltip(): string {

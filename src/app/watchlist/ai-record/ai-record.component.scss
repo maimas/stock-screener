@@ -1,0 +1,86 @@
+@use "../stock-chips";
+
+.quiet {
+  margin: 0;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+// What it rests on, as beside "Results in the next 4 weeks".
+.tag {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: var(--text-micro);
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.link-button[aria-disabled] {
+  color: var(--ink-2);
+  cursor: default;
+}
+
+// As wide as its figures, not as the window. No colour: a result is no verdict on the AI.
+table {
+  margin-bottom: 6px;
+  border-collapse: collapse;
+  font-size: var(--text-data);
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 5px 0 5px 24px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+th:first-child {
+  padding-left: 0;
+}
+
+thead th {
+  padding-top: 0;
+  border-bottom-color: var(--line-strong);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  vertical-align: bottom;
+  color: var(--ink-2);
+}
+
+tbody th,
+.num {
+  white-space: nowrap;
+}
+
+thead .num {
+  white-space: normal;
+}
+
+.num {
+  text-align: right;
+}
+
+.early {
+  color: var(--ink-2);
+}
+
+.note {
+  margin: 0 0 8px;
+  max-width: var(--measure);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+@media (max-width: 700px) {
+  th,
+  td {
+    padding-left: 12px;
+  }
+}

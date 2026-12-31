@@ -1,6 +1,6 @@
 import {
   ASK_BUTTON, ASK_ONE_TIP, ASKING, ASKING_ONE, cellOf, compareFailureText, COMPARING, FACT_LIMITS, factsFor, orderRow, parseViews, PICK_HELP, pickIn,
-  pickOf, pickSentence, View, VIEW_HEADING, VIEW_HELP, ViewFacts,
+  pickOf, pickSentence, RECORD_POINTER, View, VIEW_HEADING, VIEW_HELP, ViewFacts,
 } from "./claude-view";
 import {TiedGroups} from "./tied-groups";
 import {costDistributionFor} from "./market-math";
@@ -302,10 +302,10 @@ describe("Claude's pick among stocks that move together", () => {
     expect(VIEW_HELP.endsWith(PICK_HELP)).withContext('the heading of the column says it').toBeTrue();
     // Review 22 (2026-11-28): the column's hover was a wall of some 95 words, with the AI's record after it.
     expect(VIEW_HELP.split(' ').length).withContext('short enough to read under the pointer').toBeLessThanOrEqual(50);
-    // As the reader gets it: with the record's line under it, until the first calls can be checked (a review of the
-    // page's words, 2026-11-28, counted 69 words there).
-    const early = `${VIEW_HELP}\n\nToo early to tell: the first calls can be checked from Dec 24.`;
-    expect(early.split(/\s+/).length).withContext('with the record\'s line').toBeLessThanOrEqual(50);
+    // As the reader gets it: with the line that leads to the AI's past results under it (a review of the page's
+    // words, 2026-11-28, counted 69 words there).
+    expect(RECORD_POINTER).toBe('Its past results: "How the AI\'s views turned out", above "Your lists".');
+    expect(`${VIEW_HELP}\n\n${RECORD_POINTER}`.split(/\s+/).length).withContext('with that line').toBeLessThanOrEqual(50);
   });
 });
 

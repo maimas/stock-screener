@@ -9,7 +9,7 @@ The app has two views, with a link to each in the bar at the top.
 | View | Address | Its question | What it holds |
 |---|---|---|---|
 | Portfolio | `/portfolio` (also `/`) | What do I own, and what do I do? | A bar (which portfolio, every setting once, "Ask the AI"), a head (the AI's conclusion, the risks, the portfolio now and after), one box for what there is to do (one table: what you own, what this week's buy adds, what it leaves out), "What you sold" once a sale is recorded, and "How the plan was tested" |
-| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Results in the next 4 weeks"; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP as a table) and "Your lists" under it, with each stock's details |
+| Watchlist | `/watchlist` | What is on sale? | "What changed" on a day something did; "Results in the next 4 weeks"; "Dip candidates" across the top (how many stocks carry each mark, where the market stands, what the mark was worth in tests, and the stocks marked DIP as a table); "How the AI's views turned out", once the AI gave a view; and "Your lists" under it, with each stock's details |
 
 The Watchlist finds, the Portfolio sizes. One thing travels between them: a stock marked DIP on the Watchlist
 shows on the Portfolio view in "This week's buy", as a pick with its amount or among the stocks left out. (Its
@@ -475,6 +475,27 @@ context: facts, no test behind them, and nothing about which way a price will go
 - Funds are left out: they report no results of their own, though the companies in them do.
 - While the first prices come in it says "Checking your stocks…"; while the lists load again, the stocks and days stay until the
   last of them has answered, and the shares follow what you change meanwhile. Of 8 or more stocks 6 are shown, with how many there are, and "Show all" the rest.
+
+## How the AI's views turned out
+
+Between "Dip candidates" and "Your lists", once the AI has given a view: a row each for Buy some, Wait and Avoid, with how
+many views were judged, how many of those stocks rose, how many beat the S&P 500 over the same days, and the middle change
+of the stocks and of the S&P 500. It is a look back, not a test, and nothing on the page acts on it. (The calculation is
+`src/app/watchlist/claude-view-record.ts`, the words are in `src/app/watchlist/ai-record/`.) Until 2026-12-31 this
+stood only in the hover of the column "AI · not tested", which judged each view up to the latest day; the hover now
+says where the table is.
+
+- **Each view is judged once, over four weeks**: from the first logged price on its day or the 3 days after it, to the last
+  one 25 to 28 days after it. Nothing logged later is read, so a later price does not change a result. (The log keeps 800 days; a view older than that
+  has no price any more and counts as one that could not be judged.) A view is judged from its 29th day.
+- **The same word on the same stock** counts again only four weeks after the last one that counted.
+- **"Too early"** stands in place of a word's result until it has 10 judged views from 3 separate four-week periods: views of one
+  day share one market. Until a word has a result there is one line instead of the table: how many views each word has, or
+  the day the first view can be judged.
+- **"4 could not be judged"** is said in sight, with the reasons at the pointer and the keyboard: no price of the stock or of the S&P 500 near
+  the start or the end, or a price that jumped between them as in a share split.
+- The two middle changes are never set against each other: "Beat the market" compares view by view. Dividends are left out on both sides.
+- When the views or the daily log cannot be read it says so, with "Try again", and judges nothing; with an empty daily log it says that no view can be judged.
 
 ## How the page is laid out
 

@@ -1,12 +1,12 @@
 import {ComponentFixture, TestBed} from "@angular/core/testing";
-import {HttpClientTestingModule} from "@angular/common/http/testing";
+import {HttpClientTestingModule, HttpTestingController} from "@angular/common/http/testing";
 import {NoopAnimationsModule} from "@angular/platform-browser/animations";
 import {By} from "@angular/platform-browser";
 import {WatchlistTableComponent} from "./watchlist-table.component";
 import {ClaudeAskComponent} from "./claude-ask/claude-ask.component";
 import {ClaudeViewCellComponent} from "./cells/claude-view/claude-view-cell.component";
 import {ClaudeViewService} from "./claude-view.service";
-import {VIEW_HEADING, VIEW_HELP} from "./claude-view";
+import {RECORD_POINTER, VIEW_HEADING, VIEW_HELP} from "./claude-view";
 import {ReadingService} from "./reading.service";
 import {FakeClaudeViews, keptView} from "./testing/fake-claude-views";
 import {FakeReadings} from "./testing/fake-readings";
@@ -45,6 +45,19 @@ describe("WatchlistTableComponent: Claude's view of the stocks of a list", () =>
   });
 
   const page = () => fixture.componentInstance;
+  /** What the database's daily log answers. */
+  const logged = (days: object) => {
+    TestBed.inject(HttpTestingController).match(it => it.url === '/store/log' && it.method === 'GET')
+      .forEach(it => it.flush({store: 'watchlist', value: {v: 1, days}}));
+    fixture.detectChanges();
+  };
+  /** The database's daily log cannot be read: no answer, or a record that is damaged. */
+  const logFails = (how: 'no answer' | 'damaged') => {
+    TestBed.inject(HttpTestingController).match(it => it.url === '/store/log' && it.method === 'GET')
+      .forEach(it => how === 'damaged' ? it.flush({store: 'watchlist', value: null, damaged: true}) :
+        it.flush('no database', {status: 503, statusText: 'Service Unavailable'}));
+    fixture.detectChanges();
+  };
   const lists = (): HTMLElement[] => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.lists > section.list'));
   const listOf = (title: string): HTMLElement => lists().find(it => it.querySelector('h3')?.textContent?.trim() === title)!;
   const headings = (list: HTMLElement): string[] =>
@@ -96,13 +109,127 @@ describe("WatchlistTableComponent: Claude's view of the stocks of a list", () =>
     expect(cells.some(it => it.compact)).toBeFalse();
   });
 
-  it('says on the heading what the column is, that it is not tested, and how its past views turned out', () => {
+  // The record stood here too, with other numbers than the table's would have been (roadmap 7).
+  it('says on the heading what the column is, that it is not tested, and where its past results are once they are shown', () => {
+    logged({});
     const column = page().tableDefinition.find(it => it.columnName === 'claudeView')!;
     expect(column.columnDisplayName).toBe('AI · not tested');
     expect(column.columnTooltip).toBe(VIEW_HELP);
     views.knows({views: {ABCD: {'2020-01-06': keptView('WAIT')}}});
-    expect(page().tableDefinition.find(it => it.columnName === 'claudeView')!.columnTooltip)
-      .withContext('a view old enough to check, of a stock the log does not have').toBe(`${VIEW_HELP}\n\n1 no longer followed.`);
+    expect(page().tableDefinition.find(it => it.columnName === 'claudeView')!.columnTooltip).toBe(`${VIEW_HELP}\n\n${RECORD_POINTER}`);
+  });
+
+  // Roadmap 7: "When the AI said buy some, wait or avoid, how did those stocks do afterwards, next to the market?"
+  describe('"How the AI\'s views turned out"', () => {
+    const box = () => (fixture.nativeElement as HTMLElement).querySelector('app-ai-record section');
+    const text = () => (box()?.textContent ?? '').replace(/\s+/g, ' ');
+    const on = (days: number) => {
+      const day = new Date(`${page().today}T12:00:00Z`);
+      day.setUTCDate(day.getUTCDate() + days);
+      return day.toISOString().slice(0, 10);
+    };
+
+    it('waits for the daily log of the database, and is not there while no view is kept', () => {
+      views.knows({views: {ABCD: {[page().today]: keptView('WAIT')}}});
+      fixture.detectChanges();
+      expect(box()).withContext('this browser\'s copy may lack days').toBeNull();
+      logged({});
+      expect(text()).toContain('Too early: the first view can be judged from');
+      views.knows({views: {}});
+      fixture.detectChanges();
+      expect(box()).toBeNull();
+    });
+
+    it('counts a view by the prices of the log four weeks apart, and stands between the marks and the lists', () => {
+      logged({[on(-40)]: {spy: 100, s: {ABCD: {p: 50, v: '-'}}}, [on(-12)]: {spy: 101, s: {ABCD: {p: 55, v: '-'}}}});
+      views.knows({views: {ABCD: {[on(-40)]: keptView('WAIT')}, GONE: {[on(-40)]: keptView('AVOID')}}});
+      fixture.detectChanges();
+      expect(text()).toContain('Too early: Buy some 0 of 10 views, Wait 1 of 10, Avoid 0 of 10');
+      expect(text()).toContain('1 could not be judged');
+    });
+
+    const LOG_UNREAD = 'The daily price log could not be read, so no view can be judged.';
+    const oldView = () => {
+      views.knows({views: {ABCD: {[on(-40)]: keptView('WAIT')}}});
+      fixture.detectChanges();
+    };
+
+    // A review of roadmap 7: a log that could not be read was judged by as if it were read, and "empty" was said of it.
+    (['no answer', 'damaged'] as const).forEach(how => it(`judges nothing by a log that could not be read (${how}), and reads it again when asked`, () => {
+      oldView();
+      logFails(how);
+      expect(text()).toContain(LOG_UNREAD);
+      expect(text()).not.toMatch(/empty|could not be judged/);
+      const button = box()!.querySelector('button')!;
+      button.click();
+      fixture.detectChanges();
+      expect(text()).toContain('Reading the daily price log again…');
+      expect(box()!.querySelector('button')).withContext('the keyboard stays on it').toBe(button);
+      expect(views.retried).withContext('the views were read').toBe(0);
+      logFails(how);
+      expect(text()).toContain(LOG_UNREAD);
+      button.click();
+      logged({[on(-40)]: {spy: 100, s: {ABCD: {p: 50, v: '-'}}}, [on(-12)]: {spy: 101, s: {ABCD: {p: 55, v: '-'}}}});
+      expect(text()).toContain('Wait 1 of 10');
+      expect(box()!.querySelector('button')).toBeNull();
+    }));
+
+    it('keeps what it said when a later look at the log fails, and says nothing of the log while no view is kept', () => {
+      logFails('no answer');
+      expect(box()).toBeNull();
+      oldView();
+      expect(text()).toContain(LOG_UNREAD);
+      page().recheckStoredBook();
+      logged({});
+      expect(text()).toContain('The daily price log is empty');
+      page().recheckStoredBook();
+      logFails('no answer');
+      expect(text()).toContain('The daily price log is empty');
+    });
+
+    it('reads both again when neither could be read, and speaks of the views first', () => {
+      views.read$.next('failed');
+      logFails('no answer');
+      expect(text()).toContain("The AI's past views could not be read.");
+      expect(text()).not.toContain(LOG_UNREAD);
+      box()!.querySelector('button')!.click();
+      expect(views.retried).toBe(1);
+      expect(TestBed.inject(HttpTestingController).match(it => it.url === '/store/log' && it.method === 'GET').length).toBe(1);
+    });
+
+    it('follows the daily log, and the day', () => {
+      logged({});
+      oldView();
+      expect(text()).toContain('The daily price log is empty');
+      page().recheckStoredBook();
+      logged({[on(-40)]: {spy: 100, s: {ABCD: {p: 50, v: '-'}}}, [on(-12)]: {spy: 101, s: {ABCD: {p: 55, v: '-'}}}});
+      expect(text()).toContain('Wait 1 of 10');
+      views.knows({views: {ABCD: {[on(-28)]: keptView('WAIT')}}});
+      fixture.detectChanges();
+      expect(text()).toContain('the first view can be judged from');
+      const tomorrow = on(1);
+      Object.defineProperty(page(), 'today', {value: tomorrow, configurable: true});
+      fixture.detectChanges();
+      expect(text()).toContain('Too early: Buy some 0 of 10 views');
+    });
+
+    it('loads the views on a page without a single row', () => {
+      const before = views.started, bare = TestBed.createComponent(WatchlistTableComponent);
+      bare.componentInstance.watchLists = bare.componentInstance.shownLists = [];
+      // The page itself, before any part of it is drawn: the Portfolio view's table happens to load them as well.
+      bare.componentInstance.ngOnInit();
+      expect(views.started).toBe(before + 1);
+    });
+
+    it('loads the views by itself, and asks for them again when they could not be read', () => {
+      expect(views.started).toBeGreaterThan(0);
+      logged({});
+      views.read$.next('failed');
+      fixture.detectChanges();
+      expect(text()).toContain("The AI's past views could not be read.");
+      box()!.querySelector('button')!.click();
+      expect(views.retried).toBe(1);
+    });
   });
 
   // The owner: every table of the page can be put in order by any of its columns. The order is the reader's own.

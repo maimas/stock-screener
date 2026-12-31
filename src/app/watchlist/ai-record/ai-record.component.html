@@ -1,0 +1,47 @@
+<section *ngIf="box" aria-labelledby="ai-record-title">
+  <div class="head">
+    <h2 class="title" id="ai-record-title">{{ title }}</h2>
+    <span class="tag" [matTooltip]="tagTip">{{ tag }}</span>
+    <ng-container *ngIf="box.unread">
+      <span class="quiet" role="status">{{ box.unread.text }}</span>
+      <button type="button" class="link-button" [attr.aria-disabled]="box.unread.trying ? true : null" (click)="tryAgain()">Try again</button>
+    </ng-container>
+    <!-- What says more at the pointer says it to the keyboard too, and shows that it does. -->
+    <ng-container *ngIf="box.state">
+      <span class="days" *ngIf="box.state.tip; else plain" tabindex="0" [matTooltip]="box.state.tip" matTooltipClass="multiline-tooltip">{{ box.state.text }}</span>
+      <ng-template #plain><span class="quiet">{{ box.state.text }}</span></ng-template>
+    </ng-container>
+    <span class="days" *ngIf="box.leftOut" tabindex="0" [matTooltip]="box.leftOut.tip" matTooltipClass="multiline-tooltip">{{ box.leftOut.text }}</span>
+  </div>
+  <ng-container *ngIf="box.table">
+    <table aria-labelledby="ai-record-title">
+      <thead>
+        <tr>
+          <th scope="col">AI said</th>
+          <th scope="col" class="num">Judged</th>
+          <th scope="col" class="num">Stock rose</th>
+          <th scope="col" class="num">Beat the market</th>
+          <th scope="col" class="num">Middle change</th>
+          <th scope="col" class="num">Market's</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of box.table.rows; trackBy: trackByWord">
+          <th scope="row">{{ row.word }}</th>
+          <td class="num">{{ row.judged }}</td>
+          <ng-container *ngIf="row.result; else early">
+            <td class="num">{{ row.result.rose }}</td>
+            <td class="num">{{ row.result.ahead }}</td>
+            <td class="num">{{ row.result.middle }}</td>
+            <td class="num">{{ row.result.market }}</td>
+          </ng-container>
+          <ng-template #early><td class="early" colspan="4">{{ row.early }}</td></ng-template>
+        </tr>
+      </tbody>
+    </table>
+    <p class="quiet" *ngFor="let note of box.table.notes">{{ note }}</p>
+    <app-about key="ai-record.about" label="How to read this">
+      <p class="note" *ngFor="let text of box.table.about">{{ text }}</p>
+    </app-about>
+  </ng-container>
+</section>

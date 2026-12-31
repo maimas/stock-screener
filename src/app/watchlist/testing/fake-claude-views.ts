@@ -1,7 +1,7 @@
 import {BehaviorSubject, Observable, of, Subject} from "rxjs";
 import {Stock} from "../../api/microsoft-money.service";
 import {FactsContext, GroupRequest, parseViews, ViewRequest, ViewsState} from "../claude-view";
-import {ViewStep} from "../claude-view.service";
+import {ViewsRead, ViewStep} from "../claude-view.service";
 import {NO_GROUPS, TiedGroups} from "../tied-groups";
 
 /** Stands in for the views of Claude Code in tests: what is known, what was asked about, and the steps a test sends. */
@@ -16,6 +16,12 @@ export class FakeClaudeViews {
   private lists = new Map<object, () => Stock[]>();
   steps = new Subject<ViewStep>();
   readonly state$ = new BehaviorSubject<ViewsState>({views: {}, history: {}, failed: {}});
+  readonly read$ = new BehaviorSubject<ViewsRead>('read');
+  retried = 0;
+
+  retry(): void {
+    this.retried += this.read$.value === 'failed' ? 1 : 0;   // as the service: only what could not be read
+  }
 
   available(): Observable<boolean> {
     return of(this.installed);

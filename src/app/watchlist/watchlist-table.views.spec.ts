@@ -135,7 +135,7 @@ describe('WatchlistTableComponent: the two views of the one page', () => {
   it('keeps the watchlist\'s view in the page while it is hidden: what is marked, the lists and the new-list button', () => {
     const fixture = create();
     const classes = Array.from(part(fixture, '.view-watchlist').children).map(it => it.tagName === 'DIV' ? `.${it.className}` : it.tagName.toLowerCase());
-    expect(classes).toEqual(['.page-tools', 'app-what-changed', 'app-results-calendar', 'app-dip-candidates', '.lists-bar', '.lists']);
+    expect(classes).toEqual(['.page-tools', 'app-what-changed', 'app-results-calendar', 'app-dip-candidates', 'app-ai-record', '.lists-bar', '.lists']);
     // "New list" is at the top, on the line of "Your lists", not under the last list at the bottom of the page.
     expect(part(fixture, '.lists-bar .new-list button')).toBeTruthy();
   });
