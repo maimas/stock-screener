@@ -34,9 +34,11 @@ import {inject} from "@angular/core";
 import {FocusMonitor} from "@angular/cdk/a11y";
 import {ClaudeViewCellComponent} from "./cells/claude-view/claude-view-cell.component";
 import {ClaudeAskComponent} from "./claude-ask/claude-ask.component";
-import {pickIn, shortDay, VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
-import {CHECK_AFTER_DAYS, dayAfter, recordTip, viewRecord} from "./claude-view-record";
-import {ClaudeViewService} from "./claude-view.service";
+import {pickIn, RECORD_POINTER, shortDay, VIEW_HEADING, VIEW_HELP, VIEW_WORDS, ViewsState} from "./claude-view";
+import {CHECK_AFTER_DAYS, dayAfter, viewRecord} from "./claude-view-record";
+import {ClaudeViewService, ViewsRead} from "./claude-view.service";
+import {AiRecordComponent} from "./ai-record/ai-record.component";
+import {recordBox, RecordBox} from "./ai-record/record-box";
 import {SignalDetailComponent} from "./signal-detail/signal-detail.component";
 import {BookNotice, PortfolioSettings, PositionsCardComponent, SavedIn} from "./positions-card/positions-card.component";
 import {PositionPanelComponent, Trade} from "./position-panel/position-panel.component";
@@ -224,7 +226,7 @@ export type ListState = 'loading' | 'ready' | 'error' | 'empty';
     TrendCellComponent,
     GrowthCellComponent,
     VolatilityCellComponent,
-    ClaudeViewCellComponent, ClaudeAskComponent,
+    ClaudeViewCellComponent, ClaudeAskComponent, AiRecordComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatTooltipModule,
@@ -629,8 +631,10 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   /** Claude's views of the stocks, asked for with the button above a list (the column "Claude · not tested"). */
   private readonly claudeViews = inject(ClaudeViewService);
   private readonly focusMonitor = inject(FocusMonitor);
-  /** What the heading of that column says, kept while neither the views nor the daily log changed. */
-  private viewHelp?: { of: ViewsState, log: SnapshotLog, text: string };
+  /** How the AI's past views turned out, kept while neither the views nor the daily log changed. */
+  private recorded?: { of: ViewsState, read: ViewsRead, log: SnapshotLog, today: string, box: RecordBox | undefined };
+  /** Whether the database has answered about the daily log: until then this browser's copy may lack its days. */
+  private logAnswered = false;
   @ViewChild('earningsDateCellTemplate', {static: true}) earningsDateCellTemplate!: TemplateRef<any>;
   @ViewChild('debtEquityCellTemplate', {static: true}) debtEquityCellTemplate!: TemplateRef<any>;
   @ViewChild('costDistributionCellTemplate', {static: true}) costDistributionCellTemplate!: TemplateRef<any>;
@@ -704,6 +708,8 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
   ngOnInit(): void {
     this.tableDefinition = this.getTableDefinition()
     this.dipDefinition = this.withListColumn(this.tableDefinition);
+    // For "How the AI's views turned out", which needs no price of today: no row may be there to load the views.
+    this.claudeViews.start();
   }
 
   /** The address changed to the other view: it starts at its top, or at the stock that was asked for. */
@@ -2467,6 +2473,7 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
    */
   private loadStoredLog(): void {
     this.store.load(LOG_KEY).subscribe(stored => {
+      this.logAnswered = true;
       if (!stored.available || stored.damaged) {
         return;
       }
@@ -2688,14 +2695,27 @@ export class WatchlistTableComponent implements OnInit, OnChanges, OnDestroy {
     return Object.keys(this.log.days).some(day => day < this.today && !!this.log.days[day].s[symbol]);
   }
 
-  /** What the heading of "Claude · not tested" says: what the column is, then how Claude's past views turned out. */
-  claudeViewHelp(): string {
-    const of = this.claudeViews.state$.value;
-    if (this.viewHelp?.of !== of || this.viewHelp.log !== this.log) {
-      const record = recordTip(viewRecord(of.history, this.log, this.today));
-      this.viewHelp = {of, log: this.log, text: record ? `${VIEW_HELP}\n\n${record}` : VIEW_HELP};
+  /** "How the AI's views turned out", over the lists: nothing until the views and the daily log were read, and with no view kept. */
+  get aiRecord(): RecordBox | undefined {
+    if (!this.logAnswered) {
+      return undefined;
     }
-    return this.viewHelp.text;
+    const of = this.claudeViews.state$.value, read = this.claudeViews.read$.value, {log, today, recorded} = this;
+    if (recorded?.of !== of || recorded.read !== read || recorded.log !== log || recorded.today !== today) {
+      const box = recordBox({read, kept: Object.keys(of.history).length > 0, logged: Object.keys(log.days).length > 0}, viewRecord(of.history, log, today));
+      this.recorded = {of, read, log, today, box};
+    }
+    return this.recorded?.box;
+  }
+
+  /** Reads the AI's views again, after they could not be read. */
+  readViewsAgain(): void {
+    this.claudeViews.retry();
+  }
+
+  /** What the heading of "AI · not tested" says: what the column is, then where its past results are, when they are on the page. */
+  claudeViewHelp(): string {
+    return this.aiRecord ? `${VIEW_HELP}\n\n${RECORD_POINTER}` : VIEW_HELP;
   }
 
   /**

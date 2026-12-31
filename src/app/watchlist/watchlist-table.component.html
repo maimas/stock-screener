@@ -127,6 +127,9 @@
   </app-smart-table>
 </app-dip-candidates>
 
+<!-- How the AI's past views turned out, a row for each of its words; nothing at all while none is kept. -->
+<app-ai-record [box]="aiRecord" (retry)="readViewsAgain()"></app-ai-record>
+
 <!-- The heading of the lists, with what is about the lists alone: closing every open details, the order they
      follow, a new list. The choice of columns and "Find a stock" are at the top of the page. -->
 <div class="lists-bar">
