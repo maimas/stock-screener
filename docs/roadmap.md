@@ -75,7 +75,6 @@ Know first:
 - Part of this was tested: a price above its 200-day average added nothing on new stocks (+0.5 points, "What the app's verdict uses" in the README). This item needs a different measure of the trend, chosen once and in advance, such as the 12-month change without the last month. It is not a second try at the 200-day rule.
 - The README says no unused stocks are left for questions on weekly prices. Used ones can only suggest an answer; the warning waits for data not looked at yet, such as the broad record as it grows. If that is what it comes to, write the test down, mark this item `blocked` with the date it can run, and go on.
 - A split that does not fit a day: the written test first, the run second, the warning third.
-Needs: 22
 Status: todo
 
 ## Then: decide better
