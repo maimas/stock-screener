@@ -25,6 +25,8 @@ export const SIGNALS = path.join(ROOT, 'src/app/signals/research-signals.ts');
 export const SIGNALS_SHA256 = 'd351401e86e097588cf7cb942e07db62e6f1568bc769992d84061a1c1c11427f';
 /** The symbols of tenth-list.txt in file order, one a line, each ended by LF. */
 export const TENTH_SHA256 = '3fb00a929eb233ec164f27ac638426d0cf1282227d1a16233289ed28a387e4f1';
+/** The symbols of the ninth list (backtest_investors_fresh.mjs), hashed the same way. */
+export const NINTH_SHA256 = '81b8b4f0292dbac9142719434b6babc38664e7b816ab66b8c13ebf4ef00ceea4';
 const CACHE = path.join(HERE, 'signals_cache.json');
 
 const FOREIGN = /^(20-?F|40-?F|6-?K|Yuho)/i;   // the source calls their figures dollars when they are not
@@ -40,13 +42,18 @@ export const hashOfText = text => createHash('sha256').update(text.replace(/\r/g
 export const hashOfList = symbols => hashOfText(symbols.map(s => `${s}\n`).join(''));
 
 /** The page's own functions, imported and not copied; throws when the score is not the registered one. */
-export async function loadSignals() {
-  const hash = hashOfText(fs.readFileSync(SIGNALS, 'utf8'));
+export async function loadSignals(file = SIGNALS) {
+  const hash = hashOfText(fs.readFileSync(file, 'utf8'));
   if (hash !== SIGNALS_SHA256) {
     throw new Error(`research-signals.ts changed since #14 was pre-registered (${hash}).\nA changed score needs a new pre-registered test.`);
   }
+  return bundleSignals(file);
+}
+
+/** The same functions as they are today, unchecked: for the tests of this script only. A run uses `loadSignals`. */
+export async function bundleSignals(file = SIGNALS) {
   const require = createRequire(path.join(ROOT, 'node_modules/@angular-devkit/build-angular/package.json'));
-  const {outputFiles} = require('esbuild').buildSync({entryPoints: [SIGNALS], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error'});
+  const {outputFiles} = require('esbuild').buildSync({entryPoints: [file], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'error'});
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
 }
 
@@ -61,7 +68,10 @@ export function tenthList() {
 export function ninthList() {
   const script = fs.readFileSync(path.join(HERE, 'backtest_investors_fresh.mjs'), 'utf8');
   const lists = script.match(/const NINTH = \{([\s\S]*?)\n\};/)[1];
-  return [...lists.matchAll(/`([^`]*)`/g)].flatMap(m => m[1].split(/\s+/).filter(Boolean));
+  const symbols = [...lists.matchAll(/`([^`]*)`/g)].flatMap(m => m[1].split(/\s+/).filter(Boolean));
+  const hash = hashOfList(symbols);
+  if (hash !== NINTH_SHA256) throw new Error(`The ninth list is not the one #14 was written for (${hash}).`);
+  return symbols;
 }
 
 /**
@@ -254,6 +264,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const data = await load(both);
   const stocks = stocksOf(data.ids, tenth, ninth);
   console.log(`Counts only, no return and no score. Data downloaded ${data.downloaded.slice(0, 10)}; ${Object.values(data.ids).filter(Boolean).length} of ${both.length} symbols found.`);
+  console.log(`SHA-256 of signals_cache.json: ${createHash('sha256').update(fs.readFileSync(CACHE)).digest('hex')}`);
+  console.log(`The source knows no stock for: ${both.filter(s => !data.ids[s]).join(' ') || 'none'}`);
   countList('Tenth and ninth list', stocks, data, rules);
   countList('Tenth list alone', stocks.filter(s => s.list === 'tenth'), data, rules);
 }

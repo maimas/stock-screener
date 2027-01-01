@@ -4,6 +4,7 @@
 const {test, before} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const README = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
@@ -11,7 +12,7 @@ let counts, rules;
 
 before(async () => {
   counts = await import('./signals_counts.mjs');
-  rules = await counts.loadSignals();
+  rules = await counts.bundleSignals();   // not pinned to the registered hash: an unrelated edit of the page's file is no failure here
 });
 
 const CLOSES = [80, 82, 84, 86, 88, 90, 92, 94, 95, 95, 96, 100, 110];
@@ -45,6 +46,7 @@ test('worked example 1: an ordinary stock has all ten inputs and four parts, and
   const {facts} = at(stock());
   assert.equal(facts.marketCap, 1_100_000_000);
   assert.equal(facts.dollarVolume, 5_000_000);
+  assert.equal(facts.sector, 'T');
   sameInputs(facts.inputs, {
     mom: 0.25, high52: 1, cfoa: 0.125, lowLeverage: -0.375, steadyEarnings: -0.0129903811, ebitdaEv: 0.1116666667,
     ep: 0.06, bm: 0.4545454545, negNsi: 0.0487901642, negAssetGrowth: -0.0645385211,
@@ -103,11 +105,26 @@ test('why a stock is left out', () => {
   assert.equal(out(s => { s.bars[10][2] = null; s.bars[11][2] = -99_999_901; }), 'thin', 'no volume counts as none');
 });
 
-test('reports not a year apart give no change in shares or assets', () => {
-  const {facts} = at(stock(s => { s.annual[2014].endDate = '2014-09-30'; }));
-  assert.equal(facts.inputs.negNsi, undefined);
-  assert.equal(facts.inputs.negAssetGrowth, undefined);
-  assert.equal(facts.inputs.bm.toFixed(10), '0.4545454545');
+test('the change in shares and assets needs reports that end 10 to 14 months apart', () => {
+  for (const [before, known] of [['2015-03-31', false], ['2015-02-28', true], ['2014-10-31', true], ['2014-09-30', false]]) {
+    const {facts} = at(stock(s => { s.annual[2014].endDate = before; }));
+    assert.equal(facts.inputs.negNsi !== undefined, known, before);
+    assert.equal(facts.inputs.negAssetGrowth !== undefined, known, before);
+    assert.equal(facts.inputs.bm.toFixed(10), '0.4545454545');
+  }
+});
+
+test('the high is that of the last 12 month-ends, without the one the year starts from', () => {
+  const {facts} = at(stock(s => { s.bars[0][1] = 200; }));
+  assert.equal(facts.inputs.high52, 1);
+  assert.ok(Math.abs(facts.inputs.mom + 0.5) < 1e-10);
+});
+
+test('the weights are those of a calm backdrop, whatever the month', () => {
+  const asked = [];
+  const facts = [at(stock()).facts];
+  counts.scoreMonth(facts, {...rules, scoreAll: (kept, regime) => { asked.push(regime); return rules.scoreAll(kept, regime); }});
+  assert.deepEqual(asked, ['calm']);
 });
 
 test('a month leaves out its worst twentieth by distress, and gives counts but no score', () => {
@@ -133,13 +150,15 @@ test('the share price is no distress input, and the swings are those of the 12 m
   assert.ok(Math.abs(facts.ewma.year - swing) < 1e-9);
 });
 
-test('the tenth list is the one written down, and shares nothing with the ninth', () => {
+test('both lists are the ones written down, and the tenth shares nothing with the ninth', () => {
   const tenth = counts.tenthList(), ninth = counts.ninthList();
   assert.equal(tenth.length, 3183);
   assert.equal(new Set(tenth).size, 3183);
   assert.equal(counts.hashOfList(tenth), counts.TENTH_SHA256);
   assert.ok(README.includes(counts.TENTH_SHA256), 'the README names the same list');
   assert.equal(ninth.length, 495);
+  assert.equal(counts.hashOfList(ninth), counts.NINTH_SHA256);
+  assert.ok(README.includes(counts.NINTH_SHA256), 'the README names the same ninth list');
   const dashed = new Set(ninth.map(s => s.replace('.', '-')));
   assert.deepEqual(tenth.filter(s => dashed.has(s.replace('.', '-'))), []);
 });
@@ -153,11 +172,20 @@ test('a stock the ninth list also has is the ninth\'s, and each stock is there o
   ]);
 });
 
-test('the README, the script and the score file agree on which score is tested', () => {
-  const text = fs.readFileSync(counts.SIGNALS, 'utf8').replace(/\r/g, '');
-  assert.equal(counts.hashOfText(text), counts.SIGNALS_SHA256, 'the score changed since #14 was written: it needs a new pre-registered test');
-  assert.equal(counts.hashOfText(text.replace(/\n/g, '\r\n')), counts.SIGNALS_SHA256, 'the same with Windows line ends');
-  assert.notEqual(counts.hashOfText(`${text} `), counts.SIGNALS_SHA256);
+test('the README and the script name the same score, and the hash ignores line ends', () => {
   const section = README.split(/^## /m).find(s => s.startsWith('Pre-registered #14'));
   assert.ok(section?.includes(counts.SIGNALS_SHA256));
+  assert.equal(counts.hashOfText('a\r\nb\r\n'), counts.hashOfText('a\nb\n'));
+  assert.notEqual(counts.hashOfText('a\nb\n'), counts.hashOfText('a\nb \n'));
+});
+
+test('a run stops when the score is not the registered one', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'signals-counts-'));
+  try {
+    const changed = path.join(dir, 'research-signals.ts');
+    fs.writeFileSync(changed, `${fs.readFileSync(counts.SIGNALS, 'utf8')}// changed\n`);
+    await assert.rejects(counts.loadSignals(changed), /needs a new pre-registered test/);
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
 });

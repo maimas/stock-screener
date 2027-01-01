@@ -972,6 +972,14 @@ by a script of its own, on another day. That script takes its stock-months from 
 as git stores it: `d351401e86e097588cf7cb942e07db62e6f1568bc769992d84061a1c1c11427f`. The script strips carriage
 returns before hashing (a Windows checkout has them) and stops if the hash differs: a changed score needs a new test.
 
+**The data** are the download of 2027-01-01, `signals_cache.json` (not in git), SHA-256
+`840a45e6996d13b5eff8c015783c6a41a90392e7695f2d28b0a40e09b3d5e630`; the test stops when the file is another. If it is
+lost, one new download is made, and its date, its hash and its counts are written here before any return is computed;
+the 10% rule under INCONCLUSIVE then applies. The S&P 500 is not in that file. It is SPY (`SPY_ID` in
+`investors_common.mjs`) from the same source: month-end closes of `type=All`, without dividends, downloaded once by
+the test. The download's date and the SHA-256 of its [month, close] pairs as JSON are written here as well before any
+return is computed.
+
 **Questions**
 
 - **Q1, high against low:** did stocks with a high score go on to do better than stocks with a low one?
@@ -987,7 +995,7 @@ They are judged apart. Either can pass while the other fails.
 | Entry months | 2003-01 to 2025-12, 276 months | From 2003-01 every month has 100 or more scoreable stocks; the last ends in 2026-12 |
 | Entry | Every month, at the month-end close the score is built from | The score is a monthly rank; one entry a year would leave 23 dates and depend on the month chosen |
 | Holding | 12 months | The published signals are mostly about a year ahead; it is also the horizon of the investor tests #10 to #12 |
-| High / low | Score above 80 / score of 20 or less, in that month's ranking | The top and bottom fifth, by the page's own number |
+| High / low | Score above 80 / score of 20 or less, in that month's ranking: `score` of `scoreAll(kept, 'calm')`, on the `kept` of `scoreMonth` | The top and bottom fifth, by the page's own number |
 | A month counts | With 100 or more stocks scored | About 20 stocks in each group |
 | Weights | Equal inside a group; every month counts the same | The many stocks of late years must not decide alone |
 | Return | Close 12 months later against the entry close, without dividends, on both sides | The source has no dividend history; the S&P 500 is SPY's price, also without dividends |
@@ -1027,13 +1035,15 @@ stand-in Quality drops out altogether.
 rule would have read it each month, from data to the month before, is reported as context. Some of those series were
 revised later, so that is context only.
 
-**Bad prices.** The 13 month-ends up to entry must be 13 months in a row, none more than 4 times or under a quarter
-of the one before. The same jump AFTER entry is an outcome, so leaving it out could hide a crash: those rows stay
-in, and the verdicts are worked out again without them (see INCONCLUSIVE). A price that stops within the 12 months
-counts at its last close.
+**Bad prices.** The 13 month-ends up to entry must be 13 months in a row, none more than 4 times or under a quarter of
+the one before. The same jump AFTER entry is an outcome, so leaving it out could hide a crash: those rows stay in, and
+the verdicts are worked out again without them (see INCONCLUSIVE). A jump row is a stock-month with a close more than
+4 times or under a quarter of the month before in any of the 12 steps after entry. It is removed from the groups
+already formed, and from the average of all scored stocks; the scores do not change. A price that stops within the 12
+months counts at its last close at or before the twelfth month, which is the entry close if none came after it.
 
 **Statistics.** Each month gives one gap. The 12-month windows overlap, so months are not separate evidence. P is
-the share of 10,000 resamples (seed 14) whose mean gap is zero or less, drawing whole entry years
+the share of 10,000 resamples (seed 14, for each P) whose mean gap is zero or less, drawing whole entry years
 (`clusterBootstrap`). Windows also cross from one year into the next, so a second P draws two-year blocks (2003–04,
 2005–06, … with 2025 alone). That leaves about 12 blocks: the evidence is thinner than 276 months sounds.
 
@@ -1045,7 +1055,7 @@ the share of 10,000 resamples (seed 14) whose mean gap is zero or less, drawing 
 | 2. Chance, whole years | P under 5% | P under 5% |
 | 3. Chance, two-year blocks | P under 10% | P under 10% |
 | 4. Both halves | Gap above 0 in each | Gap above 0 in each |
-| 5. Not a few big winners / not the list | Mean of the monthly gaps between the groups' medians above 0 | High group above the average of all scored stocks, in each half |
+| 5. Not a few big winners / not the list | Mean of the monthly gaps between the groups' medians above 0 | Mean of the monthly gaps between the high group and the average of all scored stocks above 0, in each half |
 | 6. Unused stocks | Same groups, tenth-list members only: mean gap above 0 | The same |
 
 All six must hold for a PASS. Mark 6 uses the months with 5 or more tenth-list stocks in each group it compares.
@@ -1057,20 +1067,34 @@ about 4 a year. That was among drops, so it is a rough guide.
 **Left out: costs.** No commission, spread, tax or price impact. Many of these are small companies, where trading
 costs more. The share of the high group that changes from one year to the next is reported.
 
-**INCONCLUSIVE**, and the page keeps its present words, only if: fewer than 250 of the 276 months count; the number
-of stock-months scored is more than 10% away from the count below; or a verdict differs when the rows with a jump
-after entry are left out. A result that is merely close is a FAIL.
+**INCONCLUSIVE.** Both questions are, if fewer than 250 of the 276 months count, or if the number of stock-months
+scored is more than 10% away from the count below. One question alone is, if it passes with the rows with a jump after
+entry and fails without them, or the other way round. Nothing else is inconclusive: a result that is merely close is a
+FAIL.
 
 **How much the test can see.** Before the real groups are compared, the script deals the score histories out again at
-random, 200 times (seed 14): one to one, among all stocks scored at least once in the test's months. A stock takes its
-donor's score of the same month; in a month where the donor or the stock itself had none, the stock is left out of that
-draw. The groups are formed from the scores so dealt, with the same lines (above 80, 20 or less), in the same months as
-the test. Each draw so holds fewer stocks than the test, which makes the shares it prints too low, if anything. The
-script then adds a made-up gap of
-0, 3, 6 and 9 points a year to the high group, and counts how often Q1 passes. It prints those shares and nothing
-about the real score. This keeps the scores' persistence and the returns' real swings. It changes no mark. If a true
-gap of 6 points would pass less than half the time, a FAIL of Q1 is worded "too small a test to tell". It is not done
-for Q2: a random group's gap to the market would already show how these lists did.
+random, 200 times (seed 14), one entry year at a time: one to one, among the stocks scored at least once in that year.
+A stock takes its donor's score of the same month; in a month where either of the two has none, the stock is left out.
+The groups are formed from the scores so dealt, with the same lines (above 80, 20 or less), and a month counts in a
+draw when both groups have 5 or more stocks. The script then adds a made-up gap of 0, 3, 6 and 9 points to the
+12-month return of every stock in the high group, and counts how often Q1 passes, all six marks judged as in the test.
+It prints those shares and nothing about the real score. If a true gap of 6 points would pass less than half the time,
+the test of Q1 was too small (see "What a result does"). It changes no mark. It is not done for Q2: a random group's
+gap to the market would already show how these lists did.
+
+This keeps the returns' real swings, and how long a score lasts within a year but not from one year to the next. It
+also holds fewer stocks than the test, because the two are not always scored in the same months. Counted on
+2027-01-01, with no return (average stocks a month in the high group; the low group is about one smaller in both):
+
+| Entry year | In the test | In a draw |
+|---|---|---|
+| 2003 | 24.8 | 17.3 |
+| 2008 | 55.1 | 41.7 |
+| 2014 | 81.7 | 65.1 |
+| 2025 | 216.0 | 175.8 |
+
+All 276 months count in each of the 200 draws. The smaller groups make the shares too low, if anything; scores that do
+not last across years pull the other way, so the shares are a rough guide.
 
 **Which way the lists lean**
 
@@ -1092,7 +1116,8 @@ that. The tenth was never used. After this test it is.
 Nasdaq, NYSE and NYSE American share that is in none of the earlier lists, taken by name only, without depositary
 shares, funds, shells, warrants, units, rights, preferred shares, notes and second share classes, as far as the names
 show it (see the known faults). Frozen before its prices were put to any question. SHA-256 of the symbols, one a line,
-each ended by LF: `3fb00a929eb233ec164f27ac638426d0cf1282227d1a16233289ed28a387e4f1`.
+each ended by LF: `3fb00a929eb233ec164f27ac638426d0cf1282227d1a16233289ed28a387e4f1`. The ninth, hashed the same way:
+`81b8b4f0292dbac9142719434b6babc38664e7b816ab66b8c13ebf4ef00ceea4`.
 
 **What the count found** (`node signals_counts.mjs`, no return computed; average stocks a month)
 
@@ -1135,16 +1160,18 @@ names the reduced score, the years, "mostly smaller companies that still exist t
 | | The page then says |
 |---|---|
 | Q1 PASS | In our test, stocks scored above 80 did X points a year better than those scored 20 or less. Both halves' figures are quoted |
-| Q1 FAIL | We tested a reduced version of this score. High scores did not do reliably better than low ones (X points a year). Do not choose by it |
-| Q1 FAIL, test too small | The same first sentence, then: the test was too small to tell |
+| Q1 FAIL | The first of these that fits. (a) Only mark 1 fails: high scores did better than low ones by X points a year, less than the 3 we had set as worth having. (b) The test was too small: high scores did not do reliably better than low ones (X points a year), but the test was too small to tell. (c) Otherwise: high scores did not do reliably better than low ones (X points a year). Do not choose by it |
 | Q2 PASS | High scores beat the S&P 500 by X points a year; leaving out companies that failed flatters this. Nothing says they will again |
-| Q2 FAIL | High scores did not reliably beat the S&P 500 (X points a year) |
-| INCONCLUSIVE | "Untested in this app" stays, and the reason is given here |
+| Q2 FAIL | The first of these that fits. (a) Only mark 1 fails: high scores did better than the S&P 500 by X points a year, less than the 4 we had set as worth having. (b) Otherwise: high scores did not reliably beat the S&P 500 (X points a year) |
+| One question INCONCLUSIVE | Whether high scores do better than low ones (Q1), or beat the S&P 500 (Q2), could not be judged, and why |
+| Both INCONCLUSIVE | "Untested in this app" stays, and the reason is given here |
 
-"Untested in this app" goes with any PASS or FAIL. What was not tested is always listed: gross profit, true
-operating cash, the changing weights, and the reader's own list. The score ranks a stock among the stocks it is
-shown with, so an 80 on the page is not the test's 80. The weights are not fitted to the result, and a second try
-on these stocks is not a new test.
+X is the mean of the monthly gaps (mark 1).
+
+"Untested in this app" goes once either question has a PASS or a FAIL. What was not tested is always listed: gross
+profit, true operating cash, the changing weights, and the reader's own list. The score ranks a stock among the stocks
+it is shown with, so an 80 on the page is not the test's 80. The weights are not fitted to the result, and a second
+try on these stocks is not a new test.
 
 **Context, which cannot change a verdict:** the yearly and half-year-by-half-year gaps; all five fifths; each group's
 median, its share that beat the S&P 500 and its 1-in-10 bad case; the backdrop's own weights; each part of the score
@@ -1156,14 +1183,20 @@ each to its failure date. If that last one puts Q2's gap under its mark, the pag
 - **Some old figures may be later corrections under the first filing's date**, which would let the score see them too
   early. The source gives Apple's profit for the year to September 2008 as $6,119M with the filing date 2008-11-05.
   Whether the report of that day said so was not verified, and how common such a thing is was not measured.
-- The tenth list was sorted by name alone. Some closed-end funds are in it (they file no 10-K, so they are not scored),
-  and so are BRK.A and GEF.B, second classes of companies in the ninth (never scored). For HOS and PARA the source
-  gives the prices and reports of HLX and SKYD, which are in the ninth; each is counted once, as the ninth's.
-  Central Garden & Pet is in the ninth twice (CENT and CENTA).
+- The tenth list was sorted by name alone. Some closed-end funds are in it (they file no 10-K, so they are not
+  scored), and so are BRK.A and GEF.B, second classes of companies in the ninth.
+- Nine symbols are unknown to the source as they are written here, so they are not in the test: AKO.A, BRK.A, CRD.A,
+  GEF.B and TZIC.V of the tenth list, BRK-B, BF-B, MOG-A and CWEN-A of the ninth. The script names them on every run.
+- Five pairs of symbols are one stock at the source, and each is counted once: B and GOLD, AIFC and JAN (tenth list),
+  INDV and SUPN (ninth), and HOS and PARA of the tenth with HLX and SKYD of the ninth, which count as the ninth's.
+  Which of the two companies the figures belong to was not checked. Central Garden & Pet is in the ninth twice (CENT
+  and CENTA), and counts twice.
 - The next two were checked once, while this plan was written; `signals_counts.mjs` does not print them.
 - Share counts are adjusted for splits like the prices. Shares × close is within a third of the source's market
   value for 1,404 of the 1,543 stocks over $300M today; the others probably have several share classes or new shares.
-- Of 42,224 yearly share changes, 416 sit at a split's ratio, against 286 in an equally wide band beside it: about
-  130 may be unadjusted splits (0.3%).
+- Of 42,224 yearly share changes, 416 sit at a split's ratio, against 286 in an equally wide band beside it: about 130
+  may be unadjusted splits (0.3%). Counted are all pairs of neighbouring yearly reports for years ending from 2001 on,
+  of every symbol of both lists, where both give a share count (20-F, 40-F, 6-K and Yuho left out), whether or not the
+  stock was scored then.
 - The volume is one day's, so the trading filter is rough. Old volumes are on the same split-adjusted scale as the
   prices: none of five stocks with known splits (NVDA, TSLA, AAPL, WMT, CMG) shows a step in volume at a split.
