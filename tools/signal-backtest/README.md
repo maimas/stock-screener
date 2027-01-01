@@ -1093,7 +1093,7 @@ also holds fewer stocks than the test, because the two are not always scored in 
 | 2014 | 81.7 | 65.1 |
 | 2025 | 216.0 | 175.8 |
 
-All 276 months count in each of the 200 draws. The smaller groups make the shares too low, if anything; scores that do
+Practically every month counts in every draw. The smaller groups make the shares too low, if anything; scores that do
 not last across years pull the other way, so the shares are a rough guide.
 
 **Which way the lists lean**
@@ -1194,7 +1194,7 @@ each to its failure date. If that last one puts Q2's gap under its mark, the pag
 - The next two were checked once, while this plan was written; `signals_counts.mjs` does not print them.
 - Share counts are adjusted for splits like the prices. Shares × close is within a third of the source's market
   value for 1,404 of the 1,543 stocks over $300M today; the others probably have several share classes or new shares.
-- Of 42,224 yearly share changes, 416 sit at a split's ratio, against 286 in an equally wide band beside it: about 130
+- Of some 42,000 yearly share changes, 416 sit at a split's ratio, against 286 in an equally wide band beside it: about 130
   may be unadjusted splits (0.3%). Counted are all pairs of neighbouring yearly reports for years ending from 2001 on,
   of every symbol of both lists, where both give a share count (20-F, 40-F, 6-K and Yuho left out), whether or not the
   stock was scored then.
