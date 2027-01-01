@@ -2,6 +2,8 @@
 
 Untested in this app. The page shows signals that held up out of sample in published studies; none has been through
 the app's own pre-registered tests (tools/signal-backtest). The page says so at the top. Not investment advice.
+The test of the score is planned and not run: pre-registered #14 in `tools/signal-backtest/README.md` says what it asks,
+which parts of the score are in it and what would count as a pass.
 
 ## What the page shows
 
@@ -51,6 +53,7 @@ reference), `src/app/api/fred.ts` and `src/app/signals/fred.service.ts` (FRED), 
 
 ## Next, in order
 
-1. Run the score through a pre-registered test before showing it beside the plan.
+1. Run pre-registered #14 (`tools/signal-backtest/README.md`, written 2027-01-01) once, as written, before showing the
+   score beside the plan. It stops if `research-signals.ts` has changed since.
 2. Add the missing data: forecast revisions (paid), Form 4 insider buys and FINRA short interest (both free).
 3. Kalman-filtered betas and an HMM regime as challengers to the fixed rules.

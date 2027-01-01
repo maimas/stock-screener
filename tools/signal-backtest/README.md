@@ -26,6 +26,7 @@ python backtest_plan.py        # the plan as a whole, replayed step by step in m
 node backtest_investors.mjs     # pre-registered #10: do the investor checklists (page /investors) pay when 4 or 5 agree?
 node backtest_investors_fresh.mjs # pre-registered #11 and #12: quality inside dips, Lynch's "avoid", on a ninth, fresh list
 node backtest_clone13f.mjs      # pre-registered #13: copying Berkshire's and Pershing Square's new buys (SEC 13F)
+node signals_counts.mjs         # the count behind pre-registered #14, the Signals score (planned, NOT RUN): no return, no score
 node investors_evidence.mjs     # writes the figures of #10-#13 into src/app/investors/investor-evidence.generated.ts
 python backtest_several.py     # pre-registered #8: how many to hold, on 30 years of monthly prices of three lists
 python explore_least_tied.py   # the free look behind #8: "the one least tied to what you own" (needs numpy and pandas; not shipped)
@@ -900,11 +901,12 @@ the page looks it up, so one may resolve to another listing than the test's save
   by looking at the bars (found by the reviewer of the correction above).
 - One stock of the sixth list (SNV) has prices of 0.005 to 0.22 under its id, another instrument's. It has no
   earnings rows there, so it gives no dip and no DIP BUY, and no figure rests on it (seen in #11, 2026-11-28).
-- Universe bookkeeping: weekly-data questions have now been looked at on all eight lists (tuning, holdout,
-  validation, mid caps, fresh, sixth, seventh, eighth). Pre-registered #9 used the eighth, the 202 names that
-  were kept back: **no unused stocks are left**. A new question about weekly prices has only the future to be
-  tested on (the daily log). Long-history (monthly, 1994+) questions have been looked at on seven lists (#8 used
-  the fresh, sixth and seventh); the eighth has no monthly history downloaded.
+- Universe bookkeeping: weekly-data questions have now been looked at on all eight lists (tuning, holdout, validation,
+  mid caps, fresh, sixth, seventh, eighth). Pre-registered #9 used the eighth, the 202 names that were kept back, and
+  none of the eight lists is unused. A new question about weekly prices has the future to be tested on (the daily
+  log). On 2027-01-01 a tenth list of 3,183 mostly smaller companies was written down for #14, the Signals score; once
+  that test has run, it is used too. Long-history (monthly, 1994+) questions have been looked at on seven lists (#8
+  used the fresh, sixth and seventh); the eighth has no monthly history downloaded.
 
 ## Pre-registered #10: the investor checklists (`backtest_investors.mjs`, run 2026-11-29)
 
@@ -956,3 +958,245 @@ are missing, which flatters the risky dips most). #12's avoided stocks are also 
 so part of their lower return is lower risk. #13 could not price 45 of its 125 buys: OpenFIGI gave no ticker for many
 CUSIPs (Exxon, Chubb, Aon, among others) and the name check dropped a few spelled differently (DOMINOS / DOMINO'S).
 That is a flaw of the method as registered; fixing it on the same buys would not be a new test.
+
+## Pre-registered #14: the Signals score (written 2027-01-01, NOT RUN)
+
+The page /signals gives each stock a score of 0 to 100 that nobody has tested here. This is the plan of the test,
+written before any result was seen. When it was written, prices and statements had been downloaded and the score's
+inputs counted (`signals_counts.mjs`, below); no return after an entry month had been computed for it, and no score or
+input had been set against one (what the ninth list was used for before is under "Used before"). The test is run once,
+by a script of its own, on another day. That script takes its stock-months from `signals_counts.mjs` (`stocksOf`,
+`stockAt`, `scoreMonth`), so that it tests what was counted.
+
+**The rules tested** are `src/app/signals/research-signals.ts`, imported and not copied. SHA-256 with LF line ends,
+as git stores it: `d351401e86e097588cf7cb942e07db62e6f1568bc769992d84061a1c1c11427f`. The script strips carriage
+returns before hashing (a Windows checkout has them) and stops if the hash differs: a changed score needs a new test.
+
+**The data** are the download of 2027-01-01, `signals_cache.json` (not in git), SHA-256
+`840a45e6996d13b5eff8c015783c6a41a90392e7695f2d28b0a40e09b3d5e630`; the test stops when the file is another. If it is
+lost, one new download is made, and its date, its hash and its counts are written here before any return is computed;
+the 10% rule under INCONCLUSIVE then applies. The S&P 500 is not in that file. It is SPY (`SPY_ID` in
+`investors_common.mjs`) from the same source: month-end closes of `type=All`, without dividends, downloaded once by
+the test. The download's date and the SHA-256 of its [month, close] pairs as JSON are written here as well before any
+return is computed.
+
+**Questions**
+
+- **Q1, high against low:** did stocks with a high score go on to do better than stocks with a low one?
+- **Q2, high against the market:** did stocks with a high score go on to beat the S&P 500?
+
+They are judged apart. Either can pass while the other fails.
+
+**What is fixed**
+
+| | Choice | Why |
+|---|---|---|
+| Stocks | The tenth list (3,183 symbols, `tenth-list.txt`) and the ninth (495, `backtest_investors_fresh.mjs`) together | The tenth was never used for anything; alone it has fewer than 100 scoreable stocks in some months until 2010 |
+| Entry months | 2003-01 to 2025-12, 276 months | From 2003-01 every month has 100 or more scoreable stocks; the last ends in 2026-12 |
+| Entry | Every month, at the month-end close the score is built from | The score is a monthly rank; one entry a year would leave 23 dates and depend on the month chosen |
+| Holding | 12 months | The published signals are mostly about a year ahead; it is also the horizon of the investor tests #10 to #12 |
+| High / low | Score above 80 / score of 20 or less, in that month's ranking: `score` of `scoreAll(kept, 'calm')`, on the `kept` of `scoreMonth` | The top and bottom fifth, by the page's own number |
+| A month counts | With 100 or more stocks scored | About 20 stocks in each group |
+| Weights | Equal inside a group; every month counts the same | The many stocks of late years must not decide alone |
+| Return | Close 12 months later against the entry close, without dividends, on both sides | The source has no dividend history; the S&P 500 is SPY's price, also without dividends |
+| Halves | Entries 2003–2013 and 2014–2025 | |
+
+**When a figure counts.** A yearly report counts from the month AFTER its filing date (`sourceDate`), and stops
+counting when its year ended more than 18 months before the month last read. A report filed late counts late. The
+latest report must be a US yearly one (10-K, its variants, or ARS); rows from 20-F, 40-F, 6-K and Yuho are left out,
+because the source calls them dollars when they are not (Toyota's are yen).
+
+**What is in the test**
+
+| Part of the score | In the test | How, and why |
+|---|---|---|
+| Price change, 12 months less the last | In | Month-end closes t−12 and t−1, where the page uses days |
+| Price / 52-week high | Stand-in | Highest of the last 12 month-end closes; the source's monthly highs are the last day's only |
+| Gross profit / assets | **Out** | No gross margin in the yearly reports |
+| Operating cash / assets | Stand-in | Net profit + depreciation. Like the page, none when it is zero or less, or when market value is 100 times it or more. It misses working capital |
+| Little debt; steady profit | In | Liabilities / assets; the swing of 3 to 5 years' profit / assets |
+| EBITDA / company value | Stand-in | Company value = market value + long-term debt (the page's own fallback); cash is not taken off |
+| Profit / price | In | The report's earnings per share / that month's close (net profit / market value when it gives none, as on the page). Yearly, where the page's may be newer |
+| Book / market value | In | (Assets − liabilities) / market value; market value = close × the report's shares |
+| Change in shares; growth of assets | In | Only when the last two reports end 10 to 14 months apart; a share change beyond +50% / −33% is no data, as on the page |
+| Free cash, forecasts, insiders, days to cover | **Out** | Not in the page's score either (no data) |
+| Sector, for the ranks | Stand-in | Today's sector; the source keeps no older one |
+| Weights | Calm, always | See "Backdrop" |
+| Market value over $300M | In | In the dollars of the time, as the page's rule reads |
+| Over $2M traded a day | Stand-in | Median of close × volume on the last three month-ends' days |
+| Price over $5 | **Out** | Old prices are adjusted for later splits, so a low one partly means "split often since": the future |
+| Worst 5% by distress | In, 6 of 7 inputs | Swings from 12 monthly returns; the share-price input is out for the same reason as the $5 |
+
+So this tests a **reduced score**: Quality stands on two of its three figures, one of them a stand-in. Without that
+stand-in Quality drops out altogether.
+
+**Backdrop.** The page moves the weights with its backdrop; the test holds them at Calm. The four series do reach back
+(1986, 1982, 1959, 1990), but the warning lines were chosen knowing those years. The result with the backdrop as its
+rule would have read it each month, from data to the month before, is reported as context. Some of those series were
+revised later, so that is context only.
+
+**Bad prices.** The 13 month-ends up to entry must be 13 months in a row, none more than 4 times or under a quarter of
+the one before. The same jump AFTER entry is an outcome, so leaving it out could hide a crash: those rows stay in, and
+the verdicts are worked out again without them (see INCONCLUSIVE). A jump row is a stock-month with a close more than
+4 times or under a quarter of the month before in any of the 12 steps after entry. It is removed from the groups
+already formed, and from the average of all scored stocks; the scores do not change. A price that stops within the 12
+months counts at its last close at or before the twelfth month, which is the entry close if none came after it.
+
+**Statistics.** Each month gives one gap. The 12-month windows overlap, so months are not separate evidence. P is
+the share of 10,000 resamples (seed 14, for each P) whose mean gap is zero or less, drawing whole entry years
+(`clusterBootstrap`). Windows also cross from one year into the next, so a second P draws two-year blocks (2003–04,
+2005–06, … with 2025 alone). That leaves about 12 blocks: the evidence is thinner than 276 months sounds.
+
+**Pass marks.** Nothing found later may move them.
+
+| | Q1, high minus low | Q2, high minus S&P 500 |
+|---|---|---|
+| 1. Size: mean of the monthly gaps | +3.0 points or more | +4.0 points or more |
+| 2. Chance, whole years | P under 5% | P under 5% |
+| 3. Chance, two-year blocks | P under 10% | P under 10% |
+| 4. Both halves | Gap above 0 in each | Gap above 0 in each |
+| 5. Not a few big winners / not the list | Mean of the monthly gaps between the groups' medians above 0 | Mean of the monthly gaps between the high group and the average of all scored stocks above 0, in each half |
+| 6. Unused stocks | Same groups, tenth-list members only: mean gap above 0 | The same |
+
+All six must hold for a PASS. Mark 6 uses the months with 5 or more tenth-list stocks in each group it compares.
+A stock whose id at the source the ninth list also has counts as the ninth's.
+Three points is roughly what is worth having once trading is paid for. Four is higher because the lists leave out
+companies that failed: putting 29 of them back took 2.0 points off a 26-week average in the survivors audit of 2026-11-27,
+about 4 a year. That was among drops, so it is a rough guide.
+
+**Left out: costs.** No commission, spread, tax or price impact. Many of these are small companies, where trading
+costs more. The share of the high group that changes from one year to the next is reported.
+
+**INCONCLUSIVE.** Both questions are, if fewer than 250 of the 276 months count, or if the number of stock-months
+scored is more than 10% away from the count below. One question alone is, if it passes with the rows with a jump after
+entry and fails without them, or the other way round. Nothing else is inconclusive: a result that is merely close is a
+FAIL.
+
+**How much the test can see.** Before the real groups are compared, the script deals the score histories out again at
+random, 200 times (seed 14), one entry year at a time: one to one, among the stocks scored at least once in that year.
+A stock takes its donor's score of the same month; in a month where either of the two has none, the stock is left out.
+The groups are formed from the scores so dealt, with the same lines (above 80, 20 or less), and a month counts in a
+draw when both groups have 5 or more stocks. The script then adds a made-up gap of 0, 3, 6 and 9 points to the
+12-month return of every stock in the high group, and counts how often Q1 passes, all six marks judged as in the test.
+It prints those shares and nothing about the real score. If a true gap of 6 points would pass less than half the time,
+the test of Q1 was too small (see "What a result does"). It changes no mark. It is not done for Q2: a random group's
+gap to the market would already show how these lists did.
+
+This keeps the returns' real swings, and how long a score lasts within a year but not from one year to the next. It
+also holds fewer stocks than the test, because the two are not always scored in the same months. Counted on
+2027-01-01, with no return (average stocks a month in the high group; the low group is about one smaller in both):
+
+| Entry year | In the test | In a draw |
+|---|---|---|
+| 2003 | 24.8 | 17.3 |
+| 2008 | 55.1 | 41.7 |
+| 2014 | 81.7 | 65.1 |
+| 2025 | 216.0 | 175.8 |
+
+Practically every month counts in every draw. The smaller groups make the shares too low, if anything; scores that do
+not last across years pull the other way, so the shares are a rough guide.
+
+**Which way the lists lean**
+
+- **Survivors.** Every stock here is listed today. That lifts every group against the S&P 500, so it **helps Q2**.
+- For Q1 it cuts both ways. Weak, indebted companies that failed are missing from the low group, which makes low
+  scores look better and **works against a pass** (seen in the investor test #10 and in the audit of 2026-11-27).
+  Cheap companies that failed are missing from the high group, which helps one. The first probably weighs more; this
+  was not measured.
+- **Who is in them.** The ninth holds today's index members, which grew into an index; the tenth holds companies in
+  no list before, so mostly small ones not in an index. Most of the large, well-known companies are in the eight older
+  lists, not here. A reader's own list is likely to look different.
+
+**Used before.** The ninth served #11 and #12 (investor checks), with 12-month returns: falls among drops that two
+checklists liked, and Lynch's "avoid". It was never used for momentum, value, share issuance or this score, but those
+checklists read profit, debt and price too. So a pass is weaker than one on unused stocks only; mark 6 is there for
+that. The tenth was never used. After this test it is.
+
+**The tenth list.** From `nasdaqlisted.txt` and `otherlisted.txt` of nasdaqtrader.com, files of 2026-12-31: every
+Nasdaq, NYSE and NYSE American share that is in none of the earlier lists, taken by name only, without depositary
+shares, funds, shells, warrants, units, rights, preferred shares, notes and second share classes, as far as the names
+show it (see the known faults). Frozen before its prices were put to any question. SHA-256 of the symbols, one a line,
+each ended by LF: `3fb00a929eb233ec164f27ac638426d0cf1282227d1a16233289ed28a387e4f1`. The ninth, hashed the same way:
+`81b8b4f0292dbac9142719434b6babc38664e7b816ab66b8c13ebf4ef00ceea4`.
+
+**What the count found** (`node signals_counts.mjs`, no return computed; average stocks a month)
+
+| Year | Pass the filters | Scored, fewest / average | Price change, high | Cash | Debt | Steady | EBITDA | Profit/price | Book | Shares | Assets |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2003 | 128 | 100 / 122 | 122 | 108 | 122 | 121 | 107 | 122 | 122 | 118 | 120 |
+| 2004 | 165 | 145 / 155 | 157 | 135 | 157 | 156 | 134 | 157 | 157 | 152 | 154 |
+| 2005 | 211 | 172 / 199 | 201 | 181 | 201 | 200 | 171 | 201 | 201 | 193 | 199 |
+| 2006 | 276 | 228 / 260 | 263 | 234 | 263 | 263 | 212 | 263 | 263 | 256 | 263 |
+| 2007 | 322 | 278 / 303 | 306 | 274 | 306 | 305 | 244 | 306 | 306 | 295 | 305 |
+| 2008 | 291 | 220 / 274 | 277 | 253 | 277 | 277 | 221 | 277 | 277 | 269 | 276 |
+| 2009 | 253 | 195 / 236 | 240 | 201 | 240 | 238 | 190 | 240 | 240 | 229 | 237 |
+| 2010 | 291 | 244 / 270 | 277 | 228 | 277 | 274 | 218 | 277 | 277 | 263 | 272 |
+| 2011 | 327 | 293 / 304 | 311 | 274 | 311 | 309 | 242 | 311 | 311 | 298 | 308 |
+| 2012 | 327 | 276 / 304 | 311 | 273 | 311 | 310 | 247 | 311 | 311 | 298 | 307 |
+| 2013 | 388 | 335 / 359 | 369 | 318 | 369 | 366 | 288 | 369 | 369 | 352 | 367 |
+| 2014 | 439 | 363 / 406 | 417 | 350 | 417 | 416 | 313 | 417 | 417 | 398 | 415 |
+| 2015 | 478 | 399 / 449 | 455 | 385 | 455 | 453 | 343 | 455 | 455 | 442 | 451 |
+| 2016 | 523 | 450 / 488 | 497 | 406 | 497 | 494 | 380 | 497 | 497 | 474 | 480 |
+| 2017 | 591 | 519 / 556 | 562 | 459 | 562 | 558 | 433 | 562 | 562 | 545 | 555 |
+| 2018 | 642 | 585 / 605 | 611 | 495 | 611 | 608 | 482 | 611 | 611 | 598 | 609 |
+| 2019 | 697 | 622 / 655 | 663 | 525 | 663 | 659 | 518 | 662 | 663 | 646 | 660 |
+| 2020 | 740 | 633 / 692 | 703 | 519 | 703 | 699 | 533 | 703 | 703 | 684 | 700 |
+| 2021 | 937 | 799 / 853 | 891 | 564 | 891 | 876 | 667 | 890 | 891 | 843 | 882 |
+| 2022 | 983 | 872 / 903 | 934 | 660 | 934 | 920 | 701 | 934 | 934 | 882 | 928 |
+| 2023 | 992 | 876 / 927 | 943 | 669 | 943 | 938 | 707 | 943 | 943 | 913 | 938 |
+| 2024 | 1,065 | 952 / 990 | 1,013 | 699 | 1,013 | 1,011 | 753 | 1,013 | 1,013 | 978 | 1,009 |
+| 2025 | 1,169 | 985 / 1,078 | 1,111 | 756 | 1,111 | 1,110 | 822 | 1,111 | 1,111 | 1,061 | 1,102 |
+
+The columns after "Scored" count the stocks left once the distress filter has run. In all 136,638 stock-months are
+scored from 2003 on, 33,426 of them in the first half; 1,738 stocks are scored in at least one month since 1990. The
+count chose the lists and the first month: before 2003 some months have fewer than 100 (97 in the thinnest of 2002),
+and on the tenth alone the thinnest month has 29 in 2003 and 145 in 2013. It moved no mark. The cash stand-in is
+missing for a fifth of the stocks in 2014–2020 and nearly a third from 2021, mostly where it is zero or less. Those
+companies have no Quality part and are scored on the other three: a hole the page's own rule has too.
+
+**What a result does.** Only the page's words change, never the weights, the marks or the plan. Each sentence
+names the reduced score, the years, "mostly smaller companies that still exist today", "before costs and dividends".
+
+| | The page then says |
+|---|---|
+| Q1 PASS | In our test, stocks scored above 80 did X points a year better than those scored 20 or less. Both halves' figures are quoted |
+| Q1 FAIL | The first of these that fits. (a) Only mark 1 fails: high scores did better than low ones by X points a year, less than the 3 we had set as worth having. (b) The test was too small: high scores did not do reliably better than low ones (X points a year), but the test was too small to tell. (c) Otherwise: high scores did not do reliably better than low ones (X points a year). Do not choose by it |
+| Q2 PASS | High scores beat the S&P 500 by X points a year; leaving out companies that failed flatters this. Nothing says they will again |
+| Q2 FAIL | The first of these that fits. (a) Only mark 1 fails: high scores did better than the S&P 500 by X points a year, less than the 4 we had set as worth having. (b) Otherwise: high scores did not reliably beat the S&P 500 (X points a year) |
+| One question INCONCLUSIVE | Whether high scores do better than low ones (Q1), or beat the S&P 500 (Q2), could not be judged, and why |
+| Both INCONCLUSIVE | "Untested in this app" stays, and the reason is given here |
+
+X is the mean of the monthly gaps (mark 1).
+
+"Untested in this app" goes once either question has a PASS or a FAIL. What was not tested is always listed: gross
+profit, true operating cash, the changing weights, and the reader's own list. The score ranks a stock among the stocks
+it is shown with, so an 80 on the page is not the test's 80. The weights are not fitted to the result, and a second
+try on these stocks is not a new test.
+
+**Context, which cannot change a verdict:** the yearly and half-year-by-half-year gaps; all five fifths; each group's
+median, its share that beat the S&P 500 and its 1-in-10 bad case; the backdrop's own weights; each part of the score
+alone; the ninth and the tenth apart; and both questions with the failed companies of `audit_survivors.py` added,
+each to its failure date. If that last one puts Q2's gap under its mark, the page quotes the lower figure as well.
+
+**Known faults of the data**
+
+- **Some old figures may be later corrections under the first filing's date**, which would let the score see them too
+  early. The source gives Apple's profit for the year to September 2008 as $6,119M with the filing date 2008-11-05.
+  Whether the report of that day said so was not verified, and how common such a thing is was not measured.
+- The tenth list was sorted by name alone. Some closed-end funds are in it (they file no 10-K, so they are not
+  scored), and so are BRK.A and GEF.B, second classes of companies in the ninth.
+- Nine symbols are unknown to the source as they are written here, so they are not in the test: AKO.A, BRK.A, CRD.A,
+  GEF.B and TZIC.V of the tenth list, BRK-B, BF-B, MOG-A and CWEN-A of the ninth. The script names them on every run.
+- Five pairs of symbols are one stock at the source, and each is counted once: B and GOLD, AIFC and JAN (tenth list),
+  INDV and SUPN (ninth), and HOS and PARA of the tenth with HLX and SKYD of the ninth, which count as the ninth's.
+  Which of the two companies the figures belong to was not checked. Central Garden & Pet is in the ninth twice (CENT
+  and CENTA), and counts twice.
+- The next two were checked once, while this plan was written; `signals_counts.mjs` does not print them.
+- Share counts are adjusted for splits like the prices. Shares × close is within a third of the source's market
+  value for 1,404 of the 1,543 stocks over $300M today; the others probably have several share classes or new shares.
+- Of some 42,000 yearly share changes, 416 sit at a split's ratio, against 286 in an equally wide band beside it: about 130
+  may be unadjusted splits (0.3%). Counted are all pairs of neighbouring yearly reports for years ending from 2001 on,
+  of every symbol of both lists, where both give a share count (20-F, 40-F, 6-K and Yuho left out), whether or not the
+  stock was scored then.
+- The volume is one day's, so the trading filter is rough. Old volumes are on the same split-adjusted scale as the
+  prices: none of five stocks with known splits (NVDA, TSLA, AAPL, WMT, CMG) shows a step in volume at a split.
