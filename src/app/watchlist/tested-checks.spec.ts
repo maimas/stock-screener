@@ -2,7 +2,7 @@ import {Stock} from '../api/microsoft-money.service';
 import {factsOf} from '../investors/evaluators';
 import {INVESTOR_EVIDENCE} from '../investors/investor-evidence.generated';
 import {Signal} from './signal';
-import {asTested, lynchText, qualityText, TESTED_CHECKS_HELP, TESTED_TAGS, testedChecksOf, testedVerdicts} from './tested-checks';
+import {asTested, lynchText, qualityText, TESTED_TAGS, testedChecksOf, testedVerdicts} from './tested-checks';
 
 /** Made-up figures, so the wording is checked whatever the real tests found. */
 const made = {
@@ -72,12 +72,11 @@ describe('tested investor checks: the words', () => {
   // Every hover on the page is 50 words at most.
   it('keeps each hover to 50 words', () => {
     const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
-    [qualityText(), lynchText(), TESTED_CHECKS_HELP].forEach(text => expect(words(text)).toBeLessThanOrEqual(50));
+    [qualityText(), lynchText()].forEach(text => expect(words(text)).toBeLessThanOrEqual(50));
   });
 
-  it('says that nothing is ranked or sized by them, and names no test by its number', () => {
-    expect(TESTED_CHECKS_HELP).toContain('Nothing is ranked or sized by them.');
-    [qualityText(), lynchText(), TESTED_CHECKS_HELP].forEach(text => expect(text).not.toMatch(/#\d/));
+  it('names no test by its number', () => {
+    [qualityText(), lynchText()].forEach(text => expect(text).not.toMatch(/#\d/));
   });
 });
 

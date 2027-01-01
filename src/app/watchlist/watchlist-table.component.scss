@@ -116,8 +116,7 @@
   ::ng-deep .smart-table.short .mat-column-group {
     display: none;
   }
-  // Its share goes to the widest cells. Left over, it went to "Tested checks", which has no share of the short view
-  // (0px wide in a wider box; it is under "All columns"): a sliver of 18px with cut letters.
+  // Its share goes to the widest cells.
   ::ng-deep .smart-table.short .mat-column-growth {
     width: 32.36%;
   }
