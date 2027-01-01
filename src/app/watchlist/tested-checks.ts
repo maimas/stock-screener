@@ -4,9 +4,9 @@ import {INVESTOR_EVIDENCE} from '../investors/investor-evidence.generated';
 import {Signal} from './signal';
 
 /**
- * Two investor-style checks that passed their pre-registered tests, shown on a row marked DIP (issue #1 of the
- * backlog). The owner: "reduce the risk and not lose money". Until now they stood only as context on /investors, out
- * of sight of the reader choosing among the dips.
+ * Two investor-style checks that passed their pre-registered tests, shown for a stock marked DIP (issue #1 of the
+ * backlog): in its details and in "Could add". The owner: "reduce the risk and not lose money". They were a column of
+ * the tables too, until the owner had it removed (2027-01-01).
  *
  * - Quality: Buffett's or Munger's checklist likes the dip. In the test, such dips fell another 30% or more within a
  *   year less often than the other dips, and they also earned less.
@@ -17,17 +17,17 @@ import {Signal} from './signal';
  * here too, and a tag means what was tested. The figures come from the generated file, never typed by hand. A check
  * that no longer passes in the generated figures gives no tag.
  *
- * Nothing is ranked, ticked, hidden or sized by it: the column cannot order the rows, and no size reads it.
+ * Nothing is ranked, ticked, hidden or sized by it.
  * The tests are named by what they checked, not by their numbers: two sets of tests in
  * tools/signal-backtest/README.md share the numbers #10 to #12.
  */
 
 export type TestedCheckId = 'quality' | 'lynch-avoids';
 
-/** One check a stock passes: the words the cell prints, and the sentence under the pointer. */
+/** One check a stock passes: the words of its tag, and the sentence under the pointer. */
 export type TestedCheck = { id: TestedCheckId, tag: string, text: string };
 
-/** What a DIP row shows: its checks (often none), and their sentences, a paragraph each. */
+/** What a DIP shows: its checks (often none), and their sentences, a paragraph each. */
 export type TestedChecks = { checks: TestedCheck[], tip: string };
 
 type Evidence = {
@@ -35,19 +35,11 @@ type Evidence = {
   lynchAvoids: { stocks: number, pass: boolean, gap: number },
 };
 
-/** The heading of the column, in both tables. */
-export const TESTED_CHECKS_COLUMN = 'Tested checks';
-
-/** The words in the cell, as the backlog's story wrote them. */
+/** The words of each tag, as the backlog's story wrote them. */
 export const TESTED_TAGS: Record<TestedCheckId, string> = {
   'quality': 'Quality: fewer deep falls in tests',
   'lynch-avoids': 'Expensive for its growth: trailed in tests',
 };
-
-/** What the column is, at its heading. */
-export const TESTED_CHECKS_HELP = 'On DIP rows, two checklists that passed their tests: a dip Buffett\'s or Munger\'s '
-  + 'checklist likes fell another 30% less often, but earned less; stocks Lynch\'s checklist avoids trailed. '
-  + 'Judged on the numbers the tests had. Nothing is ranked or sized by them. More on /investors.';
 
 /** The numbers the tests did not have: the checks on them said "can't check" there, and do here. */
 const NOT_TESTED: (keyof Facts)[] = [
@@ -96,7 +88,7 @@ export function lynchText(e: Evidence = INVESTOR_EVIDENCE): string {
 }
 
 /**
- * The tested checks of a row, or nothing for a row not marked DIP (the cell stays empty there).
+ * The tested checks of a row, or nothing for a row not marked DIP.
  * @param signal the stock's mark, as the row has it
  * @param evidence the tests' figures; made-up ones in the tests of the wording
  */
