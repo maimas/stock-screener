@@ -60,11 +60,12 @@ Know first:
 - *Has to wait:* the Expectations part (forecast changes, insider buying), free cash flow and days to cover have no data in the score today. Gross margin was not rebuilt in the earlier tests, and the score takes it, price-to-cash-flow and company value from today's figures. Analysts' figures are only kept since the daily log and the weekly broad record (2026-11-29) began.
 - So the test is of a reduced score, and the page must say so. Today's figures never stand in for past ones: that would look into the future.
 - The stock lists hold companies that exist today, which flatters every result, and the README says which lists were already used for which question. A test on used stocks is said to be weaker, or waits for new data.
-Status: todo
+Status: done ([PR 28](https://github.com/maimas/stock-screener/pull/28))
 
 ### 22. Run that test, and act on it
 Why: this decides whether the score may inform a decision.
 Done when: the result is recorded, pass or fail, and the Signals page says in plain words what was tested, what was not, and how high scores did against the S&P 500. The score's weights are not fitted to the result.
+Know first: the plan is pre-registered #14 in `tools/signal-backtest/README.md`. It is run once, as written, on the download it names (`signals_cache.json` in the checkout, not in git: do not delete it), and before anyone edits `research-signals.ts`: a changed score needs a new plan.
 Needs: 21
 Status: todo
 
